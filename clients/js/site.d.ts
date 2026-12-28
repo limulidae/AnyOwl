@@ -5,10 +5,10 @@ export { OwlError } from './index.js'
 
 export interface Linked { account: string; computer: string; since: number }
 
-/** Where codes and tokens are kept. Only digests of them ever get here. */
+/** Where codes and tokens are stored. The store gets only their digests, never the codes and tokens themselves. */
 export interface Store {
   putCode(digest: string, link: { account: string; name?: string; until: number }): Promise<void>
-  /** Gives it and forgets it, in one step: a code is good once. */
+  /** Returns the entry and deletes it, in one step: each code works only once. */
   takeCode(digest: string): Promise<{ account: string; name?: string; until: number } | undefined>
   putToken(digest: string, link: Linked): Promise<void>
   getToken(digest: string): Promise<Linked | undefined>
@@ -16,16 +16,16 @@ export interface Store {
   listTokens(account: string): Promise<(Linked & { digest: string })[]>
 }
 
-/** What several servers share, so that a question finds the server that holds the line: Redis' publish and subscribe, for one. */
+/** Connects several servers, so that a question finds the server that has the WebSocket. For example, use Redis publish/subscribe. */
 export interface Bus {
-  /** How long the others have to answer, in ms. Usually 300. */
+  /** How long to wait for the other servers to answer, in ms. The default is 300. */
   delay?: number
   publish(channel: string, text: string): unknown
-  /** Gives the function that ends it. */
+  /** Returns the function that ends the subscription. */
   subscribe(channel: string, f: (text: string) => void): (() => unknown) | Promise<() => unknown>
 }
 
-/** What a WebSocket of any library is wrapped as. */
+/** A WebSocket connection. Wrap the WebSocket of any library in this shape. */
 export interface Line {
   send(text: string): void
   close(code?: number): void
@@ -39,7 +39,7 @@ export interface Site {
   link(account: string, more?: { name?: string }): Promise<{ code: string; check: string; site: string; open: string; openRunning: string }>
   status(account: string): Promise<{ linked: boolean; on: boolean; ready: boolean; computer?: string; ai: About[]; left: number }>
   ai(account: string): AI
-  /** Stops a question by the `id` it was asked with, from anywhere. */
+  /** Stops a question by its `id`. You can call it from any request or server. */
   stop(account: string, id: string): void
   unlink(account: string): Promise<void>
   close(): void

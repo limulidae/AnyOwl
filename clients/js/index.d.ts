@@ -14,7 +14,6 @@ export interface Question {
   minutes?: number
   title?: string
   private?: boolean
-  lang?: 'en' | 'zh-TW'
   signal?: AbortSignal
 }
 
@@ -46,7 +45,7 @@ export class OwlError extends Error {
   said: string
 }
 
-/** Await it for the whole answer (a text, or the value itself where a schema was given), or loop over it for the words as they come. */
+/** Await it to get the complete answer: a text, or the JSON value if you gave a schema. Or loop over it to get the words as the AI writes them. */
 export interface Answer<T = string> extends PromiseLike<T>, AsyncIterable<string> {
   whole: Promise<Whole>
   events(): AsyncIterable<OwlEvent>
@@ -56,7 +55,7 @@ export interface Answer<T = string> extends PromiseLike<T>, AsyncIterable<string
 }
 
 export interface Talk {
-  /** The conversation's name once the first answer is there. Give it to talk({ id }) to go on another day. */
+  /** The id of the conversation. It is set after the first answer. To continue the conversation later, use talk({ id }). */
   id?: string
   ask(text: string, more?: Question): Answer
 }
@@ -81,16 +80,16 @@ export interface Owl extends AI {
 }
 
 export function connect(options: {
-  /** The name the person sees. */
+  /** The name of your app, as the person sees it. */
   app: string
-  /** One line on what you use the AI for. */
+  /** One line that says what you use the AI for. */
   about?: string
   needs?: Needs
-  /** An AnyOwl you bring along, started when none runs. */
+  /** The path of an AnyOwl program that you ship with your app. It is started if AnyOwl does not run yet. */
   exe?: string
-  /** Where the token is kept. Usually a file only this person can read. */
+  /** Where the token is stored. The default is a file that only this person can read. */
   keep?: { get(): Promise<string | null>; set(token: string | null): Promise<void> }
-  /** Show the person the code. Usually it is written to the terminal. */
+  /** Show the code to the person. The default writes it to the terminal. */
   onAsk?(asked: { app: string; check: string; open: string; opened: boolean }): void
   signal?: AbortSignal
 }): Promise<Owl>

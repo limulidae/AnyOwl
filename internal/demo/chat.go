@@ -30,12 +30,12 @@ func (s *Site) Chat(owl, door string) http.Handler {
 		give(w, map[string]any{"code": code, "site": door, "open": owl + "/connect#site=" + url.QueryEscape(door) + "&code=" + code})
 	})
 	m.HandleFunc("POST /api/ask", func(w http.ResponseWriter, r *http.Request) {
-		var in struct{ ID, Text, After, Lang string }
+		var in struct{ ID, Text, After string }
 		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&in) != nil {
 			http.Error(w, "a question is needed", 400)
 			return
 		}
-		q := map[string]any{"id": in.ID, "text": in.Text, "system": "You are a friendly partner in a small chat. Answer briefly.", "remember": true, "lang": in.Lang}
+		q := map[string]any{"id": in.ID, "text": in.Text, "system": "You are a friendly partner in a small chat. Answer briefly.", "remember": true}
 		if in.After != "" {
 			q["after"] = in.After
 		}

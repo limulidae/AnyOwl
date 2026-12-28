@@ -7,8 +7,7 @@
   "speaks": "cli",
   "official": "https://opencode.ai/v1/docs/cli/",
   "terms": {
-    "says": "OpenCode is open source (MIT) and made to be run from scripts. For OpenCode's own models (Zen, Go) its terms allow only your own use and forbid taking output out \"programmatically\"; whether that means an app asking for you is unclear. What else you connect keeps its own company's rules.",
-    "saysZh": "OpenCode 是開源的（MIT），本來就可以由腳本執行。OpenCode 自家的模型（Zen、Go）依條款只限你自己使用，並禁止以程式擷取輸出；這是否包括 app 代你提問，並不清楚。你接上的其他 AI 仍依各家公司的規定。",
+    "says": "OpenCode is open source (MIT) and made to be run from scripts. For OpenCode's own models (Zen, Go), its terms allow only your own use and forbid taking output out \"programmatically\". It is unclear whether this includes an app that asks for you. If you connect other services, the rules of their companies apply.",
     "url": "https://opencode.ai/legal/terms-of-service",
     "clear": false,
     "read": "2026-12-28"

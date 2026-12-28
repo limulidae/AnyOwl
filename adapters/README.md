@@ -1,22 +1,24 @@
 # Adapters
 
-An adapter teaches AnyOwl one AI. It is one JSON file and no code: `<ai>/v<number>.json`. Nothing else in AnyOwl knows any AI by name, so adding one means adding one file.
+An adapter tells AnyOwl how to use one AI. It is one JSON file with no code: `<ai>/v<number>.json`. No other part of AnyOwl knows any AI by name. To add an AI, you add one file.
 
-## Only by the front door
+## Only official ways
 
-An adapter uses what the AI's owner offers and documents for use from other programs, and nothing else:
+An adapter uses only what the AI's owner offers and documents for use from other programs:
 
-- **A program** (`"way": "subscription"`): the owner's own command line, unchanged, started the way its documentation says, with the sign-in the person made in it.
-- **An API** (`"way": "key"`): the owner's documented API, with a key the person made.
+- **A program** (`"way": "subscription"`): the owner's own command line program, unchanged. AnyOwl starts it as its documentation says, with the sign-in that the person made in it.
+- **An API** (`"way": "key"`): the owner's documented API, with a key that the person created.
 - **On the person's own computer** (`"way": "local"`): the documented address of a program that runs open models.
 
-An adapter never reads a login, a token or a cookie, never speaks a protocol that its owner has not documented, and never pretends to be another program. `official` names the page where the owner documents this way in. `terms` says in one line what the owner's rules mean for its use through another program, where that stands, and the day you read it. When the rules are unclear, `"clear": false`, and the line says what is unclear: the person sees it before they use it.
+An adapter never reads a login, a token or a cookie. It never uses a protocol that the owner has not documented. It never pretends to be another program.
 
-Do not add an adapter without having read both pages. When the rules forbid or discourage what an adapter does, there is no adapter: `"clear": false` is for silence and for words that can be read two ways. A program that is used with an API key is no `subscription`; add the API.
+`official` is the page where the owner documents this way. `terms` says in one line what the owner's rules mean for use through another program. It also gives the address of those rules and the day you read them. If the rules are unclear, set `"clear": false` and say in that line what is unclear. The person sees it before they use the AI.
+
+Read both pages before you add an adapter. If the rules forbid or discourage what an adapter does, do not add it. `"clear": false` is for rules that say nothing about it, or that can be read in two ways. A program that is used with an API key is not a `subscription`: add the API instead.
 
 ## Versions
 
-Programs change. An adapter says which versions of its program it is for:
+Programs change. An adapter says which versions of its program it supports:
 
 ```json
 "program": {
@@ -29,14 +31,14 @@ Programs change. An adapter says which versions of its program it is for:
 }
 ```
 
-- The version is asked before every question, from the very program that is about to run.
-- A version in `tested` runs. A newer one inside the range runs only after `check` passes: what the program says of itself, without asking its company, must still have everything the adapter leans on. Anything else does not run, and the person is told.
-- When a new version of a program needs other arguments, add `v2.json` beside `v1.json` with the new range. The old one stays, for those who have not updated.
-- Fixing a mistake in an adapter that was released is a new number too, with the same range: the highest number that fits is taken.
+- AnyOwl asks for the version before every question. It asks the same program file that it is about to run.
+- A version in `tested` runs. A newer version inside the range runs only if `check` passes. `check` reads what the program says about itself, without contacting its company. Everything that the adapter depends on must still be there. No other version runs, and the person is told.
+- If a new version of a program needs other arguments, add `v2.json` next to `v1.json` with the new range. Keep the old file for people who have not updated.
+- To fix a mistake in a released adapter, also add a new number, with the same range. AnyOwl uses the highest number that fits.
 
 ## An API
 
-Most speak the format OpenAI made. This is a whole adapter:
+Most APIs use the format that OpenAI made. This is a complete adapter:
 
 ```json
 {
@@ -49,7 +51,6 @@ Most speak the format OpenAI made. This is a whole adapter:
   "official": "https://docs.example.com/api/chat",
   "terms": {
     "says": "API keys are made for use from other programs. You pay Example for each question.",
-    "saysZh": "API key 本來就是給其他程式用的。每個問題由你付費給 Example。",
     "url": "https://example.com/terms",
     "clear": true,
     "read": "2026-12-28"
@@ -65,98 +66,102 @@ Most speak the format OpenAI made. This is a whole adapter:
 | | |
 | --- | --- |
 | `speaks` | `openai`: `{address}/chat/completions` and `{address}/models`. `anthropic`: `{address}/messages` and `{address}/models`. |
-| `can.images` | Only when the API takes images as `data:` addresses |
-| `offers` | Models to offer when it keeps no list at `/models`; the first is the usual one |
-| `count` | It understands `stream_options.include_usage`, and so can say how many tokens an answer took. Leave it out when the API refuses fields it does not know. |
-| `most` | The longest answer to ask for, where the API wants a number (`anthropic`) |
-| `keyPage` | Where a person makes a key |
-| `place` | Instead of `address`, how the address looks where each person has their own; they type it in |
+| `can.images` | Only if the API accepts images as `data:` addresses |
+| `offers` | The models to offer if the API has no list at `/models`. The first one is the default. |
+| `count` | The API supports `stream_options.include_usage`, so it can say how many tokens an answer used. Leave this out if the API refuses fields that it does not know. |
+| `most` | The longest answer to ask for, if the API requires a number (`anthropic`) |
+| `keyPage` | The page where a person creates a key |
+| `place` | Use this instead of `address` if each person has their own address. It shows what the address looks like, and the person types it in. |
 
 ## A program
 
-A program is started for one question, is given the question through its input, and says what happens in lines of JSON. The adapter says how each part is written. `claude/v1.json` uses all of this, `codex/v1.json` most of it; read them along with this page.
+AnyOwl starts a program for one question. The program gets the question through its input, and reports what happens as lines of JSON. The adapter describes the format of each part. `claude/v1.json` uses everything on this page, and `codex/v1.json` uses most of it. Read them together with this page.
 
-### What it must be able to do
+### What the program must be able to do
 
-- answer one question without a screen, and end
-- say what it does in lines of JSON (one object to a line)
-- **have its hands tied**: with no folder given, no tool may be left to it that reads, writes or runs anything on the computer. This is what an adapter stands or falls with. A line in the instruction ("do not use tools") does not count; arguments that take the tools away do.
+- Answer one question without a screen, and then end.
+- Report what it does as lines of JSON (one object per line).
+- **Work without tools.** If no folder is given, the program must have no tool that can read, write or run anything on the computer. This is the most important requirement for an adapter. A line in the instruction ("do not use tools") is not enough. There must be arguments that remove the tools.
 
-If the last is not possible, there can be no adapter for this program yet.
+If the last point is not possible, there can be no adapter for this program yet.
 
 ### Conditions
 
-`args`, `lists` and `files` have parts that are used only when their `if` holds: words with spaces between, all of which must hold; `!` turns one round.
+`args`, `lists` and `files` have parts that are used only if their `if` is true. An `if` is one or more words with spaces between them, and all of them must be true. `!` before a word means "not".
 
 | | |
 | --- | --- |
-| `folder`, `write` | it works in a folder; it may change files there |
-| `commands` | it may run commands, in one of these ways: `ask` (each waits for the person), `box` (inside the program's own sandbox), `yes` |
-| `web`, `images`, `model`, `effort`, `schema` | the question asks for it |
-| `instruction`, `long` | there is one; it is longer than fits in an argument |
-| `keep`, `continue` | the conversation is kept; it goes on from an earlier one |
-| `windows`, `mac` | the system |
+| `folder`, `write` | The program works in a folder; it may change files there |
+| `commands` | The program may run commands, in one of these ways: `ask` (each command waits for the person), `box` (inside the program's own sandbox), `yes` |
+| `web`, `images`, `model`, `effort`, `schema` | The question asks for it |
+| `instruction`, `long` | There is an instruction; it is too long for an argument |
+| `keep`, `continue` | The conversation is kept; it continues an earlier one |
+| `windows`, `mac` | The operating system |
 
 ### Values
 
-`{{name}}` in `args`, `files`, `input` and `reply` is replaced. A text that is nothing but `{{name}}` becomes the value itself, so an app's words can never add to the JSON around them.
+AnyOwl replaces `{{name}}` in `args`, `files`, `input` and `reply`. If a text is only `{{name}}`, it becomes the value itself. So an app's text can never add anything to the JSON around it.
 
-`{{text}}`, `{{instruction}}`, `{{instructionToml}}`, `{{model}}`, `{{effort}}`, `{{session}}`, `{{folder}}`, `{{images}}`, `{{shut}}` (folders the sandbox must never show), `{{closing}}` (a last line that says the text above is a person's words), `{{file_<name>}}` (where a file from `files` was written), `{{<list>}}` (a list from `lists`, with commas), `{{extra}}` (arguments the person set), `{{switches}}`.
+`{{text}}`, `{{instruction}}`, `{{instructionToml}}`, `{{model}}`, `{{effort}}`, `{{session}}`, `{{folder}}`, `{{images}}`, `{{shut}}` (folders that the sandbox must never show), `{{closing}}` (a last line that says that the text above is a person's message), `{{file_<name>}}` (the path of a file from `files`), `{{<list>}}` (a list from `lists`, with commas), `{{extra}}` (arguments that the person set), `{{switches}}`.
 
 ### The parts
 
 | | |
 | --- | --- |
-| `can` | What it can do: `stream`, `images`, `web`, `continue`, `folders`, `commands` (which of `ask`, `box`, `yes` it can be held to). What is not said here is refused, never left out in silence. `{}` is an adapter for answers in words. |
-| `program.names` | What it is called. `scripts`: where npm puts it on Windows. |
-| `program.box` | By system, what its sandbox needs: `needs` (programs), `try` (a command that works only where the system lets the sandbox work). `reads`: commands in it can still read everything the person can, and the person is told so. A system not named has no sandbox. |
+| `can` | What the program can do: `stream`, `images`, `web`, `continue`, `folders`, `commands` (which of `ask`, `box`, `yes` AnyOwl can enforce). A request for anything that is not listed here is refused, never silently ignored. `{}` is an adapter for text answers only. |
+| `program.names` | The names of the program. `scripts`: where npm puts it on Windows. |
+| `program.box` | What the program's sandbox needs on each system: `needs` (programs), `try` (a command that works only if the system lets the sandbox work). `reads`: commands in the sandbox can still read everything that the person can read, and the person is told so. A system that is not named has no sandbox. |
 | `signIn` | What a person types to sign in |
-| `signedIn` | How it says whether somebody is: `run`, and `has` (words) or `json` (values). It must not ask the company. A program that cannot say so without asking cannot have an adapter yet. |
-| `install` | By system, the owner's own command, from the owner's own https address. Where the owner has none for a system, leave that system out. |
-| `own` | For a program that adds files of the person's to every question though it is told not to: `env` (the variable that names its folder), `usual` (where that is, under the person's), `adds` (those files). Where one of them is there, the program gets a folder of its own under AnyOwl's, and the person signs in there once more. `skills` and `sign`: where texts are kept that a question calls by name (`$name`), so that no app can call them. |
-| `lists` | Lists with conditions. `tools` is special: a program that names its tools at the start is ended when it has one that is not in it. |
-| `files` | Files written for one question, readable by nobody else |
+| `signedIn` | How the program says whether somebody is signed in: `run`, and `has` (words) or `json` (values). It must not contact the company. If a program cannot say this without contacting its company, it cannot have an adapter yet. |
+| `install` | The owner's own install command for each system, from the owner's own https address. If the owner has none for a system, leave that system out. |
+| `own` | For a program that adds the person's own files to every question even when it is told not to: `env` (the variable that names its folder), `usual` (the normal location of that folder, in the person's home folder), `adds` (those files). If one of those files exists, the program gets its own folder inside AnyOwl's folder, and the person signs in there once more. `skills` and `sign`: where the program keeps texts that a question can call by name (`$name`), so that no app can call them. |
+| `lists` | Lists with conditions. `tools` is special: if a program names its tools at the start, AnyOwl ends it when it has a tool that is not in this list. |
+| `files` | Files that are written for one question. Nobody else can read them. |
 | `args` | The arguments |
-| `input` | `text`, or `lines` of JSON. `image`: how one image is written where `{{images}}` stands. `open`: the input stays open, for a program that asks. |
-| `switches` | For a program that lists its own features (`list`): those to turn off (`off`), those that must be there to be turned off (`must`), and the argument that does it (`flag`) |
-| `env` | Set for the program with every question; `{{…}}` works here too. Not set for `check`, `signedIn` and `models`. |
-| `models` | How it lists its models without asking one: `args`, `say`, `when`, `each`, `id`, `title` |
-| `kinds` | Its tools, by what they do: `read`, `file` (changes one), `command`, `web` |
-| `reply` | For a program that asks: `yes`, `no`, `else` (anything else it wants), `stop` |
+| `input` | `text`, or `lines` of JSON. `image`: the format of one image, used in place of `{{images}}`. `open`: the input stays open, for a program that asks for permission. |
+| `switches` | For a program that lists its own features (`list`): the features to turn off (`off`), the features that must exist so that they can be turned off (`must`), and the argument that turns one off (`flag`) |
+| `env` | Variables that are set for the program with every question. `{{…}}` works here too. They are not set for `check`, `signedIn` and `models`. |
+| `models` | How the program lists its models without asking a model: `args`, `say`, `when`, `each`, `id`, `title` |
+| `kinds` | The program's tools, grouped by what they do: `read`, `file` (changes a file), `command`, `web` |
+| `reply` | For a program that asks for permission: `yes`, `no`, `else` (the answer to any other request), `stop` |
 
-### Reading what it says
+### Reading the program's output
 
-Each rule in `read` has `when` (what the line must look like: a path and its value, one of several values, `"*"` for "is there", `null` for "is not", `{"not": [...]}` for "is there, and none of these"), and `is`, what it means:
+Each rule in `read` has two parts. `when` describes what the line must look like: a path and its value, one of several values, `"*"` for "exists", `null` for "does not exist", or `{"not": [...]}` for "exists, and is none of these". `is` says what the line means:
 
 | `is` | `get` |
 | --- | --- |
-| `session` | `id`: its own name for the conversation |
+| `session` | `id`: the program's own name for the conversation |
 | `model` | `id` |
-| `tools` | `list`: the tools it says it has. `name`: some that do not matter. |
-| `delta` | `text`: the next words |
+| `tools` | `list`: the tools that the program says it has. `name`: some that do not matter. |
+| `delta` | `text`: the next part of the answer |
 | `text` | `text`: a whole answer; the last one counts |
-| `tool` | `id`, `name`: it uses a tool. `what`: paths to the words that say on what. |
+| `tool` | `id`, `name`: the program uses a tool. `what`: paths to the words that say what the tool works on. |
 | `result` | `id`, and `failed` or `code` |
-| `ask` | `id`, `name`, `input`: it wants a yes |
-| `unknown` | `id`: it wants something AnyOwl does not do; answered with `reply.else` |
-| `plan` | `kind`, `status`, `used` (0 to 1), `resets` (seconds since 1970): how much of the plan is gone |
-| `done` | `text`; `failed` or `ok`; `words`; `in`, `out` (tokens; several paths are added with `+`) |
+| `ask` | `id`, `name`, `input`: the program asks for permission |
+| `unknown` | `id`: the program asks for something that AnyOwl does not support. The answer is `reply.else`. |
+| `plan` | `kind`, `status`, `used` (0 to 1), `resets` (seconds since 1970): how much of the plan is used |
+| `done` | `text`; `failed` or `ok`; `words`; `in`, `out` (tokens; `+` adds several paths) |
 | `fail` | `words` |
 
-With `each` the rule is for every member of a list, `where` picks among them, and a path that begins with `/` starts at the line again.
+With `each`, the rule applies to every member of a list. `where` selects some of them. A path that begins with `/` starts again at the top of the line.
 
-A program should be ended by what it does not say in advance, too: a rule for every kind of thing it does, and one with `not` for the kinds that do not exist yet, so that a new version cannot do something unseen.
+Also protect against things that you do not know yet. Write a rule for every kind of thing that the program does, and one with `not` for kinds that do not exist yet. Then a new version cannot do something without AnyOwl seeing it.
 
-With no folder given, the program runs in an empty folder that is new for each question; one that goes on with a conversation always runs in the same one.
+If no folder is given, the program runs in an empty folder that is new for each question. A program that continues a conversation always runs in the same folder.
 
-A program without an argument for instructions gets `{{instruction}}` at the beginning of its `input`. When it does not name its tools at the start, show in the test that it has none.
+If a program has no argument for instructions, put `{{instruction}}` at the beginning of its `input`. If it does not name its tools at the start, your test must show that it has none.
 
-## Testing one
+## Testing an adapter
 
 ```
 go test ./internal/ai ./adapters
 ```
 
-checks that every adapter is whole. For a program, the attacks in `internal/ai/cli_test.go` are the real test: they run the program itself against a stand-in for its company, whose answers try everything a stranger's text could make an AI try. Put your program in the table at the top of that file. CI installs it and runs them on Windows, Mac and Linux.
+This checks that every adapter is complete. For a program, the attacks in `internal/ai/cli_test.go` are the real test. They run the program itself with a simulated AI in place of its company. The simulated answers try everything that text from a stranger could make an AI try. Add your program to the table at the top of that file. CI installs it and runs the attacks on Windows, Mac and Linux.
 
-`tried` says how far it got: `""` (nobody has yet), `"stand-in"` (the real program or format, with a stand-in for the company), `"real"` (with a real account; say in the pull request which command you ran: `anyowl check <ai>` prints a report with nothing private in it).
+`tried` says how far the adapter was tested:
+
+- `""`: nobody has tested it yet.
+- `"stand-in"`: tested with the real program or format, and a simulated AI in place of the company.
+- `"real"`: tested with a real account. Say in the pull request which command you ran. `anyowl check <ai>` prints a report that contains nothing private.

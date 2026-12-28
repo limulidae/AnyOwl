@@ -1,16 +1,16 @@
 # The owl protocol, version 1
 
-One way for any app to be answered by the AI its person already has. This folder is the whole of it: it can be read, and implemented on either side, without the code of AnyOwl.
+With this protocol, any app can get answers from the AI that a person already has. This folder contains the whole protocol. You can read it, and implement either side of it, without the code of AnyOwl.
 
 - `README.md`: this text
-- `http.openapi.json`: the local door, for generators
+- `http.openapi.json`: the local HTTP interface, for code generators
 - `messages.schema.json`: every message and event, as JSON Schema
 - `errors.json`: every error, what it means and what to do
-- `cases/`: conversations that every implementation must get right
+- `cases/`: test conversations that every implementation must handle correctly
 
-There are two sides. The **owl** is a program on a person's computer. It runs their AIs and holds each app to what the person allowed. The **app** asks. It never learns which account, key or login is behind an answer.
+There are two sides. The **owl** is a program on a person's computer, such as AnyOwl. It runs the person's AIs and makes sure that each app does only what the person allowed. The **app** asks questions. It never learns which account, key or sign-in is behind an answer.
 
-There are two doors, and one way to ask.
+There are two ways to connect. The questions are the same in both.
 
 ```
 A program on the same computer          A website
@@ -19,56 +19,55 @@ A program on the same computer          A website
      127.0.0.1:7717                       wss://your.site/owl
 ```
 
-A program calls the owl. For a website it is the other way round: the site has one WebSocket address, and the owl on the person's computer connects out to it. No port is opened at home, and nothing stands in between.
+A program calls the owl. For a website, the direction is reversed: the site has one WebSocket address, and the owl on the person's computer connects to it. No port is opened on the person's network, and there is no server in between.
 
 ## Asking
 
-A question is the same JSON at both doors.
+A question is the same JSON over HTTP and over the WebSocket.
 
 | Field | | |
 | --- | --- | --- |
-| `text` | string | What is asked. The only field that must be there. |
-| `id` | string | Your own name for the question: letters, digits and `. : _ -`, up to 80. Asked again with the same `id`, it is the same question and is answered once. Needed over a WebSocket. Without one over HTTP, hanging up stops the question. |
-| `system` | string | Who the AI is and what it is to do. Keep instructions here and other people's words in `text`. |
-| `schema` | object | A JSON Schema. The answer is then one JSON value that fits it, in `json`; one that does not fit is an error, `ai_failed`. |
+| `text` | string | The question. This is the only required field. |
+| `id` | string | Your own name for the question: letters, digits and `. : _ -`, up to 80 characters. If you send the same `id` again, it is the same question and is answered once. Required over a WebSocket. Over HTTP, a question without an `id` stops when you close the connection. |
+| `system` | string | Who the AI is and what it must do. Put your instructions here, and other people's words in `text`. |
+| `schema` | object | A JSON Schema. The answer is then one JSON value that matches it, in `json`. If the answer does not match, you get the error `ai_failed`. |
 | `images` | list | `{"type": "image/png", "data": "<base64>"}` |
-| `web` | bool | It may search the web. Needs that right. |
-| `remember` | bool | Keep this as a conversation. The answer brings its `conversation`. Beside `after` it changes nothing. |
-| `after` | string | Go on with that conversation. The answer brings the same name again. |
-| `folder` | string | Work in this folder: whole path, on the owl's computer. Needs that right. Never open to websites. |
-| `write` | bool | It may change files in the folder. |
-| `commands` | bool | It may run commands, as far as the person allowed: after asking them, inside a sandbox, or freely. |
-| `effort` | string | `low`, `medium` or `high`. A wish; an AI that has no such setting does not follow it. |
-| `ai`, `model` | string | A wish for one AI, or one model of it. The person's own choice comes first, and an AI that costs money for each question is never taken on a wish. Better left out: ask for what you need, not for a brand. |
-| `minutes` | number | How long it may take, 1 to 240. Usually 20. Time spent waiting for the person does not count. |
-| `title` | string | What the person sees in their list. Without it, the beginning of `text`. |
-| `private` | bool | Keep the words out of the person's log. The question is still listed. |
-| `lang` | string | The language of error messages: `en` or `zh-TW`. |
-| `seen` | number | When asking again after a broken line: the `n` of the last event that arrived. |
+| `web` | bool | The AI may search the web. Needs that permission. |
+| `remember` | bool | Keep this as a conversation. The answer contains its name in `conversation`. Together with `after`, this field changes nothing. |
+| `after` | string | Continue that conversation. The answer contains the same name again. |
+| `folder` | string | Work in this folder. Give the full path on the owl's computer. Needs that permission. Never available to websites. |
+| `write` | bool | The AI may change files in the folder. |
+| `commands` | bool | The AI may run commands, as far as the person allowed: after asking the person, inside a sandbox, or freely. |
+| `effort` | string | `low`, `medium` or `high`. This is a preference. An AI that has no such setting ignores it. |
+| `ai`, `model` | string | A preference for one AI, or for one of its models. The person's own choice has priority. An AI that costs money for each question is never used because of this preference. It is better to leave these fields out: ask for what you need, not for a brand. |
+| `minutes` | number | The time limit, from 1 to 240. The default is 20. Time spent waiting for the person does not count. |
+| `title` | string | What the person sees in their list. Without it, they see the beginning of `text`. |
+| `private` | bool | Do not keep the text in the person's history. The question is still listed. |
+| `seen` | number | Use this when you ask again after a lost connection: the `n` of the last event that you received. |
 
 ## Being answered
 
-What happens is told in events. Each has the question's `id` and a number `n` that goes up by one. The last is always `done` or `error`.
+The owl sends events. Each event has the question's `id` and a number `n` that goes up by one. The last event is always `done` or `error`.
 
 | `type` | |
 | --- | --- |
-| `start` | `ai`, `name` and `model` that took the question |
-| `text` | The next words, in `text`. Some AIs only give the whole answer at once: `can.stream` says which. |
-| `doing` | It did something in the folder or on the web: `what`, `ok` |
-| `waiting` | The person is being asked for something: `what` |
-| `moving` | The first AI's allowance is used up before it said a word, and the person has allowed another to take over: `ai`, `name` |
-| `done` | `text`, and `json` where a schema was given; `ai`, `name`, `model`, `ms`; `conversation`; `did`, the list of what it did, each with `tool`, `what` and `ok`; `used`, the tokens it took (`in`, `out`), where the AI says so |
-| `error` | `code`, `message`, `fix` and sometimes `said`, what exactly was wrong. The words of an AI's company are told to programs on the same computer only: they may name an account. One that was refused before it began has `n` 0. |
+| `start` | The `ai`, `name` and `model` that answer the question |
+| `text` | The next part of the answer, in `text`. Some AIs only give the whole answer at once: `can.stream` tells you which. |
+| `doing` | The AI did something in the folder or on the web: `what`, `ok` |
+| `waiting` | The person is being asked for permission: `what` |
+| `moving` | The first AI reached its usage limit before it wrote anything, and the person allowed another AI to take over: `ai`, `name` |
+| `done` | `text`, and `json` if you gave a schema; `ai`, `name`, `model`, `ms`; `conversation`; `did`, the list of what the AI did, each with `tool`, `what` and `ok`; `used`, the number of tokens (`in`, `out`), if the AI reports it |
+| `error` | `code`, `message`, `fix` and sometimes `said`, which says exactly what was wrong. The AI company's own words are sent only to programs on the same computer, because they may name an account. If the question was refused before it started, `n` is 0. |
 
-`message` says what happened and `fix` what to do next, both in words for the person who uses the app. Programs go by `code`; all codes are in `errors.json`.
+`message` says what happened, and `fix` says what to do next. Both are written for the person who uses the app. Your code should use `code`. All codes are in `errors.json`.
 
-Words that came as `text` events are a first sight of the answer. What counts is the `text` of `done`: it is the whole answer again, without spaces at its ends. Show one or the other, not both.
+The `text` events are a preview of the answer. The `text` of `done` is the final answer. It contains the whole answer again, without spaces at the start and end. Show one or the other, not both.
 
-An answer is kept for 20 minutes. A question goes on when the line breaks; to end it, stop it. Only one asked over HTTP without an `id` ends when you hang up. Ask again with the same `id` and `seen`, and you get the rest. Only when the owl itself was started anew is the question asked anew, and then `n` begins at 1 again; so take a `done` or an `error` whatever its `n`.
+An answer is kept for 20 minutes. A question continues when the connection is lost. To end it, stop it. Only a question that you asked over HTTP without an `id` ends when you close the connection. Ask again with the same `id` and `seen`, and you get the rest. The question is asked again from the beginning only if the owl itself was restarted. Then `n` starts at 1 again, so accept a `done` or an `error` whatever its `n` is.
 
 ## What an AI can do
 
-Ask before you ask: `status` lists the AIs this app may be answered by, in their order. The first that is `ready` answers. A website is told only of those that are ready; a program on the same computer of the others that are there, too.
+Check before you ask. `status` lists the AIs that may answer this app, in their order. The first one that is `ready` answers. A website sees only the AIs that are ready. A program on the same computer also sees the others that are there.
 
 ```json
 { "id": "claude", "name": "Claude Code", "way": "subscription", "ready": true,
@@ -76,17 +75,17 @@ Ask before you ask: `status` lists the AIs this app may be answered by, in their
   "models": [ { "id": "opus", "name": "Opus" } ] }
 ```
 
-Something the AI cannot do is refused with `cannot`. It is never left out in silence.
+If you ask for something the AI cannot do, you get the error `cannot`. The owl never ignores such a field silently.
 
-## The local door
+## The local HTTP interface
 
-Plain HTTP at `http://127.0.0.1`, on the port that stands in `daemon.json` in the folder `.anyowl` of the person's home (or the folder that `ANYOWL_HOME` names): `{"port": 7717, "secret": "…"}`. The file is there while the owl runs and goes when it stops. No file, or nobody at that port: it is not running; say so, and do not try other ports. Usually the port is 7717.
+This is plain HTTP at `http://127.0.0.1`. The port is in the file `daemon.json`, in the folder `.anyowl` in the person's home folder (or in the folder that `ANYOWL_HOME` names): `{"port": 7717, "secret": "…"}`. The file exists while the owl runs and is removed when it stops. If there is no file, or nothing answers at that port, the owl is not running. Tell the person so, and do not try other ports. The port is usually 7717.
 
-`GET /v1` answers `{"name": "anyowl", "version", "protocol"}` to anyone. With `?prove=<something random>` it adds `proof`, the HMAC-SHA256 of that text under `secret`, in hexadecimal. Only the person's own owl can say it: check it before you send a token on a computer that several people use.
+`GET /v1` answers `{"name": "anyowl", "version", "protocol"}` to anyone. With `?prove=<something random>`, it adds `proof`: the HMAC-SHA256 of that text with `secret` as the key, in hexadecimal. Only the person's own owl can compute it. On a computer that several people use, check it before you send a token.
 
-Whatever goes wrong is answered with one JSON object like an `error` event, also where you asked for a stream. 401 with `not_linked` means that the token is no good any more: connect again.
+Every error is one JSON object like an `error` event, even if you asked for a stream. 401 with `not_linked` means that the token does not work any more: connect again.
 
-Requests that come from a web page (with an `Origin`) are refused.
+Requests that come from a web page (with an `Origin` header) are refused.
 
 ### 1. Connect, once
 
@@ -97,7 +96,7 @@ POST /v1/connect
 202 { "status": "waiting", "id": "l_…", "check": "K7M2", "opened": true, "open": "http://127.0.0.1:7717/" }
 ```
 
-The owl opens its page in the person's browser. Show them `check`: the page shows the same four letters. When `opened` is false the computer has no screen; tell them to open the owl's page themselves, at `open`. Then wait:
+The owl opens its page in the person's browser. Show the person `check`: the page shows the same four characters. If `opened` is false, the owl could not open a browser. Then ask the person to open the page at `open` themselves. Then wait:
 
 ```
 GET /v1/connect/l_…?wait=25
@@ -107,20 +106,20 @@ GET /v1/connect/l_…?wait=25
 200 { "status": "no" }
 ```
 
-A wish to be linked is kept for 15 minutes, and for 2 when nobody asks about it any more. Asking about one that is gone gives `not_found`.
+A request to connect is kept for 15 minutes, or for 2 minutes if your app stops asking about it. If you ask about a request that is gone, you get `not_found`.
 
-The token is given once. Keep it where only this person can read it, and send it with everything else: `Authorization: Bearer owl_…`.
+You get the token only once. Keep it where only this person can read it. Send it with every other request: `Authorization: Bearer owl_…`.
 
-`needs` is what you would like. The person may give less; `status` says what they gave.
+`needs` is what you would like to have. The person may allow less. `status` tells you what they allowed.
 
 | `needs` | |
 | --- | --- |
 | `web` | Search the web |
 | `folders` | `[{ "path": "/home/me/project", "write": true }]` |
 | `commands` | `ask`, `box` (inside a sandbox) or `yes` |
-| `daily` | How many questions a day |
+| `daily` | Number of questions per day |
 
-To ask for more later, connect again with the token.
+To ask for more permissions later, connect again and send the token.
 
 ### 2. Ask
 
@@ -131,35 +130,35 @@ POST /v1/ask
 200 { "type": "done", "id": "q_…", "text": "Hello!", "ai": "claude", … }
 ```
 
-With `"stream": true` the answer is one event to a line (`application/x-ndjson`), as they happen.
+With `"stream": true`, you get one event per line (`application/x-ndjson`), as they happen.
 
 | | |
 | --- | --- |
-| `GET /v1/status` | `ready`, `paused`, `left` (questions left today), `rights` (with `share`, the percent of the plan this app may use, and `tokens`, how many a day, where the person set them), `ai` |
-| `GET /v1/ask/{id}?stream=1&seen=4` | A question asked before |
-| `DELETE /v1/ask/{id}` | Stop it. Answers when nothing of it runs any more. A stop that arrives before its question holds too. |
-| `POST /v1/stop` | Stop all of this app's questions |
-| `DELETE /v1/conversations/{id}` | Forget a conversation |
-| `DELETE /v1/connection` | Unlink this app |
+| `GET /v1/status` | `ready`, `paused`, `left` (questions left today), `rights` (the permissions; with `share`, the percentage of the plan this app may use, and `tokens`, the number of tokens per day, if the person set them), `ai` |
+| `GET /v1/ask/{id}?stream=1&seen=4` | Get a question that was asked before |
+| `DELETE /v1/ask/{id}` | Stop the question. The response comes when nothing of it runs any more. A stop that arrives before its question also works. |
+| `POST /v1/stop` | Stop all questions of this app |
+| `DELETE /v1/conversations/{id}` | Delete a conversation |
+| `DELETE /v1/connection` | Disconnect this app |
 
-### The door for programs that speak OpenAI's format
+### For programs that use OpenAI's format
 
-Set the base address to `http://127.0.0.1:7717/openai/v1` and the key to the app's token. The person can make such a key on their page. `chat/completions` (also streamed) and `models` are there. The model `default` leaves the choice to the person; `claude` or `claude/opus` is a wish. Tools and functions are refused with `cannot`.
+Set the base address to `http://127.0.0.1:7717/openai/v1` and the key to the app's token. The person can create such a key on the AnyOwl page. `chat/completions` (also streamed) and `models` are available. With the model `default`, the person chooses the AI. `claude` or `claude/opus` is a preference. Tools and functions are refused with `cannot`.
 
 ## The door of a website
 
-One WebSocket address, `/owl` unless you say otherwise. Each message is one JSON object with a `type`. The owl speaks first.
+A website has one WebSocket address. It is `/owl` unless you choose another. Each message is one JSON object with a `type`. The owl sends the first message.
 
-The least a site needs is this. `line` is a connection, `say` sends one object as JSON, and the three maps stand for your database.
+This is the minimum that a site needs. `line` is a connection, `say` sends one object as JSON, and the three maps stand for your database.
 
 ```js
 line.on('message', data => {
   const m = JSON.parse(data)
-  if (m.code) {                                    // The first time, with the code your page showed.
+  if (m.code) {                                    // The first time: the code that your page showed.
     account = codes.get(m.code)
     codes.delete(m.code)
     say(account ? { type: 'who', app: 'My site', account } : { type: 'refused' })
-  } else if (m.type === 'agree') {                 // The person said yes.
+  } else if (m.type === 'agree') {                 // The person allowed it.
     const token = randomBytes(32).toString('hex')
     tokens.set(token, account)
     say({ type: 'linked', token })
@@ -171,47 +170,47 @@ line.on('message', data => {
 })
 ```
 
-It runs as it is in `examples/smallest-site`. A real one also keeps what it knows when it restarts, and goes on after a broken line; the rest of this part says how.
+You can run this code in `examples/smallest-site`. A real site must also keep its data when it restarts, and continue after a lost connection. The rest of this section explains how.
 
-### 1. Link, once
+### 1. Connect the site, once
 
-Make a code for the person who is signed in to your site: at least 8 letters and digits, good once, for ten minutes. Then show a button to
+Make a code for the person who is signed in to your site. It must have at least 8 letters and digits, work only once, and expire after ten minutes. Then show a button that opens
 
 ```
 anyowl://link?site=https%3A%2F%2Fyour.site%2Fowl&code=K7M2PQRS
 ```
 
-Write the address with `https://`. It opens the owl wherever one is installed, running or not. Nothing happens on a computer that has none, so say beside it where to get one. This address does the same while the owl runs. The browser does not ask first, so the owl does:
+Write the address with `https://`. The button opens the owl if one is installed, whether it is running or not. Nothing happens on a computer that has no owl, so say next to the button where to get one. The address below does the same while the owl runs. The browser does not ask the person before it opens this address, so the owl asks:
 
 ```
 http://127.0.0.1:7717/connect#site=https%3A%2F%2Fyour.site%2Fowl&code=K7M2PQRS
 ```
 
-or have them type `anyowl link your.site K7M2PQRS`.
+Or ask the person to type `anyowl link your.site K7M2PQRS`.
 
-Show the first four characters of the code beside the button, large. The owl shows the same four before the person says yes: seen on both sides, it is your page that asked and not somebody who sent them a link.
+Show the first four characters of the code next to the button, in large text. The owl shows the same four before the person allows the connection. If both are the same, the person knows that the request comes from your page, and not from somebody who sent them a link.
 
 ```
 owl    ▶ { "type": "hello", "protocol": 1, "version": "…", "code": "K7M2PQRS" }
 site   ▶ { "type": "who", "app": "Your site", "account": "mei@example.com", "about": "…", "needs": { "web": true } }
-           the person sees whose account it is, and says yes
+           the person sees which account it is, and allows it
 owl    ▶ { "type": "agree", "computer": "Mei's laptop" }
 site   ▶ { "type": "linked", "token": "…" }
 ```
 
-The token is yours to make: random, at least 32 characters. Keep only its SHA-256, with the account it belongs to. The owl hangs up after `linked` and calls again with it.
+Your site makes the token. It must be random and have at least 32 characters. Store only its SHA-256, together with the account it belongs to. After `linked`, the owl closes the connection and connects again with the token.
 
-A code is used up by the `hello` that brings it, whatever comes after. One that is wrong, used or old gets `{ "type": "refused" }`, and you close the line; so it is after every `refused`. Between `who` and `agree` the person thinks, for up to 15 minutes. One who says no simply hangs up.
+A code is used up by the `hello` that contains it, whatever happens after that. If a code is wrong, used or expired, send `{ "type": "refused" }` and close the connection. Close the connection after every `refused`. Between `who` and `agree`, the person decides. This can take up to 15 minutes. If the person says no, the owl just closes the connection.
 
 ### 2. Every time
 
 ```
 owl    ▶ { "type": "hello", "protocol": 1, "version": "…", "token": "…" }
-site   ▶ { "type": "welcome" }                    or { "type": "refused" } when you do not know the token
+site   ▶ { "type": "welcome" }                    or { "type": "refused" } if you do not know the token
 owl    ▶ { "type": "status", "ready": true, "paused": false, "left": 300, "ai": [ … ] }      again whenever it changes
 ```
 
-Then ask. Everything is told as it happens.
+Then you can ask. The owl sends each event as it happens.
 
 ```
 site   ▶ { "type": "ask", "id": "q1", "text": "Say hello" }
@@ -220,38 +219,38 @@ owl    ▶ { "type": "text", "id": "q1", "n": 2, "text": "Hel" }
 owl    ▶ { "type": "done", "id": "q1", "n": 3, "text": "Hello!", … }
 ```
 
-| Site says | |
+| The site sends | |
 | --- | --- |
-| `ask` | A question; `id` is needed |
-| `stop` | `{ "id" }` Stop it. Its last event is `error` with `stopped`. When the line is broken just then, say it after the next `welcome`; there is no need to ask again first. One for a question that never came is not answered, and holds if it comes. |
-| `forget` | `{ "id" }` Forget a conversation |
-| `ping` | Answered with `pong` |
-| `bye` | Unlinked, for good |
+| `ask` | A question. `id` is required. |
+| `stop` | `{ "id" }` Stop the question. Its last event is `error` with `stopped`. If the connection is lost at that moment, send `stop` after the next `welcome`. You do not need to ask again before that. A `stop` for a question that never came gets no answer. If the question comes later, it is stopped. |
+| `forget` | `{ "id" }` Delete a conversation |
+| `ping` | The owl answers with `pong` |
+| `bye` | The site disconnects the owl permanently |
 
-The owl may say `bye` too, when the person unlinks the site; drop its token. Whoever hears `bye` closes the line. `refused` and `bye` are for good: the owl does not come back until the person links again. For a passing trouble just close the line.
+The owl can also send `bye`, when the person disconnects the site. Delete its token then. The side that receives `bye` closes the connection. `refused` and `bye` are permanent: the owl does not come back until the person connects again. For a temporary problem, just close the connection.
 
-### When the line breaks
+### When the connection is lost
 
-It will: laptops sleep, servers are replaced, some hosts end every connection after minutes. The owl comes back by itself within seconds, up to a minute after longer troubles.
+This will happen: laptops sleep, servers are replaced, and some hosts end every connection after a few minutes. The owl connects again by itself within seconds. After longer problems, it can take up to a minute.
 
-- Keep questions that have no `done` or `error` yet. After the next `welcome`, ask them again with the same `id` and with `seen`. What was answered meanwhile arrives at once, and nothing is asked of the AI twice.
-- Wait at least 75 seconds for a computer that was here a moment ago before you tell people that it is off.
-- When none of their computers comes back, tell people so in words of your own; as a code, `computer_off` is left to you.
-- The owl sends a WebSocket ping every 25 seconds. Where your library hides those from you, send `ping` as often and count the `pong`. A line on which nothing arrives for 70 seconds counts as broken, on both sides.
+- Keep the questions that have no `done` or `error` yet. After the next `welcome`, ask them again with the same `id` and with `seen`. Everything that was answered in the meantime arrives at once, and the AI is not asked twice.
+- If a computer was connected a moment ago, wait at least 75 seconds before you tell people that it is off.
+- If none of the person's computers comes back, tell them so in your own words. The code `computer_off` is reserved for you to use in this case.
+- The owl sends a WebSocket ping every 25 seconds. If your library does not show you those pings, send `ping` every 25 seconds and check that `pong` comes back. Both sides treat a connection as lost when nothing arrives for 70 seconds.
 
 ### Several computers
 
-One account may link several. Ask the one that connected last and is `ready`. A question stays with the computer it was asked of; give it to another only when the first has sent no event for it. A conversation lives on the computer it began on: ask that one, or begin anew. When none is ready, ask the one that connected last all the same; its error says why.
+One account can connect several computers. Ask the one that connected last and is `ready`. A question stays with the computer that you asked. Give it to another computer only if the first one has sent no event for it. A conversation is stored on the computer where it started: ask that computer, or start a new conversation. If no computer is ready, ask the one that connected last anyway. Its error says why it is not ready.
 
 ### Rules
 
-- Answer `hello` within ten seconds, and close lines that say anything else first.
-- Give a question only to computers of the account that asked it, and take events only for questions that this computer was asked.
-- A message may have up to 32 MB. Answer a WebSocket `ping`, and mask nothing: the owl is the client.
-- `wss://` only. `ws://` is dialled to the same computer alone, for development.
-- An answer comes from the person's own computer. Take it for what they could have typed themselves: show it as text, and grade, allow or bill nobody by it.
-- A website is never given folders or commands. It cannot ask for them.
+- Answer `hello` within ten seconds. Close connections that send anything else as their first message.
+- Give a question only to computers of the account that asked it. Accept events only for questions that you gave to this computer.
+- A message can have up to 32 MB. Answer a WebSocket `ping`. Do not mask your frames: the owl is the client.
+- Use `wss://` only. The owl connects to `ws://` only on the same computer, for development.
+- An answer comes from the person's own computer. Treat it like text that the person typed: show it as text, and do not use it to grade, authorize or bill anyone.
+- A website never gets folders or commands. It cannot ask for them.
 
 ## Versions
 
-`protocol` is raised only when something an app relies on changes or goes. New fields and new events may come at any time: pass over those you do not know. A owl says in `hello` the newest version it speaks, and goes on speaking the older ones: answer in the one you know.
+`protocol` goes up only when something that apps rely on is changed or removed. New fields and new events can be added at any time: ignore those that you do not know. In `hello`, an owl sends the newest version it supports. It also supports the older versions, so answer in the version that you know.

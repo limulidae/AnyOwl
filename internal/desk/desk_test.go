@@ -67,12 +67,12 @@ func TestObject(t *testing.T) {
 func TestErrorsAreWhole(t *testing.T) {
 	seen := map[string]bool{}
 	for _, m := range Errors {
-		if m.Code == "" || m.EN == "" || m.FixEN == "" || m.ZH == "" || m.FixZH == "" || m.Status < 400 || seen[m.Code] {
+		if m.Code == "" || m.Message == "" || m.Fix == "" || m.Status < 400 || seen[m.Code] {
 			t.Errorf("%+v", m)
 		}
 		seen[m.Code] = true
 	}
-	b, _ := json.Marshal(Say("nonsense", "", "zh"))
+	b, _ := json.Marshal(Say("nonsense", ""))
 	if string(b) == "" {
 		t.Error("an unknown code has no words")
 	}

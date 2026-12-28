@@ -7,8 +7,7 @@
   "speaks": "openai",
   "official": "https://docs.tokenfactory.nebius.com/api-reference/inference/create-chat-completion",
   "terms": {
-    "says": "For work, business or research, not for personal or household use, and only from 18. What you send is not kept unless you turn that on. You pay Nebius for what you use.",
-    "saysZh": "限工作、商業或研究用途，不能用於個人或家庭用途，而且要滿 18 歲。除非你自己開啟，送出的內容不會被保存。用多少由你付費給 Nebius。",
+    "says": "For work, business or research, not for personal or household use, and only from age 18. Nebius does not keep what you send unless you turn that on. You pay Nebius for what you use.",
     "url": "https://docs.nebius.com/legal/agreement",
     "clear": true,
     "read": "2026-12-28"

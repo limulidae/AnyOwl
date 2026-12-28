@@ -526,7 +526,6 @@ func less(now, was keep.Rights) bool {
 
 func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Lang    *string   `json:"lang"`
 		MoveOn  *bool     `json:"moveOn"`
 		NoFetch *bool     `json:"noFetch"`
 		NoWords *bool     `json:"noWords"`
@@ -538,9 +537,6 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	n := s.k.Settings()
-	if in.Lang != nil {
-		n.Lang = *in.Lang
-	}
 	if in.MoveOn != nil {
 		n.MoveOn = *in.MoveOn
 	}

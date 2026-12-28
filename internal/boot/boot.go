@@ -13,10 +13,10 @@ import (
 // Open shows an address in the person's browser.
 func Open(address string) error {
 	if !strings.HasPrefix(address, "http://127.0.0.1:") {
-		return errors.New("only AnyOwl's own page")
+		return errors.New("only the AnyOwl page can be opened")
 	}
 	if os.Getenv("ANYOWL_NO_BROWSER") != "" {
-		return errors.New("no browser is wanted")
+		return errors.New("opening a browser is turned off")
 	}
 	return open(address)
 }

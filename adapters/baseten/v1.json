@@ -7,8 +7,7 @@
   "speaks": "openai",
   "official": "https://docs.baseten.co/reference/inference-api/chat-completions",
   "terms": {
-    "says": "The terms are written for companies: whoever accepts them does so for one. Access may not be resold, Baseten does not train on what you send, and it is not for use from China and some other places.",
-    "saysZh": "條款是為公司寫的，接受的人是代表公司同意。不能轉售；Baseten 不會拿你送出的內容訓練模型；中國等地不能使用。",
+    "says": "The terms are written for companies: if you accept them, you accept them for a company. You may not resell access. Baseten does not train on what you send. It may not be used from China and some other places.",
     "url": "https://baseten.co/terms-and-conditions/",
     "clear": true,
     "read": "2026-12-28"

@@ -1,0 +1,36 @@
+# Let your app use the AI that people already have
+
+People pay for Claude, ChatGPT and other AIs, or run open models at home. With AnyOwl, these AIs can answer your app. You do not pay for the AI, and you do not store any keys. The person lends you their AI, and nothing else.
+
+<!-- cards -->
+[I'm building a website](website.md)
+Your server offers one WebSocket address. The person's computer connects to it.
+
+[I'm building a program](program.md)
+It runs on the person's own computer: a desktop app, a command line tool, a script or a local server.
+
+[I just want to use AnyOwl](use.md)
+Install it, connect an app, and decide what each app may do.
+
+[I use a coding agent](agents.md)
+Paste one prompt. The agent connects your app for you.
+<!-- /cards -->
+
+## How it works
+
+![AnyOwl on the person’s computer opens a WebSocket to your website. Your program asks AnyOwl over HTTP. AnyOwl asks Claude Code or Codex, an official API, or an open model.](images/whole.svg)
+
+AnyOwl is a small program on the person's computer. It runs the AI companies' own programs, unchanged, with the sign-in that the person made there. It never reads that sign-in, and it never pretends to be one of those programs. Your app asks in the same way, whichever AI answers.
+
+## What the person decides
+
+- **Whether your app is connected.** AnyOwl asks them once. They can disconnect your app at any time.
+- **What your app may do.** At the start, an app gets only text. The person allows web search, a folder or commands separately. Websites never get folders or commands.
+- **How much your app may use.** They can limit the questions per day, the tokens per day, or how much of their plan is used, so that the rest stays for them.
+- **Which AI answers your app.**
+
+## Before you begin
+
+- The answer comes from the person's computer. If it is off, there is no answer, and your app gets a clear error.
+- There is no server in between. A website needs a server that can keep a WebSocket open. [What this means for your hosting](website.md#where-your-site-runs)
+- Companies have rules about their plans. Some do not want public websites to use the plans of their customers. AnyOwl shows each rule to the person. The [table of supported AIs](ways.md) shows what each company writes. If you build a public website, read it first.

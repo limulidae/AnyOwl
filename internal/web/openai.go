@@ -39,8 +39,8 @@ type chatRequest struct {
 	ReasoningEffort string            `json:"reasoning_effort"`
 }
 
-func openaiError(w http.ResponseWriter, code, said, lang string) {
-	e := desk.Say(code, said, lang)
+func openaiError(w http.ResponseWriter, code, said string) {
+	e := desk.Say(code, said)
 	words := e.Message
 	if said != "" {
 		words += " (" + said + ")"
@@ -63,22 +63,21 @@ func (s *Server) models(w http.ResponseWriter, _ *http.Request, a keep.App) {
 }
 
 func (s *Server) chat(w http.ResponseWriter, r *http.Request, a keep.App) {
-	lang := r.Header.Get("Accept-Language")
 	var in chatRequest
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, bodyMost)).Decode(&in); err != nil {
-		openaiError(w, desk.BadRequest, err.Error(), lang)
+		openaiError(w, desk.BadRequest, err.Error())
 		return
 	}
 	// What cannot be kept is refused, not left out in silence.
 	if len(in.Tools)+len(in.Functions) > 0 {
-		openaiError(w, ai.Cannot, "tools: this door gives words; ask without tools", lang)
+		openaiError(w, ai.Cannot, "tools: this address gives only text answers; ask without tools")
 		return
 	}
 	if in.N > 1 {
-		openaiError(w, ai.Cannot, "n: one answer at a time", lang)
+		openaiError(w, ai.Cannot, "n: only one answer per request is possible")
 		return
 	}
-	q := desk.Question{Lang: lang}
+	q := desk.Question{}
 	if e := in.ReasoningEffort; e == "low" || e == "medium" || e == "high" {
 		q.Effort = e
 	}
@@ -99,12 +98,12 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request, a keep.App) {
 		}
 	}
 	if bad := fold(in.Messages, &q); bad != "" {
-		openaiError(w, desk.BadRequest, bad, lang)
+		openaiError(w, desk.BadRequest, bad)
 		return
 	}
 	run, bad := s.d.Ask(a, q)
 	if bad != nil {
-		openaiError(w, bad.Code, bad.Said, lang)
+		openaiError(w, bad.Code, bad.Said)
 		return
 	}
 	id, now := "chatcmpl-"+keep.Random(12), time.Now().Unix()
@@ -120,7 +119,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request, a keep.App) {
 			return
 		}
 		if e.Type == "error" {
-			openaiError(w, e.Code, e.Said, lang)
+			openaiError(w, e.Code, e.Said)
 			return
 		}
 		give(w, 200, map[string]any{
@@ -151,7 +150,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request, a keep.App) {
 		for _, e := range got {
 			n = e.N
 			if e.Type == "error" && !started {
-				openaiError(w, e.Code, e.Said, lang)
+				openaiError(w, e.Code, e.Said)
 				return
 			}
 			if e.Type != "text" && e.Type != "done" && e.Type != "error" {
@@ -252,7 +251,7 @@ func content(raw json.RawMessage) (string, []ai.Image, string) {
 		Type string `json:"type"`
 	}
 	if json.Unmarshal(raw, &parts) != nil {
-		return "", nil, "content is not text or parts"
+		return "", nil, "content must be text or a list of parts"
 	}
 	var words []string
 	var images []ai.Image
@@ -263,11 +262,11 @@ func content(raw json.RawMessage) (string, []ai.Image, string) {
 		case "image_url":
 			kind, data, ok := strings.Cut(strings.TrimPrefix(p.ImageURL.URL, "data:"), ";base64,")
 			if !ok || !strings.HasPrefix(p.ImageURL.URL, "data:") {
-				return "", nil, "an image must be in the message itself (data:...;base64,...)"
+				return "", nil, "an image must be inside the message (data:...;base64,...)"
 			}
 			images = append(images, ai.Image{Data: data, Type: kind})
 		default:
-			return "", nil, "a part of type " + p.Type
+			return "", nil, "parts of type " + p.Type + " are not supported"
 		}
 	}
 	return strings.Join(words, "\n"), images, ""

@@ -8,7 +8,6 @@
   "official": "https://platform.claude.com/docs/en/api/messages",
   "terms": {
     "says": "API keys are made for use from other programs. These terms are for business use, not for consumers. You pay Anthropic for each question.",
-    "saysZh": "API key 本來就是給其他程式用的。這份條款是給商業使用，不是給一般消費者。每個問題由你付費給 Anthropic。",
     "url": "https://www.anthropic.com/legal/commercial-terms",
     "clear": true,
     "read": "2026-12-28"

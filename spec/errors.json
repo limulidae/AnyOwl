@@ -2,161 +2,117 @@
   {
     "code": "ai_failed",
     "status": 502,
-    "en": "The AI did not manage to answer.",
-    "fixEn": "Try again in a moment.",
-    "devEn": "`said` holds the AI's own words. Only programs on the same computer get them.",
-    "zh": "AI 這次沒有答成。",
-    "fixZh": "等一下再試一次。",
-    "devZh": "`said` 是 AI 自己說的原因，只給同一台電腦上的程式。"
+    "message": "The AI could not answer.",
+    "fix": "Try again in a moment.",
+    "dev": "`said` holds the AI's own words. Only programs on the same computer get them."
   },
   {
     "code": "limit_used_up",
     "status": 429,
-    "en": "This AI's allowance is used up for now.",
-    "fixEn": "Wait until it comes back, or choose another AI for this app on AnyOwl's page.",
-    "zh": "這個 AI 的用量到上限了。",
-    "fixZh": "等它恢復，或到 AnyOwl 的頁面替這個 app 換一個 AI。"
+    "message": "You have reached this AI's usage limit for now.",
+    "fix": "Wait until the limit resets, or choose another AI for this app on the AnyOwl page."
   },
   {
     "code": "ai_too_new",
     "status": 503,
-    "en": "The AI's program is newer than AnyOwl knows, so it was not run.",
-    "fixEn": "Look for newer adapters on AnyOwl's page, under AI.",
-    "zh": "這個 AI 的程式版本太新，AnyOwl 還不認得，所以沒有執行。",
-    "fixZh": "到 AnyOwl 的頁面，在 AI 那一頁找新的 adapter。"
+    "message": "The AI's program is newer than the versions AnyOwl knows, so AnyOwl did not run it.",
+    "fix": "Look for new adapters on the AnyOwl page, under AI."
   },
   {
     "code": "ai_too_old",
     "status": 503,
-    "en": "The AI's program is too old to be held safely.",
-    "fixEn": "Update it. AnyOwl's page shows how, under AI.",
-    "zh": "這個 AI 的程式版本太舊，沒辦法安全地限制它。",
-    "fixZh": "更新它。AnyOwl 頁面的 AI 那一頁有做法。"
+    "message": "The AI's program is too old for AnyOwl to limit it safely.",
+    "fix": "Update the program. The AnyOwl page shows how, under AI."
   },
   {
     "code": "bad_request",
     "status": 400,
-    "en": "This app asked in a way AnyOwl does not understand.",
-    "fixEn": "Whoever makes the app has to mend it.",
-    "devEn": "`said` names the field. A question may have 32 MB in all.",
-    "zh": "這個 app 的問法 AnyOwl 看不懂。",
-    "fixZh": "要由做這個 app 的人修正。",
-    "devZh": "`said` 會指出是哪個欄位。一個問題全部最多 32 MB。"
+    "message": "AnyOwl does not understand what this app sent.",
+    "fix": "The developer of the app has to fix this.",
+    "dev": "`said` names the field. One question can have at most 32 MB."
   },
   {
     "code": "blocked",
     "status": 422,
-    "en": "Something in the text told the AI to use this computer. It was held back, and the answer was thrown away.",
-    "fixEn": "Look at where the text comes from. Asking the same again will not help.",
-    "zh": "文字裡有東西叫 AI 去動這台電腦，已經擋下，這次的回答也丟掉了。",
-    "fixZh": "看看這段文字是哪裡來的。照原樣再問，結果一樣。"
+    "message": "Something in the text told the AI to use this computer. AnyOwl blocked it and deleted the answer.",
+    "fix": "Check where the text came from. If you ask the same again, the result will be the same."
   },
   {
     "code": "busy",
     "status": 429,
-    "en": "Too many questions are waiting.",
-    "fixEn": "Try again when some are answered.",
-    "zh": "排隊的問題太多了。",
-    "fixZh": "等前面的答完再試。"
+    "message": "Too many questions are waiting.",
+    "fix": "Try again when some of them are answered."
   },
   {
     "code": "cannot",
     "status": 422,
-    "en": "The AI that answers this app cannot do that.",
-    "fixEn": "Choose another AI for this app on AnyOwl's page.",
-    "devEn": "Look at `can` in the status before you ask.",
-    "zh": "回答這個 app 的 AI 做不到這件事。",
-    "fixZh": "到 AnyOwl 的頁面替這個 app 換一個 AI。",
-    "devZh": "問之前先看狀態裡的 `can`。"
+    "message": "The AI for this app cannot do that.",
+    "fix": "Choose another AI for this app on the AnyOwl page.",
+    "dev": "Look at `can` in the status before you ask."
   },
   {
     "code": "daily_limit",
     "status": 429,
-    "en": "This app has used up its questions for today.",
-    "fixEn": "It starts again at midnight. You can raise the number on AnyOwl's page.",
-    "zh": "這個 app 今天的次數用完了。",
-    "fixZh": "半夜歸零。你可以在 AnyOwl 的頁面調高次數。"
+    "message": "This app has reached its limit for today.",
+    "fix": "The limit resets at midnight. You can raise it on the AnyOwl page."
   },
   {
     "code": "no_ai",
     "status": 503,
-    "en": "There is no AI on your computer that can answer yet.",
-    "fixEn": "Set one up on AnyOwl's page, under AI.",
-    "zh": "你的電腦上還沒有能回答的 AI。",
-    "fixZh": "到 AnyOwl 的頁面，在 AI 那一頁裝好一個。"
+    "message": "No AI on your computer is ready yet.",
+    "fix": "Set one up on the AnyOwl page, under AI."
   },
   {
     "code": "not_allowed",
     "status": 403,
-    "en": "You have not allowed this app to do that.",
-    "fixEn": "You can allow it on AnyOwl's page, at this app.",
-    "devEn": "To ask for it, connect again with `needs`.",
-    "zh": "你沒有允許這個 app 做這件事。",
-    "fixZh": "可以到 AnyOwl 的頁面，在這個 app 那裡允許。",
-    "devZh": "想要這項權限，就帶著 `needs` 再連結一次。"
+    "message": "You have not allowed this app to do that.",
+    "fix": "You can allow it on the AnyOwl page, under this app.",
+    "dev": "To ask for it, connect again with `needs`."
   },
   {
     "code": "not_found",
     "status": 404,
-    "en": "That is not there any more.",
-    "fixEn": "Start anew.",
-    "devEn": "A question is kept for 20 minutes after it is answered, a conversation for 60 days, a wish to be linked for 15 minutes.",
-    "zh": "這個已經不在了。",
-    "fixZh": "請重新開始。",
-    "devZh": "問題答完後留 20 分鐘，對話留 60 天，等待連結的請求留 15 分鐘。"
+    "message": "This does not exist any more.",
+    "fix": "Please start again.",
+    "dev": "A question is kept for 20 minutes after the answer, a conversation for 60 days, a request to link for 15 minutes."
   },
   {
     "code": "not_linked",
     "status": 401,
-    "en": "This app is not linked with AnyOwl.",
-    "fixEn": "Link it again.",
-    "devEn": "The token is worth nothing any more: throw it away and connect.",
-    "zh": "這個 app 沒有連結 AnyOwl。",
-    "fixZh": "請重新連結。",
-    "devZh": "token 已經沒有用了：丟掉它，再連結一次。"
+    "message": "This app is not connected to AnyOwl.",
+    "fix": "Connect it again.",
+    "dev": "The token does not work any more. Delete it and connect again."
   },
   {
     "code": "not_signed_in",
     "status": 503,
-    "en": "You are not signed in to this AI on your computer.",
-    "fixEn": "Sign in on AnyOwl's page, under AI.",
-    "zh": "你的電腦上還沒登入這個 AI。",
-    "fixZh": "到 AnyOwl 的頁面，在 AI 那一頁登入。"
+    "message": "You are not signed in to this AI on your computer.",
+    "fix": "Sign in on the AnyOwl page, under AI."
   },
   {
     "code": "paused",
     "status": 503,
-    "en": "AnyOwl is paused, for this app or for all.",
-    "fixEn": "Press Go on, on AnyOwl's page.",
-    "zh": "AnyOwl 暫停中，可能是這個 app，也可能是全部。",
-    "fixZh": "到 AnyOwl 的頁面按「恢復」。"
+    "message": "AnyOwl is paused, for this app or for all apps.",
+    "fix": "Press Resume on the AnyOwl page."
   },
   {
     "code": "share_used_up",
     "status": 429,
-    "en": "This app may use only a part of your plan, and that part is used up.",
-    "fixEn": "It goes on when the plan starts anew. You can raise the share on AnyOwl's page.",
-    "zh": "你只讓這個 app 用到方案的一部分，現在到了。",
-    "fixZh": "方案重新計算後就能繼續。你可以在 AnyOwl 的頁面調高比例。"
+    "message": "This app has reached the part of your plan that you allowed.",
+    "fix": "It can go on when the plan resets. You can raise the limit on the AnyOwl page."
   },
   {
     "code": "stopped",
     "status": 409,
-    "en": "The question was stopped.",
-    "fixEn": "Ask again if you still want an answer.",
-    "devEn": "The app or the person stopped it.",
-    "zh": "這個問題被停掉了。",
-    "fixZh": "還想要答案的話，再問一次。",
-    "devZh": "是 app 或使用者停的。"
+    "message": "The question was stopped.",
+    "fix": "Ask again if you still want an answer.",
+    "dev": "The app or the person stopped it."
   },
   {
     "code": "took_too_long",
     "status": 504,
-    "en": "The answer took longer than allowed.",
-    "fixEn": "Ask for less at once.",
-    "devEn": "`minutes` gives it more time.",
-    "zh": "回答超過了時間上限。",
-    "fixZh": "一次問少一點。",
-    "devZh": "`minutes` 可以給它更多時間。"
+    "message": "The answer took too long.",
+    "fix": "Ask for less at once.",
+    "dev": "Set `minutes` to allow more time."
   }
 ]

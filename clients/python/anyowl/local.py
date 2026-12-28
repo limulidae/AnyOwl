@@ -5,7 +5,6 @@ from __future__ import annotations
 import hmac
 import http.client
 import json
-import locale
 import os
 import re
 import secrets
@@ -130,7 +129,7 @@ class AI:
 
     def _call(self, method: str, path: str, body: Any = None, stream: bool = False, timeout: float | None = 60):
         c = http.client.HTTPConnection("127.0.0.1", self._port, timeout=timeout)
-        head = {"Accept-Language": (locale.getlocale()[0] or "en").replace("_", "-")}
+        head = {}
         if body is not None:
             head["Content-Type"] = "application/json"
         if self._token:

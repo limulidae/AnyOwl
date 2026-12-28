@@ -1,5 +1,5 @@
-// The least a site needs, with nothing but a WebSocket library: 17 lines. npm install ws && node server.js
-// It forgets everything when it ends, and loses an answer whose line breaks. spec/README.md says how both are done right.
+// The minimum a site needs, with only a WebSocket library: 17 lines. Run: npm install ws && node server.js
+// It loses all its data when it ends, and it loses an answer if the connection is lost. spec/README.md explains how to do both correctly.
 import { randomBytes } from 'node:crypto'
 import { WebSocketServer } from 'ws'
 
@@ -19,7 +19,7 @@ new WebSocketServer({ port: 3000, path: '/owl' }).on('connection', line => {
 
 export const ask = (account, text, words) => { const id = randomBytes(9).toString('hex'); answers.set(id, words); lines.get(account)({ type: 'ask', id, text }) }
 
-// Try it: link with the code this prints, and it asks as soon as your computer is there.
+// Try it: run the command that this prints. The site asks its question when your computer is connected.
 const code = randomBytes(5).toString('hex').toUpperCase()
 codes.set(code, 'mei@example.com')
 console.log(`anyowl link http://localhost:3000/owl ${code}`)

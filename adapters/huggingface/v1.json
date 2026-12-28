@@ -7,8 +7,7 @@
   "speaks": "openai",
   "official": "https://huggingface.co/docs/inference-providers/index",
   "terms": {
-    "says": "The token is made for use from other programs. You pay Hugging Face for what you use; it passes your questions on to the company that runs the model you choose.",
-    "saysZh": "這種 token 本來就是給其他程式用的。用多少由你付費給 Hugging Face，它會把你的問題轉給實際執行該模型的公司。",
+    "says": "The token is made for use from other programs. You pay Hugging Face for what you use. It sends your questions to the company that runs the model you choose.",
     "url": "https://huggingface.co/terms-of-service",
     "clear": true,
     "read": "2026-12-28"

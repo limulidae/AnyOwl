@@ -1,13 +1,13 @@
-# Reporting a hole
+# Report a security problem
 
-Please do not open a public issue. Use **[Report a vulnerability](https://github.com/limulidae/AnyOwl/security/advisories/new)**, which only the maintainers can read. Say what an app, a website or another program could do that the person did not allow, and how to see it happen. The newest version is the one that gets fixed.
+Please do not open a public issue. Use **[Report a vulnerability](https://github.com/limulidae/AnyOwl/security/advisories/new)**. Only the maintainers can read these reports. Tell us what an app, a website or another program could do that the person did not allow, and how we can reproduce it. We fix only the newest version.
 
-What counts most:
+These problems are the most important:
 
-- an app or website that gets more than words, or more than the person allowed;
-- a question that reaches files, commands or the network when only words were given;
-- anyone but the person using the page, a token or the local door;
-- a login, a key or a token that ends up in a log, an answer or an error;
-- something that goes on running after it was said to be stopped.
+- an app or website gets more than text, or more than the person allowed;
+- a question reaches files, commands or the network when the app may only get text;
+- someone other than the person can use the AnyOwl page, a token or the local API;
+- a login, a key or a token appears in a log, an answer or an error;
+- something continues to run after AnyOwl said that it was stopped.
 
-What is known and written down: [What it guards, and what it cannot](docs/en/safety.md).
+The limits that we already know are described here: [What AnyOwl protects, and what it does not](docs/safety.md).

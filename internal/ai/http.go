@@ -37,10 +37,10 @@ func address(s Spec, set Set) (string, *Trouble) {
 	}
 	u, err := url.Parse(strings.TrimRight(at, "/"))
 	if err != nil || u.Host == "" || u.Scheme != "https" && u.Scheme != "http" {
-		return "", &Trouble{NoAI, "there is no address of " + s.Name + " that can be used; one begins with http:// or https://"}
+		return "", &Trouble{NoAI, s.Name + " has no valid address; an address must begin with http:// or https://"}
 	}
 	if u.Scheme == "http" && set.Key != "" && !OwnNetwork(u.Hostname()) {
-		return "", &Trouble{Down, "a key is not sent over plain http to " + u.Host}
+		return "", &Trouble{Down, "AnyOwl does not send a key over plain http to " + u.Host}
 	}
 	return u.String(), nil
 }
@@ -91,7 +91,7 @@ func events(r io.Reader, each func([]byte) (bool, *Trouble)) *Trouble {
 		}
 		if err != nil {
 			if errors.Is(err, io.EOF) {
-				return &Trouble{Down, "the answer broke off"}
+				return &Trouble{Down, "the connection ended before the answer was complete"}
 			}
 			return &Trouble{Down, err.Error()}
 		}
@@ -212,13 +212,13 @@ func (c remote) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks H
 	spec := specs[0]
 	switch {
 	case job.Folder != "":
-		return Result{}, &Trouble{Cannot, spec.Name + " answers in words; it cannot work in folders"}
+		return Result{}, &Trouble{Cannot, spec.Name + " gives only text answers; it cannot work in folders"}
 	case job.Web && !spec.Can.Web:
 		return Result{}, &Trouble{Cannot, spec.Name + " cannot search the web here"}
 	case len(job.Images) > 0 && !spec.Can.Images:
-		return Result{}, &Trouble{Cannot, spec.Name + " cannot be given images here"}
+		return Result{}, &Trouble{Cannot, spec.Name + " cannot take images here"}
 	case spec.Way == "key" && set.Key == "":
-		return Result{}, &Trouble{SignedOut, "no key is set for " + spec.Name}
+		return Result{}, &Trouble{SignedOut, "there is no key for " + spec.Name}
 	}
 	at0, t := address(spec, set)
 	if t != nil {
@@ -282,7 +282,7 @@ func (c remote) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks H
 		return got, stopped(t)
 	}
 	if got.Text == "" {
-		return got, &Trouble{Down, "an empty answer"}
+		return got, &Trouble{Down, "the answer was empty"}
 	}
 	return got, nil
 }
@@ -330,9 +330,9 @@ func OpenAI() Driver {
 			case "":
 				return false, nil
 			case "length":
-				return true, &Trouble{Down, "the answer was cut off: it grew longer than this model can write"}
+				return true, &Trouble{Down, "the answer was cut off: it was longer than this model can write"}
 			case "content_filter":
-				return true, &Trouble{Down, "the model's owner held the answer back"}
+				return true, &Trouble{Down, "the company of this model blocked the answer"}
 			}
 			// The count comes after the last word.
 			got.whole = true
@@ -383,9 +383,9 @@ func Anthropic() Driver {
 				got.Used.Out = number(v, "usage.output_tokens")
 				switch words(at(v, "delta.stop_reason")) {
 				case "max_tokens":
-					return true, &Trouble{Down, "the answer was cut off: it grew longer than was asked for"}
+					return true, &Trouble{Down, "the answer was cut off: it was longer than the requested limit"}
 				case "refusal":
-					return true, &Trouble{Down, "the model would not answer this"}
+					return true, &Trouble{Down, "the model refused to answer this"}
 				}
 			case "message_stop":
 				return true, nil

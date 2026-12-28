@@ -177,7 +177,7 @@ func (l *Lines) Knock(ctx context.Context, site, code string) (*Waiting, error) 
 		c.Close(1000, "")
 		return nil, errors.New("site_code")
 	case m.Type != "who" || m.App == "" || m.Account == "":
-		c.Close(1002, "who was expected")
+		c.Close(1002, "expected who")
 		return nil, errors.New("site_odd")
 	}
 	w := &Waiting{About: line(m.About, 200), Account: line(m.Account, 200), App: line(m.App, 60), Site: door, answer: make(chan bool, 1), conn: c, done: make(chan error, 1)}
@@ -353,7 +353,7 @@ func (l *Lines) talk(ctx context.Context, id string) error {
 		return errGone
 	}
 	if m.Type != "welcome" {
-		c.Close(1002, "welcome was expected")
+		c.Close(1002, "expected welcome")
 		return errors.New("site_odd")
 	}
 	// Green from here on: the site itself has answered, over the whole way.
@@ -372,7 +372,7 @@ func (l *Lines) talk(ctx context.Context, id string) error {
 		case "ask":
 			var q desk.Question
 			if err := json.Unmarshal(raw, &q); err != nil || q.ID == "" {
-				e := desk.Say(desk.BadRequest, "ask needs an id and text", "")
+				e := desk.Say(desk.BadRequest, "ask needs an id and text")
 				e.ID = m.ID
 				_ = say(c, e)
 				continue
@@ -384,7 +384,7 @@ func (l *Lines) talk(ctx context.Context, id string) error {
 			// One that is asked again while it is being answered is answered from where the site says, once.
 			it, done, ok := w.begin(over, "ask "+q.ID)
 			if !ok {
-				e := desk.Say(desk.Busy, "", q.Lang)
+				e := desk.Say(desk.Busy, "")
 				e.ID = q.ID
 				_ = say(c, e)
 				continue

@@ -8,7 +8,6 @@
   "official": "https://lemonade-server.ai/docs/api/openai/",
   "terms": {
     "says": "Free and open source (Apache 2.0), and it runs on your own computer. Each model has its own licence.",
-    "saysZh": "免費的開源軟體（Apache 2.0），在你自己的電腦上執行。每個模型有自己的授權。",
     "url": "https://github.com/lemonade-sdk/lemonade",
     "clear": true,
     "read": "2026-12-28"

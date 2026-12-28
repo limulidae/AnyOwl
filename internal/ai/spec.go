@@ -58,11 +58,10 @@ type Spec struct {
 
 // Terms is what the owner of the AI says about its use through another program, in one line, and where it says so.
 type Terms struct {
-	Says   string `json:"says"`
-	SaysZH string `json:"saysZh,omitempty"`
-	URL    string `json:"url"`
-	Clear  bool   `json:"clear"`
-	Read   string `json:"read"` // The day it was read.
+	Says  string `json:"says"`
+	URL   string `json:"url"`
+	Clear bool   `json:"clear"`
+	Read  string `json:"read"` // The day it was read.
 }
 
 // Can is what an app may ask of an AI. What is not said here is refused in plain words, never quietly left out.
@@ -183,22 +182,22 @@ func (s Spec) Valid() error {
 	var bad []string
 	no := func(f string, a ...any) { bad = append(bad, fmt.Sprintf(f, a...)) }
 	if !idShape.MatchString(s.AI) {
-		no("ai %q is not a short name in small letters", s.AI)
+		no("ai %q must be a short name in lower case", s.AI)
 	}
 	if s.Adapter < 1 {
-		no("adapter needs a number from 1")
+		no("adapter must be a number, 1 or higher")
 	}
 	if s.Name == "" || s.Company == "" {
 		no("name and company are missing")
 	}
 	if !slices.Contains([]string{"subscription", "key", "local"}, s.Way) {
-		no("way %q is not subscription, key or local", s.Way)
+		no("way %q must be subscription, key or local", s.Way)
 	}
 	if !strings.HasPrefix(s.Official, "https://") {
-		no("official must be the address of the owner's own documentation of this way in")
+		no("official must be the address where the owner documents this way")
 	}
 	if s.Way != "local" && (s.Terms.Says == "" || !strings.HasPrefix(s.Terms.URL, "https://") || s.Terms.Read == "") {
-		no("terms must say what the owner's rules say, where, and when that was read")
+		no("terms must have says (what the owner's rules mean), url and read (the date)")
 	}
 	check := func(where, cond string) {
 		for _, c := range strings.Fields(cond) {
@@ -213,10 +212,10 @@ func (s Spec) Valid() error {
 			no("only a program can work in folders")
 		}
 		if (s.Address == "") == (s.Place == "") {
-			no("it needs an address, or a place when each person has their own")
+			no("it needs address, or place if each person has their own address")
 		}
 		if s.Way == "key" && s.Address != "" && !strings.HasPrefix(s.Address, "https://") {
-			no("a key is sent over https only")
+			no("address must use https, because a key is sent to it")
 		}
 	case "cli":
 		p := s.Program
@@ -225,7 +224,7 @@ func (s Spec) Valid() error {
 			break
 		}
 		if p.Before != "" && Compare(p.Before, p.From) <= 0 {
-			no("before must come after from")
+			no("before must be a later version than from")
 		}
 		for _, v := range p.Tested {
 			if !isVersion(v) || !p.covers(v) {
@@ -236,7 +235,7 @@ func (s Spec) Valid() error {
 			no("input needs text or lines")
 		}
 		if s.Own != nil && (s.Own.Env == "" || s.Own.Usual == "" || !passed.MatchString(s.Own.Env)) {
-			no("own needs env, one that is passed on, and usual")
+			no("own needs usual, and an env variable that is passed on to the program")
 		}
 		if s.SignedIn == nil || s.SignIn == "" {
 			no("signedIn and signIn are missing")
@@ -247,21 +246,21 @@ func (s Spec) Valid() error {
 				for _, w := range m {
 					if n, ok := w.(map[string]any); ok {
 						if _, list := n["not"].([]any); !list || len(n) != 1 {
-							no("read: what is not a value is {\"not\": [...]}")
+							no("read: an object in when must be {\"not\": [...]}")
 						}
 					}
 				}
 			}
 			if !slices.Contains(meanings, r.Is) {
-				no("read: %q is not a meaning", r.Is)
+				no("read: %q is not a valid value for is", r.Is)
 			}
 			done = done || r.Is == "done"
 			if r.Is == "ask" && (s.Reply == nil || s.Reply.Yes == nil || s.Reply.No == nil || !s.Input.Open) {
-				no("a program that asks needs reply.yes, reply.no and an open input")
+				no("a program that asks for permission needs reply.yes, reply.no and an open input")
 			}
 		}
 		if !done {
-			no("read has no rule that is done")
+			no("read has no rule with is: done")
 		}
 		for _, a := range s.Args {
 			check("args", a.If)
@@ -275,7 +274,7 @@ func (s Spec) Valid() error {
 			check("files."+n, f.If)
 		}
 		if s.Can.Folders && len(s.Can.Commands) == 0 {
-			no("a program that works in folders must say how its commands can be held")
+			no("a program that works in folders must list can.commands")
 		}
 		for _, c := range s.Can.Commands {
 			if !slices.Contains([]string{"ask", "box", "yes"}, c) {
@@ -288,7 +287,7 @@ func (s Spec) Valid() error {
 			}
 		}
 	default:
-		no("speaks %q is not cli, openai or anthropic", s.Speaks)
+		no("speaks %q must be cli, openai or anthropic", s.Speaks)
 	}
 	if len(bad) > 0 {
 		return fmt.Errorf("adapter %s v%d: %s", s.AI, s.Adapter, strings.Join(bad, "; "))
@@ -343,7 +342,7 @@ func Load(from fs.FS) (map[string][]Spec, []error) {
 		}
 		s, err := Parse(b)
 		if err == nil && path.Join(s.AI, "v"+strconv.Itoa(s.Adapter)+".json") != f {
-			err = errors.New("its name does not match what is in it")
+			err = errors.New("the file name does not match ai and adapter in the file")
 		}
 		if err != nil {
 			bad = append(bad, fmt.Errorf("%s: %w", f, err))

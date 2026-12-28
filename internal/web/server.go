@@ -138,11 +138,11 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		h.Set("Cross-Origin-Opener-Policy", "same-origin")
 		h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'")
 		if !ownHost(r.Host) {
-			http.Error(w, "this address answers its own computer only", http.StatusForbidden)
+			http.Error(w, "this address works only on the same computer", http.StatusForbidden)
 			return
 		}
 		if p := r.URL.Path; (strings.HasPrefix(p, "/ui/") || strings.HasPrefix(p, "/command/") || strings.HasPrefix(p, "/v1/connect")) && !mine(r) {
-			http.Error(w, "this is for the person who runs it", http.StatusForbidden)
+			http.Error(w, "this is only for the person who runs AnyOwl", http.StatusForbidden)
 			return
 		}
 		origin := r.Header.Get("Origin")
@@ -150,10 +150,10 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		switch {
 		case door && (origin != "" || r.Header.Get("Sec-Fetch-Site") != "" && r.Header.Get("Sec-Fetch-Site") != "none"):
 			// Programs do not say where they come from; web pages do. A site links the other way round.
-			refuse(w, r, desk.NotAllowed, "web pages cannot ask here; a site opens a door of its own")
+			refuse(w, r, desk.NotAllowed, "web pages cannot ask here; a website needs its own WebSocket address")
 			return
 		case !door && r.Method != "GET" && r.Method != "HEAD" && origin != "" && origin != "http://"+r.Host:
-			http.Error(w, "not from another site", http.StatusForbidden)
+			http.Error(w, "requests from other sites are not allowed", http.StatusForbidden)
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -191,7 +191,7 @@ func give(w http.ResponseWriter, status int, v any) {
 }
 
 func refuse(w http.ResponseWriter, r *http.Request, code, said string) {
-	give(w, desk.Mean(code).Status, desk.Say(code, said, r.Header.Get("Accept-Language")))
+	give(w, desk.Mean(code).Status, desk.Say(code, said))
 }
 
 // read takes a JSON body. A word it does not know is an error: a right that was misspelled must not pass for one that was not asked for.
@@ -215,7 +215,7 @@ func (s *Server) app(f func(http.ResponseWriter, *http.Request, keep.App)) http.
 		a, ok := s.who(r)
 		if !ok {
 			if strings.HasPrefix(r.URL.Path, "/openai/") {
-				openaiError(w, desk.NotLinked, "", r.Header.Get("Accept-Language"))
+				openaiError(w, desk.NotLinked, "")
 			} else {
 				refuse(w, r, desk.NotLinked, "")
 			}
@@ -251,7 +251,7 @@ func (s *Server) connect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !slices.Contains([]string{"", keep.CommandsNo, keep.CommandsAsk, keep.CommandsBox, keep.CommandsYes}, in.Needs.Commands) || in.Needs.Daily < 0 || len(in.Needs.Folders) > 50 {
-		refuse(w, r, desk.BadRequest, "needs: commands is no, ask, box or yes; daily is a number")
+		refuse(w, r, desk.BadRequest, "needs: commands must be no, ask, box or yes; daily must be a number; at most 50 folders")
 		return
 	}
 	k := &Link{About: in.About, App: in.App, Check: keep.Code(4), Kind: keep.Local, Needs: in.Needs}
@@ -260,7 +260,7 @@ func (s *Server) connect(w http.ResponseWriter, r *http.Request) {
 		k.App, k.More = a.Name, a.ID
 	}
 	if !s.addLink(k) {
-		refuse(w, r, desk.Busy, "other apps are waiting to be linked")
+		refuse(w, r, desk.Busy, "other apps are already waiting for permission to connect")
 		return
 	}
 	give(w, http.StatusAccepted, map[string]any{"status": "waiting", "id": k.ID, "check": k.Check, "opened": s.show(""), "open": fmt.Sprintf("http://127.0.0.1:%d/", s.port)})
@@ -331,7 +331,7 @@ func (s *Server) connected(w http.ResponseWriter, r *http.Request) {
 		}()
 	}
 	if k == nil || k.Kind != keep.Local {
-		refuse(w, r, desk.Unknown, "nobody waits under this id; connect again")
+		refuse(w, r, desk.Unknown, "no request with this id is waiting; connect again")
 		return
 	}
 	if n, _ := strconv.Atoi(r.URL.Query().Get("wait")); n > 0 {
@@ -402,9 +402,6 @@ func (s *Server) ask(w http.ResponseWriter, r *http.Request, a keep.App) {
 	if err := read(w, r, bodyMost, &in); err != nil {
 		refuse(w, r, desk.BadRequest, err.Error())
 		return
-	}
-	if in.Lang == "" {
-		in.Lang = r.Header.Get("Accept-Language")
 	}
 	named := in.ID != ""
 	run, bad := s.d.Ask(a, in.Question)
@@ -547,7 +544,7 @@ func (s *Server) static(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	kinds := map[string]string{".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml"}
+	kinds := map[string]string{".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".json": "application/json"}
 	w.Header().Set("Content-Type", kinds[filepath.Ext(name)]+"; charset=utf-8")
 	_, _ = io.Copy(w, bytes.NewReader(b))
 }

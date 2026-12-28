@@ -1,9 +1,9 @@
 <?php
-// A small chat site without an AI of its own: each visitor's own AI answers, through the AnyOwl on their computer.
-// PHP 8.1 or later and nothing else, in one process that keeps running: php server.php
+// A small chat site that has no AI. Each user's own AI answers, through AnyOwl on their computer.
+// Needs only PHP 8.1 or later. It is one process that keeps running: php server.php
 //
-// For a site of your own, change APP and account(), and keep the tokens in your database instead of tokens.json. Put your web server
-// in front for https, let it pass on /owl as a WebSocket, and set DOOR to its address there: https://your.site/owl
+// For your own site, change APP and account(), and store the tokens in your database instead of tokens.json. Put your web server
+// in front for https, let it forward /owl as a WebSocket, and set DOOR to the public address: https://your.site/owl
 declare(strict_types=1);
 
 const APP = 'Small talk';
@@ -13,17 +13,17 @@ const TYPES = ['html' => 'text/html', 'js' => 'text/javascript', 'css' => 'text/
 const OFFLINE = ['type' => 'error', 'code' => 'computer_off', 'message' => 'Your computer is not connected.',
     'fix' => 'Start AnyOwl on it, then try again.'];
 
-/** Who is asking. Here everyone is one person. On your site: whoever is signed in, by the cookie in $headers. */
+/** The user who asks. Here every user is the same person. On your site: the user who is signed in, from the cookie in $headers. */
 function account(array $headers): string {
     return 'me@example.com';
 }
 
-/** The text in a field of something that came from outside, or '' if there is none. */
+/** The text in a field of data that came from outside, or '' if there is none. */
 function field(?object $from, string $name): string {
     return is_string($from->$name ?? null) ? $from->$name : '';
 }
 
-/** An object that came as JSON, or null if it is anything else, or not in proper UTF-8. */
+/** Reads a JSON object. Returns null if it is anything else, or not valid UTF-8. */
 function read(string $json): ?object {
     $value = json_decode($json, null, 100);
     return is_object($value) ? $value : null;
@@ -34,8 +34,8 @@ function json(array|object $value): string {
 }
 
 final class Question {
-    public ?Connection $line = null; // Where it is being answered; null while that line is broken
-    public string $computer = '';    // Which computer it was asked of
+    public ?Connection $line = null; // The connection it was sent on; null while that connection is lost
+    public string $computer = '';    // The computer that got the question
     public int $seen = 0;            // The number of the last event that arrived
     public bool $stopped = false;
 
@@ -44,9 +44,9 @@ final class Question {
 
 final class Site {
     private array $connections = [];
-    private array $codes = [];      // code => [account, good until]
+    private array $codes = [];      // code => [account, valid until]
     private array $tokens = [];     // SHA-256 of a token => account
-    private array $computers = [];  // SHA-256 of a token => its line. The one that connected last is at the end.
+    private array $computers = [];  // SHA-256 of a token => its connection. The one that connected last is at the end.
     private array $questions = [];  // "account id" => Question, until it is answered
     private array $lastHere = [];   // account => when a computer of theirs was last connected
 
@@ -54,13 +54,13 @@ final class Site {
         $this->tokens = is_file(TOKENS) ? json_decode(file_get_contents(TOKENS), true) : [];
     }
 
-    // What the page asks for
+    // The requests of the page
 
     private function answer(Connection $c, string $what, array $headers, ?object $sent): void {
         $account = account($headers);
         $page = PAGES . ($what === 'GET /' ? 'index.html' : basename($what));
         if (!str_starts_with($what, 'GET ') && ($headers['sec-fetch-site'] ?? 'same-origin') !== 'same-origin') {
-            $c->reply(403); // Another website asks in this person's name.
+            $c->reply(403); // The request comes from the page of another website.
         } elseif ($what === 'GET /api/me') {
             $me = ['linked' => in_array($account, $this->tokens, true), 'status' => $this->computerOf($account)?->status];
             $c->reply(200, 'application/json', json($me));
@@ -84,16 +84,16 @@ final class Site {
 
     private function ask(Connection $c, string $account, ?object $sent): void {
         [$id, $text, $after] = [field($sent, 'id'), trim(field($sent, 'text')), field($sent, 'after')];
-        // The page takes 20,000 characters, which are at most 60,000 bytes.
+        // The page allows 20,000 characters, which are at most 60,000 bytes.
         if (!preg_match('/^[\w.:-]{1,80}$/D', $id) || $text === '' || strlen($text) > 60_000 || isset($this->questions["$account $id"])) {
             $c->reply(400);
             return;
         }
         $c->out = "HTTP/1.1 200 \r\nContent-Type: application/x-ndjson\r\nCache-Control: no-store\r\n"
-            . "X-Accel-Buffering: no\r\nConnection: close\r\n\r\n"; // nginx is to pass on every word as it comes.
+            . "X-Accel-Buffering: no\r\nConnection: close\r\n\r\n"; // This tells nginx to forward the text as it arrives.
         $c->patience = INF;
-        // Whatever else a question may have goes in here: system, schema, web and so on.
-        $ask = ['type' => 'ask', 'id' => $id, 'text' => $text, 'remember' => true, 'lang' => field($sent, 'lang') ?: 'en'];
+        // Add other fields of a question here: system, schema, web and so on.
+        $ask = ['type' => 'ask', 'id' => $id, 'text' => $text, 'remember' => true];
         $q = new Question($account, $ask + ($after === '' ? [] : ['after' => $after]), $c);
         $this->questions["$account $id"] = $q;
         $this->give($q);
@@ -101,16 +101,16 @@ final class Site {
 
     // Questions
 
-    /** The computer that connected last and is ready. If none is ready, the last one can at least say why. */
+    /** The computer that connected last and is ready. If none is ready, the one that connected last, because its error says why. */
     private function computerOf(string $account): ?Connection {
         $lines = array_filter($this->computers, fn($line) => $line->account === $account);
         $ready = array_filter($lines, fn($line) => $line->status->ready ?? false);
         return end($ready) ?: end($lines) ?: null;
     }
 
-    /** Gives a computer a question that is on no line, for the first time or again. If there is none now, run() waits for one. */
+    /** Sends a question that is on no connection to a computer, for the first time or again. If there is no computer now, run() waits for one. */
     private function give(Question $q): void {
-        // Once a computer has begun with a question, or has to stop it, no other gets it.
+        // After a computer has started to answer a question, or has to stop it, no other computer gets it.
         $line = $q->seen || $q->stopped ? $this->computers[$q->computer] ?? null : $this->computerOf($q->account);
         if ($line && !$q->line) {
             [$q->line, $q->computer] = [$line, $line->computer];
@@ -122,9 +122,9 @@ final class Site {
     private function stop(Question $q): void {
         $q->stopped = true;
         if ($q->line) {
-            $q->line->say(['type' => 'stop', 'id' => $q->ask['id']]); // It answers with the last event.
+            $q->line->say(['type' => 'stop', 'id' => $q->ask['id']]); // The computer answers with the last event.
         } else {
-            $this->tell($q, OFFLINE, true); // The computer hears of the stop when it is back.
+            $this->tell($q, OFFLINE, true); // The computer gets the stop when it is back.
         }
     }
 
@@ -136,7 +136,7 @@ final class Site {
         }
     }
 
-    // What an owl says
+    // Messages from AnyOwl
 
     private function hear(Connection $c, string $text): void {
         $m = read($text);
@@ -147,9 +147,9 @@ final class Site {
             $token = bin2hex(random_bytes(32));
             $this->keep([hash('sha256', $token) => $c->account] + $this->tokens);
             $c->say(['type' => 'linked', 'token' => $token]);
-            $c->account = ''; // It says hello again, with the token.
+            $c->account = ''; // It will send hello again, with the token.
         } elseif (!$m || $c->computer === '') {
-            $this->drop($c); // This is no owl, or it has not said whose.
+            $this->drop($c); // This is not AnyOwl, or it has not said which account it belongs to.
         } elseif ($type === 'status') {
             $c->status = $m;
         } elseif ($type === 'bye') {
@@ -160,16 +160,16 @@ final class Site {
         }
     }
 
-    /** The first time an owl brings the code from the page, and says "agree" once its person did. After that it brings its token. */
+    /** The first time, AnyOwl sends the code from the page, and then "agree" when the person allows it. After that, it sends its token. */
     private function hello(Connection $c, string $code, string $computer): void {
         [$account, $until] = $this->codes[$code] ?? ['', 0];
         unset($this->codes[$code]);
-        $c->patience = 70; // It pings every 25 seconds.
+        $c->patience = 70; // AnyOwl sends a ping every 25 seconds.
         if ($until > time()) {
             $c->account = $account;
             $c->say(['type' => 'who', 'app' => APP, 'account' => $account]);
         } elseif (isset($this->tokens[$computer])) {
-            isset($this->computers[$computer]) && $this->drop($this->computers[$computer]); // An older line that broke without a word
+            isset($this->computers[$computer]) && $this->drop($this->computers[$computer]); // An older connection that was lost without a message
             [$c->account, $c->computer] = [$this->tokens[$computer], $computer];
             $this->computers[$computer] = $c;
             $c->say(['type' => 'welcome']);
@@ -185,7 +185,7 @@ final class Site {
         $q = $this->questions[$key] ?? null;
         $last = $type === 'done' || $type === 'error';
         $n = is_int($m->n ?? null) ? $m->n : 0;
-        if ($q?->line === $c && ($n > $q->seen || $last)) { // Asked of this computer, and not told before
+        if ($q?->line === $c && ($n > $q->seen || $last)) { // This computer was asked, and the event is new
             $q->seen = $n;
             $this->tell($q, $m, $last);
             if ($last) {
@@ -202,7 +202,7 @@ final class Site {
 
     // Connections
 
-    /** Serves everyone at once. stream_select holds some 1000 connections; for more, use an event loop such as ReactPHP. */
+    /** Serves all connections at the same time. stream_select can hold about 1000 connections. For more, use an event loop such as ReactPHP. */
     public function run($server): never {
         while (true) {
             $read = [$server] + array_map(fn($c) => $c->socket, $this->connections);
@@ -217,7 +217,7 @@ final class Site {
             }
             foreach ($this->connections as $key => $c) {
                 if (!isset($this->connections[$key])) {
-                    continue; // A newer line of the same computer has just taken its place.
+                    continue; // A newer connection of the same computer has just replaced it.
                 }
                 $here = (!isset($write[$key]) || $c->send()) && (!isset($read[$key]) || $c->receive());
                 if (!$here || time() - $c->heard > $c->patience) {
@@ -225,7 +225,7 @@ final class Site {
                 }
             }
             foreach ($this->questions as $key => $q) {
-                // Laptops sleep and lines break: a computer that was just here, or was before this site restarted, gets 75 seconds to come back.
+                // Laptops sleep and connections are lost. A computer that was connected a moment ago, or before this site restarted, gets 75 seconds to come back.
                 $away = time() - max($this->started, $this->lastHere[$q->account] ?? 0);
                 if (!$q->line && ($away > 75 || !in_array($q->account, $this->tokens, true))) {
                     $this->tell($q, OFFLINE, true);
@@ -235,7 +235,7 @@ final class Site {
         }
     }
 
-    /** Runs in the Fiber of the connection, from its first byte to its last. */
+    /** Runs in the Fiber of the connection, from the first byte to the last. */
     private function serve(Connection $c): void {
         [$what, $headers, $body] = $c->request();
         if ($what !== 'GET /owl' || !isset($headers['sec-websocket-key'])) {
@@ -266,36 +266,36 @@ final class Site {
                 $this->give($q);
             } elseif ($q->browser === $c) {
                 $q->browser = null;
-                $this->stop($q); // Whoever asked went away.
+                $this->stop($q); // The user closed the page.
             }
         }
     }
 }
 
-/** A browser with a request, or the line of an owl. Each has a Fiber: where one waits for bytes, in take(), the others go on. */
+/** A request from a browser, or the WebSocket of AnyOwl. Each has a Fiber: while one waits for bytes in take(), the others continue. */
 final class Connection {
     public Fiber $fiber;
-    public string $out = '';         // What is still to be sent
-    public bool $closing = false;    // Close it once that is sent.
-    public int $heard;               // When something last arrived
-    public float $patience = 10;     // How many seconds of silence are fine
-    public string $account = '';     // Of a line: whose computer this is
-    public string $computer = '';    // Of a line: the SHA-256 of its token, once it was welcomed
-    public ?object $status = null;   // Of a line: the last status it told
-    private string $in = '';         // What has arrived and is not used yet
+    public string $out = '';         // Data that is not sent yet
+    public bool $closing = false;    // Close the connection after that data is sent.
+    public int $heard;               // When data last arrived
+    public float $patience = 10;     // How many seconds without data are allowed
+    public string $account = '';     // WebSocket only: the account of this computer
+    public string $computer = '';    // WebSocket only: the SHA-256 of its token, after the welcome
+    public ?object $status = null;   // WebSocket only: the last status it sent
+    private string $in = '';         // Data that arrived and is not used yet
 
     public function __construct(public $socket) {
         $this->heard = time();
     }
 
-    /** Sends what it can. false: this connection is over. */
+    /** Sends as much as it can. Returns false if this connection has ended. */
     public function send(): bool {
         $sent = @fwrite($this->socket, $this->out);
         $this->out = substr($this->out, (int) $sent);
         return $sent !== false && !($this->closing && $this->out === '');
     }
 
-    /** Takes in what has arrived. false: this connection is over. */
+    /** Reads the data that has arrived. Returns false if this connection has ended. */
     public function receive(): bool {
         $data = @fread($this->socket, 65536);
         if ($data === false || ($data === '' && feof($this->socket))) {
@@ -343,15 +343,15 @@ final class Connection {
         $this->out .= chr(128 | $kind) . ($n < 126 ? chr($n) : ($n < 65536 ? pack('Cn', 126, $n) : pack('CJ', 127, $n))) . $data;
     }
 
-    /** The next message on a WebSocket (RFC 6455), or null when that is over */
+    /** The next message on a WebSocket (RFC 6455), or null when the connection has ended */
     public function message(): ?string {
         for ($message = ''; ;) {
-            [$first, $length] = [ord($this->take(1)), ord($this->take(1)) - 128]; // 128 says that it is masked, as all from an owl are.
+            [$first, $length] = [ord($this->take(1)), ord($this->take(1)) - 128]; // 128 means that the frame is masked. All frames from AnyOwl are masked.
             if ($length > 125) {
                 $length = $length === 126 ? unpack('n', $this->take(2))[1] : unpack('J', $this->take(8))[1];
             }
             if ($length < 0 || $length + strlen($message) > ($this->computer === '' ? 10_000 : 32 << 20)) {
-                return null; // Strangers have little to say, and nobody more than 32 MB.
+                return null; // Unknown callers may send only short messages, and nobody more than 32 MB.
             }
             $mask = $this->take(4);
             $data = $this->take($length) ^ str_repeat($mask, intdiv($length, 4) + 1);
@@ -360,7 +360,7 @@ final class Connection {
                 $this->frame(8, substr($data, 0, 2));
                 return null;
             } elseif ($kind === 9) {
-                $this->frame(10, $data); // A ping gets its pong.
+                $this->frame(10, $data); // Answer a ping with a pong.
             } elseif ($kind < 2) {
                 $message .= $data;
                 if ($first >= 128) { // The last part
@@ -371,7 +371,7 @@ final class Connection {
     }
 }
 
-ini_set('memory_limit', '512M'); // A message may have up to 32 MB.
+ini_set('memory_limit', '512M'); // A message can have up to 32 MB.
 $port = getenv('PORT') ?: '7791';
 $server = stream_socket_server("tcp://127.0.0.1:$port", $_, $why) ?: exit("$why\n");
 echo "http://127.0.0.1:$port\n";

@@ -7,8 +7,7 @@
   "speaks": "openai",
   "official": "https://docs.sambanova.ai/docs/en/features/openai-compatibility",
   "terms": {
-    "says": "API keys are made for use from other programs. Access may not be resold or given to others. SambaNova charges your card each month for what you used.",
-    "saysZh": "API key 本來就是給其他程式用的。不能轉售或提供給別人使用。SambaNova 每個月依你的用量從你的卡片扣款。",
+    "says": "API keys are made for use from other programs. You may not resell access or give it to others. SambaNova charges your card each month for what you used.",
     "url": "https://sambanova.ai/cloud-end-user-license-agreement",
     "clear": true,
     "read": "2026-12-28"

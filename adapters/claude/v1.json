@@ -8,7 +8,6 @@
   "official": "https://code.claude.com/docs/en/headless",
   "terms": {
     "says": "You may sign in to the unmodified Claude Code with your own plan. Anthropic does not let developers route requests through their users' plans, so a public website should ask Anthropic first.",
-    "saysZh": "你可以用自己的方案登入官方原版的 Claude Code。Anthropic 不允許開發者把請求轉走使用者的方案，所以對外公開的網站應該先問過 Anthropic。",
     "url": "https://code.claude.com/docs/en/legal-and-compliance",
     "clear": false,
     "read": "2026-12-28"

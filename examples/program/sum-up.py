@@ -1,4 +1,4 @@
-"""Sums up a text file with the AI you already have: python sum-up.py notes.txt"""
+"""Summarizes a text file with the AI you already have: python sum-up.py notes.txt"""
 
 import sys
 

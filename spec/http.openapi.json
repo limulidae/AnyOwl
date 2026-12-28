@@ -1,28 +1,28 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "The owl protocol: the local door",
+    "title": "The owl protocol: the local HTTP interface",
     "version": "1",
     "license": {
       "name": "MIT",
       "identifier": "MIT"
     },
-    "description": "How a program on the same computer asks a person's own AI. The whole story is in README.md beside this file."
+    "description": "How a program on the same computer asks a person's own AI. README.md in the same folder describes the whole protocol."
   },
   "servers": [
     {
       "url": "http://127.0.0.1:7717",
-      "description": "Another port when this one was taken: see ~/.anyowl/daemon.json"
+      "description": "The port is different if this one was already in use: see ~/.anyowl/daemon.json"
     }
   ],
   "paths": {
     "/v1": {
       "get": {
         "operationId": "hello",
-        "summary": "Whether this is an owl, and which",
+        "summary": "Check if this is an owl, and which version",
         "responses": {
           "200": {
-            "description": "It is",
+            "description": "This is an owl",
             "content": {
               "application/json": {
                 "schema": {
@@ -54,7 +54,7 @@
       "post": {
         "operationId": "connect",
         "summary": "Ask the person whether this app may use their AI",
-        "description": "With the app's token it asks for more than the app has.",
+        "description": "With the app's token, this asks for more permissions than the app has.",
         "security": [
           {},
           {
@@ -110,7 +110,7 @@
                     },
                     "check": {
                       "type": "string",
-                      "description": "Show it: the person's page shows the same."
+                      "description": "Show this to the person. The AnyOwl page shows the same."
                     },
                     "opened": {
                       "type": "boolean",
@@ -133,13 +133,13 @@
     "/v1/connect/{id}": {
       "get": {
         "operationId": "connected",
-        "summary": "What the person said",
+        "summary": "The person's answer",
         "parameters": [
           {
             "name": "id",
             "in": "path",
             "required": true,
-            "description": "From connect",
+            "description": "The id from connect",
             "schema": {
               "type": "string"
             }
@@ -147,7 +147,7 @@
           {
             "name": "wait",
             "in": "query",
-            "description": "Seconds to wait for them, up to 50",
+            "description": "How many seconds to wait for the person, up to 50",
             "schema": {
               "type": "integer"
             }
@@ -155,7 +155,7 @@
         ],
         "responses": {
           "200": {
-            "description": "So far",
+            "description": "The answer so far",
             "content": {
               "application/json": {
                 "schema": {
@@ -173,7 +173,7 @@
                     },
                     "token": {
                       "type": "string",
-                      "description": "Given once. Keep it where only this person can read it."
+                      "description": "You get this only once. Keep it where only this person can read it."
                     }
                   }
                 }
@@ -197,7 +197,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Now",
+            "description": "The current status",
             "content": {
               "application/json": {
                 "schema": {
@@ -257,11 +257,11 @@
                         },
                         "share": {
                           "type": "integer",
-                          "description": "Percent of the plan this app may use"
+                          "description": "Percentage of the plan this app may use"
                         },
                         "tokens": {
                           "type": "integer",
-                          "description": "Tokens a day"
+                          "description": "Tokens per day"
                         }
                       }
                     },
@@ -285,7 +285,7 @@
     "/v1/ask": {
       "post": {
         "operationId": "ask",
-        "summary": "Ask",
+        "summary": "Ask a question",
         "security": [
           {
             "app": []
@@ -305,7 +305,7 @@
                     "properties": {
                       "stream": {
                         "type": "boolean",
-                        "description": "One event to a line, as they happen."
+                        "description": "One event per line, as they happen."
                       }
                     }
                   }
@@ -316,7 +316,7 @@
         },
         "responses": {
           "200": {
-            "description": "The last event; or, streamed, all of them",
+            "description": "The last event, or all events if streamed",
             "content": {
               "application/json": {
                 "schema": {
@@ -339,7 +339,7 @@
     "/v1/ask/{id}": {
       "get": {
         "operationId": "asked",
-        "summary": "A question asked before",
+        "summary": "Get a question that was asked before",
         "security": [
           {
             "app": []
@@ -358,7 +358,7 @@
           {
             "name": "seen",
             "in": "query",
-            "description": "The n of the last event that arrived",
+            "description": "The n of the last event that you received",
             "schema": {
               "type": "integer"
             }
@@ -366,7 +366,7 @@
           {
             "name": "stream",
             "in": "query",
-            "description": "Any value for one event to a line",
+            "description": "Set any value to get one event per line",
             "schema": {
               "type": "string"
             }
@@ -374,7 +374,7 @@
         ],
         "responses": {
           "200": {
-            "description": "As with ask",
+            "description": "The same as for ask",
             "content": {
               "application/json": {
                 "schema": {
@@ -395,7 +395,7 @@
       },
       "delete": {
         "operationId": "stop",
-        "summary": "Stop it. Answers when nothing of it runs any more",
+        "summary": "Stop the question. The response comes when nothing of it runs any more",
         "security": [
           {
             "app": []
@@ -468,7 +468,7 @@
     "/v1/conversations/{id}": {
       "delete": {
         "operationId": "forget",
-        "summary": "Forget a conversation",
+        "summary": "Delete a conversation",
         "security": [
           {
             "app": []
@@ -487,7 +487,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Forgotten"
+            "description": "Deleted"
           },
           "default": {
             "$ref": "#/components/responses/error"
@@ -498,7 +498,7 @@
     "/v1/connection": {
       "delete": {
         "operationId": "unlink",
-        "summary": "Unlink this app",
+        "summary": "Disconnect this app",
         "security": [
           {
             "app": []
@@ -506,7 +506,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Unlinked"
+            "description": "Disconnected"
           },
           "default": {
             "$ref": "#/components/responses/error"
@@ -525,7 +525,7 @@
     },
     "responses": {
       "error": {
-        "description": "An event of the type error: code, message, fix. See errors.json",
+        "description": "An event with the type error: code, message, fix. See errors.json",
         "content": {
           "application/json": {
             "schema": {

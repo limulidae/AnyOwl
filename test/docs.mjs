@@ -1,4 +1,4 @@
-// The code in docs/<language>/program.md and website.md does what the page says: each piece runs as it stands there, against a real
+// The code in docs/program.md and website.md does what the page says: each piece runs as it stands there, against a real
 // AnyOwl whose AI only pretends. node test/docs.mjs (Python needs uvicorn, websockets and starlette)
 import { execFileSync, spawn } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
@@ -25,7 +25,7 @@ const person = async (method, path, body) => {
   return r.status === 204 ? null : r.json()
 }
 
-const pieces = (lang, file, title) => [...readFileSync(`docs/${lang}/${file}.md`, 'utf8').matchAll(/^```\S+ (.+)\n([\s\S]*?)\n```$/gm)].filter(m => m[1] === title).map(m => m[2])
+const pieces = (file, title) => [...readFileSync(`docs/${file}.md`, 'utf8').matchAll(/^```\S+ (.+)\n([\s\S]*?)\n```$/gm)].filter(m => m[1] === title).map(m => m[2])
 let n = 0
 async function run(name, file, code, want) {
   const at = join(root, ++n + file)
@@ -49,19 +49,17 @@ async function run(name, file, code, want) {
 }
 let failed = false
 const hello = 'Hello from the stand-in.'
-const city = code => code.replace(/(The capital of France|法國的首都)/, '$1 <<say {\\"city\\": \\"Paris\\"}>>').replace(/'(The capital of France|法國的首都)([^']*)'/, (_, a, b) => `'${a}${b.replaceAll('\\"', '"')}'`)
+const city = code => code.replace(/(The capital of France)/, '$1 <<say {\\"city\\": \\"Paris\\"}>>').replace(/'(The capital of France)([^']*)'/, (_, a, b) => `'${a}${b.replaceAll('\\"', '"')}'`)
 try {
-  await Promise.all(['en', 'zh-TW'].map(async (lang, k) => {
-    const at = port + 100 + 2 * k // Each site has a port of its own.
-    const [js, more] = pieces(lang, 'program', 'JavaScript'), [py, morePy] = pieces(lang, 'program', 'Python')
-    await run(`${lang}: a program in JavaScript`, '.mjs', `${js}\n${city(more)}\nconsole.log('city', city)\nprocess.exit(0)`, [hello, 'city Paris'])
-    await run(`${lang}: a program in Python`, '.py', `${py}\n${city(morePy)}\nprint('city', city)`, [hello, 'city Paris'])
-    const site = pieces(lang, 'website', 'Node'), sitePy = pieces(lang, 'website', 'Python')
-    const own = (s, p) => s.replace('https://your.site', 'http://127.0.0.1:' + p)
-    await run(`${lang}: a website in Node`, '.mjs', `import http from 'node:http'\nconst server = http.createServer().listen(${at}, '127.0.0.1'), res = process.stdout\n${own(site[0], at)}\n${site[1]}\nconsole.log('CODE http://127.0.0.1:${at}/owl', new URL(open).searchParams.get('code') ?? open, check)\nwhile (!(await owl.status('mei')).ready) await new Promise(r => setTimeout(r, 50))\n${site[2]}\nprocess.exit(0)`, [hello])
-    const inner = s => s.split('\n').map(l => '    ' + l).join('\n')
-    await run(`${lang}: a website in Python`, '.py', `import asyncio, os, urllib.parse, uvicorn\nfrom starlette.applications import Starlette\napp = Starlette()\n${own(sitePy[0], at + 1)}\nasync def main():\n    asyncio.create_task(uvicorn.Server(uvicorn.Config(app, port=${at + 1}, log_level="error")).serve())\n${inner(sitePy[1])}\n    print("CODE http://127.0.0.1:${at + 1}/owl", urllib.parse.parse_qs(urllib.parse.urlparse(link["open"]).query)["code"][0], flush=True)\n    while not (await owl.status('mei'))['ready']: await asyncio.sleep(0.05)\n${inner(sitePy[2].replace('...', 'print(words, end="", flush=True)'))}\n    os._exit(0)\nasyncio.run(main())`, [hello])
-  }))
+  const at = port + 100
+  const [js, more] = pieces('program', 'JavaScript'), [py, morePy] = pieces('program', 'Python')
+  await run(`A program in JavaScript`, '.mjs', `${js}\n${city(more)}\nconsole.log('city', city)\nprocess.exit(0)`, [hello, 'city Paris'])
+  await run(`A program in Python`, '.py', `${py}\n${city(morePy)}\nprint('city', city)`, [hello, 'city Paris'])
+  const site = pieces('website', 'Node'), sitePy = pieces('website', 'Python')
+  const own = (s, p) => s.replace('https://your.site', 'http://127.0.0.1:' + p)
+  await run(`A website in Node`, '.mjs', `import http from 'node:http'\nconst server = http.createServer().listen(${at}, '127.0.0.1'), res = process.stdout\n${own(site[0], at)}\n${site[1]}\nconsole.log('CODE http://127.0.0.1:${at}/owl', new URL(open).searchParams.get('code') ?? open, check)\nwhile (!(await owl.status('mei')).ready) await new Promise(r => setTimeout(r, 50))\n${site[2]}\nprocess.exit(0)`, [hello])
+  const inner = s => s.split('\n').map(l => '    ' + l).join('\n')
+  await run(`A website in Python`, '.py', `import asyncio, os, urllib.parse, uvicorn\nfrom starlette.applications import Starlette\napp = Starlette()\n${own(sitePy[0], at + 1)}\nasync def main():\n    asyncio.create_task(uvicorn.Server(uvicorn.Config(app, port=${at + 1}, log_level="error")).serve())\n${inner(sitePy[1])}\n    print("CODE http://127.0.0.1:${at + 1}/owl", urllib.parse.parse_qs(urllib.parse.urlparse(link["open"]).query)["code"][0], flush=True)\n    while not (await owl.status('mei'))['ready']: await asyncio.sleep(0.05)\n${inner(sitePy[2].replace('...', 'print(words, end="", flush=True)'))}\n    os._exit(0)\nasyncio.run(main())`, [hello])
 } finally {
   execFileSync(exe, ['stop'], { env, stdio: 'inherit' })
   model.kill()

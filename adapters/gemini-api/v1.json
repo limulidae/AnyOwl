@@ -7,8 +7,7 @@
   "speaks": "openai",
   "official": "https://ai.google.dev/gemini-api/docs/openai",
   "terms": {
-    "says": "For work and business, not for consumers, and only from 18. On the free tier Google uses what you send to improve its products, and people may read it; on the paid tier it does not, and you pay Google.",
-    "saysZh": "給工作和商業用途，不是給一般消費者，而且要滿 18 歲。免費額度下，Google 會用你送出的內容改進產品，也可能有人工閱讀；付費後就不會，費用由你付給 Google。",
+    "says": "For work and business, not for consumers, and only from age 18. On the free tier, Google uses what you send to improve its products, and people may read it. On the paid tier it does not, and you pay Google.",
     "url": "https://ai.google.dev/gemini-api/terms",
     "clear": true,
     "read": "2026-12-28"

@@ -76,7 +76,7 @@ func play(ctx context.Context, door string, steps []step, known map[string]strin
 			c, err = ws.Dial(dial, door, http.Header{})
 			end()
 			if err != nil {
-				return at("the line does not open: %v", err)
+				return at("the connection failed: %v", err)
 			}
 			heard = make(chan map[string]any, 100)
 			go func(c *ws.Conn, heard chan map[string]any) {
@@ -99,19 +99,19 @@ func play(ctx context.Context, door string, steps []step, known map[string]strin
 			select {
 			case m, open := <-heard:
 				if open {
-					return at("the line should have been closed; the site said %v", m)
+					return at("the site should have closed the connection, but it sent %v", m)
 				}
 			case <-time.After(15 * time.Second):
-				return at("the site did not close the line")
+				return at("the site did not close the connection")
 			}
 		case s.Owl != nil:
 			b, _ := json.Marshal(fill(s.Owl, known))
 			if err := c.Send(b); err != nil {
-				return at("the site has closed the line")
+				return at("the site closed the connection")
 			}
 		case s.Site != nil:
 			late := time.After(person.Patience)
-			if s.Site["type"] != "ask" {
+			if s.Site["type"] != "ask" && s.Site["type"] != "stop" { // A person may be doing these by hand.
 				late = time.After(10 * time.Second)
 			}
 			for {
@@ -120,19 +120,19 @@ func play(ctx context.Context, door string, steps []step, known map[string]strin
 				select {
 				case m, open = <-heard:
 				case <-late:
-					return at("waited for %s and heard nothing", short(s.Site))
+					return at("expected %s, but nothing came", short(s.Site))
 				}
 				if !open {
-					return at("waited for %s, and the site closed the line", short(s.Site))
+					return at("expected %s, but the site closed the connection", short(s.Site))
 				}
 				if m["type"] == "ping" {
 					continue
 				}
 				if why := fits(m, s.Site, known); why != "" {
 					if m["type"] == "refused" && s.Site["type"] == "who" {
-						return at("the site does not know this code. Codes are good once and for ten minutes: make a new one there")
+						return at("the site does not accept this code. Each code works once, within ten minutes. Get a new one on the site")
 					}
-					return at("waited for %s and heard %s: %s", short(s.Site), short(m), why)
+					return at("expected %s, but got %s: %s", short(s.Site), short(m), why)
 				}
 				break
 			}
@@ -179,10 +179,10 @@ func fits(got, want map[string]any, known map[string]string) string {
 		case bind:
 			v, ok := g.(string)
 			if !ok {
-				return k + " should be a text"
+				return k + " should be a string"
 			}
 			if was, ok := known[name]; ok && was != v {
-				return k + " is another than before"
+				return k + " is not the same as before"
 			}
 			known[name] = v
 		case fmt.Sprint(g) != fmt.Sprint(w):

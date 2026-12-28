@@ -7,8 +7,7 @@
   "speaks": "openai",
   "official": "https://docs.api.nvidia.com/nim/reference/llm-apis",
   "terms": {
-    "says": "Without a subscription this is only for trying out and testing, not for real work. Send nothing confidential or personal: NVIDIA may use what you send to improve its products and AI models.",
-    "saysZh": "沒有訂閱的話，只能用來試用和測試，不能用在正式工作。不要送出機密或個人資料：NVIDIA 可能會用你送出的內容改進產品和 AI 模型。",
+    "says": "Without a subscription, this is only for trying and testing, not for real work. Do not send anything confidential or personal: NVIDIA may use what you send to improve its products and AI models.",
     "url": "https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf",
     "clear": true,
     "read": "2026-12-28"

@@ -1,4 +1,4 @@
-// Package examples holds the pages of the examples, so that the built-in demo shows the very same.
+// Package examples holds the pages of the examples, so that the built-in demo shows the same pages.
 package examples
 
 import "embed"

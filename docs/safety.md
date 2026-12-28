@@ -1,0 +1,26 @@
+# What AnyOwl protects, and what it does not
+
+AnyOwl makes one promise: you lend your AI, and nothing else.
+
+## How AnyOwl keeps this promise
+
+- **If an app may only get text, the AI cannot do anything on your computer.** AnyOwl starts the company's program without any tool that reads, writes or runs something. We test this with the real programs. The test answers try everything that a text from a stranger could make an AI try. If an AI still tries to use a tool, AnyOwl ends the question and deletes the answer.
+- **Websites never get folders or commands.** They cannot even ask for them.
+- **All questions go through the same check.** Every question meets the same permissions and the same limits, no matter how it reaches AnyOwl.
+- **Your sign-in stays where it is.** AnyOwl runs the company's program and never reads its tokens. API keys are in a file that only you can read. AnyOwl sends a key only to the company it belongs to.
+- **Your personal notes stay private.** Codex adds your personal `AGENTS.md` to every question. If you have this file, AnyOwl asks you to sign in to Codex once more, in a separate folder.
+- **The AnyOwl page is only for you.** It answers only this computer, and no website can use it. You must give each browser access with the `anyowl` command.
+- **Stop really stops.** AnyOwl ends the program and everything that the program started. Only then does it say that the question is stopped.
+
+## What you should know
+
+- **A website sees the answers.** The website gets everything that your AI answers to its questions. It also sees which of your AIs are ready, their models, and how many questions it has left today.
+- **A question can try to trick your AI.** If the app may only get text, the AI has no tool to do what such a question says. If you give an app a folder or commands, such a question can do more. Give these permissions only to programs that you trust.
+- **The Codex sandbox blocks writing, not reading.** Commands that Codex runs can read everything that you can read.
+- **On Linux and Mac, a command that hides very carefully can continue after a stop.** It would need a new session with an empty environment.
+- **Programs that run as you** can do everything that you can do. AnyOwl does not protect you from a program that you installed yourself.
+- **If you delete a conversation,** AnyOwl deletes its own part. The company's program may keep its own record, as it does when you use it yourself.
+
+## Found a problem?
+
+Please tell us in private first: [how to report it](https://github.com/limulidae/AnyOwl/blob/main/SECURITY.md).

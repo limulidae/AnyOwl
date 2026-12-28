@@ -1,5 +1,5 @@
 'use strict'
-// Which language was picked is remembered, and all pages follow.
+// The programming language that was picked is remembered, and all pages follow.
 const kept = localStorage.getItem('language')
 function pick(tab, focus) {
   const all = [...tab.parentElement.children]
@@ -31,7 +31,7 @@ for (const b of document.querySelectorAll('.copy')) {
   const words = b.textContent
   b.addEventListener('click', async () => {
     await navigator.clipboard.writeText(b.nextElementSibling.textContent)
-    b.textContent = document.documentElement.lang === 'en' ? 'Copied' : '已複製'
+    b.textContent = 'Copied'
     setTimeout(() => { b.textContent = words }, 1500)
   })
 }

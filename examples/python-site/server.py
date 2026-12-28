@@ -1,10 +1,10 @@
-"""A whole chat site whose answers come from the AI its visitor already has, with its links in a database.
+"""A complete chat site. The answers come from the AI that each user already has. Connections are stored in a database.
 
     pip install starlette uvicorn websockets ../../clients/python
     python server.py
 
-What a site of your own needs of this: Store, OwlSite, the route at /owl, and the four /api calls. Everyone here is one person;
-put your own sign-in in the place of `me`.
+Your own site needs these parts: Store, OwlSite, the route at /owl, and the four /api calls. Here every user is the same
+person. Replace `me` with your own sign-in.
 """
 
 import json
@@ -25,7 +25,7 @@ PAGE = Path(__file__).parent.parent / "chat-site" / "public"
 
 
 class Store:
-    """Links and codes in your database. Neither the codes nor the tokens are in it, only their digests."""
+    """Stores connections and codes in your database. It stores only digests, never the codes or tokens themselves."""
 
     def __init__(self, path):
         self.db = sqlite3.connect(path, isolation_level=None)
@@ -35,7 +35,7 @@ class Store:
     async def put_code(self, digest, link):
         self.db.execute("insert into owl_codes values (?, ?)", (digest, json.dumps(link)))
 
-    async def take_code(self, digest):  # Given and forgotten in one step: a code is good once.
+    async def take_code(self, digest):  # Read and delete in one step, because a code works only once.
         row = self.db.execute("delete from owl_codes where digest = ? returning link", (digest,)).fetchone()
         return row and json.loads(row[0])
 
@@ -57,7 +57,7 @@ class Store:
 owl = OwlSite(
     app="Small talk",
     about="A small chat, to show how it is done.",
-    url=os.environ.get("OWL_URL", f"http://127.0.0.1:{PORT}/owl"),  # In the open: https://your.site/owl
+    url=os.environ.get("OWL_URL", f"http://127.0.0.1:{PORT}/owl"),  # On a public site: https://your.site/owl
     store=Store(os.environ.get("DATABASE", ":memory:")),
 )
 
@@ -79,10 +79,8 @@ async def link(request):
 async def ask(request):
     q = await request.json()
     more = {"after": q["after"]} if q.get("after") else {"remember": True}
-    if q.get("lang"):
-        more["lang"] = q["lang"]
 
-    async def lines():  # When nobody reads any more, this ends, and the question is stopped.
+    async def lines():  # When the user closes the page, this ends and the question is stopped.
         try:
             async for event in owl.ai(me(request)).events(q["text"], id=q["id"], system="You are a friendly partner in a small chat. Answer briefly.", **more):
                 yield json.dumps(event) + "\n"
@@ -98,7 +96,7 @@ async def stop(request):
 
 
 def own(handler):
-    """No other site's page may ask here in the visitor's name."""
+    """Refuses requests that come from the pages of other sites."""
 
     async def f(request):
         if request.headers.get("sec-fetch-site", "same-origin") != "same-origin":

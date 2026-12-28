@@ -113,13 +113,13 @@ func Install(self string) (string, error) {
 	if err := Detach(self, "run"); err != nil {
 		return "", err
 	}
-	note := `starts when you sign in (HKCU\` + runKey + ")"
+	note := `is running, and starts when you sign in (HKCU\` + runKey + ")"
 	// Where it has a folder to itself, the command becomes known to terminals.
 	if dir := filepath.Dir(self); filepath.Base(dir) == keep.Name {
 		if changed, err := onPath(dir, true); err != nil {
-			note += "\nThe command is not on your PATH: " + err.Error()
+			note += "\nThe command could not be added to your PATH: " + err.Error()
 		} else if changed {
-			note += "\nThe command " + keep.Name + " works in terminals you open from now on."
+			note += "\nThe command " + keep.Name + " works in new terminal windows."
 		}
 	}
 	return note, nil
@@ -146,7 +146,7 @@ func onPath(dir string, want bool) (bool, error) {
 		return false, err // Not known is not the same as empty.
 	}
 	if kind != syscall.REG_SZ && kind != syscall.REG_EXPAND_SZ {
-		return false, errors.New("it is of a kind this program does not know")
+		return false, errors.New("the PATH in the registry has a type that AnyOwl does not know")
 	}
 	is := false
 	var rest []string

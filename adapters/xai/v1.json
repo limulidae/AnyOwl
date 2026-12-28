@@ -7,8 +7,7 @@
   "speaks": "openai",
   "official": "https://docs.grok.com/developers/rest-api-reference/inference/chat-completions",
   "terms": {
-    "says": "These terms are for business use; the Grok app for consumers has terms of its own. Your login is yours alone, what you send is not used to train its models, and you pay for each question.",
-    "saysZh": "這份條款是給商業使用，一般消費者用的 Grok App 另有條款。帳號憑證只能你自己用，你送出的內容不會拿去訓練模型，每個問題由你付費。",
+    "says": "These terms are for business use. The Grok app for consumers has its own terms. Your login is only for you. xAI does not use what you send to train its models. You pay for each question.",
     "url": "https://spacexsi.com/legal/terms-of-service-enterprise",
     "clear": true,
     "read": "2026-12-28"

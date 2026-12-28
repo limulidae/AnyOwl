@@ -205,7 +205,7 @@ func (k *Keeper) mend(why error) {
 	}
 	k.now.Paused = true
 	k.Mended = aside
-	fmt.Fprintf(os.Stderr, "%s: state.json could not be read (%v). It is kept as %s; everything is paused.\n", Name, why, aside)
+	fmt.Fprintf(os.Stderr, "%s: state.json could not be read (%v). The file was saved as %s. Everything is paused.\n", Name, why, aside)
 }
 
 func (k *Keeper) save() error {
@@ -426,7 +426,6 @@ func (k *Keeper) Count(id string) bool {
 
 // Settings is what the person set for all apps together.
 type Settings struct {
-	Lang    string   `json:"lang"`
 	NoFetch bool     `json:"noFetch"` // Do not look for newer adapters by itself.
 	MoveOn  bool     `json:"moveOn"`  // Take the next AI in Order when one's limit is used up. Off unless the person turns it on: another company sees the words.
 	NoWords bool     `json:"noWords"` // Leave the words themselves out of the log.

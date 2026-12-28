@@ -7,8 +7,7 @@
   "speaks": "openai",
   "official": "https://dev.meta.ai/docs/protocols/chat-completions",
   "terms": {
-    "says": "You pay Meta, and the key may not be shared or sold. Unclear for personal use: the terms are written for commercial use, except where Meta expressly offers it to consumers. Not in China, Hong Kong, Russia and some other places.",
-    "saysZh": "費用由你付給 Meta，key 不能分享或買賣。個人能不能用並不清楚：條款是為商業用途寫的，除非 Meta 明確開放給一般消費者。中國、香港、俄羅斯等地不能使用。",
+    "says": "You pay Meta, and the key may not be shared or sold. Personal use is unclear: the terms are written for commercial use, except where Meta expressly offers it to consumers. Not available in China, Hong Kong, Russia and some other places.",
     "url": "https://dev.meta.ai/legal/terms-of-service",
     "clear": false,
     "read": "2026-12-28"

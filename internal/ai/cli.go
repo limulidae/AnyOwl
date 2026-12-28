@@ -81,12 +81,12 @@ func (c *CLI) hold(ctx context.Context, specs []Spec, set Set, command []string)
 	env := c.environmentOf(specs[0], set, "")
 	said, err := short(ctx, command, env, specs[0].Program.Version...)
 	if err != nil {
-		h.trouble = &Trouble{Down, "it did not say its version: " + err.Error()}
+		h.trouble = &Trouble{Down, "it did not report its version: " + err.Error()}
 		return h // Not kept: it may be in the middle of an update.
 	}
 	h.version = versionShape.FindString(said)
 	if h.version == "" {
-		h.trouble = &Trouble{Down, "it said no version: " + keep.Clip(said, 100)}
+		h.trouble = &Trouble{Down, "its output has no version number: " + keep.Clip(said, 100)}
 		return h
 	}
 	oldest := ""
@@ -101,14 +101,14 @@ func (c *CLI) hold(ctx context.Context, specs []Spec, set Set, command []string)
 	}
 	switch {
 	case h.spec.AI == "" && Compare(h.version, oldest) < 0:
-		h.trouble = &Trouble{OldProgram, fmt.Sprintf("%s is here; %s or newer is needed", h.version, oldest)}
+		h.trouble = &Trouble{OldProgram, fmt.Sprintf("version %s is installed, but %s or newer is needed", h.version, oldest)}
 	case h.spec.AI == "":
-		h.trouble = &Trouble{NewProgram, h.version + " is newer than any adapter knows"}
+		h.trouble = &Trouble{NewProgram, "no adapter supports version " + h.version + " yet"}
 	case h.spec.Program.tested(h.version):
 		h.fit = FitTested
 	default:
 		if err := c.check(ctx, h, env); err != nil {
-			h.trouble = &Trouble{NewProgram, fmt.Sprintf("%s did not pass the check of adapter v%d: %v", h.version, h.spec.Adapter, err)}
+			h.trouble = &Trouble{NewProgram, fmt.Sprintf("version %s did not pass the check of adapter v%d: %v", h.version, h.spec.Adapter, err)}
 		} else {
 			h.fit = FitChecked
 		}
@@ -140,13 +140,13 @@ func (c *CLI) probe(ctx context.Context, command, env []string, p Probe) (bool, 
 	}
 	for _, w := range p.Has {
 		if !strings.Contains(said, w) {
-			return false, fmt.Sprintf("%q is gone from %q", w, strings.Join(p.Run, " "))
+			return false, fmt.Sprintf("%q is missing from the output of %q", w, strings.Join(p.Run, " "))
 		}
 	}
 	if p.JSON != nil {
 		var v any
 		if json.Unmarshal([]byte(said), &v) != nil || !fits(v, p.JSON) {
-			return false, "it says no"
+			return false, "the program's answer is not the expected one"
 		}
 	}
 	return true, ""
@@ -156,7 +156,7 @@ func (c *CLI) probe(ctx context.Context, command, env []string, p Probe) (bool, 
 func (c *CLI) box(s Spec) string {
 	box, ok := s.Program.Box[System()]
 	if !ok {
-		return "there is none for this system"
+		return "it has none for this system"
 	}
 	for _, n := range box.Needs {
 		if c.find([]string{n}) == nil {
@@ -171,7 +171,7 @@ func (c *CLI) box(s Spec) string {
 		ctx, end := context.WithTimeout(context.Background(), 5*time.Second)
 		defer end()
 		if err := exec.CommandContext(ctx, at[0][0], append(slices.Clone(at[0][1:]), box.Try[1:]...)...).Run(); err != nil {
-			return "the system does not let it work; this command shows it: " + strings.Join(box.Try, " ")
+			return "this system blocks it; you can check with this command: " + strings.Join(box.Try, " ")
 		}
 	}
 	return ""
@@ -352,7 +352,7 @@ func (c *CLI) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks Hoo
 		r.got.Text = strings.TrimSpace(r.written.String())
 	}
 	if r.got.Text == "" {
-		return r.got, &Trouble{Down, "an empty answer"}
+		return r.got, &Trouble{Down, "the answer was empty"}
 	}
 	return r.got, nil
 }
@@ -365,21 +365,21 @@ func (r *run) able() *Trouble {
 	case job.Web && !can.Web:
 		return &Trouble{Cannot, name + " cannot search the web here"}
 	case len(job.Images) > 0 && !can.Images:
-		return &Trouble{Cannot, name + " cannot be given images here"}
+		return &Trouble{Cannot, name + " cannot take images here"}
 	case job.Resume != "" && !can.Continue:
-		return &Trouble{Cannot, name + " cannot go on with a conversation here"}
+		return &Trouble{Cannot, name + " cannot continue a conversation here"}
 	case job.Folder == "":
 		return nil
 	case !can.Folders:
 		return &Trouble{Cannot, name + " cannot work in folders here"}
 	case job.Commands == keep.CommandsNo && !slices.Contains(can.Commands, "") && r.h.spec.needsCommands():
-		return &Trouble{Cannot, name + " reads files by running commands, and this app may not run any"}
+		return &Trouble{Cannot, name + " needs commands to read files, and this app may not run commands"}
 	case job.Commands != keep.CommandsNo && !slices.Contains(can.Commands, job.Commands):
-		return &Trouble{Cannot, fmt.Sprintf("%s cannot be held to commands %q; it can be held to: %s", name, job.Commands, strings.Join(can.Commands, ", "))}
+		return &Trouble{Cannot, fmt.Sprintf("%s does not support the commands setting %q; it supports: %s", name, job.Commands, strings.Join(can.Commands, ", "))}
 	}
 	if job.Commands == keep.CommandsBox {
 		if why := r.c.box(r.h.spec); why != "" {
-			return &Trouble{Cannot, name + " has no sandbox on this computer: " + why}
+			return &Trouble{Cannot, name + " has no working sandbox on this computer: " + why}
 		}
 	}
 	return nil
@@ -489,7 +489,7 @@ func (r *run) switches(ctx context.Context, env []string) ([]string, *Trouble) {
 	}
 	for _, m := range s.Must {
 		if !slices.Contains(has, m) {
-			return nil, &Trouble{NewProgram, "it has no switch named " + m + " any more"}
+			return nil, &Trouble{NewProgram, "the program no longer has the feature " + m + ", which AnyOwl must turn off"}
 		}
 	}
 	return out, nil

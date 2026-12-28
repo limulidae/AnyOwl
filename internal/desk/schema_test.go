@@ -9,12 +9,12 @@ func TestAnswerIsHeldToItsSchema(t *testing.T) {
 		`{"mood":"calm","score":7,"tags":["ab","cd"]}`: "",
 		`{"score":7}`:                                     `the answer has no "mood"`,
 		`{"mood":"calm","score":77}`:                      "the answer.score is more than 10",
-		`{"mood":"calm","score":7.5}`:                     "the answer.score should be integer",
-		`{"mood":"grim","score":7}`:                       "the answer.mood is none of the values there are",
-		`{"mood":"calm","score":7,"why":"x"}`:             `the answer has "why", which is not asked for`,
-		`{"mood":"calm","score":7,"tags":["a"]}`:          "the answer.tags[0] is shorter than 2",
+		`{"mood":"calm","score":7.5}`:                     "the answer.score must be of type integer",
+		`{"mood":"grim","score":7}`:                       "the answer.mood is not one of the allowed values",
+		`{"mood":"calm","score":7,"why":"x"}`:             `the answer has "why", which the schema does not allow`,
+		`{"mood":"calm","score":7,"tags":["a"]}`:          "the answer.tags[0] is shorter than 2 characters",
 		`{"mood":"calm","score":7,"tags":["ab","b","c"]}`: "the answer.tags has more than 2 items",
-		`[1]`: "the answer should be object",
+		`[1]`: "the answer must be of type object",
 	} {
 		if got := fits([]byte(mood), []byte(answer)); got != want {
 			t.Errorf("%s: %q, not %q", answer, got, want)

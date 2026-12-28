@@ -1,0 +1,438 @@
+{
+  "language": "中文",
+  "page": {
+    "adapters.back": "換回內附的",
+    "adapters.daily": "每天看看有沒有新的 adapter",
+    "adapters.look": "現在看",
+    "adapters.new": "換成新的 adapter 了。",
+    "adapters.none": "已經是最新的。",
+    "adapters.own": "目前用的是這個版本內附的。",
+    "adapters.signed": "目前用的是 {date} 的版本。都有簽章，裡面沒有程式碼。",
+    "ai.add_key": "加上 key",
+    "ai.address": "網址",
+    "ai.can": "能做的",
+    "ai.install": "安裝",
+    "ai.look": "再看一次",
+    "ai.looking": "正在看…",
+    "ai.move_on": "一個用完了，就換下一個",
+    "ai.move_on_note": "關著的時候，app 會收到「用量到上限」。下一個可能是要付費的 API key。",
+    "ai.newer": "adapter v{n}，比測過的新，自我檢查通過",
+    "ai.no_key": "還沒有 key",
+    "ai.no_model": "還沒有模型",
+    "ai.not_here": "這台電腦沒有",
+    "ai.not_running": "沒有在執行",
+    "ai.off": "已關閉",
+    "ai.order": "app 會由下面第一個可以用、又做得到的來回答，除非你替它指定了。",
+    "ai.other_key": "換一把 key",
+    "ai.ready": "可以用",
+    "ai.remove_key": "拿掉 key",
+    "ai.signed_out": "還沒登入",
+    "ai.signin": "登入",
+    "ai.switch_off": "關閉",
+    "ai.switch_on": "打開",
+    "ai.tested": "adapter v{n}，這個版本測過",
+    "ai.try": "測試：說聲哈囉",
+    "ai.trying": "正在問…",
+    "ai.update": "更新",
+    "ai.version": "版本",
+    "ai.where": "位置",
+    "ai.which": "用哪一份",
+    "all_paused": "全部暫停中，任何 app 都不會得到回答。",
+    "alone.elsewhere": "這一頁已在你平常用的瀏覽器重新打開，請到那邊繼續，這一頁可以關掉。",
+    "alone.off": "AnyOwl 沒有在執行。用這個指令啟動：anyowl",
+    "alone.unknown": "這個瀏覽器還沒被認得。在執行 AnyOwl 的那台電腦上執行：",
+    "alone.why": "它會打開這一頁，並讓這個瀏覽器進來。這樣別的程式和網站就用不了這一頁。",
+    "app.local": "這台電腦上的程式",
+    "app.today": "{n} / 今天 {most}",
+    "apps": "Apps",
+    "apps.link": "連結 app",
+    "apps.note": "斷開或暫停會讓 app 立刻停下來。",
+    "away": "AnyOwl 沒有回應。用這個指令重新啟動：anyowl",
+    "came.title": "要連結 {site} 嗎？",
+    "came.words": "你剛剛就是從那裡過來、而且它顯示同一組碼，才繼續。",
+    "can.continue": "接著聊",
+    "can.folders": "資料夾",
+    "can.images": "看圖",
+    "can.stream": "邊寫邊送",
+    "can.web": "搜尋網路",
+    "cancel": "不要",
+    "close": "關閉",
+    "comma": "、",
+    "commands": "指令",
+    "commands.ask": "可以執行指令，先問我（只是在資料夾裡查看就不問）",
+    "commands.box": "可以執行指令，關在沙盒裡",
+    "commands.box_holds": "沙盒把指令關在這個資料夾裡。",
+    "commands.box_reads": "沙盒讓指令改不到資料夾以外的東西。但 {ais} 的沙盒仍然讀得到你所有的檔案。",
+    "commands.no": "不能執行指令",
+    "commands.yes": "任何指令都可以，不問我",
+    "commands.yes_careful": "指令碰得到你碰得到的一切，不只這個資料夾。只有像信任自己一樣信任這個程式時才選。",
+    "copied": "已複製",
+    "copy": "複製",
+    "copy.failed": "請自己選起來複製。",
+    "done": "好了",
+    "failed.ai_failed": "AI 沒有答成",
+    "failed.ai_too_new": "版本太新，還沒有對應的 adapter",
+    "failed.ai_too_old": "版本太舊，沒辦法安全地限制它",
+    "failed.bad_request": "問題的格式不對",
+    "failed.blocked": "擋下了：文字裡叫 AI 去動這台電腦",
+    "failed.busy": "同時太多問題",
+    "failed.cannot": "這個 AI 做不到",
+    "failed.daily_limit": "app 今天的額度用完了",
+    "failed.limit_used_up": "AI 的用量到上限",
+    "failed.no_ai": "沒有 AI 能回答",
+    "failed.not_allowed": "沒有允許：你沒給它這項權限",
+    "failed.not_found": "它要的東西不在這裡",
+    "failed.not_linked": "沒有連上",
+    "failed.not_signed_in": "還沒登入",
+    "failed.paused": "暫停中",
+    "failed.share_used_up": "app 能用的方案比例到了",
+    "failed.stopped": "已停止",
+    "failed.took_too_long": "花太久了",
+    "first.ai": "一個準備好的 AI",
+    "first.ai_looking": "正在找…",
+    "first.ai_none": "還沒有。",
+    "first.ai_setup": "去設定",
+    "first.app": "一個會來問的 app",
+    "first.app_how": "在網站上按「AnyOwl」，或打開支援它的程式。",
+    "first.demo": "手邊沒有 app？",
+    "first.demo_how": "試試內附的小聊天網站，在終端機執行：",
+    "first.title": "把你的 AI 借給 app 用，其他什麼都不給",
+    "first.words": "app 拿到的只有文字回答。你的檔案、key 和登入它都看不到，除非你自己給它某個資料夾。",
+    "folder.add": "加資料夾",
+    "folder.may": "在這個資料夾能做什麼",
+    "folder.path": "資料夾的完整路徑",
+    "folder.read": "只能讀",
+    "folder.remove": "拿掉這個資料夾",
+    "folder.write": "讀和改",
+    "folders": "資料夾",
+    "folders.none": "沒有給：它看不到你的任何檔案",
+    "go_on": "恢復",
+    "group.key": "用 API key",
+    "group.local": "在自己電腦上跑的開源模型",
+    "group.subscription": "用你已經付費的方案",
+    "key.address": "網址（base URL）",
+    "key.default": "「default」表示用哪個 AI 由你在這一頁決定。",
+    "key.once": "key 只顯示這一次，而且只在這台電腦上有用。",
+    "key.title": "把這兩個貼進 {name}",
+    "key.where": "到 {site} 產生 key。",
+    "limit.answers": "由誰回答",
+    "limit.answers_first": "我的 AI 裡第一個做得到的",
+    "limit.more": "更多上限",
+    "limit.none": "不限制",
+    "limit.questions": "一天幾個問題",
+    "limit.share": "我的方案用到多少就停",
+    "limit.tokens": "一天幾個 token",
+    "link.allow": "允許",
+    "link.allow_more": "允許",
+    "link.code": "核對碼",
+    "link.done": "{app} 連上了",
+    "link.from_site": "{site}，登入的帳號是 {account}",
+    "link.may": "它可以做什麼",
+    "link.more_note": "下面是它現在有的，加上它這次想要的。你設的上限不變。",
+    "link.more_title": "{app} 想要更多權限",
+    "link.no": "拒絕",
+    "link.replace": "取代已經連結的那個 {app}",
+    "link.replace_note": "舊的就不能再問了。如果是兩個不同的程式，請關掉這一項。",
+    "link.same_code": "{app} 那邊要顯示同一組碼。如果不一樣，請拒絕。",
+    "link.title": "{app} 想用你的 AI",
+    "link.wishes_daily": "它想要一天 {n} 個問題。",
+    "local.found": "找到 {name} 了，有 {n} 個模型。",
+    "local.found_empty": "找到 {name} 了，但還沒有模型，請用它下載一個。",
+    "local.how": "怎麼啟動",
+    "local.look": "去那裡找",
+    "local.not_installed": "還沒安裝？",
+    "local.other_address": "換一個網址",
+    "local.silent": "那裡沒有人回應。",
+    "local.start": "先啟動它並載入模型。AnyOwl 會到這裡找它：{address}。",
+    "log": "紀錄",
+    "log.about": "每個 app 問了什麼、AI 替它做了什麼。只留在這台電腦，保存 14 天。",
+    "log.answered": "答",
+    "log.asked": "問",
+    "log.clear": "清空",
+    "log.clear_title": "要清空紀錄嗎？",
+    "log.clear_words": "會從這台電腦刪掉。",
+    "log.did": "做了",
+    "log.empty": "還沒有人問過問題。",
+    "log.leave_out": "不要保留內容",
+    "log.leave_out_note": "之後只記時間、哪個 app、哪個 AI。",
+    "log.no_words": "沒有保留內容。",
+    "log.private": "私密的問題",
+    "log.times": "{n} 次",
+    "log.tokens": "{n} token",
+    "mended": "設定檔讀不出來，現在用的是上一份好的，並先全部暫停。請看過你的 app 再按恢復。壞掉的檔案：{file}",
+    "model": "模型",
+    "model.as_asked": "由 app 或 AI 決定",
+    "model.note": "app 沒指定時用的模型",
+    "model.own": "由它自己決定",
+    "model.usual": "{model}（AnyOwl 選的）",
+    "models": "模型",
+    "models.more": "還有 {n} 個",
+    "new.key": "要填 OpenAI 網址和 key 的程式",
+    "new.key_how": "替它取個名字，你會拿到網址和 key，貼進它的設定。",
+    "new.key_make": "產生 key",
+    "new.key_name": "名字",
+    "new.local": "這台電腦上的程式",
+    "new.local_how": "這裡不用做什麼，直接打開那個程式。它會來問，請求會出現在這一頁。",
+    "new.site": "網站",
+    "new.site_address": "網站網址",
+    "new.site_code": "連結碼",
+    "new.site_how": "在網站上按「AnyOwl」按鈕，或把它顯示的資料填進來。",
+    "new.title": "連結一個 app",
+    "next": "下一步",
+    "order.down": "往後",
+    "order.up": "往前",
+    "others": "讓其他瀏覽器都登出",
+    "others.done": "現在只有這個瀏覽器進得來。",
+    "pause": "暫停",
+    "pause_all": "全部暫停",
+    "plan.anew": "重算：{when}",
+    "plan.five_hour": "5 小時",
+    "plan.seven_day": "一週",
+    "plan.seven_day_opus": "一週（Opus）",
+    "plan.seven_day_sonnet": "一週（Sonnet）",
+    "right.ask": "問問題、拿到文字回答",
+    "right.web": "搜尋網路",
+    "rules": "規定",
+    "rules.open": "看原文",
+    "rules.read": "看原文",
+    "save": "儲存",
+    "saved": "已儲存",
+    "service.add": "加上 {name}",
+    "service.add_own": "用網址加上一家服務",
+    "service.address": "你自己的網址",
+    "service.key_again": "換一把 {name} 的 key",
+    "service.key_note": "key 只存在這台電腦，只會送給這家服務，由它向你收每個問題的費用。",
+    "service.ready": "{name} 可以用了",
+    "service.save": "儲存並檢查",
+    "share.untold": "{ais} 不會說方案用了多少，所以這個上限在那裡沒有作用。",
+    "share.untold_all": "這裡的 AI 都不會說方案用了多少，所以這個上限還沒有作用。",
+    "state.asking": "正在回答",
+    "state.connected": "已連線",
+    "state.connecting": "連線中",
+    "state.linked": "已連上",
+    "state.paused": "暫停中",
+    "stop": "停止",
+    "time.instant": "不到一秒",
+    "time.minutes": "{n} 分",
+    "time.seconds": "{n} 秒",
+    "tried": "測試",
+    "tried.no": "還沒用真帳號試過。",
+    "tried.stand_in": "用真的程式加上假的 AI 測過，還沒用真帳號試過。",
+    "undo": "復原",
+    "unlink": "斷開",
+    "unlink.title": "要斷開 {name} 嗎？",
+    "unlink.words": "它不能再問任何事，正在回答的也會停下來。之後要用得重新連結。",
+    "way": "管道",
+    "way.api": "{company} 官方 API",
+    "way.docs": "官方文件",
+    "way.key": "API key",
+    "way.local": "在你的電腦上",
+    "way.local_address": "這個程式在本機開的網址",
+    "way.own_address": "你填的網址",
+    "way.program": "{company} 官方的程式，原封不動",
+    "way.subscription": "你的方案",
+    "window.install": "安裝 {name}",
+    "window.install_how": "這是 {company} 官方的安裝指令，從官方網址下載：",
+    "window.installed": "{name} {version} 裝好了。",
+    "window.no_screen": "這台電腦沒有螢幕，請在它的終端機執行。這一頁會自己跟上。",
+    "window.now_signin": "接著登入",
+    "window.open": "打開視窗",
+    "window.opened": "視窗打開了。",
+    "window.opens": "會開一個視窗，在你眼前執行。這一頁會自己跟上。",
+    "window.run": "現在執行",
+    "window.signed_in": "已經登入，{name} 可以用了。",
+    "window.signin": "登入 {name}",
+    "window.signin_apart": "{name} 每次都會附上你寫給它的個人說明。為了不讓 app 拿到，這裡要替 AnyOwl 另外登入一次；你原本的登入不受影響。",
+    "window.signin_how": "由 {name} 自己在它的視窗裡處理，AnyOwl 看不到你的密碼和登入資料。",
+    "window.update": "更新 {name}",
+    "wish.all": "這個問題裡的都可以",
+    "wish.no": "不行",
+    "wish.once": "可以，這一次",
+    "wish.title": "可以讓 {ai} 替 {app} 做這件事嗎？",
+    "wrong": "沒有成功，請再試一次。",
+    "wrong.adapters": "抓不到新的 adapter，現有的照常使用。",
+    "wrong.app_gone": "這個 app 已經斷開。",
+    "wrong.disk": "存不進去，硬碟是不是滿了？",
+    "wrong.folder_missing": "沒有這個資料夾。",
+    "wrong.folder_network": "不能給網路上的資料夾，請用這台電腦裡的。",
+    "wrong.folder_relative": "請寫資料夾的完整路徑。",
+    "wrong.folder_secret": "那裡放著金鑰和登入資料，不能給任何 app。",
+    "wrong.folder_wide": "範圍太大了：請給單一專案的資料夾，不要給整個家目錄或整顆硬碟。",
+    "wrong.link_over": "這個請求已經結束。",
+    "wrong.links_many": "已經有好幾個請求在等，先處理那些。",
+    "wrong.name": "請取個名字。",
+    "wrong.no_screen": "這台電腦開不了視窗，請在終端機執行指令。",
+    "wrong.site_address": "這不是網站的網址。",
+    "wrong.site_closed": "網站關掉了連線，正在重連",
+    "wrong.site_code": "網站不認得這組碼。每組碼只能用一次，而且很快過期，請回網站拿新的。",
+    "wrong.site_cut": "已在網站那邊斷開",
+    "wrong.site_insecure": "網站必須用 https。",
+    "wrong.site_no_door": "這個網站不支援 AnyOwl。",
+    "wrong.site_odd": "網站的回答 AnyOwl 看不懂。",
+    "wrong.site_unreachable": "連不上這個網站。",
+    "wrong.ticket": "這個網址用過了，或已經過期。",
+    "wrong.wish_over": "這已經結束了。"
+  },
+  "rules": {
+    "anthropic": {
+      "read": "2026-12-28",
+      "says": "API key 本來就是給其他程式用的。這份條款是給商業使用，不是給一般消費者。每個問題由你付費給 Anthropic。"
+    },
+    "baseten": {
+      "read": "2026-12-28",
+      "says": "條款是為公司寫的，接受的人是代表公司同意。不能轉售；Baseten 不會拿你送出的內容訓練模型；中國等地不能使用。"
+    },
+    "cerebras": {
+      "read": "2026-12-28",
+      "says": "API key 本來就是給其他程式用的。key 不能買賣或轉交。Cerebras 不會拿你送出的內容訓練模型；免費以外的部分由你預先付費。"
+    },
+    "claude": {
+      "read": "2026-12-28",
+      "says": "你可以用自己的方案登入官方原版的 Claude Code。Anthropic 不允許開發者把請求轉走使用者的方案，所以對外公開的網站應該先問過 Anthropic。"
+    },
+    "codex": {
+      "read": "2026-12-28",
+      "says": "codex exec 用你原本的登入執行。OpenAI 建議自動化用 API key，並請遠端代管的 app 申請 Sign in with ChatGPT。"
+    },
+    "cohere": {
+      "read": "2026-12-28",
+      "says": "只限商業用途，不能用於個人或家庭用途，key 也不能分享。Cohere 可能會用你送出的內容改進產品；中國、香港、澳門、俄羅斯等地不能使用。"
+    },
+    "deepinfra": {
+      "read": "2026-12-28",
+      "says": "API key 本來就是給其他程式用的。key 不能分享，也不能轉售。DeepInfra 不會拿你送出的內容訓練模型，用多少由你付費。"
+    },
+    "deepseek": {
+      "read": "2026-12-28",
+      "says": "API key 本來就是給其他程式用的。這把 key 只能你自己用，不能分享。費用從你在 DeepSeek 的餘額扣，適用中國大陸法律。"
+    },
+    "docker-model-runner": {
+      "read": "2026-12-28",
+      "says": "在你自己的電腦上執行。它所屬的 Docker Desktop 對個人、教學和小公司免費；員工達 250 人或年營收達 1,000 萬美元的公司，以及政府單位，需要付費方案。每個模型有自己的授權。"
+    },
+    "gemini-api": {
+      "read": "2026-12-28",
+      "says": "給工作和商業用途，不是給一般消費者，而且要滿 18 歲。免費額度下，Google 會用你送出的內容改進產品，也可能有人工閱讀；付費後就不會，費用由你付給 Google。"
+    },
+    "groq": {
+      "read": "2026-12-28",
+      "says": "給開發者和公司使用，不是給一般消費者，而且要滿 18 歲，也不能轉售。Groq 不會拿你送出的內容訓練模型。"
+    },
+    "huggingface": {
+      "read": "2026-12-28",
+      "says": "這種 token 本來就是給其他程式用的。用多少由你付費給 Hugging Face，它會把你的問題轉給實際執行該模型的公司。"
+    },
+    "lemonade": {
+      "read": "2026-12-28",
+      "says": "免費的開源軟體（Apache 2.0），在你自己的電腦上執行。每個模型有自己的授權。"
+    },
+    "llamacpp": {
+      "read": "2026-12-28",
+      "says": "免費的開源軟體（MIT），在你自己的電腦上執行。每個模型有自己的授權。"
+    },
+    "lmstudio": {
+      "read": "2026-12-28",
+      "says": "你自己和公司內部都能免費使用，透過它提供的本機伺服器。每個模型有自己的授權。"
+    },
+    "localai": {
+      "read": "2026-12-28",
+      "says": "免費的開源軟體（MIT），在你自己的電腦上執行。每個模型有自己的授權。"
+    },
+    "meta": {
+      "read": "2026-12-28",
+      "says": "費用由你付給 Meta，key 不能分享或買賣。個人能不能用並不清楚：條款是為商業用途寫的，除非 Meta 明確開放給一般消費者。中國、香港、俄羅斯等地不能使用。"
+    },
+    "minimax": {
+      "read": "2026-12-28",
+      "says": "API key 本來就是給其他程式用的。只能用在你自己的產品或專案，不能轉售。MiniMax 可能會用你送出的內容和回答來改進服務，用多少由你付多少。"
+    },
+    "mistral": {
+      "read": "2026-12-28",
+      "says": "這個 API 只提供給商業客戶，key 不能買賣或轉交。除非你在可以選擇的地方關掉，Mistral 可能會拿你送出的內容訓練模型。每個問題由你付費給 Mistral。"
+    },
+    "mlx-lm": {
+      "read": "2026-12-28",
+      "says": "免費的開源軟體（MIT），在你自己的電腦上執行。每個模型有自己的授權。"
+    },
+    "moonshot": {
+      "read": "2026-12-28",
+      "says": "API key 本來就是給其他程式用的。這把 key 只屬於你，不能買賣或轉交。Moonshot AI 可能會用你送出的內容改進服務，每個問題由你付費。"
+    },
+    "nebius": {
+      "read": "2026-12-28",
+      "says": "限工作、商業或研究用途，不能用於個人或家庭用途，而且要滿 18 歲。除非你自己開啟，送出的內容不會被保存。用多少由你付費給 Nebius。"
+    },
+    "novita": {
+      "read": "2026-12-28",
+      "says": "API key 本來就是給其他程式用的。要滿 18 歲，付給 Novita 的費用不退。它不會拿你送出的內容訓練模型，但由其他公司執行的模型要看那些公司的規定。"
+    },
+    "nvidia": {
+      "read": "2026-12-28",
+      "says": "沒有訂閱的話，只能用來試用和測試，不能用在正式工作。不要送出機密或個人資料：NVIDIA 可能會用你送出的內容改進產品和 AI 模型。"
+    },
+    "ollama": {
+      "read": "2026-12-28",
+      "says": "在你自己電腦上跑的開源模型，每個模型有自己的授權。Ollama 雲端代跑的模型是另一項服務，有自己的規定。"
+    },
+    "ollama-cloud": {
+      "read": "2026-12-28",
+      "says": "API key 本來就是給其他程式用的。要滿 18 歲。這些模型在 Ollama 那邊執行，不是在你的電腦上；它不會拿你送出的內容訓練模型。"
+    },
+    "openai": {
+      "read": "2026-12-28",
+      "says": "API key 本來就是給其他程式用的。這把 key 只屬於你：OpenAI 不允許買賣或轉交。每個問題由你付費給 OpenAI。"
+    },
+    "opencode": {
+      "read": "2026-12-28",
+      "says": "OpenCode 是開源的（MIT），本來就可以由腳本執行。OpenCode 自家的模型（Zen、Go）依條款只限你自己使用，並禁止以程式擷取輸出；這是否包括 app 代你提問，並不清楚。你接上的其他 AI 仍依各家公司的規定。"
+    },
+    "openrouter": {
+      "read": "2026-12-28",
+      "says": "API key 本來就是給其他程式用的。費用從你預先購買的點數扣，不能轉售。OpenRouter 會把你的問題轉給其他公司的模型，其中有些可能會保留或拿去訓練。"
+    },
+    "own": {
+      "read": "2026-12-28",
+      "says": "任何講 OpenAI 格式的服務，用它的擁有者給你的網址：公司自己的閘道，或這份清單裡沒有的供應商。照它自己的規定。"
+    },
+    "sambanova": {
+      "read": "2026-12-28",
+      "says": "API key 本來就是給其他程式用的。不能轉售或提供給別人使用。SambaNova 每個月依你的用量從你的卡片扣款。"
+    },
+    "sglang": {
+      "read": "2026-12-28",
+      "says": "免費的開源軟體（Apache 2.0），在你自己的電腦上執行。每個模型有自己的授權。"
+    },
+    "siliconflow": {
+      "read": "2026-12-28",
+      "says": "只能自己用，不能用於商業用途，中國大陸也不能使用；用多少由你付費。新加坡以外能不能用並不清楚：條款寫的是授權「在新加坡」使用。"
+    },
+    "textgen": {
+      "read": "2026-12-28",
+      "says": "免費的開源軟體（AGPL 3.0），在你自己的電腦上執行。每個模型有自己的授權。"
+    },
+    "together": {
+      "read": "2026-12-28",
+      "says": "API key 本來就是給其他程式用的。這項服務不能轉售。費用由你付給 Together AI，付了不退。"
+    },
+    "venice": {
+      "read": "2026-12-28",
+      "says": "key 供你個人、非商業使用，不能轉售或轉交。Venice 不會拿你送出的內容訓練模型；費用由你付給它，付了不退。"
+    },
+    "vercel": {
+      "read": "2026-12-28",
+      "says": "供你個人或公司內部使用，要滿 16 歲。費用從預先購買的點數扣；Vercel 會把你的問題轉給其他公司，也要遵守那些公司的規定。"
+    },
+    "vllm": {
+      "read": "2026-12-28",
+      "says": "免費的開源軟體（Apache 2.0），在你自己的電腦上執行。每個模型有自己的授權。"
+    },
+    "xai": {
+      "read": "2026-12-28",
+      "says": "這份條款是給商業使用，一般消費者用的 Grok App 另有條款。帳號憑證只能你自己用，你送出的內容不會拿去訓練模型，每個問題由你付費。"
+    },
+    "zai": {
+      "read": "2026-12-28",
+      "says": "API key 本來就是給其他程式用的。key 要自己保管好。費用預先付給 Z.ai，付了不退。Z.ai 表示不會拿 API 商業用戶送出的內容訓練模型。"
+    }
+  }
+}

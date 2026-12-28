@@ -7,8 +7,7 @@
   "speaks": "cli",
   "official": "https://learn.chatgpt.com/docs/non-interactive-mode.md",
   "terms": {
-    "says": "codex exec runs with the sign-in you already have. OpenAI recommends API keys for automation, and asks remotely hosted apps to apply for Sign in with ChatGPT.",
-    "saysZh": "codex exec 用你原本的登入執行。OpenAI 建議自動化用 API key，並請遠端代管的 app 申請 Sign in with ChatGPT。",
+    "says": "codex exec uses the sign-in you already have. OpenAI recommends API keys for automation. It asks apps that run on a remote server to apply for Sign in with ChatGPT.",
     "url": "https://learn.chatgpt.com/docs/auth.md",
     "clear": false,
     "read": "2026-12-28"

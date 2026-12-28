@@ -1,4 +1,4 @@
-// Sums up a text file with the AI you already have: node sum-up.mjs notes.txt
+// Summarizes a text file with the AI you already have: node sum-up.mjs notes.txt
 import { readFile } from 'node:fs/promises'
 import { connect } from 'anyowl'
 

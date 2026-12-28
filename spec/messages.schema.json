@@ -1,17 +1,17 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/limulidae/AnyOwl/blob/main/spec/messages.schema.json",
-  "title": "The owl protocol, version 1: everything that is said",
-  "description": "Fields and events that are not listed here may come at any time. Pass over them.",
+  "title": "The owl protocol, version 1: all messages and events",
+  "description": "New fields and events that are not listed here can be added at any time. Ignore them.",
   "$defs": {
     "question": {
       "type": "object",
       "required": ["text"],
       "properties": {
-        "text": { "type": "string", "description": "What is asked." },
-        "id": { "type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,80}$", "description": "Your own name for the question. The same id is the same question. Needed over a WebSocket." },
-        "system": { "type": "string", "description": "Who the AI is and what it is to do." },
-        "schema": { "type": "object", "description": "A JSON Schema. The answer is one JSON value, in `json`." },
+        "text": { "type": "string", "description": "The question." },
+        "id": { "type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,80}$", "description": "Your own name for the question. The same id means the same question. Required over a WebSocket." },
+        "system": { "type": "string", "description": "Who the AI is and what it must do." },
+        "schema": { "type": "object", "description": "A JSON Schema. The answer is then one JSON value, in `json`." },
         "images": {
           "type": "array",
           "maxItems": 20,
@@ -21,20 +21,19 @@
             "properties": { "type": { "enum": ["image/png", "image/jpeg", "image/gif", "image/webp"] }, "data": { "type": "string", "description": "base64" } }
           }
         },
-        "web": { "type": "boolean", "description": "It may search the web." },
+        "web": { "type": "boolean", "description": "The AI may search the web." },
         "remember": { "type": "boolean", "description": "Keep this as a conversation." },
-        "after": { "type": "string", "description": "Go on with that conversation." },
-        "folder": { "type": "string", "description": "Work in this folder, by its whole path. Never open to websites." },
+        "after": { "type": "string", "description": "Continue that conversation." },
+        "folder": { "type": "string", "description": "Work in this folder. Give the full path. Never available to websites." },
         "write": { "type": "boolean" },
         "commands": { "type": "boolean" },
         "effort": { "enum": ["low", "medium", "high"] },
-        "ai": { "type": "string", "description": "A wish for one AI. The person's own choice comes first." },
+        "ai": { "type": "string", "description": "A preference for one AI. The person's own choice has priority." },
         "model": { "type": "string" },
         "minutes": { "type": "integer", "minimum": 1, "maximum": 240 },
         "title": { "type": "string", "description": "What the person sees in their list." },
-        "private": { "type": "boolean", "description": "Keep the words out of the person's log." },
-        "lang": { "type": "string", "description": "The language of error messages: en or zh-TW." },
-        "seen": { "type": "integer", "minimum": 0, "description": "When asking again after a broken line: the n of the last event that arrived." }
+        "private": { "type": "boolean", "description": "Do not keep the text in the person's history." },
+        "seen": { "type": "integer", "minimum": 0, "description": "Use this when you ask again after a lost connection: the n of the last event that you received." }
       }
     },
     "event": {
@@ -43,21 +42,21 @@
       "properties": {
         "type": { "enum": ["start", "text", "doing", "waiting", "moving", "done", "error"] },
         "id": { "type": "string" },
-        "n": { "type": "integer", "minimum": 0, "description": "Goes up by one with every event of a question. 0 for one that was refused before it began." },
+        "n": { "type": "integer", "minimum": 0, "description": "Goes up by one with every event of a question. 0 if the question was refused before it started." },
         "ai": { "type": "string" },
         "name": { "type": "string" },
         "model": { "type": "string" },
         "text": { "type": "string" },
-        "json": { "description": "The value, where a schema was given." },
+        "json": { "description": "The JSON value, if the question had a schema." },
         "what": { "type": "string" },
         "ok": { "type": "boolean" },
         "ms": { "type": "integer" },
         "conversation": { "type": "string" },
         "did": { "type": "array", "items": { "type": "object", "properties": { "tool": { "type": "string" }, "what": { "type": "string" }, "ok": { "type": "boolean" } } } },
-        "used": { "type": "object", "properties": { "in": { "type": "integer" }, "out": { "type": "integer" } }, "description": "Tokens, where the AI says so." },
-        "code": { "type": "string", "description": "One of errors.json." },
-        "message": { "type": "string", "description": "What happened, fit to be shown." },
-        "fix": { "type": "string", "description": "What to do next, fit to be shown." },
+        "used": { "type": "object", "properties": { "in": { "type": "integer" }, "out": { "type": "integer" } }, "description": "The number of tokens, if the AI reports it." },
+        "code": { "type": "string", "description": "One of the codes in errors.json." },
+        "message": { "type": "string", "description": "What happened. You can show this to the person." },
+        "fix": { "type": "string", "description": "What to do next. You can show this to the person." },
         "said": { "type": "string", "description": "The AI's own words, or the field that is wrong." }
       }
     },
@@ -93,7 +92,7 @@
       }
     },
     "owl says": {
-      "description": "Over a website's WebSocket.",
+      "description": "Messages over a website's WebSocket.",
       "oneOf": [
         { "type": "object", "required": ["type", "protocol"], "properties": { "type": { "const": "hello" }, "protocol": { "const": 1 }, "version": { "type": "string" }, "code": { "type": "string" }, "token": { "type": "string" } } },
         { "type": "object", "required": ["type"], "properties": { "type": { "const": "agree" }, "computer": { "type": "string" } } },
@@ -103,7 +102,7 @@
       ]
     },
     "site says": {
-      "description": "Over a website's WebSocket.",
+      "description": "Messages over a website's WebSocket.",
       "oneOf": [
         { "type": "object", "required": ["type", "app", "account"], "properties": { "type": { "const": "who" }, "app": { "type": "string", "maxLength": 60 }, "account": { "type": "string", "maxLength": 200 }, "about": { "type": "string", "maxLength": 200 }, "needs": { "$ref": "#/$defs/needs" } } },
         { "type": "object", "required": ["type", "token"], "properties": { "type": { "const": "linked" }, "token": { "type": "string", "minLength": 16, "maxLength": 500 } } },

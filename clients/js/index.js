@@ -69,7 +69,7 @@ export async function connect({ app, about, needs, exe, keep = file(app), onAsk 
   const call = async (method, path, body, token) => {
     let r
     try {
-      r = await fetch(at + path, { method, headers: { 'Accept-Language': Intl.DateTimeFormat().resolvedOptions().locale, ...(body && { 'Content-Type': 'application/json' }), ...(token && { Authorization: 'Bearer ' + token }) }, body: body && JSON.stringify(body), signal })
+      r = await fetch(at + path, { method, headers: { ...(body && { 'Content-Type': 'application/json' }), ...(token && { Authorization: 'Bearer ' + token }) }, body: body && JSON.stringify(body), signal })
     } catch (e) {
       if (signal?.aborted) throw signal.reason
       throw new OwlError({ code: 'not_running', message: 'AnyOwl does not answer any more.', fix: 'Start it again.', said: String(e.cause ?? e) })

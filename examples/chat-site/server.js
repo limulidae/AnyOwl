@@ -1,7 +1,7 @@
-// A whole chat site whose answers come from the AI its visitor already has. Run: npm install && npm start
+// A complete chat site. The answers come from the AI that each user already has. Run: npm install && npm start
 //
-// What a site of your own needs of this: owlSite(), the upgrade line, and the four /api calls. Everyone here is one person;
-// put your own sign-in in the place of `me`.
+// Your own site needs these parts: owlSite(), the line with 'upgrade', and the four /api calls. Here every user is the same
+// person. Replace `me` with your own sign-in.
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
@@ -11,7 +11,7 @@ const port = process.env.PORT || 7789
 const owl = owlSite({
   app: 'Small talk',
   about: 'A small chat, to show how it is done.',
-  url: process.env.OWL_URL || `http://127.0.0.1:${port}/owl`, // In the open: https://your.site/owl
+  url: process.env.OWL_URL || `http://127.0.0.1:${port}/owl`, // On a public site: https://your.site/owl
 })
 const me = () => 'you@demo'
 const going = new Map()
@@ -26,10 +26,10 @@ const api = {
     json(res, { code, site, open })
   },
   async 'POST /api/ask'(req, res) {
-    const { id, text, after, lang } = await body(req)
-    const answer = owl.ai(me(req)).ask(text, { id, lang, system: 'You are a friendly partner in a small chat. Answer briefly.', ...(after ? { after } : { remember: true }) })
+    const { id, text, after } = await body(req)
+    const answer = owl.ai(me(req)).ask(text, { id, system: 'You are a friendly partner in a small chat. Answer briefly.', ...(after ? { after } : { remember: true }) })
     going.set(id, answer)
-    res.on('close', () => { if (going.has(id)) answer.stop() }) // Nobody reads it any more.
+    res.on('close', () => { if (going.has(id)) answer.stop() }) // The user closed the page.
     res.writeHead(200, { 'Content-Type': 'application/x-ndjson' })
     try {
       for await (const event of answer.events()) res.write(JSON.stringify(event) + '\n')

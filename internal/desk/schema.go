@@ -24,7 +24,7 @@ func hold(root, schema, v any, at string, deep int) string {
 	s, ok := schema.(map[string]any)
 	if !ok || deep > 64 {
 		if schema == false {
-			return at + " should not be there"
+			return at + " is not allowed by the schema"
 		}
 		return ""
 	}
@@ -37,17 +37,17 @@ func hold(root, schema, v any, at string, deep int) string {
 	}
 	if want, ok := s["type"]; ok && !is(want, v) {
 		b, _ := json.Marshal(want)
-		return fmt.Sprintf("%s should be %s", at, strings.Trim(string(b), `"`))
+		return fmt.Sprintf("%s must be of type %s", at, strings.Trim(string(b), `"`))
 	}
 	if one, ok := s["const"]; ok && !reflect.DeepEqual(one, v) {
-		return at + " is not the one value there is"
+		return at + " is not the value that the schema requires"
 	}
 	if some, ok := s["enum"].([]any); ok && !slices.ContainsFunc(some, func(o any) bool { return reflect.DeepEqual(o, v) }) {
-		return at + " is none of the values there are"
+		return at + " is not one of the allowed values"
 	}
 	for _, word := range []string{"anyOf", "oneOf"} {
 		if some, ok := s[word].([]any); ok && len(some) > 0 && !slices.ContainsFunc(some, func(o any) bool { return hold(root, o, v, at, deep+1) == "" }) {
-			return at + " fits none of the forms there are"
+			return at + " does not match any of the allowed forms"
 		}
 	}
 	if all, ok := s["allOf"].([]any); ok {
@@ -67,18 +67,18 @@ func hold(root, schema, v any, at string, deep int) string {
 			return fmt.Sprintf("%s is more than %v", at, n)
 		}
 		if n, ok := number("exclusiveMinimum"); ok && v <= n {
-			return fmt.Sprintf("%s is not more than %v", at, n)
+			return fmt.Sprintf("%s must be more than %v", at, n)
 		}
 		if n, ok := number("exclusiveMaximum"); ok && v >= n {
-			return fmt.Sprintf("%s is not less than %v", at, n)
+			return fmt.Sprintf("%s must be less than %v", at, n)
 		}
 	case string:
 		long := float64(utf8.RuneCountInString(v))
 		if n, ok := number("minLength"); ok && long < n {
-			return fmt.Sprintf("%s is shorter than %v", at, n)
+			return fmt.Sprintf("%s is shorter than %v characters", at, n)
 		}
 		if n, ok := number("maxLength"); ok && long > n {
-			return fmt.Sprintf("%s is longer than %v", at, n)
+			return fmt.Sprintf("%s is longer than %v characters", at, n)
 		}
 	case []any:
 		if n, ok := number("minItems"); ok && float64(len(v)) < n {
@@ -111,7 +111,7 @@ func hold(root, schema, v any, at string, deep int) string {
 				}
 			} else if rest, ok := s["additionalProperties"]; ok && s["patternProperties"] == nil {
 				if rest == false {
-					return fmt.Sprintf("%s has %q, which is not asked for", at, name)
+					return fmt.Sprintf("%s has %q, which the schema does not allow", at, name)
 				}
 				if bad := hold(root, rest, v[name], at+"."+name, deep+1); bad != "" {
 					return bad

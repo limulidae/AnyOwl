@@ -199,7 +199,7 @@ func TestRefusals(t *testing.T) {
 	if len(h.ai.Asked()) != 0 {
 		t.Error("something was asked all the same")
 	}
-	if _, v := h.json("POST", "/v1/ask", `{"text":"x","lang":"zh-TW","web":true}`, token); !strings.Contains(v["message"].(string), "沒有允許") {
+	if _, v := h.json("POST", "/v1/ask", `{"text":"x","web":true}`, token); !strings.Contains(v["message"].(string), "not allowed") {
 		t.Error(v)
 	}
 	if code, _ := h.json("POST", "/v1/ask", `{"text":"x"}`, "owl_wrong"); code != 401 {

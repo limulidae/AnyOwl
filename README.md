@@ -2,20 +2,20 @@
 
 # AnyOwl
 
-**Lend the AI, nothing else.**
+**Lend your AI, nothing else.**
 
-AnyOwl lets any app or website be answered by the AI a person already has: the Claude or ChatGPT plan they pay for, their API keys, or the open models on their computer. It is one small program in the background, with a page in the browser where the person decides who may use what.
+AnyOwl lets any app or website use the AI that a person already has: their Claude or ChatGPT plan, their API keys, or the open models on their computer. It is one small program that runs in the background. It has a page in the browser. On this page, the person decides which app may use what.
 
-[繁體中文](README.zh-TW.md) · [Documentation](docs/en/index.md) · [Install](#install) · [Connect your app](#connect-your-app)
+[Documentation](docs/index.md) · [Install](#install) · [Connect your app](#connect-your-app)
 
-![The page: every app with what it may use, and what it asked today](docs/images/page.jpg)
+![The AnyOwl page: every app, what it may use, and what it asked today](docs/images/page.jpg)
 
 ## For the person
 
-- **Your AI answers, on your computer.** Claude Code and Codex run unchanged, with the sign-in you made in them. AnyOwl never reads that sign-in.
-- **An app gets words.** Web search, a folder or commands are yours to add, app by app. A website can never have a folder or a command.
-- **You set how far.** So many questions a day, so many tokens, or a share of your plan that is kept for yourself.
-- **You see everything.** Each question, what it did and what it used. One press stops it, one press disconnects the app.
+- **Your AI answers, on your computer.** AnyOwl runs Claude Code and Codex unchanged, with the sign-in you made in them. AnyOwl never reads that sign-in.
+- **An app gets text only.** You can also allow web search, a folder or commands, separately for each app. A website can never use a folder or run a command.
+- **You set the limits.** You can limit the questions per day, the tokens per day, or how much of your plan is used, so that the rest stays for you.
+- **You see everything.** The history shows each question, what the AI did and how much it used. One button stops a question. One button disconnects an app.
 
 ## For the developer
 
@@ -26,17 +26,17 @@ const ai = await anyowl.connect({ app: 'Notes' })
 console.log(await ai.ask('Say hello in Finnish'))
 ```
 
-(Not on npm yet: until then, `npm install ./clients/js` out of this repository.)
+(The package is not on npm yet. Until then, clone this repository and run `npm install ./clients/js` in it.)
 
-You pay for no AI and keep no keys. The same way of asking works whichever AI answers, with streaming, stopping, talks that go on, JSON by a schema, pictures, and work in a folder where the person allowed it.
+You do not pay for the AI, and you do not store any keys. Your code is the same for every AI. You can stream an answer, stop it, continue a conversation, get JSON that follows a schema, send images, and work in a folder if the person allowed it.
 
-- Any language: underneath it is plain HTTP and JSON, or a WebSocket at your own server for websites. There are packages for JavaScript and Python, and [whole examples](examples) in PHP, C#, Java and Go that need none.
-- Programs that already speak OpenAI's format only need an address and a key.
-- The [protocol](spec/README.md) is written down in full, with test conversations, so either side can be built without this code.
+- You can use any language. A program uses plain HTTP and JSON. A website uses a WebSocket on your own server. There are packages for JavaScript and Python. There are also [complete examples](examples) in PHP, C#, Java and Go that need no package.
+- A program that already uses the OpenAI format needs only an address and a key.
+- The [protocol](spec/README.md) is fully documented and has test conversations. You can build either side without this code.
 
 ## Install
 
-> There is no release yet, so for now: `git clone https://github.com/limulidae/AnyOwl && cd AnyOwl && go build -o anyowl . && ./anyowl install` (Go 1.24). The lines below are for when there is one.
+> There is no release yet. For now, use Go 1.24 and run: `git clone https://github.com/limulidae/AnyOwl && cd AnyOwl && go build -o anyowl . && ./anyowl install`. The commands below will work when there is a release.
 
 ```powershell
 irm https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.ps1 | iex    # Windows
@@ -45,34 +45,34 @@ irm https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.ps1 | iex   
 curl -fsSL https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.sh | sh    # Mac and Linux
 ```
 
-One file of about 10 MB, no administrator, nothing else to install. `anyowl uninstall` takes it out again. [More](docs/en/use.md)
+AnyOwl is one file of about 10 MB. You do not need administrator rights, and you do not need to install anything else. To remove it, run `anyowl uninstall`. [More](docs/use.md)
 
 ## Connect your app
 
-- [A website in five minutes](docs/en/website.md)
-- [A program in five minutes](docs/en/program.md)
-- [Let your coding agent do it](docs/en/agents.md)
+- [Connect a website in five minutes](docs/website.md)
+- [Connect a program in five minutes](docs/program.md)
+- [Let your coding agent do it](docs/agents.md)
 
-To see it first: `anyowl demo` opens a small chat website that is linked with a few clicks.
+To try AnyOwl before you write code, run `anyowl demo`. It opens a small chat website that you can connect with a few clicks.
 
-## Which AIs
+## Supported AIs
 
 | | |
 | --- | --- |
 | Plans, through the company's own program | Claude Code, Codex, OpenCode |
 | Open models on the computer | Ollama, LM Studio, llama.cpp, vLLM and more |
-| API keys | Claude, OpenAI, Gemini, Mistral, DeepSeek, Grok, OpenRouter and more, or any address that speaks OpenAI's format |
+| API keys | Claude, OpenAI, Gemini, Mistral, DeepSeek, Grok, OpenRouter and more, or any address that uses the OpenAI format |
 
-Only by the front door: what a company offers and documents for use from other programs. Where a company's rules forbid it, there is no adapter. [The table of every way in](docs/en/ways.md) comes with what each company's rules say and whether it was tried yet; most of the API keys were not.
+AnyOwl uses only official ways: what a company offers and documents for use from other programs. If a company's rules forbid this, AnyOwl has no adapter for it. The [table of supported AIs](docs/ways.md) shows what the rules of each company say, and whether we have tested that AI. We have not tested most of the API keys yet.
 
-**Read the rules before you open a public site.** You may run a company's own program with your own plan on your own computer. But Anthropic does not let developers route requests through their users' plans, and OpenAI recommends API keys for automation. Beyond yourself and your friends, ask the company first.
+**Read the rules before you open a public website.** You may run a company's own program with your own plan on your own computer. But Anthropic does not allow developers to route requests through their users' plans, and OpenAI recommends API keys for automation. If people other than you and your friends will use your app, ask the company first.
 
-An AI is one JSON file, so [adding one](adapters/README.md) touches no code.
+Each AI is described in one JSON file, so you can [add an AI](adapters/README.md) without changing any code.
 
 ## What to know
 
-- The computer has to be on. When it is off there is no answer, and the app is told so plainly.
-- There is no server in between, and no relay. A website needs a server that can hold a WebSocket open.
-- It is young. The companies' real programs were tested on Windows, Mac and Linux against a stand-in for the companies themselves; it has not yet run for long with real accounts. [What it guards and what it cannot](docs/en/safety.md)
+- The person's computer must be on. If it is off, there is no answer, and your app gets a clear error.
+- There is no server and no relay in between. A website needs a server that can keep a WebSocket open.
+- AnyOwl is new. We tested it with the companies' real programs on Windows, Mac and Linux, but with a simulated AI. It has not yet run for a long time with real accounts. [What AnyOwl protects, and what it cannot protect](docs/safety.md)
 
-[Contributing](CONTRIBUTING.md) · [Reporting a hole](SECURITY.md) · [MIT](LICENSE)
+[Contributing](CONTRIBUTING.md) · [Report a security problem](SECURITY.md) · [MIT](LICENSE)

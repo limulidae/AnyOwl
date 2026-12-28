@@ -92,7 +92,7 @@ func Terminal(command string, path []string) error {
 		}
 	}
 	_ = os.Remove(f.Name())
-	return errors.New("no terminal")
+	return errors.New("no terminal program was found")
 }
 
 func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
@@ -159,20 +159,20 @@ func Install(self string) (string, error) {
 		// What was there before takes a moment to go.
 		for range 20 {
 			if err = run("/bin/launchctl", "bootstrap", me, agent()); err == nil {
-				return "starts when you sign in (" + agent() + ")", nil
+				return "is running, and starts when you sign in (" + agent() + ")", nil
 			}
 			time.Sleep(250 * time.Millisecond)
 		}
 		if e := Detach(self, "run"); e != nil {
 			return "", e
 		}
-		return "runs now; it will start by itself when you next sign in to the desktop", nil
+		return "is running. It will start by itself the next time you sign in to the desktop", nil
 	}
 	if !hasSystemd() {
 		if err := Detach(self, "run"); err != nil {
 			return "", err
 		}
-		return "runs now, but this system has no systemd for users: start `" + keep.Name + "` again after a restart", nil
+		return "is running, but this system has no systemd for users. After a restart of the computer, run `" + keep.Name + "` again", nil
 	}
 	text := "[Unit]\nDescription=" + keep.Title + ": lets apps use your own AI, as far as you allow\nAfter=network-online.target\nStartLimitIntervalSec=300\nStartLimitBurst=5\n\n[Service]\nExecStart=\"" + strings.ReplaceAll(self, `"`, `\"`) + "\" run\nRestart=on-failure\nRestartSec=5\n\n[Install]\nWantedBy=default.target\n"
 	if err := os.MkdirAll(filepath.Dir(unit()), 0o755); err != nil {
@@ -184,9 +184,9 @@ func Install(self string) (string, error) {
 	if err := errors.Join(run("systemctl", "--user", "daemon-reload"), run("systemctl", "--user", "enable", keep.Name), run("systemctl", "--user", "restart", keep.Name)); err != nil {
 		return "", err
 	}
-	note := "starts when you sign in (" + unit() + ")"
+	note := "is running, and starts when you sign in (" + unit() + ")"
 	if !HasScreen() {
-		note += "\nOn a server it stops when you sign out, unless you once run: loginctl enable-linger"
+		note += "\nOn a server, it stops when you sign out. To prevent this, run once: loginctl enable-linger"
 	}
 	return note, nil
 }

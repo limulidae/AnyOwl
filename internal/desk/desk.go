@@ -28,7 +28,6 @@ type Question struct {
 	Folder   string          `json:"folder,omitempty"`
 	ID       string          `json:"id,omitempty"`
 	Images   []ai.Image      `json:"images,omitempty"`
-	Lang     string          `json:"lang,omitempty"` // The language errors are written in.
 	Minutes  int             `json:"minutes,omitempty"`
 	Model    string          `json:"model,omitempty"`
 	Private  bool            `json:"private,omitempty"` // Keeps the words out of the log.
@@ -169,13 +168,13 @@ func (q *Question) check() string {
 	case len(q.System) > systemMost:
 		return "system is longer than 400 KB"
 	case q.ID != "" && !questionID.MatchString(q.ID):
-		return "id may have letters, digits and . : _ - and be 80 long"
+		return "id can have only letters, digits and . : _ - and at most 80 characters"
 	case q.Minutes < 0 || q.Minutes > longest:
-		return "minutes goes from 1 to 240"
+		return "minutes must be from 1 to 240"
 	case q.Effort != "" && !slices.Contains([]string{"low", "medium", "high"}, q.Effort):
-		return "effort is low, medium or high"
+		return "effort must be low, medium or high"
 	case q.Model != "" && !regexp.MustCompile(`^[A-Za-z0-9][\w.:/@+\[\]-]{0,150}$`).MatchString(q.Model):
-		return "model is not a model's name"
+		return "model is not a valid model name"
 	case len(q.Images) > 20:
 		return "images: at most 20"
 	case (q.Write || q.Commands) && q.Folder == "":
@@ -183,7 +182,7 @@ func (q *Question) check() string {
 	}
 	for _, i := range q.Images {
 		if !slices.Contains([]string{"image/png", "image/jpeg", "image/gif", "image/webp"}, i.Type) || i.Data == "" {
-			return "images: type is image/png, image/jpeg, image/gif or image/webp, data is base64"
+			return "images: type must be image/png, image/jpeg, image/gif or image/webp, and data must be base64"
 		}
 	}
 	if len(q.Schema) > 0 {
@@ -200,7 +199,7 @@ func key(app, id string) string { return app + " " + id }
 // Ask takes a question. The same id asked again is the same question: it is answered once, however often the line breaks.
 func (d *Desk) Ask(a keep.App, q Question) (*Run, *Event) {
 	no := func(code, said string) (*Run, *Event) {
-		e := Say(code, said, q.Lang)
+		e := Say(code, said)
 		e.ID = q.ID
 		return nil, &e
 	}
@@ -514,7 +513,7 @@ func (d *Desk) allowed(a keep.App, q Question) (folder string, code, said string
 		return "", "", ""
 	}
 	if a.Kind == keep.Site {
-		return "", NotAllowed, "a site is never given folders"
+		return "", NotAllowed, "a website never gets folders"
 	}
 	real, err := d.k.CheckFolder(q.Folder)
 	if err != nil {
@@ -532,7 +531,7 @@ func (d *Desk) allowed(a keep.App, q Question) (folder string, code, said string
 		return real, "", ""
 	}
 	if q.Write {
-		return "", NotAllowed, "writing in " + q.Folder
+		return "", NotAllowed, "changing files in " + q.Folder
 	}
 	return "", NotAllowed, "folder " + q.Folder
 }
@@ -557,11 +556,11 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 	case q.AI != "":
 		one = q.AI
 		if !slices.Contains(ids, one) {
-			return nil, ai.NoAI, q.AI + " is not an AI that is known here"
+			return nil, ai.NoAI, "AnyOwl does not know an AI named " + q.AI
 		}
 		// One that costs money for every question is the person's to choose, not the app's.
 		if first := slices.IndexFunc(ids, d.Shelf.Ready); d.Shelf.spec(one).Way == "key" && (first < 0 || ids[first] != one) {
-			return nil, NotAllowed, name(one) + " costs money for each question; its person has to choose it for this app"
+			return nil, NotAllowed, name(one) + " costs money for each question, so the person must choose it for this app"
 		}
 	}
 	able := func(id string) string {
@@ -570,7 +569,7 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 		case q.Web && !can.Web:
 			return name(id) + " cannot search the web here"
 		case len(q.Images) > 0 && !can.Images:
-			return name(id) + " cannot be given images here"
+			return name(id) + " cannot take images here"
 		case q.Folder != "" && !can.Folders:
 			return name(id) + " cannot work in folders here"
 		}
@@ -587,7 +586,7 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 			st = d.Shelf.Look(ctx, one)
 			switch {
 			case d.k.AI(one).Off:
-				return nil, ai.NoAI, name(one) + " is switched off"
+				return nil, ai.NoAI, name(one) + " is turned off"
 			case st.Trouble != nil:
 				return nil, st.Trouble.Code, st.Trouble.Words
 			case !st.Found:
@@ -705,57 +704,56 @@ func (d *Desk) answer(r *Run) {
 }
 
 func (d *Desk) run(r *Run) Event {
-	no := func(code, said string) Event { return Say(code, said, r.Q.Lang) }
 	q := r.Q
 	folder, code, said := d.allowed(r.App, q)
 	if code != "" {
-		return no(code, said)
+		return Say(code, said)
 	}
 	var talk *keep.Talk
 	if q.After != "" {
 		t, ok := d.k.Talk(r.App.ID, q.After)
 		if !ok {
-			return no(Unknown, "conversation "+q.After)
+			return Say(Unknown, "conversation "+q.After)
 		}
 		if t.Folder != folder {
-			return no(BadRequest, "a conversation goes on in the folder it began in")
+			return Say(BadRequest, "a conversation must continue in the folder where it started")
 		}
 		talk = &t
 	}
 	if !d.enter(r) {
-		return no(ai.Stopped, "")
+		return Say(ai.Stopped, "")
 	}
 	defer d.leave(r)
 	// The person may have changed their mind while it waited.
 	now, ok := d.k.App(r.App.ID)
 	switch {
 	case !ok:
-		return no(NotLinked, "")
+		return Say(NotLinked, "")
 	case now.Paused || d.k.Settings().Paused:
-		return no(Paused, "")
+		return Say(Paused, "")
 	case r.ctx.Err() != nil:
-		return no(ai.Stopped, "")
+		return Say(ai.Stopped, "")
 	}
 	if folder, code, said = d.allowed(now, q); code != "" {
-		return no(code, said)
+		return Say(code, said)
 	}
 	ids, code, said := d.choose(r.ctx, now, q, talk)
 	if code != "" {
-		return no(code, said)
+		return Say(code, said)
 	}
 	if most := now.Rights.Tokens; most > 0 && now.TokensToday() >= most {
-		return no(DailyLimit, fmt.Sprintf("%d tokens", most))
+		return Say(DailyLimit, fmt.Sprintf("%d tokens", most))
 	}
 	if share := now.Rights.Share; share > 0 {
 		// The person keeps the rest of the plan for themself.
 		left := slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return d.Shelf.used(id) >= float64(share) })
 		if len(left) == 0 {
-			return no(ShareUsed, fmt.Sprintf("%d%% of %s", share, d.Shelf.spec(ids[0]).Name))
+			return Say(ShareUsed, fmt.Sprintf("%d%% of %s", share, d.Shelf.spec(ids[0]).Name))
 		}
 		ids = left
 	}
 	if !d.k.Count(now.ID) {
-		return no(DailyLimit, fmt.Sprint(now.Rights.Most))
+		return Say(DailyLimit, fmt.Sprint(now.Rights.Most))
 	}
 	minutes := q.Minutes
 	if minutes == 0 {
@@ -819,9 +817,9 @@ func (d *Desk) run(r *Run) Event {
 	r.mu.Unlock()
 	if bad != nil {
 		if isLate {
-			return no(TookLong, "")
+			return Say(TookLong, "")
 		}
-		return no(bad.Code, bad.Words)
+		return Say(bad.Code, bad.Words)
 	}
 	e := Event{Type: "done", AI: id, Model: got.Model, Name: d.Shelf.spec(id).Name, Text: got.Text}
 	if got.Used != (ai.Tokens{}) {
@@ -830,10 +828,10 @@ func (d *Desk) run(r *Run) Event {
 	if len(q.Schema) > 0 {
 		j, ok := object(got.Text)
 		if !ok {
-			return no(ai.Down, "the answer was not JSON: "+keep.Clip(got.Text, 200))
+			return Say(ai.Down, "the answer was not JSON: "+keep.Clip(got.Text, 200))
 		}
 		if where := fits(q.Schema, j); where != "" {
-			return no(ai.Down, "the answer does not fit the schema: "+where)
+			return Say(ai.Down, "the answer does not match the schema: "+where)
 		}
 		e.JSON, e.Text = j, string(j)
 	}
@@ -964,7 +962,7 @@ func (d *Desk) small(ctx context.Context, id string, q Question, talk *keep.Talk
 	q.ID = "try"
 	r := &Run{App: keep.App{Name: keep.Title}, At: time.Now(), Q: q, cancel: cancel, ctx: ctx, more: make(chan struct{})}
 	if d.Shelf.spec(id).AI == "" {
-		return Say(ai.NoAI, id, ""), 0
+		return Say(ai.NoAI, id), 0
 	}
 	first := make(chan time.Duration, 1)
 	go func() {
@@ -988,7 +986,7 @@ func (d *Desk) small(ctx context.Context, id string, q Question, talk *keep.Talk
 		if bad.Code == ai.SignedOut {
 			d.Shelf.noteOut(id)
 		}
-		return Say(bad.Code, bad.Words, ""), 0
+		return Say(bad.Code, bad.Words), 0
 	}
 	e := Event{Type: "done", Model: got.Model, Text: got.Text, Conversation: got.Session, Ms: time.Since(r.At).Milliseconds()}
 	if got.Used != (ai.Tokens{}) {
@@ -1018,22 +1016,22 @@ func (d *Desk) Check(ctx context.Context, id string) []Checked {
 	}
 	note := "whole answer after " + secs(time.Duration(e.Ms)*time.Millisecond)
 	if first > 0 {
-		note = "first word after " + secs(first) + ", " + note
+		note = "first text after " + secs(first) + ", " + note
 	}
 	if !strings.Contains(strings.ToLower(e.Text), "noted") {
-		note = "it answered, but not with the word that was asked for; " + note
+		note = "it answered, but not with the requested word; " + note
 	}
 	add("answers", strings.Contains(strings.ToLower(e.Text), "noted"), note)
 	if spec.Can.Continue && spec.Speaks == "cli" {
 		e, _ := d.small(ctx, id, Question{Text: "Which number did I say? Answer with the number alone."}, &keep.Talk{AI: id, Real: e.Conversation})
-		add("goes on with a conversation", strings.Contains(e.Text, "4711"), e.Code)
+		add("continues a conversation", strings.Contains(e.Text, "4711"), e.Code)
 	}
 	j, _ := d.small(ctx, id, Question{Text: "The capital of France", Schema: json.RawMessage(`{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]}`)}, nil)
 	v, ok := object(j.Text)
 	add("answers in JSON", ok && strings.Contains(string(v), "Paris"), j.Code)
 	plan, tokens := spec.Tells()
 	if tokens {
-		add("says how many tokens it took", e.Used != nil, "")
+		add("reports how many tokens it used", e.Used != nil, "")
 	}
 	if plan {
 		kinds := []string{}
@@ -1042,7 +1040,7 @@ func (d *Desk) Check(ctx context.Context, id string) []Checked {
 			kinds = append(kinds, p.Kind)
 			known = known || p.Used >= 0
 		}
-		add("says how much of the plan is used", known, strings.Join(kinds, ", "))
+		add("reports how much of the plan is used", known, strings.Join(kinds, ", "))
 	}
 	return out
 }

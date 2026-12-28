@@ -1,40 +1,42 @@
 # Contributing
 
-Issues and pull requests are welcome, in English or Chinese. For something large, open an issue first.
+Issues and pull requests are welcome. Before you start a large change, open an issue.
 
-## Three rules that do not bend
+## Three rules without exceptions
 
-1. **Only by the front door.** AnyOwl reaches an AI by what its owner offers and documents for other programs: the unmodified program with the person's own sign-in, the official API with a key, or a model on their computer. It never reads a login, a token or a cookie, never imitates another program, and never speaks a protocol its owner has not documented. A change that does is not taken, however well it works.
-2. **Lend the AI, nothing else.** An app has words and nothing more until the person says so. Whatever new way in there is goes through the same door (`internal/desk`), with the same rights and limits.
-3. **Say it plainly.** Nothing is dropped, swapped or made weaker without a word. An error says what happened and what to do.
+1. **Use official ways only.** AnyOwl reaches an AI only in a way that its company or maker offers and documents for other programs. This means the unmodified program with the person's own sign-in, the official API with a key, or a model on the person's computer. AnyOwl never reads a login, a token or a cookie. It never imitates another program. It never uses a protocol that its owner has not documented. We do not accept a change that breaks this rule, even if it works well.
+2. **Lend the AI, nothing else.** An app gets only text until the person allows more. Every new way to reach AnyOwl must go through the same code (`internal/desk`), with the same permissions and limits.
+3. **Say it clearly.** AnyOwl never drops, replaces or weakens something without telling the person or the app. An error says what happened and what to do.
 
-## Adding an AI
+## Add an AI
 
-One JSON file, no code: [adapters/README.md](adapters/README.md). Then `go test ./adapters ./internal/ai`, and `anyowl check <ai>` with your own account if you have one. Say in the pull request whether you did.
+You need one JSON file and no code: [adapters/README.md](adapters/README.md). Then run `go test ./adapters ./internal/ai`. If you have an account for this AI, also run `anyowl check <ai>`. Say in the pull request whether you did this.
 
-## Working on the program
+## Work on the program
 
-Go 1.24 and nothing else; there are no dependencies, and it should stay so.
+You need Go 1.24 and nothing else. The program has no dependencies. Please keep it that way.
 
 ```sh
-go build -o anyowl . && ANYOWL_HOME=/tmp/owl ./anyowl run     # beside the one you use
+go build -o anyowl . && ANYOWL_HOME=/tmp/owl ./anyowl run     # runs beside the AnyOwl you use
 go vet ./... && go test ./...
 node --test                                  # in clients/js
 python -m unittest discover -s tests         # in clients/python
 sh test/examples.sh && node test/programs.mjs
-node docs/build.mjs                          # the documentation, into site/
+node docs/build.mjs                          # builds the documentation into site/
 ```
 
-The tests that attack an AI use the real Claude Code and Codex with a stand-in for their companies (`cmd/standin`), so they need no account. They are skipped where the programs are not installed. Never put an account, a key or a plan into a test.
+Some tests try to attack through an AI. They use the real Claude Code and Codex with a simulated AI (`cmd/standin`), so they need no account. If these programs are not installed, the tests are skipped. Never put an account, a key or a plan into a test.
 
 | | |
 | --- | --- |
 | `spec` | the protocol, its errors and its test conversations |
-| `adapters` | what AnyOwl knows of each AI, and all of it |
+| `adapters` | everything that AnyOwl knows about each AI |
 | `internal/ai` | runs an adapter: a program, or an API |
-| `internal/desk` | the one door: rights, limits, order, stopping |
-| `internal/line`, `internal/web` | websites, and programs on the same computer, with the person's page |
-| `internal/keep`, `internal/boot`, `internal/update` | what is kept; starting and installing; newer adapters |
-| `clients`, `examples` | packages, and whole programs to copy |
+| `internal/desk` | every question goes through here: permissions, limits, order, stopping |
+| `internal/line`, `internal/web` | websites; programs on the same computer, and the AnyOwl page |
+| `internal/keep`, `internal/boot`, `internal/update` | stored data; starting and installing; newer adapters |
+| `clients`, `examples` | packages, and complete programs to copy |
 
-A change to the protocol goes into `spec/README.md`, the schemas, both packages, `docs/en` and `docs/zh-TW` in the same pull request. If you write only one of the two languages, say so, and somebody will help.
+If you change the protocol, change `spec/README.md`, the schemas, both packages and `docs` in the same pull request.
+
+Everything in this repository is written in simple English. Only the AnyOwl page is translated. Its texts are in `internal/web/page/words/`, with one file for each language.

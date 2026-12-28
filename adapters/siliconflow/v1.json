@@ -7,8 +7,7 @@
   "speaks": "openai",
   "official": "https://docs.siliconflow.com/en/api-reference/chat-completions/chat-completions",
   "terms": {
-    "says": "For yourself only, not for commercial purposes, and not from mainland China; you pay for what you use. Unclear outside Singapore: the terms give the right to use it \"in Singapore\".",
-    "saysZh": "只能自己用，不能用於商業用途，中國大陸也不能使用；用多少由你付費。新加坡以外能不能用並不清楚：條款寫的是授權「在新加坡」使用。",
+    "says": "Only for you, not for commercial purposes, and not from mainland China. You pay for what you use. Use outside Singapore is unclear: the terms give the right to use it \"in Singapore\".",
     "url": "https://docs.siliconflow.com/en/legals/terms-of-service",
     "clear": false,
     "read": "2026-12-28"

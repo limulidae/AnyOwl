@@ -1,5 +1,5 @@
-// A small chat site without an AI of its own: the AnyOwl on each person's computer answers with theirs.
-// Run it with `dotnet run` and open http://127.0.0.1:7793. For a site of your own, change what is marked YOURS.
+// A small chat site that has no AI. AnyOwl on each person's computer answers with that person's AI.
+// Run it with `dotnet run` and open http://127.0.0.1:7793. For your own site, change the parts marked YOURS.
 using System.Net.WebSockets;
 using System.Security.Cryptography;
 using System.Text;
@@ -12,14 +12,14 @@ using Microsoft.Extensions.FileProviders;
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseUrls("http://127.0.0.1:" + (Environment.GetEnvironmentVariable("PORT") ?? "7793"));
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
-builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(1)); // Open lines would hold up a restart.
+builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(1)); // Otherwise open connections would delay a restart.
 var app = builder.Build();
-var folder = app.Environment.ContentRootPath; // Where this file is.
+var folder = app.Environment.ContentRootPath; // The folder of this file.
 
-// YOURS: the account of whoever is signed in. Here everyone is one person.
+// YOURS: return the account of the user who is signed in. Here every user is the same person.
 string Me(HttpContext http) => "me@example.com";
 
-// YOURS: a table in your database. Only the SHA-256 of each token is kept, with the account it belongs to.
+// YOURS: use a table in your database. Store only the SHA-256 of each token, with the account it belongs to.
 var file = Path.Combine(folder, "tokens.json");
 var tokens = File.Exists(file) ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(file))! : [];
 var computers = tokens.ToDictionary(t => t.Key, t => new Computer(t.Key, t.Value));
@@ -27,20 +27,20 @@ void Save() => File.WriteAllText(file, JsonSerializer.Serialize(computers.ToDict
 string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
 var codes = new Dictionary<string, (string Account, DateTime Until)>();
-var questions = new Dictionary<string, Question>(); // Those without an answer yet, by id.
-var door = new object(); // Locked by whoever reads or changes any of these.
+var questions = new Dictionary<string, Question>(); // The questions that have no answer yet, by id.
+var door = new object(); // Lock this before you read or change any of these.
 
-// ---- What the page asks for
+// ---- The requests of the page
 
 app.Use(async (http, next) =>
 {
-    if (http.Request.Method == "POST") http.Request.ContentType = "application/json"; // Whatever the sender calls it.
-    // A page of another site must not ask in this person's name.
+    if (http.Request.Method == "POST") http.Request.ContentType = "application/json"; // Even if the sender gives another type.
+    // Refuse requests that come from the pages of other sites.
     var from = http.Request.Headers["Sec-Fetch-Site"].ToString();
     if (http.Request.Method == "POST" && from is not ("" or "same-origin")) http.Response.StatusCode = 403;
     else await next();
 });
-app.UseRouting(); // Here and not earlier, so that it sees the content type set above.
+app.UseRouting(); // This must come after the code above, so that it sees the new content type.
 app.UseFileServer(new FileServerOptions { FileProvider = new PhysicalFileProvider(Path.GetFullPath("../chat-site/public", folder)) });
 app.UseWebSockets();
 
@@ -80,7 +80,7 @@ app.MapPost("/api/ask", async (Ask ask, HttpContext http) =>
             await http.Response.Body.FlushAsync();
         }
     }
-    catch (OperationCanceledException) { } // Whoever asked has gone.
+    catch (OperationCanceledException) { } // The user closed the page.
     if (!answered) Stop(question);
     lock (door) questions.Remove(ask.Id);
     return Results.Empty;
@@ -92,7 +92,7 @@ app.MapPost("/api/stop", (Ask ask, HttpContext http) =>
     return Results.NoContent();
 });
 
-// ---- The door for the computers
+// ---- The WebSocket for the computers
 
 app.Map("/owl", async (HttpContext http) =>
 {
@@ -104,13 +104,13 @@ app.Map("/owl", async (HttpContext http) =>
     finally
     {
         lock (door) if (computer.Line == line) (computer.Line, computer.Status, computer.Since) = (null, null, DateTime.UtcNow);
-        Give(computer.Account); // Another of their computers may take what this one had not begun.
+        Give(computer.Account); // Another computer of this person can take the questions that this one has not started.
     }
 });
 
 app.Run();
 
-// Who is calling? A code links a new computer, a token is from one we know. Anyone else is sent away.
+// Who is connecting? A code connects a new computer. A token comes from a computer we know. Anyone else is refused.
 async Task<Computer?> Meet(Line line)
 {
     var hello = await line.Hear(TimeSpan.FromSeconds(10));
@@ -122,7 +122,7 @@ async Task<Computer?> Meet(Line line)
         lock (door) codes.Remove(code, out link);
         if (link.Until > DateTime.UtcNow)
         {
-            // YOURS: the name of your site, and what it wants the AI for.
+            // YOURS: the name of your site, and what it uses the AI for.
             await line.Say(new { type = "who", app = "Small talk", account = link.Account, about = "A small chat" });
             if ((string?)(await line.Hear(TimeSpan.FromMinutes(10)))?["type"] != "agree") return null;
             var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
@@ -147,11 +147,11 @@ async Task<Computer?> Meet(Line line)
 
 async Task Listen(Computer computer, Line line)
 {
-    // ASP.NET answers the owl's pings without telling us, so ask for a sign of life ourselves.
+    // ASP.NET answers AnyOwl's pings but does not show them to us. So we send our own pings to check the connection.
     using var ping = new Timer(_ => _ = line.Say(new { type = "ping" }), null, 25_000, 25_000);
     while (await line.Hear(TimeSpan.FromSeconds(70)) is { } m)
     {
-        if (computer.Line != line) return; // It has called again since.
+        if (computer.Line != line) return; // It has already connected again.
         var type = (string?)m["type"];
         if (type == "status")
         {
@@ -163,12 +163,12 @@ async Task Listen(Computer computer, Line line)
             }
             Give(computer.Account);
         }
-        else if (type == "bye") // The person has unlinked us.
+        else if (type == "bye") // The person disconnected this site.
         {
             lock (door) { computers.Remove(computer.Hash); Save(); }
             return;
         }
-        // An event counts once, and only from the computer that was asked. Kinds we don't know are passed on like the rest.
+        // Accept each event once, and only from the computer that was asked. Pass on event types that we do not know, too.
         else lock (door)
             if ((string?)m["id"] is { } id && questions.TryGetValue(id, out var q) && q.Line == line && (int?)m["n"] > q.Seen)
             {
@@ -178,16 +178,16 @@ async Task Listen(Computer computer, Line line)
     }
 }
 
-// The computer that connected last, before all one that is ready.
+// The best computer: one that is ready if possible, and the one that connected last.
 Computer? Best(string account) => computers.Values.Where(c => c.Account == account && c.Status != null)
     .OrderByDescending(c => (bool?)c.Status!["ready"]).ThenByDescending(c => c.Since).FirstOrDefault();
 
-// Asks this account's questions that are not on a working line: new ones, and those whose line broke.
+// Sends this account's questions that are not on a working connection: new ones, and those that lost their connection.
 void Give(string account)
 {
     lock (door) foreach (var q in questions.Values.Where(q => q.Account == account && !q.OnLine))
     {
-        var computer = q.Seen > 0 ? q.Computer : Best(account); // Once one has begun to answer, it stays with that one.
+        var computer = q.Seen > 0 ? q.Computer : Best(account); // After a computer has started to answer, the question stays with it.
         if (computer?.Status == null) continue;
         if (computer != q.Computer) q.Computer?.Stops.Add(q.Ask.Id);
         (q.Computer, q.Line) = (computer, computer.Line);
@@ -199,13 +199,13 @@ void Stop(Question q)
 {
     lock (door)
     {
-        if (q.OnLine) { _ = q.Line!.Say(new { type = "stop", id = q.Ask.Id }); return; } // It ends with the error `stopped`.
-        q.Computer?.Stops.Add(q.Ask.Id); // It hears of it when it is back.
+        if (q.OnLine) { _ = q.Line!.Say(new { type = "stop", id = q.Ask.Id }); return; } // The question ends with the error `stopped`.
+        q.Computer?.Stops.Add(q.Ask.Id); // The computer gets the stop when it is back.
         q.Fail("stopped", "The question was stopped.", "");
     }
 }
 
-// Laptops sleep and lines break: a computer that was here a moment ago has 75 seconds to come back.
+// Laptops sleep and connections are lost. A computer that was connected a moment ago has 75 seconds to come back.
 void GiveUp(Question q)
 {
     lock (door)
@@ -214,21 +214,21 @@ void GiveUp(Question q)
             q.Fail("computer_off", "Your computer is not connected.", "Start AnyOwl on it, then ask again.");
 }
 
-// A question as it goes out. YOURS: add what you need, such as `system`, which says who the AI is on your site.
-record Ask(string Id, string Text, string? After, string? Lang, int? Seen)
+// A question as it is sent. YOURS: add the fields you need, such as `system`, which says who the AI is on your site.
+record Ask(string Id, string Text, string? After, int? Seen)
 {
     public string Type => "ask";
-    public bool Remember => true; // The next question can then go on from this one, with `after`.
+    public bool Remember => true; // The next question can then continue this conversation, with `after`.
 }
 
 class Question(string account, Ask ask)
 {
     public readonly string Account = account;
     public readonly Ask Ask = ask;
-    public readonly Channel<JsonObject> Events = Channel.CreateUnbounded<JsonObject>(); // On their way to the page.
-    public Computer? Computer; // Who was asked,
-    public Line? Line; // on which line,
-    public int Seen; // and the number of the last event that came back.
+    public readonly Channel<JsonObject> Events = Channel.CreateUnbounded<JsonObject>(); // The events for the page.
+    public Computer? Computer; // The computer that was asked,
+    public Line? Line; // the connection,
+    public int Seen; // and the number of the last event that arrived.
     public bool OnLine => Line != null && Line == Computer?.Line;
 
     public void Tell(JsonObject e)
@@ -244,21 +244,21 @@ class Question(string account, Ask ask)
 class Computer(string hash, string account)
 {
     public readonly string Hash = hash, Account = account;
-    public readonly HashSet<string> Stops = []; // Questions to stop when it is back.
-    public Line? Line; // Null while it is away.
-    public JsonObject? Status; // The last it said, while it is here.
-    public DateTime Since = DateTime.UtcNow; // When it came or went.
+    public readonly HashSet<string> Stops = []; // Questions to stop when the computer is back.
+    public Line? Line; // Null while it is not connected.
+    public JsonObject? Status; // The last status it sent, while it is connected.
+    public DateTime Since = DateTime.UtcNow; // When it connected or disconnected.
 }
 
-// One WebSocket, with a whole JSON object to each message.
+// One WebSocket. Each message is one JSON object.
 class Line(WebSocket socket)
 {
     static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
     readonly SemaphoreSlim turn = new(1); // A WebSocket sends one message at a time.
 
-    public int Most = 10_000; // How long a message may be. Strangers have little to say.
+    public int Most = 10_000; // The longest message allowed. Unknown callers may send only short messages.
 
-    // Never fails: when the line is broken, Hear is what tells.
+    // Never fails. If the connection is lost, Hear reports it.
     public async Task Say(object message)
     {
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -268,7 +268,7 @@ class Line(WebSocket socket)
         finally { turn.Release(); }
     }
 
-    // The next message, or null when the line has closed, broken, or been silent for longer than `patience`.
+    // Returns the next message. Returns null if the connection is closed or lost, or if nothing arrives for longer than `patience`.
     public async Task<JsonObject?> Hear(TimeSpan patience)
     {
         using var limit = new CancellationTokenSource();

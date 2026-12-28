@@ -1,52 +1,52 @@
 # AnyOwl
 
-> A small program on a person's computer that lets apps and websites be answered by the AI that person already has: their Claude or ChatGPT plan through the company's own program, their API keys, or open models. An app asks in one way and never sees an account, a key or a login.
+> A small program on a person's computer. It lets apps and websites use the AI that this person already has: their Claude or ChatGPT plan through the company's own program, their API keys, or open models. An app asks in the same way for every AI. It never sees an account, a key or a login.
 
-First decide which of the two you are connecting:
+First decide what you are connecting:
 
-- **Website**: runs on a server, its users sit elsewhere. It offers a WebSocket at `/owl`; each user's AnyOwl dials out to it. Needs a server process that stays alive, not a function that ends after seconds.
-- **Program**: runs on the user's own computer. It asks over HTTP at 127.0.0.1, at the port in `~/.anyowl/daemon.json`.
+- **Website**: it runs on a server, and its users are somewhere else. It offers a WebSocket at `/owl`. The AnyOwl of each user connects to it from the user's computer. The website needs a server process that keeps running, not a function that ends after some seconds.
+- **Program**: it runs on the user's own computer. It asks over HTTP at 127.0.0.1. The port is in `~/.anyowl/daemon.json`.
 
-Rules that hold for both:
+Rules for both:
 
-- JavaScript: `anyowl` and `anyowl/site`. Python: `anyowl` and `anyowl.site`. Not on npm or PyPI yet: install from a clone, `npm install ./clients/js` or `pip install ./clients/python`. In any other language copy the example; it needs no package.
-- Show an error's `message` and `fix` to the person as they are; they are written for them. `said` is for you. Branch on `code`.
-- Ask for rights only when the app cannot work without them. Words need none. A website can never have folders or commands.
-- Do not name an AI in `ai` or `model` unless the user of the app chose it. Read `can` in the status before using pictures, web search or a talk that goes on.
-- The `text` of `done` is the answer. The `text` events before it are the same words early: show one or the other.
-- An answer is text from the user's own computer: show it as text, never as HTML, and do not base grades, rights or money on it.
+- JavaScript: `anyowl` and `anyowl/site`. Python: `anyowl` and `anyowl.site`. They are not on npm or PyPI yet. Install them from a clone: `npm install ./clients/js` or `pip install ./clients/python`. In any other language, copy the example. It needs no package.
+- Show the `message` and `fix` of an error to the person without changes. They are written for the person. `said` is for you, the developer. Use `code` for decisions in your program.
+- Ask for permissions only if the app cannot work without them. Text needs no permission. A website can never get folders or commands.
+- Do not set `ai` or `model` unless the user of the app chose it. Before you use images, web search or a longer conversation, read `can` in the status.
+- The `text` of `done` is the complete answer. The `text` events before it contain the same text, piece by piece. Show one or the other, not both.
+- An answer is text from the user's own computer. Show it as text, never as HTML. Do not use it to decide grades, permissions or money.
 
 Rules for a program:
 
-- Leave `id` out, and a question stops when you hang up, as on Ctrl+C. If you give one, stop it yourself with `DELETE /v1/ask/{id}`.
-- Give the HTTP client 20 minutes, and no proxy for 127.0.0.1.
-- Keep the token in a file only the person can read. On `not_linked` throw it away and connect again.
+- If you leave `id` out, a question stops when you close the connection, for example on Ctrl+C. If you give an `id`, stop the question yourself with `DELETE /v1/ask/{id}`.
+- Set the timeout of the HTTP client to 20 minutes, and use no proxy for 127.0.0.1.
+- Keep the token in a file that only the person can read. On `not_linked`, delete the token and connect again.
 
 Rules for a website:
 
-- Give each question an `id` that you keep: asked again under it, it is the same question.
-- The packages keep links in memory until you give them a `store`: use the site's database.
-- Link codes: at least 8 letters and digits, good once, for ten minutes, made for the signed-in user. Show the first four beside the button; AnyOwl shows the same four.
-- The token is made by the site, 32 or more random characters. Store only its SHA-256.
-- Lines break. Keep questions that have no `done` or `error`, and ask them again with the same `id` and `seen` after `welcome`. Wait 75 seconds before saying that the computer is off.
-- Check the result: `anyowl check-site https://your.site/owl CODE` plays a computer and lists what is wrong.
+- Give each question an `id` and store it. If you ask again with the same `id`, it is the same question.
+- The packages keep connected computers in memory until you give them a `store`. Use the database of the website.
+- A code to connect has at least 8 letters and digits, works once, is valid for ten minutes, and belongs to the signed-in user. Show the first four characters beside the button. AnyOwl shows the same four.
+- The website creates the token: 32 or more random characters. Store only its SHA-256.
+- Connections break. Remember the questions that have no `done` or `error` yet. After `welcome`, ask them again with the same `id` and with `seen`. Wait 75 seconds before you say that the computer is off.
+- Check the result: `anyowl check-site https://your.site/owl CODE` acts as a computer and lists what is wrong.
 
 ## Documentation
 
-- [A website in five minutes](https://raw.githubusercontent.com/limulidae/AnyOwl/main/docs/en/website.md)
-- [A program in five minutes](https://raw.githubusercontent.com/limulidae/AnyOwl/main/docs/en/program.md)
-- [The protocol in full](https://raw.githubusercontent.com/limulidae/AnyOwl/main/spec/README.md)
+- [Connect a website in five minutes](https://raw.githubusercontent.com/limulidae/AnyOwl/main/docs/website.md)
+- [Connect a program in five minutes](https://raw.githubusercontent.com/limulidae/AnyOwl/main/docs/program.md)
+- [The complete protocol](https://raw.githubusercontent.com/limulidae/AnyOwl/main/spec/README.md)
 - [Errors](https://raw.githubusercontent.com/limulidae/AnyOwl/main/spec/errors.json)
-- [OpenAPI of the local door](https://raw.githubusercontent.com/limulidae/AnyOwl/main/spec/http.openapi.json)
+- [OpenAPI file of the local API](https://raw.githubusercontent.com/limulidae/AnyOwl/main/spec/http.openapi.json)
 - [Schema of every message](https://raw.githubusercontent.com/limulidae/AnyOwl/main/spec/messages.schema.json)
 
-## Whole examples to copy
+## Complete examples to copy
 
-Websites, all doing the same:
+Websites. All of them do the same:
 
 - [Node, with the package](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/chat-site/server.js)
-- [Python with Starlette, with the package and a store in SQL](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/python-site/server.py)
-- [Node, no package, as short as it gets](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/smallest-site/server.js)
+- [Python with Starlette, with the package and an SQL store](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/python-site/server.py)
+- [Node, without a package, as short as possible](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/smallest-site/server.js)
 - [PHP](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/php-site/server.php)
 - [C#](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/csharp-site/Program.cs)
 - [Java](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/java-site/Server.java)

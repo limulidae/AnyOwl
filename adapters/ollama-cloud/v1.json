@@ -7,8 +7,7 @@
   "speaks": "openai",
   "official": "https://docs.ollama.com/api/openai-compatibility",
   "terms": {
-    "says": "API keys are made for use from other programs. Only from 18. These models run at Ollama, not on your computer; it does not train on what you send.",
-    "saysZh": "API key 本來就是給其他程式用的。要滿 18 歲。這些模型在 Ollama 那邊執行，不是在你的電腦上；它不會拿你送出的內容訓練模型。",
+    "says": "API keys are made for use from other programs. Only from age 18. These models run on Ollama's servers, not on your computer. Ollama does not train on what you send.",
     "url": "https://ollama.com/terms",
     "clear": true,
     "read": "2026-12-28"

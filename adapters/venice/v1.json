@@ -7,8 +7,7 @@
   "speaks": "openai",
   "official": "https://docs.venice.ai/api-reference/endpoint/chat/completions",
   "terms": {
-    "says": "Keys are for your own, non-commercial use, and access may not be sold or handed on. Venice does not train on what you send; you pay it, and fees are not refunded.",
-    "saysZh": "key 供你個人、非商業使用，不能轉售或轉交。Venice 不會拿你送出的內容訓練模型；費用由你付給它，付了不退。",
+    "says": "Keys are for your own, non-commercial use, and you may not sell access or give it to others. Venice does not train on what you send. You pay Venice, and fees are not refunded.",
     "url": "https://venice.ai/legal/tos",
     "clear": true,
     "read": "2026-12-28"

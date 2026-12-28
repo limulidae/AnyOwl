@@ -7,8 +7,7 @@
   "speaks": "openai",
   "official": "https://docs.deepinfra.com/api-reference/chat-completions/openai-chat-completions",
   "terms": {
-    "says": "API keys are made for use from other programs. The key may not be shared or access resold. DeepInfra does not train on what you send, and you pay it for what you use.",
-    "saysZh": "API key 本來就是給其他程式用的。key 不能分享，也不能轉售。DeepInfra 不會拿你送出的內容訓練模型，用多少由你付費。",
+    "says": "API keys are made for use from other programs. You may not share the key or resell access. DeepInfra does not train on what you send. You pay DeepInfra for what you use.",
     "url": "https://deepinfra.com/terms",
     "clear": true,
     "read": "2026-12-28"

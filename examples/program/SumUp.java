@@ -1,5 +1,5 @@
-// Sums up a text file with the AI you already have, through the AnyOwl on this computer: java SumUp.java notes.txt
-// Nothing but Java 21. For a program of your own, change APP, ABOUT and what `question` asks.
+// Summarizes a text file with the AI you already have, through AnyOwl on this computer: java SumUp.java notes.txt
+// Needs only Java 21. For your own program, change APP, ABOUT and `question`.
 
 import java.io.*;
 import java.math.BigDecimal;
@@ -25,7 +25,7 @@ public class SumUp {
     static final PrintStream out = new PrintStream(new FileOutputStream(FileDescriptor.out), true, UTF_8);
     static final PrintStream err = new PrintStream(new FileOutputStream(FileDescriptor.err), true, UTF_8);
 
-    /** What happened and what to do about it, in words for the person. */
+    /** What happened and what to do next, in words for the person. */
     static class Trouble extends IOException {
         final Object code;
 
@@ -45,34 +45,34 @@ public class SumUp {
                 ask(question);
             } catch (Trouble trouble) {
                 if (!trouble.code.equals("not_linked")) throw trouble;
-                connect(); // The person has unlinked this app since. They may want it back.
+                connect(); // The person disconnected this app. Ask if they want to connect it again.
                 ask(question);
             }
         } catch (IOException e) {
             err.println(e instanceof Trouble ? e.getMessage() : e instanceof ConnectException
-                ? "AnyOwl is not running on this computer. Start it and try again." : "That did not work: " + e);
+                ? "AnyOwl is not running on this computer. Start it and try again." : "This did not work: " + e);
             System.exit(1);
         }
     }
 
-    /** Asks the person, once, whether this app may use their AI, and keeps the token they give it. */
+    /** Asks the person once if this app may use their AI, and stores the token. */
     static void connect() throws IOException, InterruptedException {
         Files.deleteIfExists(TOKEN);
         var asked = call("POST", "/v1/connect", "{\"app\": " + quoted(APP) + ", \"about\": " + quoted(ABOUT) + "}");
-        err.println("AnyOwl asks whether \"" + APP + "\" may use your AI. Say yes if it shows the same letters: " + asked.get("check"));
-        err.println((asked.get("opened").equals(true) ? "Its page is open in your browser: " : "Open its page yourself: ") + asked.get("open"));
+        err.println("AnyOwl asks if \"" + APP + "\" may use your AI. Press Allow if it shows the same characters: " + asked.get("check"));
+        err.println((asked.get("opened").equals(true) ? "The AnyOwl page is open in your browser: " : "Please open the AnyOwl page: ") + asked.get("open"));
         Map<String, Object> answer;
         do answer = call("GET", "/v1/connect/" + asked.get("id") + "?wait=25", "");
         while (answer.get("status").equals("waiting"));
-        if (!answer.get("status").equals("yes")) throw new Trouble("", "You said no, so nothing was asked.", "");
+        if (!answer.get("status").equals("yes")) throw new Trouble("", "You did not allow it, so nothing was asked.", "");
         Files.createDirectories(TOKEN.getParent());
-        // Readable only by its owner from the start. On Windows, the folder already is.
+        // Only the owner can read this file from the start. On Windows, the folder already ensures that.
         if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix"))
             Files.createFile(TOKEN, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
         Files.writeString(TOKEN, (String) answer.get("token"));
     }
 
-    /** Asks, and prints the words as they come. */
+    /** Asks the question, and prints the text as it arrives. */
     static void ask(String question) throws IOException, InterruptedException {
         var shown = new StringBuilder();
         try (var events = send("POST", "/v1/ask", question)) {
@@ -83,14 +83,14 @@ public class SumUp {
                     out.print(text);
                     shown.append(text);
                 }
-                if (event.get("type").equals("done")) { // Its text is the one that counts. Usually it has been shown by now.
+                if (event.get("type").equals("done")) { // This text is the final answer. Usually it has already been shown.
                     boolean same = text.strip().equals(shown.toString().strip());
                     out.println(same ? "" : shown.isEmpty() ? text : "\n\n" + text);
                     return;
                 }
             }
         }
-        throw new Trouble("", "AnyOwl went away before the answer was complete.", "Try again.");
+        throw new Trouble("", "AnyOwl stopped before the answer was complete.", "Try again.");
     }
 
     static Map<String, Object> call(String method, String path, String body) throws IOException, InterruptedException {
@@ -98,7 +98,7 @@ public class SumUp {
     }
 
     static BufferedReader send(String method, String path, String body) throws IOException, InterruptedException {
-        Path daemon = OWL.resolve("daemon.json"); // It says at which port AnyOwl is.
+        Path daemon = OWL.resolve("daemon.json"); // This file contains the port of AnyOwl.
         if (!Files.exists(daemon)) throw new ConnectException();
         var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + json(Files.readString(daemon)).get("port") + path))
             .method(method, BodyPublishers.ofString(body));
@@ -111,14 +111,14 @@ public class SumUp {
         return path == null || path.isEmpty() ? otherwise : Path.of(path);
     }
 
-    // ---- JSON, as much as this needs. In a program of your own, use the library you have.
+    // ---- A small JSON parser. In your own program, use a library.
 
     static String quoted(String text) {
         return text.chars().mapToObj(c -> c == '"' || c == '\\' ? "\\" + (char) c : c < ' ' ? String.format("\\u%04x", c)
             : String.valueOf((char) c)).collect(joining("", "\"", "\""));
     }
 
-    /** Reads an object. When it tells of an error, that is thrown. */
+    /** Reads an object. If it is an error, it is thrown. */
     @SuppressWarnings("unchecked")
     static Map<String, Object> json(String text) throws IOException {
         var map = (Map<String, Object>) new Json(text).value();
@@ -163,7 +163,7 @@ public class SumUp {
             };
         }
 
-        /** Goes past this character, if it is the next one that is no space. */
+        /** Skips spaces. If the next character is this one, moves past it. */
         boolean next(char wanted) {
             while (" \t\r\n".indexOf(s.charAt(at)) >= 0) at++;
             if (s.charAt(at) != wanted) return false;
