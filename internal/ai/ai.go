@@ -190,6 +190,7 @@ func (f Finder) Folders() []string {
 	home, _ := os.UserHomeDir()
 	all := append([]string{}, f.Paths()...)
 	all = append(all, filepath.SplitList(os.Getenv("PATH"))...)
+	all = append(all, pathNow()...)
 	if runtime.GOOS == "windows" {
 		all = append(all,
 			filepath.Join(home, ".local", "bin"),

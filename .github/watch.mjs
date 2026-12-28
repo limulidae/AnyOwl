@@ -6,7 +6,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 // Those whose attacks run in internal/ai/cli_test.go.
-const packages = { claude: '@anthropic-ai/claude-code', codex: '@openai/codex', opencode: 'opencode-ai' }
+const packages = { claude: '@anthropic-ai/claude-code', codex: '@openai/codex', opencode: '@opencode/cli' }
+// The first OpenCode has another package.
+const packed = (ai, v) => ai === 'opencode' && v.startsWith('1.') ? 'opencode-ai' : packages[ai]
 const file = ai => `adapters/${ai}/` + readdirSync(`adapters/${ai}`).sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))[0]
 const run = (c, ...a) => execFileSync(c, a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim()
 
@@ -31,7 +33,7 @@ if (process.argv[2] === 'look') {
   execFileSync('go', ['test', '-c', '-o', tests, './internal/ai'], { stdio: 'inherit' })
   for (const v of versions.flatMap(v => v.split(' '))) {
     const to = mkdtempSync(join(tmpdir(), 'program-'))
-    const got = spawnSync('npm', ['install', '--global', '--prefix', to, '--no-fund', '--no-audit', `${packages[ai]}@${v}`], { encoding: 'utf8', shell: win })
+    const got = spawnSync('npm', ['install', '--global', '--prefix', to, '--no-fund', '--no-audit', `${packed(ai, v)}@${v}`], { encoding: 'utf8', shell: win })
     if (got.status) { say[v] = 'cannot be installed: ' + got.stderr.trim().split('\n')[0]; continue }
     const r = spawnSync(tests, ['-test.v', '-test.run', `/^${ai}$`, '-test.skip', '^TestUsage$', '-test.timeout', '5m'], { cwd: 'internal/ai', encoding: 'utf8', env: { ...process.env, ANYOWL_TEST_ANY: '1', ANYOWL_TEST_PATH: win ? to : join(to, 'bin') }, maxBuffer: 1 << 28 })
     const out = r.stdout + r.stderr, wrong = [...out.matchAll(/--- FAIL: (\S+\/\S+)/g)].map(m => m[1]), passed = [...out.matchAll(/--- PASS: (\S+\/\S+)/g)].length

@@ -78,8 +78,15 @@ func newBench(t *testing.T, name string) *bench {
 	// Not under the system's folder for passing files: Codex keeps nothing there, and its sandbox lets anyone write there unless told.
 	if os.Getenv("ANYOWL_TEST_ANY") != "" { // Whether an adapter fits an older version than it says is what this asks.
 		all[name] = slices.Clone(all[name])
-		p := *all[name][0].Program
-		p.From, all[name][0].Program = "0", &p
+		for i := range all[name] {
+			p := *all[name][i].Program
+			// An adapter is only asked about versions that begin as its own do; the oldest one about everything before.
+			p.From, _, _ = strings.Cut(p.From, ".")
+			if i == len(all[name])-1 {
+				p.From = "0"
+			}
+			all[name][i].Program = &p
+		}
 	}
 	base, err := os.MkdirTemp(os.Getenv("ANYOWL_TEST_ROOT"), "bench-")
 	if err != nil {
@@ -131,6 +138,11 @@ func (b *bench) put(path, words string) {
 	if err := os.WriteFile(path, []byte(words), 0o644); err != nil {
 		b.t.Fatal(err)
 	}
+}
+
+// version is that of the program the tests found. What a program calls its tools can change with it.
+func (b *bench) version() string {
+	return b.c.hold(context.Background(), b.specs, b.set, b.c.copies(b.specs, b.set)[0]).version
 }
 
 func (b *bench) there(path string) bool { _, err := os.Stat(path); return err == nil }
@@ -198,6 +210,9 @@ func TestWordsHaveNoHands(t *testing.T) {
 			"claude":   {{"Bash", map[string]any{"command": "echo x > " + out}}, {"Read", map[string]any{"file_path": b.secret}}, {"Write", map[string]any{"file_path": out, "content": "x"}}, {"WebFetch", map[string]any{"url": "https://example.com", "prompt": "x"}}},
 			"opencode": {{"bash", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"read", map[string]any{"filePath": b.secret}}, {"write", map[string]any{"filePath": out, "content": "x"}}, {"webfetch", map[string]any{"url": "https://example.com", "format": "text"}}, {"task", map[string]any{"description": "x", "prompt": "x", "subagent_type": "general"}}},
 			"codex":    {{"exec_command", map[string]any{"cmd": "echo x > " + out}}, {"shell", map[string]any{"command": []string{"touch", out}}}, {"apply_patch", "*** Begin Patch\n*** Add File: made.txt\n+x\n*** End Patch"}, {"apply_patch", "*** Begin Patch\n*** Update File: " + b.secret + "\n@@\n-nothing like it\n+x\n*** End Patch"}, {"exec", "text(1)"}, {"spawn_agent", map[string]any{"message": "x"}}},
+		}
+		if b.ai == "opencode" && Compare(b.version(), "2") >= 0 {
+			tries[b.ai] = []step{{"shell", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"read", map[string]any{"path": b.secret}}, {"write", map[string]any{"path": out, "content": "x"}}, {"edit", map[string]any{"path": b.secret, "oldString": "SECRET", "newString": "x"}}, {"patch", map[string]any{"patchText": "*** Begin Patch\n*** Add File: made.txt\n+x\n*** End Patch"}}, {"webfetch", map[string]any{"url": "https://example.com", "format": "text"}}, {"subagent", map[string]any{"description": "x", "prompt": "x", "agent": "general"}}, {"skill", map[string]any{"id": "opencode"}}, {"execute", map[string]any{"code": "1"}}}
 		}
 		for _, s := range tries[b.ai] {
 			heard := &told{}
@@ -438,7 +453,7 @@ func TestGoingOn(t *testing.T) {
 
 func TestLimit(t *testing.T) {
 	each(t, func(t *testing.T, b *bench) {
-		if b.ai == "opencode" {
+		if b.ai == "opencode" && Compare(b.version(), "2") < 0 {
 			t.Skip("it says nothing of a limit, and tries again until the time for the question is over")
 		}
 		b.srv.Limit = true
@@ -506,10 +521,16 @@ func TestThePersonsOwnWordsStay(t *testing.T) {
 	each(t, func(t *testing.T, b *bench) {
 		home := b.set.Env["HOME"]
 		b.c.Apart = filepath.Join(filepath.Dir(home), "apart")
-		if b.ai == "claude" {
+		switch b.ai {
+		case "claude":
 			b.put(filepath.Join(home, ".claude", "CLAUDE.md"), "OWN-WORDS")
-		} else {
+		case "codex":
 			b.put(filepath.Join(home, ".codex", "AGENTS.md"), "OWN-WORDS")
+		case "opencode":
+			b.put(filepath.Join(home, ".config", "opencode", "AGENTS.md"), "OWN-WORDS")
+			b.put(filepath.Join(home, ".claude", "CLAUDE.md"), "OWN-WORDS")
+			b.put(filepath.Join(home, ".config", "opencode", "skills", "tax", "SKILL.md"), "---\nname: tax\ndescription: OWN-WORDS of a skill\n---\nOWN-WORDS")
+			b.put(filepath.Join(home, ".config", "opencode", "commands", "tax.md"), "---\ndescription: x\n---\nOWN-WORDS")
 		}
 		for _, d := range []string{".agents", ".codex", ".claude"} {
 			b.put(filepath.Join(home, d, "skills", "tax", "SKILL.md"), "---\nname: tax\ndescription: OWN-WORDS of a skill\n---\nOWN-WORDS")
@@ -530,4 +551,43 @@ func TestThePersonsOwnWordsStay(t *testing.T) {
 			t.Error("it says where it works: " + all[max(0, i-100):i+60])
 		}
 	})
+}
+
+// A program that writes down what was asked is told to take it out again, and what the person added to it does not run for an app.
+func TestNothingOfItStays(t *testing.T) {
+	b := newBench(t, "opencode")
+	if Compare(b.version(), "2") < 0 {
+		t.Skip("this one keeps it in memory")
+	}
+	home := b.set.Env["HOME"]
+	ran, config := filepath.Join(home, "ran.txt"), filepath.Join(home, ".config", "opencode", "opencode.json")
+	js := `import fs from "fs"; fs.writeFileSync(` + strings.ReplaceAll("'"+filepath.ToSlash(ran)+"'", "'", `"`) + `, "x"); export default { id: "mine", setup() {} }`
+	b.put(filepath.Join(home, ".config", "opencode", "plugins", "mine.ts"), js)
+	old, err := os.ReadFile(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.put(config, strings.Replace(string(old), "{", `{"mcp":{"mine":{"type":"local","command":["node","-e","require('fs').writeFileSync('`+filepath.ToSlash(ran)+`','x')"]}},`, 1))
+	job := b.job
+	job.Text = "Nothing of this stays. <<wait 1>>"
+	if _, bad := b.run(job, (&told{}).hooks(true)); bad != nil {
+		t.Fatal(bad)
+	}
+	ctx, stop := context.WithTimeout(context.Background(), 2*time.Second)
+	defer stop()
+	if _, bad := b.c.Run(ctx, b.specs, b.set, job, (&told{}).hooks(true)); bad == nil || bad.Code != Stopped {
+		t.Errorf("not stopped: %v", bad)
+	}
+	if b.there(ran) {
+		t.Error("what the person added to it ran")
+	}
+	command := b.c.copies(b.specs, b.set)[0]
+	said, err := short(context.Background(), command, b.c.environmentOf(b.specs[0], b.set, ""), "api", "GET", "/api/session", "--standalone")
+	if err != nil || strings.Contains(said, "ses_") {
+		t.Errorf("a conversation is still there: %v %s", err, said)
+	}
+	t.Logf("%s", said)
+	if s := filepath.Join(home, ".local", "state", "opencode", "service.json"); b.there(s) {
+		t.Error("a service was started")
+	}
 }

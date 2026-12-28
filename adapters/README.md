@@ -107,7 +107,7 @@ If the last point is not possible, there can be no adapter for this program yet.
 
 AnyOwl replaces `{{name}}` in `args`, `files`, `input` and `reply`. If a text is only `{{name}}`, it becomes the value itself. So an app's text can never add anything to the JSON around it.
 
-`{{text}}`, `{{instruction}}`, `{{instructionToml}}`, `{{model}}`, `{{effort}}`, `{{session}}`, `{{folder}}`, `{{images}}`, `{{shut}}` (folders that the sandbox must never show), `{{closing}}` (a last line that says that the text above is a person's message), `{{file_<name>}}` (the path of a file from `files`), `{{<list>}}` (a list from `lists`, with commas), `{{extra}}` (arguments that the person set), `{{switches}}`.
+`{{text}}`, `{{instruction}}`, `{{instructionToml}}`, `{{model}}`, `{{effort}}`, `{{session}}`, `{{folder}}`, `{{random}}` (new for each question, and the same everywhere in it), `{{images}}`, `{{shut}}` (folders that the sandbox must never show), `{{closing}}` (a last line that says that the text above is a person's message), `{{file_<name>}}` (the path of a file from `files`), `{{<list>}}` (a list from `lists`, with commas), `{{extra}}` (arguments that the person set), `{{switches}}`.
 
 ### The parts
 
@@ -124,6 +124,7 @@ AnyOwl replaces `{{name}}` in `args`, `files`, `input` and `reply`. If a text is
 | `files` | Files that are written for one question. Nobody else can read them. |
 | `args` | The arguments |
 | `input` | `text`, or `lines` of JSON. `image`: the format of one image, used in place of `{{images}}`. `open`: the input stays open, for a program that asks for permission. |
+| `forget` | For a program that has no argument to keep a conversation out of its own list: the command that deletes it. AnyOwl runs it after every question that is not kept, also after one that was stopped. Give the conversation a name with `{{random}}` in `args`, so that the command knows it. |
 | `switches` | For a program that lists its own features (`list`): the features to turn off (`off`), the features that must exist so that they can be turned off (`must`), and the argument that turns one off (`flag`) |
 | `env` | Variables that are set for the program with every question. `{{…}}` works here too. They are not set for `check`, `signedIn`, `models` and `usage`. |
 | `models` | How the program lists its models without asking a model: `args`, `say`, `when`, `each`, `id`, `title`, and, if the program says which model it uses when none is chosen, `usual` (its `id`) and `real` (the path to the full name). `called` is a pattern and its replacement, to show a full name in the way people say it |
@@ -147,7 +148,7 @@ Each rule in `read` has two parts. `when` describes what the line must look like
 | `ask` | `id`, `name`, `input`: the program asks for permission |
 | `unknown` | `id`: the program asks for something that AnyOwl does not support. The answer is `reply.else`. |
 | `done` | `text`; `failed` or `ok`; `words`; `in`, `out` (tokens; `+` adds several paths) |
-| `fail` | `words` |
+| `fail` | `words`. A program that goes on after this is ended after five seconds. |
 
 With `each`, the rule applies to every member of a list. `where` selects some of them. A path that begins with `/` starts again at the top of the line.
 

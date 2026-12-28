@@ -57,10 +57,18 @@ func (c *CLI) copies(specs []Spec, set Set) [][]string {
 // Updater is the command that brings a program up to date in the way it was installed, and who does it.
 func (c *CLI) Updater(specs []Spec, set Set) (command []string, by string) {
 	all := c.copies(specs, set)
-	if len(all) == 0 || specs[0].Update == nil {
+	if len(all) == 0 {
 		return nil, ""
 	}
-	u, at := specs[0].Update, all[0][len(all[0])-1]
+	// What was right for one version need not be for another.
+	spec := specs[len(specs)-1]
+	if h := c.hold(context.Background(), specs, set, all[0]); h.spec.AI != "" {
+		spec = h.spec
+	}
+	if spec.Update == nil {
+		return nil, ""
+	}
+	u, at := spec.Update, all[0][len(all[0])-1]
 	real, _ := filepath.EvalSymlinks(at)
 	where := strings.ToLower(filepath.ToSlash(at + "|" + real))
 	for _, m := range [][2]string{{"/microsoft/winget/", "WinGet"}, {"/scoop/", "Scoop"}, {"/chocolatey/", "Chocolatey"}, {"/cellar/", "Homebrew"}, {"/caskroom/", "Homebrew"}, {"/node_modules/", "npm"}} {
@@ -396,6 +404,9 @@ func (c *CLI) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks Hoo
 	if err != nil {
 		return Result{}, &Trouble{Down, err.Error()}
 	}
+	if len(h.spec.Forget) > 0 && !(job.Keep && h.spec.Can.Continue) {
+		defer r.forget(env, values)
+	}
 	r.p, r.in = p, in
 	inner, end := context.WithCancel(ctx)
 	defer end()
@@ -452,6 +463,15 @@ func (c *CLI) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks Hoo
 		return r.got, &Trouble{Down, "the answer was empty"}
 	}
 	return r.got, nil
+}
+
+// forget has a program that can only answer by writing the conversation down take it out again, however the question ended.
+func (r *run) forget(env []string, values map[string]any) {
+	var args []string
+	for _, a := range r.h.spec.Forget {
+		args = append(args, words(filled(a, values)))
+	}
+	_, _ = short(context.Background(), r.h.command, env, args...)
 }
 
 // able refuses in plain words what this AI cannot do, or cannot be held to.
@@ -520,7 +540,7 @@ func (r *run) prepare(ctx context.Context, env []string, set Set) ([]string, map
 	}
 	values := map[string]any{
 		"closing": closing, "effort": job.Effort, "folder": job.Folder, "images": images, "instruction": told, "instructionToml": toml(told),
-		"model": job.Model, "name": keep.Name, "session": job.Resume, "shut": shut, "text": r.c.uncalled(plain(job.Text), spec, set),
+		"model": job.Model, "name": keep.Name, "random": keep.Random(24), "session": job.Resume, "shut": shut, "text": r.c.uncalled(plain(job.Text), spec, set),
 	}
 	for n, l := range spec.Lists {
 		list := gather(l, r.on)
@@ -716,6 +736,7 @@ func (r *run) hear(rule Rule, line any) {
 		case "fail":
 			r.done = true
 			r.bad = why(words(get("words")))
+			r.finish(5 * time.Second)
 		case "done":
 			r.done = true
 			r.got.Used = Tokens{number(v, rule.Get["in"]), number(v, rule.Get["out"])}
@@ -732,7 +753,7 @@ func (r *run) hear(rule Rule, line any) {
 				}
 				r.bad = why(said)
 			}
-			r.finish()
+			r.finish(20 * time.Second)
 		}
 	}
 }
@@ -758,18 +779,18 @@ func asking(rule Rule, line, input any) string {
 // askingMost is the longest a person is asked to read through. More is refused: nobody can agree to what is not shown.
 const askingMost = 20_000
 
-// finish lets the program end by itself: it does once nothing more can be said to it.
-func (r *run) finish() {
-	if r.in == nil {
-		return
+// finish lets the program end by itself: it does once nothing more can be said to it. One that goes on all the same, as when it tries
+// again and again, is not waited for longer than this.
+func (r *run) finish(most time.Duration) {
+	if r.in != nil {
+		r.mu.Lock()
+		_ = r.in.Close()
+		r.mu.Unlock()
 	}
-	r.mu.Lock()
-	_ = r.in.Close()
-	r.mu.Unlock()
 	go func() {
 		select {
 		case <-r.p.done:
-		case <-time.After(20 * time.Second):
+		case <-time.After(most):
 			r.quit()
 		}
 	}()

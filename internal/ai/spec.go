@@ -45,6 +45,7 @@ type Spec struct {
 	Args     []Part            `json:"args,omitempty"`
 	Input    *Input            `json:"input,omitempty"`
 	Read     []Rule            `json:"read,omitempty"`
+	Forget   []string          `json:"forget,omitempty"` // Run after a question whose conversation is not kept, where the program keeps it anyway.
 	Reply    *Reply            `json:"reply,omitempty"`
 	Kinds    map[string]string `json:"kinds,omitempty"`
 	Models   *Models           `json:"models,omitempty"`
