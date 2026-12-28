@@ -1,0 +1,7 @@
+/ai-porter
+/ai-porter.exe
+/dist/
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store
