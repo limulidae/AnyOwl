@@ -295,7 +295,7 @@ try {
   await close()
 
   await tab(say('log'))
-  await page.locator('.head', { hasText: 'What is good about tea' }).click()
+  await page.locator('.head', { hasText: 'What is good about tea' }).last().click()
   await page.getByText('It is warm').first().waitFor()
   await page.locator('.head', { hasText: say('failed.not_allowed') }).click()
   await page.getByRole('button', { name: say('mend.rights') }).waitFor()
