@@ -29,6 +29,8 @@ const away_ = (text, url) => h('a', { href: url, target: '_blank', rel: 'norefer
 const dot = kind => h('span', { class: 'dot ' + kind, 'aria-hidden': 'true' })
 const sw = (label, on, onchange, note) => h('label', { class: 'switch' }, h('input', { type: 'checkbox', role: 'switch', checked: !!on, onchange: e => onchange(e.target.checked) }), h('span', { class: 'track', 'aria-hidden': 'true' }), h('span', { class: 'words' }, label, note && h('small', {}, note)))
 const pick = (value, list, onchange, label) => h('select', { value, 'aria-label': label, onchange: e => onchange(e.target.value) }, list.map(([v, words]) => h('option', { value: v }, words)))
+// gap goes between two sentences. Chinese and Japanese have none.
+const gap = () => /^(zh|ja)/.test(lang) ? '' : ' '
 const number = n => new Intl.NumberFormat(lang).format(n)
 const host = at => { try { return new URL(at).host } catch { return at } }
 

@@ -60,7 +60,7 @@ function gives(r, before) {
 function answers(r) {
   const who = S.ai.find(a => a.id === r.ai) || S.ai.find(ready), n = number(Number(r.most) || 1)
   const name = who && [who.name, modelName(who, r.ai ? r.model || who.model : who.model)].filter(Boolean).join(' · ')
-  return [who ? t(who.way === 'key' ? 'gives.paid' : 'gives.answers', { ai: name, n }) : t('gives.most', { n }), Number(r.share) > 0 && ' ' + t('gives.share', { n: r.share }), Number(r.tokens) > 0 && ' ' + t('gives.tokens', { n: Number(r.tokens) })]
+  return [who ? t(who.way === 'key' ? 'gives.paid' : 'gives.answers', { ai: name, n }) : t('gives.most', { n }), Number(r.share) > 0 && gap() + t('gives.share', { n: r.share }), Number(r.tokens) > 0 && gap() + t('gives.tokens', { n: Number(r.tokens) })]
 }
 
 // allowed is what an app may do, with the form for changing it behind one button.

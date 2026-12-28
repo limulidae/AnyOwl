@@ -49,12 +49,12 @@ function next(a) {
     const again = setButton(a, now.what, t('setup.again')), window_ = S.screen && button(t('setup.in_window'), () => inWindow(a, now.what), 'small')
     if (now.code === 'admin') return row(t('setup.admin'), S.screen ? button(t('setup.in_window'), () => inWindow(a, now.what), 'main small') : again, drop)
     if (now.code === 'in_use') return row(t('setup.in_use', { name }), again)
-    if (now.code === 'same') return row(t('setup.same', { name }) + (others ? ' ' + t('ai.leave') : ''), setButton(a, now.what, t('setup.again'), 'small'))
+    if (now.code === 'same') return row(t('setup.same', { name }) + (others ? gap() + t('ai.leave') : ''), setButton(a, now.what, t('setup.again'), 'small'))
     if (now.code === 'broken') return row(t('setup.broken', { name }), a.install && setButton(a, 'install'))
     return row(t('setup.failed'), again, window_, drop)
   }
   if (!a.looked || a.off || ready(a)) return null
-  if (code === 'ai_too_old') return row(t('ai.old_words') + (others ? ' ' + t('ai.leave') : ''), a.update && setButton(a, 'update'))
+  if (code === 'ai_too_old') return row(t('ai.old_words') + (others ? gap() + t('ai.leave') : ''), a.update && setButton(a, 'update'))
   if (code === 'ai_too_new') return row(t('ai.new_words'), pressing('newer', t('ai.look'), () => call('POST', '/ui/adapters', {}), 'small'))
   if (code === 'not_signed_in' && a.way === 'key') return row('', button(t('ai.other_key'), () => keyFor(a.id), 'main small'))
   if (code) return row(a.way === 'subscription' ? t('ai.broken_words', { name }) : s.trouble.words, pressing('look ' + a.id, t('setup.again'), () => call('POST', `/ui/ai/${a.id}/look`), 'small'))
