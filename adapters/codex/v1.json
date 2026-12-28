@@ -85,5 +85,18 @@
     { "when": { "type": "turn.failed" }, "is": "fail", "get": { "words": "error.message" } },
     { "when": { "type": "turn.completed" }, "is": "done", "get": { "in": "usage.input_tokens", "out": "usage.output_tokens" } }
   ],
-  "kinds": { "Shell": "command", "Edit": "file", "WebSearch": "web" }
+  "kinds": { "Shell": "command", "Edit": "file", "WebSearch": "web" },
+  "usage": {
+    "args": ["app-server"],
+    "say": [
+      { "method": "initialize", "id": 0, "params": { "clientInfo": { "name": "anyowl", "title": "AnyOwl", "version": "1" } } },
+      { "method": "initialized", "params": {} },
+      { "method": "account/rateLimits/read", "id": 1 }
+    ],
+    "when": { "id": 1 },
+    "read": [
+      { "kind": "result.rateLimits.primary.windowDurationMins", "kinds": { "300": "five_hour", "10080": "seven_day" }, "used": "result.rateLimits.primary.usedPercent", "resets": "result.rateLimits.primary.resetsAt" },
+      { "kind": "result.rateLimits.secondary.windowDurationMins", "kinds": { "300": "five_hour", "10080": "seven_day" }, "used": "result.rateLimits.secondary.usedPercent", "resets": "result.rateLimits.secondary.resetsAt" }
+    ]
+  }
 }

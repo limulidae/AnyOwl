@@ -169,7 +169,7 @@ func (c remote) Look(ctx context.Context, specs []Spec, set Set) State {
 			}
 			s.Models = append(s.Models, Model{ID: m.ID, Name: m.DisplayName})
 		}
-		s.SignedIn = spec.Way == "key" || len(s.Models) > 0
+		s.SignedIn = spec.Way == "key" || usual(spec, s.Models) != "" || slices.ContainsFunc(s.Models, func(m Model) bool { return m.ID == set.Model })
 	}
 	if len(s.Models) == 0 {
 		for _, m := range spec.Offers {
@@ -202,7 +202,7 @@ func usual(spec Spec, models []Model) string {
 			return m.ID
 		}
 	}
-	if len(models) > 0 {
+	if len(models) > 0 && spec.Way != "local" {
 		return models[0].ID
 	}
 	return ""

@@ -120,8 +120,9 @@ AnyOwl replaces `{{name}}` in `args`, `files`, `input` and `reply`. If a text is
 | `args` | The arguments |
 | `input` | `text`, or `lines` of JSON. `image`: the format of one image, used in place of `{{images}}`. `open`: the input stays open, for a program that asks for permission. |
 | `switches` | For a program that lists its own features (`list`): the features to turn off (`off`), the features that must exist so that they can be turned off (`must`), and the argument that turns one off (`flag`) |
-| `env` | Variables that are set for the program with every question. `{{…}}` works here too. They are not set for `check`, `signedIn` and `models`. |
-| `models` | How the program lists its models without asking a model: `args`, `say`, `when`, `each`, `id`, `title` |
+| `env` | Variables that are set for the program with every question. `{{…}}` works here too. They are not set for `check`, `signedIn`, `models` and `usage`. |
+| `models` | How the program lists its models without asking a model: `args`, `say`, `when`, `each`, `id`, `title`, and, if the program says which model it uses when none is chosen, `usual` (its `id`) and `real` (the path to the full name) |
+| `usage` | How the program says how much of the plan is used, without asking a model: `args`, `say` (lines), `when`. In `read`: `each`, `where`, `kind`, `kinds` (the program's names, and `five_hour` or `seven_day`), `used` (in percent), `resets`. Without it, people cannot limit an app to a part of their plan. |
 | `kinds` | The program's tools, grouped by what they do: `read`, `file` (changes a file), `command`, `web` |
 | `reply` | For a program that asks for permission: `yes`, `no`, `else` (the answer to any other request), `stop` |
 
@@ -140,7 +141,6 @@ Each rule in `read` has two parts. `when` describes what the line must look like
 | `result` | `id`, and `failed` or `code` |
 | `ask` | `id`, `name`, `input`: the program asks for permission |
 | `unknown` | `id`: the program asks for something that AnyOwl does not support. The answer is `reply.else`. |
-| `plan` | `kind`, `status`, `used` (0 to 1), `resets` (seconds since 1970): how much of the plan is used |
 | `done` | `text`; `failed` or `ok`; `words`; `in`, `out` (tokens; `+` adds several paths) |
 | `fail` | `words` |
 

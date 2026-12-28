@@ -52,16 +52,13 @@ type Hooks struct {
 	// May is asked before something only the person can allow. It returns when they answered or nobody will.
 	May func(ctx context.Context, tool, what string) bool
 	// Plan tells how much of the plan is used, when the program says so itself.
-	Plan func(Plan)
 }
 
-// Plan is what an AI program last said about the person's allowance.
+// Plan is one limit of the person's allowance, as the AI's own program says it.
 type Plan struct {
-	At     time.Time `json:"at"`
 	Kind   string    `json:"kind"`
 	Resets time.Time `json:"resets"`
-	Status string    `json:"status"`
-	Used   float64   `json:"used"` // 0 to 1; below 0 when it did not say.
+	Used   float64   `json:"used"` // 0 to 1.
 }
 
 // Trouble is why there is no answer. Codes are part of the protocol; words are the program's own.

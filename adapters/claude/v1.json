@@ -103,7 +103,6 @@
     { "when": { "type": "user" }, "each": "message.content", "where": { "type": "tool_result" }, "is": "result", "get": { "id": "tool_use_id", "failed": "is_error" } },
     { "when": { "type": "control_request", "request.subtype": "can_use_tool" }, "is": "ask", "get": { "id": "request_id", "name": "request.tool_name", "input": "request.input" }, "what": ["request.input.command", "request.input.file_path", "request.input.notebook_path", "request.input.url", "request.input.host", "request.input"] },
     { "when": { "type": "control_request", "request.subtype": ["hook_callback", "mcp_message", "elicitation"] }, "is": "unknown", "get": { "id": "request_id" } },
-    { "when": { "type": "rate_limit_event" }, "is": "plan", "get": { "kind": "rate_limit_info.rateLimitType", "status": "rate_limit_info.status", "used": "rate_limit_info.utilization", "resets": "rate_limit_info.resetsAt" } },
     { "when": { "type": "result" }, "is": "session", "get": { "id": "session_id" } },
     { "when": { "type": "result" }, "is": "done", "get": { "text": "result", "failed": "is_error", "ok": "subtype", "words": "errors", "in": "usage.input_tokens+usage.cache_creation_input_tokens+usage.cache_read_input_tokens", "out": "usage.output_tokens" } }
   ],
@@ -125,6 +124,16 @@
     "when": { "type": "control_response" },
     "each": "response.response.models",
     "id": "value",
-    "title": "displayName"
+    "title": "displayName",
+    "real": "resolvedModel",
+    "usual": "default"
+  },
+  "usage": {
+    "args": ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence"],
+    "say": [{ "type": "user", "message": { "role": "user", "content": "/usage" } }],
+    "when": { "type": "assistant" },
+    "read": [
+      { "each": "usage_report.rate_limits.limits", "where": { "scope": null }, "kind": "kind", "kinds": { "session": "five_hour", "weekly_all": "seven_day" }, "used": "percent", "resets": "resets_at" }
+    ]
   }
 }

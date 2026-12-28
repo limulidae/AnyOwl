@@ -59,7 +59,6 @@ func (b *told) hooks(yes bool) Hooks {
 			b.ask = append(b.ask, tool+" "+what)
 			return yes
 		},
-		Plan: func(Plan) {},
 	}
 }
 

@@ -203,36 +203,98 @@ func (c *CLI) Look(ctx context.Context, specs []Spec, set Set) State {
 	_, s.Apart = c.SignIn(first.spec, set)
 	s.SignedIn, _ = c.probe(ctx, first.command, env, *first.spec.SignedIn)
 	if m := first.spec.Models; m != nil {
-		s.Models = c.models(ctx, first.command, env, m)
+		s.Models, s.Usual = c.models(first.command, env, m)
 	}
 	return s
 }
 
-func (c *CLI) models(ctx context.Context, command, env []string, m *Models) []Model {
-	out := []Model{}
-	p, in, from, err := begin(command, m.Args, env, os.TempDir(), "", nil)
-	if err != nil {
+func (c *CLI) models(command, env []string, m *Models) (out []Model, usual string) {
+	out = []Model{}
+	say := []json.RawMessage{}
+	if m.Say != nil {
+		say = append(say, m.Say)
+	}
+	listen(command, m.Args, env, say, m.When, func(v any) {
+		list, _ := at(v, m.Each).([]any)
+		for _, e := range list {
+			id := words(at(e, m.ID))
+			if id != "" && id == m.Usual {
+				usual = words(at(e, m.Real))
+			} else if id != "" {
+				out = append(out, Model{ID: id, Name: words(at(e, m.Title))})
+			}
+		}
+	})
+	return out, usual
+}
+
+// Usage asks a program how much of the person's plan is used. No AI is asked, and nothing is used up. Empty when it does not say: the
+// person may be signed in with a key.
+func (c *CLI) Usage(ctx context.Context, specs []Spec, set Set) []Plan {
+	out := []Plan{}
+	all := c.copies(specs, set)
+	if len(all) == 0 {
 		return out
 	}
-	if m.Say != nil {
-		var b bytes.Buffer
-		_ = json.Compact(&b, m.Say)
+	h := c.hold(ctx, specs, set, all[0])
+	if h.trouble != nil || h.spec.Usage == nil {
+		return out
+	}
+	u := h.spec.Usage
+	listen(h.command, u.Args, c.environmentOf(h.spec, set, ""), u.Say, u.When, func(v any) {
+		for _, m := range u.Read {
+			list := []any{v}
+			if m.Each != "" {
+				list, _ = at(v, m.Each).([]any)
+			}
+			for _, e := range list {
+				used, ok := at(e, m.Used).(float64)
+				if !ok || !fits(e, m.Where) {
+					continue
+				}
+				p := Plan{Kind: words(at(e, m.Kind)), Used: max(0, min(1, used/100))}
+				if k := m.Kinds[p.Kind]; k != "" {
+					p.Kind = k
+				}
+				switch t := at(e, m.Resets).(type) {
+				case float64:
+					p.Resets = time.Unix(int64(t), 0)
+				case string:
+					p.Resets, _ = time.Parse(time.RFC3339, t)
+				}
+				out = append(out, p)
+			}
+		}
+	})
+	return out
+}
+
+// listen starts a program for something it says without asking an AI: it is told what to do, and the first line that fits is heard.
+func listen(command, args, env []string, say []json.RawMessage, when map[string]any, hear func(any)) {
+	p, in, from, err := begin(command, args, env, os.TempDir(), "", nil)
+	if err != nil {
+		return
+	}
+	var b bytes.Buffer
+	for _, s := range say {
+		_ = json.Compact(&b, s)
 		b.WriteByte('\n')
-		_, _ = in.Write(b.Bytes())
-	} else {
+	}
+	_, _ = in.Write(b.Bytes())
+	// With nothing more to come it ends by itself. One that says nothing is not waited for forever.
+	bored := time.AfterFunc(20*time.Second, func() { _ = in.Close() })
+	defer bored.Stop()
+	if len(say) == 0 {
 		_ = in.Close()
 	}
+	heard := false
 	lines := bufio.NewReaderSize(from, 1<<16)
 	for {
 		line, err := lines.ReadBytes('\n')
 		var v any
-		if json.Unmarshal(line, &v) == nil && fits(v, m.When) {
-			list, _ := at(v, m.Each).([]any)
-			for _, e := range list {
-				if id := words(at(e, m.ID)); id != "" {
-					out = append(out, Model{ID: id, Name: words(at(e, m.Title))})
-				}
-			}
+		if !heard && json.Unmarshal(line, &v) == nil && fits(v, when) {
+			heard = true
+			hear(v)
 			_ = in.Close()
 		}
 		if err != nil {
@@ -240,7 +302,6 @@ func (c *CLI) models(ctx context.Context, command, env []string, m *Models) []Mo
 		}
 	}
 	_ = p.wait()
-	return out
 }
 
 // run is one question on its way through a program.
@@ -616,15 +677,6 @@ func (r *run) hear(rule Rule, line any) {
 			if r.h.spec.Reply != nil && r.h.spec.Reply.Else != nil {
 				r.say(r.h.spec.Reply.Else, map[string]any{"id": get("id")})
 			}
-		case "plan":
-			plan := Plan{At: time.Now(), Kind: words(get("kind")), Status: words(get("status")), Used: -1}
-			if u, ok := get("used").(float64); ok {
-				plan.Used = u
-			}
-			if t, ok := get("resets").(float64); ok && t > 0 {
-				plan.Resets = time.Unix(int64(t), 0)
-			}
-			r.hooks.Plan(plan)
 		case "fail":
 			r.done = true
 			r.bad = why(words(get("words")))

@@ -47,6 +47,7 @@ type Spec struct {
 	Reply    *Reply            `json:"reply,omitempty"`
 	Kinds    map[string]string `json:"kinds,omitempty"`
 	Models   *Models           `json:"models,omitempty"`
+	Usage    *Usage            `json:"usage,omitempty"`
 
 	Address string   `json:"address,omitempty"`
 	KeyPage string   `json:"keyPage,omitempty"`
@@ -159,6 +160,26 @@ type Models struct {
 	Each  string          `json:"each"`
 	ID    string          `json:"id"`
 	Title string          `json:"title"`
+	Real  string          `json:"real,omitempty"`  // Where the full name of the model is, when id is a short one.
+	Usual string          `json:"usual,omitempty"` // The id that stands for the model it takes when none is named.
+}
+
+// Usage is how a program says how much of the person's plan is used, without asking an AI.
+type Usage struct {
+	Args []string          `json:"args"`
+	Say  []json.RawMessage `json:"say"`
+	When map[string]any    `json:"when"`
+	Read []Meter           `json:"read"`
+}
+
+// Meter finds limits in the line that Usage waits for.
+type Meter struct {
+	Each   string            `json:"each,omitempty"`
+	Where  map[string]any    `json:"where,omitempty"`
+	Kind   string            `json:"kind"`
+	Kinds  map[string]string `json:"kinds,omitempty"` // The program's names for the limits, and ours.
+	Used   string            `json:"used"`            // In percent.
+	Resets string            `json:"resets"`
 }
 
 // The kinds of thing a tool can be, in Kinds. One that is not named there is "other".
@@ -170,7 +191,7 @@ const (
 )
 
 // The meanings a Rule can have.
-var meanings = []string{"ask", "delta", "done", "fail", "model", "plan", "result", "session", "text", "tool", "tools", "unknown"}
+var meanings = []string{"ask", "delta", "done", "fail", "model", "result", "session", "text", "tool", "tools", "unknown"}
 
 var (
 	idShape    = regexp.MustCompile(`^[a-z][a-z0-9-]{1,30}$`)
@@ -272,6 +293,9 @@ func (s Spec) Valid() error {
 		}
 		for n, f := range s.Files {
 			check("files."+n, f.If)
+		}
+		if u := s.Usage; u != nil && (len(u.Args) == 0 || len(u.Say) == 0 || len(u.When) == 0 || len(u.Read) == 0) {
+			no("usage needs args, say, when and read")
 		}
 		if s.Can.Folders && len(s.Can.Commands) == 0 {
 			no("a program that works in folders must list can.commands")
@@ -399,8 +423,7 @@ func System() string {
 // be held where the AI tells.
 func (s Spec) Tells() (plan, tokens bool) {
 	for _, r := range s.Read {
-		plan = plan || r.Is == "plan"
 		tokens = tokens || r.Is == "done" && r.Get["in"] != ""
 	}
-	return plan, tokens || s.Speaks != "cli"
+	return s.Usage != nil, tokens || s.Speaks != "cli"
 }
