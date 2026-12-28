@@ -8,8 +8,9 @@ import { extname } from 'node:path'
 import { owlSite } from 'anyowl/site'
 
 const port = process.env.PORT || 7789
+const app = process.env.NAME || 'Small talk'
 const owl = owlSite({
-  app: process.env.NAME || 'Small talk',
+  app,
   about: 'A small chat, to show how it is done.',
   url: process.env.OWL_URL || `http://127.0.0.1:${port}/owl`, // On a public site: https://your.site/owl
 })
@@ -19,7 +20,7 @@ const going = new Map()
 const api = {
   async 'GET /api/me'(req, res) {
     const s = await owl.status(me(req))
-    json(res, { linked: s.linked, status: s.on ? s : null })
+    json(res, { app, linked: s.linked, status: s.on ? s : null })
   },
   async 'POST /api/link'(req, res) {
     const { code, site, open } = await owl.link(me(req))

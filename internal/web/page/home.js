@@ -46,12 +46,11 @@ function home() {
     : isFresh('app ' + (new_ || {}).id) || isFresh('ai ' + (new_ || {}).id) ? t(S.apps.includes(new_) ? 'link.done' : 'home.found', { app: new_.name, name: new_.name })
       : asked ? t('home.asked', { ai: asked.ai ? nameOf(asked.ai) : 'AnyOwl', app: (S.apps.find(a => a.id === asked.app) || {}).name || '' })
         : looking && !good.length ? t('home.looking') : !good.length ? t('home.none') : many('home.ready', good.length)
-  const lead = away ? t('home.away_how') : S.settings.paused ? t('all_paused') : !good.length ? (looking ? t('home.looking_where') : t('home.none_how')) : !S.apps.length ? t('home.no_apps') : many('home.apps', on)
+  const lead = away ? t('home.away_how') : S.settings.paused ? t('all_paused') : !good.length ? (looking ? t('home.looking_where') : t('home.none_how')) : !S.apps.length ? many('home.no_apps', good.length) : many('home.apps', on)
   return h('div', { class: 'home' },
-    h('div', { class: 'say', role: 'status' }, h('h1', {}, head), h('p', { class: 'lead' }, lead)),
-    won && wonCard(),
+    won && S.apps.some(a => a.id === won) ? wonCard() : h('div', { class: 'say', role: 'status', key: 'say' }, h('h1', {}, head), h('p', { class: 'lead' }, lead)),
     h('section', { class: 'hub' + (asleep ? ' asleep' : '') },
-      h('svg', { class: 'wires', 'aria-hidden': 'true' }, [...mine, ...searched].map(aiWire), S.apps.map(appWire)),
+      h('svg', { class: 'wires', 'aria-hidden': 'true' }, [...mine, ...searched].map(aiWire), S.apps.map(appWire), S.links.filter(l => !l.more).map(l => wire('ask ' + l.id, 'down'))),
       h('div', { class: 'side ais' }, h('h2', {}, t('home.ais')),
         mine.map(aiCard),
         searched.length > 0 && h('div', { class: 'seek', key: 'seek' }, searched.map(a => h('span', { class: 'chip', key: a.id, 'data-at': 'ai ' + a.id }, h('span', { class: 'spin' }), a.name))),
@@ -60,7 +59,8 @@ function home() {
       h('div', { class: 'middle', 'data-at': 'owl' }, h('div', { class: 'nest ' + mood }, owl(mood)), h('b', {}, 'AnyOwl'), h('small', {}, t('home.here'))),
       h('div', { class: 'side apps' }, h('h2', {}, t('home.your_apps')),
         S.apps.map(appCard),
-        !S.apps.length ? h('div', { class: 'slot', key: 'slot' }, h('b', {}, t('slot.title')), h('p', {}, t('slot.words')),
+        S.links.filter(l => !l.more).map(askingCard),
+        !S.apps.length && S.links.length ? null : !S.apps.length ? h('div', { class: 'slot', key: 'slot' }, h('b', {}, t('slot.title')), h('p', {}, t('slot.words')),
           pressing('demo', t('demo.try'), tryDemo, 'main', !good.length), button(t('slot.other'), linkApp, 'quiet small'))
           : h('button', { class: 'quiet small add', key: 'add', onclick: linkApp }, icon('plus'), t('apps.link')))),
     h('p', { class: 'foot promise' }, icon('shield'), t('home.promise')))
@@ -90,7 +90,7 @@ function place() {
   for (const g of svg.querySelectorAll('[data-wire]')) {
     const at = hub.querySelector(`[data-at="${CSS.escape(g.dataset.wire)}"]`)
     if (!at) continue
-    const r = at.getBoundingClientRect(), app = g.dataset.wire.startsWith('app ')
+    const r = at.getBoundingClientRect(), app = !g.dataset.wire.startsWith('ai ')
     const y = r.top + Math.min(r.height / 2, 34) - all.top, oy = o.top + o.height / 2 - all.top
     let d
     if (narrow) {
@@ -150,7 +150,7 @@ function appCard(a) {
   return h('article', { class: 'thing app' + (isFresh(id) ? ' fresh' : '') + (linked(a) && !a.paused ? '' : ' none'), key: a.id, 'data-at': id },
     h('button', { class: 'main', onclick: () => sheet(() => appSheet(a.id)) },
       h('span', { class: 'face' }, [...a.name][0]?.toUpperCase()),
-      h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, site ? a.open ? t('demo.where') : `${host(a.site)} · ${a.account}` : t('app.local'))),
+      h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, site ? a.open ? t('demo.card') : `${host(a.site)} · ${a.account}` : t('app.local'))),
       state),
     now.map(g => h('div', { class: 'asking', key: g.id }, h('span', { class: 'title' }, g.title || t('log.private')), button(t('stop'), () => act(g.id, () => call('POST', '/ui/stop', { app: a.id, id: g.id })), 'small'))),
     down && h('div', { class: 'does' }, h('small', {}, wrong(l.trouble), ' ', wait > 0 ? t('state.again_in', { n: wait }) : t('state.again_now')), button(t('state.again'), () => act('again ' + a.id, () => call('POST', `/ui/apps/${a.id}/again`)), 'small')),
@@ -158,6 +158,11 @@ function appCard(a) {
       a.open && l.on && h('a', { class: 'button small', href: a.open, target: 'small-talk' }, t('demo.open')),
       h('small', {}, new Date(a.last).getFullYear() > 2000 ? t('app.last', { ago: ago(a.last), n: a.today }) : t('app.never'))))
 }
+
+// askingCard is an app that is not connected yet: its line waits for the person's answer.
+const askingCard = l => h('article', { class: 'thing app none', key: 'ask ' + l.id, 'data-at': 'ask ' + l.id },
+  h('div', { class: 'main' }, h('span', { class: 'face' }, [...l.app][0]?.toUpperCase()), h('span', { class: 'who' }, h('b', {}, l.app), h('small', {}, l.own ? t('demo.card') : l.kind === 'site' ? host(l.site) : t('app.local'))), light('wait', t('state.wants'))),
+  h('div', { class: 'does' }, h('small', {}, t('app.wants'))))
 
 // Sheets: everything about one AI or one app.
 const sheet = f => { dialog = f; draw() }
@@ -189,7 +194,7 @@ function wonCard() {
   const on = linked(a)
   return h('section', { class: 'card won' + (on ? ' on' : ''), key: 'won' },
     h('span', { class: 'seal' }, on ? icon('check') : h('span', { class: 'spin' })),
-    h('div', {}, h('h2', {}, on ? t('link.done', { app: a.name }) : t('won.wait', { app: a.name })),
+    h('div', {}, h('h1', {}, on ? t('link.done', { app: a.name }) : t('won.wait', { app: a.name })),
       h('p', {}, a.open ? t('won.demo') : a.kind === 'site' ? t('won.site', { site: host(a.site) }) : t('won.local'))),
     h('div', { class: 'actions' }, a.open && on && h('a', { class: 'button main', href: a.open, target: 'small-talk', onclick: () => { won = null; setTimeout(draw) } }, t('demo.open')), button(t('done'), () => { won = null; draw() }, a.open ? 'quiet' : 'plain')))
 }

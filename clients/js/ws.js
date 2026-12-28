@@ -33,6 +33,7 @@ class Line extends EventEmitter {
     const take = d => { this.#come.push(d); this.#have += d.length; if (this.#have >= this.#need) this.#read() }
     socket.on('data', take)
     socket.on('error', () => {})
+    socket.on('end', () => socket.destroy()) // Node keeps its own half open after an upgrade: the line would seem to be there still.
     socket.on('close', () => { this.#open = false; this.emit('close') })
     if (head.length) queueMicrotask(() => take(head))
   }

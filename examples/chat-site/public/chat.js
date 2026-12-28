@@ -12,7 +12,7 @@ const w = {
   nothing: 'Nothing happens?',
   command: 'Start AnyOwl, or run this in a terminal:',
   hello: 'Connected to your computer',
-  hello_how: 'What you write here goes to AnyOwl on your computer. Your own AI answers it.',
+  hello_how: 'This page is the app. What you write goes to AnyOwl on your computer, and your own AI answers it.',
   back: 'Connected again',
   off: 'Connection lost. Waiting for your computer…',
   wait: 'Waiting for your computer',
@@ -35,6 +35,7 @@ function draw() {
   $('text').placeholder = w.say
   $('send').textContent = going ? w.stop : w.send
   if (!me) return
+  if (me.app) document.title = $('name').textContent = me.app
   const s = me.status, first = s && s.ai.find(a => a.ready)
   $('link').hidden = me.linked && !gone()
   $('ask').hidden = $('talk').hidden = !me.linked

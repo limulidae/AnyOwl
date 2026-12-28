@@ -2,7 +2,7 @@
 // Claude Code and a stand-in for Ollama take the place of the AIs. Pictures of every state go to test/pictures. With RECORD=1 the first
 // part is recorded instead, at a pace that a person can follow. Run: npm install --no-save playwright-core && node test/page.mjs
 import { spawn, execFileSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import net from 'node:net'
 import { homedir, tmpdir } from 'node:os'
@@ -23,6 +23,9 @@ const run = []
 const owl = (...args) => execFileSync(exe, args, { env, encoding: 'utf8' })
 const [english, chinese] = ['en', 'zh-TW'].map(l => JSON.parse(readFileSync(`internal/web/page/words/${l}.json`, 'utf8')))
 const say = (key, put = {}) => english.page[key].replace(/\{(\w+)\}/g, (_, k) => put[k])
+// What the program that plays Claude Code says is in files beside it.
+const install = () => { copyFileSync('test/pretend/claude', join(programs, 'claude')); chmodSync(join(programs, 'claude'), 0o755) }
+const pretend = (name, words) => words === undefined ? rmSync(join(programs, name), { force: true }) : writeFileSync(join(programs, name), words)
 const wait = ms => new Promise(r => setTimeout(r, ms))
 const beat = (ms = 1100) => record ? wait(ms) : null
 
@@ -33,7 +36,9 @@ try {
   const context = await browser.newContext({ viewport: { width: 1180, height: 860 }, locale: 'en-US', ...record ? { recordVideo: { dir: pictures, size: { width: 1180, height: 860 } } } : { reducedMotion: 'reduce' } })
   context.setDefaultTimeout(15000)
   const watch = p => { p.on('pageerror', e => wrong.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/401|403|400|ERR_CONNECTION/.test(m.text())) wrong.push(m.text()) }) }
-  const page = await context.newPage()
+  const began = [], open_ = p => { began.push([p, Date.now()]); return p }
+  if (!win) { pretend('slow', record ? '1800' : '6000'); install() }
+  const page = open_(await context.newPage())
   watch(page)
   const at = owl('page').split('\n')[0], base = at.split('/#')[0]
 
@@ -49,13 +54,17 @@ try {
   const shot = async (name, p = page) => {
     if (record) return wait(1400)
     await wait(350)
+    await p.mouse.move(2, 400)
+    await wait(500) // A yes can be pressed only after it could be read.
     for (const [kind, size, scheme] of [['desktop', { width: 1180, height: 860 }, 'light'], ['phone', { width: 390, height: 844 }, 'light'], ['dark', { width: 1180, height: 860 }, 'dark']]) {
       await p.setViewportSize(size)
       await p.emulateMedia({ colorScheme: scheme })
       await wait(120)
+      const all = await p.evaluate(() => document.querySelector('dialog[open]') ? 0 : (document.querySelector('.whole') ?? document.documentElement).scrollHeight)
+      if (all > size.height) { await p.setViewportSize({ width: size.width, height: all }); await wait(120) }
       const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)
       if (wide > 0) wrong.push(`${name} is ${wide} px too wide on ${kind}`)
-      await p.screenshot({ path: join(pictures, `${name}-${kind}.jpg`), type: 'jpeg', quality: 62, fullPage: !(await p.locator('dialog[open]').count()) })
+      await p.screenshot({ path: join(pictures, `${name}-${kind}.jpg`), type: 'jpeg', quality: 62 })
     }
     await p.setViewportSize({ width: 1180, height: 860 })
     await p.emulateMedia({ colorScheme: 'light' })
@@ -66,9 +75,21 @@ try {
 
   // A computer with no AI. What is installed or started while the page is open appears on it by itself.
   await page.goto(at)
-  await page.getByText(say('home.none')).waitFor()
+  if (!win) {
+    await page.getByRole('heading', { name: say('home.looking') }).waitFor()
+    if (record) await page.getByRole('heading', { name: say('home.found', { name: 'Claude Code' }) }).waitFor()
+    else {
+      await page.screenshot({ path: join(pictures, '00-looking-desktop.jpg'), type: 'jpeg', quality: 62 })
+      pretend('claude')
+    }
+    pretend('slow')
+  }
   assert.equal(new URL(page.url()).hash, '')
-  await shot('01-nothing')
+  if (!record) {
+    await page.getByRole('heading', { name: say('home.none') }).waitFor()
+    await shot('01-nothing')
+  }
+  await beat(3000)
   run.push(spawn(join(root, 'standin.exe'), ['127.0.0.1:11434',
     'What changed today?', '<<say Two files, both about the login.>>',
     'tea in the afternoon?', '<<say It is warm, it is a reason to stop, and it asks nothing of you. A cup at four is a small wall between the first half of the day and the second.>>',
@@ -77,8 +98,7 @@ try {
   await card('Ollama').getByText(say('ai.ready')).waitFor()
   await shot('02-found')
   if (!win) {
-    copyFileSync('test/pretend/claude', join(programs, 'claude'))
-    execFileSync('chmod', ['+x', join(programs, 'claude')])
+    if (!record) install()
     await card('Claude Code').getByText('18%').waitFor()
     await page.getByRole('heading', { name: say('home.ready', { n: 2 }) }).waitFor()
   }
@@ -113,6 +133,8 @@ try {
   await shot('08-connected')
   const [chat] = await Promise.all([context.waitForEvent('page'), page.locator('.won').getByRole('link', { name: say('demo.open') }).click()])
   watch(chat)
+  open_(chat)
+  if (record) await chat.setViewportSize({ width: 590, height: 860 })
   await chat.getByRole('heading', { name: 'Connected to your computer' }).waitFor()
   await shot('09-chat', chat)
   const ask = async (p, text) => { await p.locator('#text').fill(text); await p.keyboard.press('Enter'); await p.locator('.answer.wait').last().waitFor() }
@@ -150,8 +172,9 @@ try {
   const through = new Set()
   const gate = () => { const g = net.createServer(a => { const b = net.connect(7791, '127.0.0.1'); for (const [x, y] of [[a, b], [b, a]]) { through.add(x); x.on('error', () => y.destroy()); x.on('close', () => { through.delete(x); y.destroy() }); x.pipe(y) } }); return new Promise(go => g.listen(7790, '127.0.0.1', () => go(g))) }
   let open = await gate()
-  const site = await context.newPage()
+  const site = open_(await context.newPage())
   watch(site)
+  if (record) await site.setViewportSize({ width: 590, height: 860 })
   for (let i = 0; ; i++) try { await site.goto('http://localhost:7791'); break } catch (e) { if (i > 40) throw e; await wait(250) }
   await site.locator('#check').getByText(/^[A-Z2-9]{4}$/).waitFor()
   const check = await site.locator('#check').textContent()
@@ -186,7 +209,19 @@ try {
   await beat(2500)
   await shot('18-back')
   await site.getByText('Connection lost.').waitFor({ state: 'hidden' })
-  if (record) { await context.close(); await browser.close(); throw null }
+  if (record) {
+    await beat(2500)
+    // One picture of it all: the page on the left, and the app that is open on the right.
+    const files = [], from = began.map(([, at]) => (at - began[0][1]) / 1000)
+    for (const [p] of began) files.push(p.video())
+    await context.close()
+    const paths = await Promise.all(files.map(v => v.path())), side = i => `[${i}:v]crop=590:860:0:0,setpts=PTS+${from[i]}/TB[s${i}]`
+    execFileSync('ffmpeg', ['-loglevel', 'error', '-y', ...paths.flatMap(f => ['-i', f]), '-filter_complex',
+      `[0:v]pad=1770:860:0:0:color=0xE4E8E5[p];${side(1)};${side(2)};[p][s1]overlay=1180:0:eof_action=pass:enable='gte(t,${from[1]})'[q];[q][s2]overlay=1180:0:eof_action=pass:enable='gte(t,${from[2]})'[o]`,
+      '-map', '[o]', '-r', '25', '-c:v', 'libx264', '-crf', '26', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', join(pictures, 'recording.mp4')], { stdio: 'inherit' })
+    for (const f of paths) rmSync(f)
+    throw null
+  }
 
   // Everything about one AI and one app is behind its card.
   await card(first).locator('button.main').click()
@@ -203,11 +238,25 @@ try {
   await page.getByText('It is warm').first().waitFor()
   await shot('21-history')
 
+  // An AI that is no longer signed in, or that is too old, says so, and says what helps.
+  if (!win) {
+    for (const [name, words, state] of [['signed-out', 'x', 'ai.signed_out'], ['version', '1.0.9']]) {
+      pretend(name, words)
+      await page.reload()
+      await tab(say('home'))
+      await card('Claude Code').getByText(state ? say(state) : english.page['failed.ai_too_old']).waitFor()
+      await shot('22-' + name)
+      pretend(name)
+    }
+    await page.reload()
+    await card('Claude Code').getByText(say('ai.ready')).waitFor()
+  }
+
   // Everything pauses, and the site is told.
   await tab(say('home'))
   await page.getByRole('button', { name: say('pause_all') }).click()
   await site.getByText('Waiting for your computer').waitFor()
-  await shot('22-paused')
+  await shot('23-paused')
   await page.locator('header').getByRole('button', { name: say('go_on') }).click()
 
   // The key for a program that speaks OpenAI's format, and the way a missing program is installed.
@@ -219,26 +268,26 @@ try {
   await page.getByText(say('key.wait', { name: 'My editor' })).waitFor()
   assert.equal((await post('/openai/v1/chat/completions', { model: 'default', messages: [{ role: 'user', content: 'x' }] }, key)).choices.length, 1)
   await page.getByText(say('key.works', { name: 'My editor' })).waitFor()
-  await shot('23-key')
+  await shot('24-key')
   await page.locator('dialog').getByRole('button', { name: 'Done' }).click()
   await tab('AI')
   // A service with an address and a key of the person's own.
   await page.getByRole('button', { name: 'Any other service' }).click()
   await page.getByLabel(say('service.address')).fill('http://127.0.0.1:11434/v1')
   await page.getByLabel('Key', { exact: true }).fill('secret-key')
-  await shot('24-service')
+  await shot('25-service')
   await page.getByRole('button', { name: say('service.save') }).click()
   await page.locator('li.ai', { hasText: 'Any other service' }).getByText('Ready').waitFor()
   const install = page.getByRole('button', { name: /^(Install|Sign in)$/ }).first()
   await install.click()
-  await shot('25-install')
+  await shot('26-install')
   await page.locator('dialog').getByRole('button', { name: 'Close' }).last().click()
 
   // The other language, on the widest and the narrowest page there is.
   await page.locator('header').getByRole('button', { name: chinese.language }).click()
-  await shot('26-ai-zh')
+  await shot('27-ai-zh')
   await tab(chinese.page.home)
-  await shot('27-home-zh')
+  await shot('28-home-zh')
 
   // The documentation, made as it would be put on the web: on every page nothing is too wide, and nothing goes wrong.
   const made = join(root, 'site')
@@ -285,12 +334,6 @@ try {
   await browser.close()
   try { owl('stop') } catch {}
   for (const p of run) p.kill()
-}
-// The recording of the page is the longest one: the page was open all the time.
-if (record && !failed) {
-  const all = readdirSync(pictures).filter(f => f.endsWith('.webm')).map(f => [readFileSync(join(pictures, f)).length, f]).sort((a, b) => b[0] - a[0])
-  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', join(pictures, all[0][1]), '-c:v', 'libx264', '-crf', '27', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', join(pictures, 'recording.mp4')], { stdio: 'inherit' })
-  for (const [, f] of all) rmSync(join(pictures, f))
 }
 // For somebody who cannot fetch the pictures any other way: they are written into the log.
 if (process.env.PRINT_PICTURES) for (const f of readdirSync(pictures)) {

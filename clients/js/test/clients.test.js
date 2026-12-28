@@ -1,12 +1,14 @@
 // Both halves of the package against a real AnyOwl, with a stand-in for the AI. Needs Go to build the two.
 import { execFileSync, spawn } from 'node:child_process'
 import { createServer } from 'node:http'
+import { connect } from 'node:net'
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import anyowl, { OwlError } from '../index.js'
+import { upgrade } from '../ws.js'
 import { memoryBus, memoryStore, owlSite } from '../site.js'
 
 const root = mkdtempSync(join(tmpdir(), 'owl-js-')), repo = new URL('../../..', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')
@@ -131,8 +133,9 @@ const link = async (s, account) => {
   return l
 }
 
-test('a site is answered by the person\'s own computer, through a broken line too', async () => {
+test('a site is answered by the person\'s own computer, through a broken line too', async t => {
   const { sites: [s], move, end } = await site()
+  t.after(end)
   assert.deepEqual(await s.status('mei'), { linked: false, on: false, ready: false, computer: undefined, ai: [], left: 0 })
   const l = await link(s, 'mei')
   await assert.rejects(person('POST', '/ui/knock', { site: l.site, code: l.code }), /site_code/)
@@ -166,7 +169,16 @@ test('a site is answered by the person\'s own computer, through a broken line to
   await s.unlink('mei')
   await wait(300)
   assert.equal((await s.status('mei')).linked, false)
-  end()
+})
+
+test('a line that the other side ends is over at once', async t => {
+  const server = createServer(), over = new Promise(go => server.on('upgrade', (req, socket, head) => upgrade(req, socket, head).on('close', () => go('over'))))
+  await new Promise(go => server.listen(0, '127.0.0.1', go))
+  t.after(() => server.close())
+  const line = connect(server.address().port, '127.0.0.1')
+  line.write('GET / HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n')
+  line.once('data', () => line.end())
+  assert.equal(await Promise.race([over, wait(3000)]), 'over')
 })
 
 test('a site of several servers: the question comes up in one, the line ends in another, and moves', async () => {

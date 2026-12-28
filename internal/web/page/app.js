@@ -175,11 +175,11 @@ function rightsForm(key, r, kind) {
       r.folders.length > 0 && r.commands === 'yes' && h('p', { class: 'careful' }, t('commands.yes_careful')),
       r.folders.length > 0 && r.commands === 'box' && h('p', { class: 'note' }, apart.length ? t('commands.box_reads', { ais: list(apart) }) : t('commands.box_holds'))),
     h('div', { class: 'right limits' },
-      h('label', {}, h('span', {}, t('limit.questions')), h('input', { type: 'number', min: 1, max: 100000, value: r.most, oninput: e => { r.most = e.target.value; r.changed = true; draw() } })),
       h('label', { class: 'answers' }, h('span', {}, t('limit.answers')),
         pick(r.ai || '', [['', first ? t('limit.answers_first', { ai: first.name }) : t('limit.answers_none')], ...S.ai.filter(a => yours(a) || a.id === r.ai).map(a => [a.id, a.name])], v => { r.ai = v; r.model = ''; r.changed = true; draw() })),
-      who && h('label', { class: 'answers' }, h('span', {}, t('model')), pick(r.ai ? r.model || '' : '', models(who, who.model || who.state.usual), v => { r.ai = who.id; r.model = v; r.changed = true; draw() }))),
-    !finer && button([icon('down'), t('limit.more')], () => { unfolded.add('limits ' + key); draw() }, 'quiet small finer'),
+      who && h('label', { class: 'answers' }, h('span', {}, t('model')), pick(r.ai ? r.model || '' : '', models(who, who.model || who.state.usual), v => { r.ai = who.id; r.model = v; r.changed = true; draw() })),
+      h('label', {}, h('span', {}, t('limit.questions')), h('input', { type: 'number', min: 1, max: 100000, value: r.most, oninput: e => { r.most = e.target.value; r.changed = true; draw() } })),
+      !finer && button([icon('down'), t('limit.more')], () => { unfolded.add('limits ' + key); draw() }, 'quiet small finer')),
     finer && h('div', { class: 'right limits' },
       (tells || r.share > 0) && h('label', {}, h('span', {}, t('limit.share')), pick(String(r.share || 0), [['0', t('limit.none')], ...[90, 75, 50, 25, 10].map(n => [String(n), n + '%'])], v => set(r, 'share', Number(v)))),
       h('label', {}, h('span', {}, t('limit.tokens')), h('input', { type: 'number', min: 0, step: 10000, placeholder: t('limit.none'), value: r.tokens || '', oninput: e => { r.tokens = e.target.value; r.changed = true; draw() } })),
@@ -203,20 +203,20 @@ function linkCard(l) {
     view = 'home'
   }
   return h('section', { class: 'card ask', key: l.id, 'aria-label': l.app },
-    l.check && tag(l.check),
-    h('div', { class: 'body' },
+    h('div', { class: 'body' }, h('div', { class: 'wants' },
+      l.check && tag(l.check),
       h('h2', {}, more ? t('link.more_title', { app: l.app }) : t('link.title', { app: l.app })),
-      h('p', { class: 'from' }, icon(l.own ? 'chat' : site ? 'site' : 'local'), l.own ? t('demo.where') : site ? parts('link.from_site', { site: h('b', {}, host(l.site)), account: h('b', {}, l.account) }) : t('new.local')),
+      h('p', { class: 'from' }, icon(l.own ? 'chat' : site ? 'site' : 'local'), l.own ? t('demo.where') : site ? h('span', {}, parts('link.from_site', { site: h('b', {}, host(l.site)), account: h('b', {}, l.account) })) : t('new.local')),
       l.about && h('p', { class: 'quote' }, l.about),
-      l.check && h('p', { class: 'same' }, t('link.same_code', { app: l.app })),
-      h('h3', {}, t('link.may')),
+      l.check && h('p', { class: 'same' }, t('link.same_code', { app: l.app }))),
+      h('div', { class: 'gets' }, h('h3', {}, t('link.may')),
       more && h('p', { class: 'note' }, t('link.more_note')),
       (l.needs || {}).daily > r.most && h('p', { class: 'note' }, t('link.wishes_daily', { n: l.needs.daily })),
       rightsForm(l.id, r, l.kind),
       l.same && h('div', { class: 'right' }, sw(t('link.replace', { app: l.app }), !r.beside, v => { r.beside = !v; draw() }, t('link.replace_note'))),
       h('div', { class: 'actions' },
         yesButton(l.id, soon => soon ? button(more ? t('link.allow_more') : t('link.allow'), null, 'main', { disabled: true }) : pressing(l.id, more ? t('link.allow_more') : t('link.allow'), () => answer(true), 'main')),
-        button(t('link.no'), () => act(l.id, () => answer(false))))))
+        button(t('link.no'), () => act(l.id, () => answer(false)))))))
 }
 
 function wishCard(w) {

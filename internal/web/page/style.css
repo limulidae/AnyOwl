@@ -16,7 +16,7 @@
   }
 }
 * { box-sizing: border-box; margin: 0 }
-html { background: var(--ground); color: var(--ink); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", "PingFang TC", "Microsoft JhengHei UI", "Noto Sans TC", "Noto Sans CJK TC", sans-serif; -webkit-text-size-adjust: 100%; scrollbar-gutter: stable }
+html { background: var(--ground); color: var(--ink); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", "PingFang TC", "Microsoft JhengHei UI", "Noto Sans TC", "Noto Sans CJK TC", sans-serif; -webkit-text-size-adjust: 100% }
 body { min-height: 100vh }
 h1 { font-size: 26px; line-height: 1.2; letter-spacing: -.015em; font-weight: 680 }
 h2 { font-size: 18px; line-height: 1.35; letter-spacing: -.005em; font-weight: 650 }
@@ -144,7 +144,7 @@ pre { background: var(--sunk); border-radius: 9px; padding: 11px 13px; white-spa
 .home .say .lead { margin: 6px 0 0; font-size: 16px }
 .hub { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 210px minmax(0, 1fr); align-items: center; margin-top: 18px; padding: 26px; border-radius: 24px; border: 1px solid var(--line);
   background: radial-gradient(circle at 50% 50%, var(--glow), transparent 46%), radial-gradient(var(--speck) 1px, transparent 1.4px) 0 0 / 20px 20px, var(--paper); box-shadow: var(--shadow) }
-.side { display: grid; gap: 12px; position: relative; align-content: center }
+.side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; position: relative; align-content: center }
 .side h2 { font-size: 13px; font-weight: 600; color: var(--soft) }
 .side.apps h2 { text-align: right }
 .side .add { justify-self: start; color: var(--soft) }
@@ -163,6 +163,7 @@ pre { background: var(--sunk); border-radius: 9px; padding: 11px 13px; white-spa
 .thing .clock { font-variant-numeric: tabular-nums; min-width: 3.4em; text-align: left }
 .asking { display: flex; align-items: center; gap: 10px; padding: 0 9px 8px; font-size: 13px }
 .asking .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft) }
+.thing .who small { white-space: nowrap }
 .meters { display: grid; gap: 4px; padding: 0 9px 8px }
 .meter { display: grid; grid-template-columns: 58px 1fr 34px; align-items: center; gap: 9px }
 .meter small { font-size: 12px } .meter small:last-child { text-align: right; font-variant-numeric: tabular-nums }
@@ -233,7 +234,7 @@ pre { background: var(--sunk); border-radius: 9px; padding: 11px 13px; white-spa
 .won { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 18px; align-items: center; margin: 14px 0 0; animation: in .3s ease-out }
 .won > * + * { margin-top: 0 }
 .won.on { border-color: var(--good); background: linear-gradient(100deg, var(--main-soft), var(--paper) 60%) }
-.won p { color: var(--soft) } .won .actions { margin: 0 }
+.won h1 { font-size: 24px } .won p { color: var(--soft) } .won .actions { margin: 0 }
 .seal { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--sunk); color: var(--main) }
 .seal .spin { width: 20px; height: 20px }
 .won.on .seal { background: var(--good); color: var(--paper); animation: stamp .5s cubic-bezier(.2, 1.7, .4, 1) }
@@ -267,14 +268,18 @@ summary { cursor: pointer; color: var(--soft); font-size: 14px } details[open] s
 .ask { position: relative; border-color: var(--main); box-shadow: 0 14px 40px -20px rgb(13 92 73 / .5); animation: in .25s ease-out }
 @keyframes in { from { opacity: 0; transform: translateY(-6px) } }
 .ask .body > * { max-width: 600px }
-.ask .from { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 5px; color: var(--soft) }
+.ask .from { display: flex; align-items: center; gap: 7px; margin-top: 5px; color: var(--soft) }
 .ask .from b { color: var(--ink); overflow-wrap: anywhere }
 .ask .quote, .ask .same { margin-top: 12px }
 .ask .same { font-weight: 560 }
-.tag { float: right; margin: -2px 0 14px 20px !important; background: var(--tag); color: var(--tag-ink); border-radius: 26px 10px 10px 26px; padding: 11px 18px 12px 46px; position: relative; text-align: center }
+.tag { width: max-content; margin-bottom: 16px; background: var(--tag); color: var(--tag-ink); border-radius: 26px 10px 10px 26px; padding: 11px 18px 12px 46px; position: relative; text-align: center }
 .tag .hole { position: absolute; left: 17px; top: calc(50% - 7px); width: 14px; height: 14px; border-radius: 50%; background: var(--paper) }
 .tag small { color: inherit; opacity: .75; display: block; line-height: 1.2; font-size: 12px }
 .tag b { font: 700 25px/1.15 var(--mono); letter-spacing: .1em; margin-right: -.1em }
+@media (min-width: 860px) {
+  .ask .body:has(.gets) { display: grid; grid-template-columns: 5fr 7fr; gap: 34px }
+  .gets { border-left: 1px solid var(--line); padding-left: 34px } .gets h3:first-child { margin-top: 0 }
+}
 .wish { border-color: var(--tag) }
 .wish pre { max-width: none; max-height: none; font-size: 14px }
 .wish h3 { margin-bottom: 0 }
@@ -290,10 +295,9 @@ summary { cursor: pointer; color: var(--soft); font-size: 14px } details[open] s
 .folders .add { display: flex; gap: 8px }
 .folders .add button { min-height: 40px }
 .folders > select, .folders > p { margin-top: 9px }
-.limits { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; align-items: end }
+.limits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end }
 .limits .wide { grid-column: 1 / -1 }
 .answers { display: block; min-width: 0 }
-.rights > .right > .answers { max-width: 400px }
 .limits .finer { justify-self: start; min-height: 40px; color: var(--soft) }
 
 /* In front */
@@ -341,7 +345,6 @@ dialog::backdrop { background: rgb(10 20 17 / .5) }
   .plan small { display: none }
   dl { grid-template-columns: 1fr; gap: 2px }
   dd { margin-bottom: 9px }
-  .tag { float: none; margin: 0 0 16px !important; width: max-content }
   .limits { grid-template-columns: 1fr }
   .folder { flex-wrap: wrap }
   .folder code { flex-basis: calc(100% - 40px) }
