@@ -96,9 +96,10 @@ func Detach(self string, args ...string) error {
 	return err
 }
 
-// quiet is this same program built without a window, beside it: what starts by itself must not flash a black one.
+// quiet is this same program without a console, beside it: what starts by itself must not flash a black window. Only the name tells the
+// two apart, as Settle makes the one from the other.
 func quiet(self string) string {
-	if Windowless != "" {
+	if strings.EqualFold(filepath.Base(self), keep.Name+"w.exe") {
 		return self
 	}
 	q := strings.TrimSuffix(self, ".exe") + "w.exe"

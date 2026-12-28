@@ -32,6 +32,17 @@ const step = async (name, f) => {
     console.log(`NOT  ${name}: ${e.message}`)
   }
 }
+// What Windows starts by itself, and what runs now, has to be the program without a console: another one opens a black window.
+const runKey = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', linkKey = 'HKCU:\\Software\\Classes\\anyowl\\shell\\open\\command'
+const uninstall = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\AnyOwl'
+const noWindow = () => {
+  const lines = ps(`(Get-Item ${runKey}).GetValue('anyowl'); (Get-Item ${linkKey}).GetValue(''); $e = Get-ItemProperty ${uninstall}; $e.UninstallString; $e.QuietUninstallString; Get-Process anyowl* | ForEach-Object { '"' + $_.Path + '"' }`).split(/\r?\n/)
+  if (lines.length < 5) throw new Error('something is missing: ' + lines)
+  for (const line of lines) {
+    const file = line.split('"')[1], b = readFileSync(file)
+    if (b.readUInt16LE(b.readUInt32LE(0x3c) + 24 + 68) !== 2) throw new Error('this opens a black window: ' + line)
+  }
+}
 const install = () => win ? run('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', "Get-Content -Raw install.ps1 | iex"]) : run('sh', ['-c', 'cat install.sh | sh'])
 const path = () => ps("(Get-Item HKCU:\\Environment).GetValue('Path', '', 'DoNotExpandEnvironmentNames')")
 
@@ -46,7 +57,7 @@ await step('refuses a download that was changed', () => {
   writeFileSync('dist/SHA256SUMS', sums)
   if (!said || existsSync(exe)) throw new Error('it was installed')
 })
-await step('installs with one line', () => { const said = install(); if (!alive()) throw new Error('it does not run'); return said })
+await step('installs with one line', () => { const said = install(); if (!alive()) throw new Error('it does not run'); if (win) noWindow(); return said })
 // The person's half, as the page does it.
 const page = async () => {
   const [base, ticket] = run(exe, ['page']).split('\n')[0].split('/#ticket=')
@@ -124,7 +135,7 @@ await step('is taken out, and leaves nothing that starts', async () => {
   return said
 })
 // The same for somebody who never sees a terminal: a file that is opened, and the lists where the system shows its programs.
-const uninstall = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\AnyOwl', menu = win && join(process.env.APPDATA, 'Microsoft\\Windows\\Start Menu\\Programs\\AnyOwl.url')
+const menu = win && join(process.env.APPDATA, 'Microsoft\\Windows\\Start Menu\\Programs\\AnyOwl.url')
 const app = '/Applications/AnyOwl.app', setup = arch === 'amd64' ? 'dist/AnyOwl-Setup.exe' : 'dist/AnyOwl-Setup-arm64.exe'
 if (win || mac) {
   if (mac) run('sh', ['pack/mac.sh', '0.0.1-test'])
@@ -143,11 +154,31 @@ if (win || mac) {
     if (win) {
       const seen = ps(`$e = Get-ItemProperty ${uninstall}; $v = (Get-Item '${exe}').VersionInfo; Add-Type -AssemblyName System.Drawing; $i = [Drawing.Icon]::ExtractAssociatedIcon('${exe}').ToBitmap().GetPixel(16, 26).Name; "$($e.DisplayName) $($e.DisplayVersion)|$($v.ProductName) $($v.ProductVersion)|$i"`)
       if (!seen.startsWith('AnyOwl 0.0.1-test|AnyOwl 0.0.1-test|ff') || !existsSync(menu)) throw new Error(seen + existsSync(menu))
+      noWindow()
       return seen
     }
     if (!existsSync(app)) throw new Error('it is not among the applications')
   })
-  await step('is opened again, and replaces the one that runs', opened)
+  await step('is opened again, and replaces the one that runs', async () => {
+    if (win) {
+      // As an earlier version left it: the program with a console, everywhere.
+      run(exe, ['stop'])
+      ps(`Set-ItemProperty ${runKey} anyowl '"${exe}" run'; Set-Item ${linkKey} '"${exe}" link "%1"'; Start-Process -WindowStyle Hidden '${exe}' -ArgumentList run`)
+      await until('the earlier one runs', alive)
+    }
+    await opened()
+    if (win) noWindow()
+  })
+  if (win) await step('starts at sign-in, and by its line in the Start menu, with no window', async () => {
+    const windows = () => ps("(Get-CimInstance Win32_Process -Filter \"Name like 'anyowl%'\" | ForEach-Object { $p = $_.ProcessId; Get-CimInstance Win32_Process -Filter \"ParentProcessId=$p and Name='conhost.exe'\" } | Measure-Object).Count")
+    run(exe, ['stop'])
+    const line = ps(`(Get-Item ${runKey}).GetValue('anyowl')`)
+    ps(`(New-Object -ComObject WScript.Shell).Run('${line}')`)
+    await until('it runs', alive)
+    if (windows() !== '0') throw new Error('it has a console')
+    ps(`Start-Process '${menu}'`)
+    if (windows() !== '0') throw new Error('opening it made a console')
+  })
   if (win) await step('is installed without a word, as WinGet does it', async () => {
     const r = spawnSync(setup, ['--quiet'], { env, timeout: 60_000 })
     if (r.status !== 0) throw new Error(`it ended with ${r.status} ${r.error ?? ''}`)
