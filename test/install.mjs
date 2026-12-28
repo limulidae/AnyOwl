@@ -64,12 +64,12 @@ await step('starts the way the system starts it', async () => {
   await until('it runs', alive)
 })
 if (!win) await step('comes back after it was killed', async () => {
-  const pid = () => run('sh', ['-c', 'pgrep -f "bin/ai-porter run" || true']).trim()
+  const pid = () => run('sh', ['-c', 'pgrep -x ai-porter || true']).trim()
   const was = pid()
   run('kill', ['-9', ...was.split('\n')])
   await until('it runs again', () => pid() && pid() !== was && alive(), 45)
 })
-await step('a website\'s button opens it, and it calls the site', async () => {
+if (existsSync('/usr/bin/xdg-open') || win || mac) await step('a website\'s button opens it, and it calls the site', async () => {
   let came = false
   const site = createServer((q, r) => r.end()).on('upgrade', (q, s) => { came = q.url === '/porter'; s.destroy() })
   await new Promise(go => site.listen(0, '127.0.0.1', go))
@@ -88,7 +88,7 @@ await step('is taken out, and leaves nothing that starts', async () => {
     if (path() !== '%USERPROFILE%\\some tools;C:\\other') throw new Error(path())
   } else {
     const left = [mac && join(homedir(), 'Library/LaunchAgents/dev.ai-porter.plist'), mac && join(homedir(), 'Applications/ai-porter.app'), join(homedir(), '.config/systemd/user/ai-porter.service'), join(homedir(), '.local/share/applications/ai-porter.desktop')].filter(f => f && existsSync(f))
-    if (left.length || run('sh', ['-c', 'pgrep -f "bin/ai-porter run" || true']).trim()) throw new Error('left: ' + left)
+    if (left.length || run('sh', ['-c', 'pgrep -x ai-porter || true']).trim()) throw new Error('left: ' + left)
   }
   return said
 })

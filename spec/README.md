@@ -144,6 +144,29 @@ Set the base address to `http://127.0.0.1:7717/openai/v1` and the key to the app
 
 One WebSocket address, `/porter` unless you say otherwise. Each message is one JSON object with a `type`. The porter speaks first.
 
+The least a site needs is this. `line` is a connection, `say` sends one object as JSON, and the three maps stand for your database.
+
+```js
+line.on('message', data => {
+  const m = JSON.parse(data)
+  if (m.code) {                                    // The first time, with the code your page showed.
+    account = codes.get(m.code)
+    codes.delete(m.code)
+    say(account ? { type: 'who', app: 'My site', account } : { type: 'refused' })
+  } else if (m.type === 'agree') {                 // The person said yes.
+    const token = randomBytes(32).toString('hex')
+    tokens.set(token, account)
+    say({ type: 'linked', token })
+  } else if (m.type === 'hello') {                 // Every time after that.
+    account = tokens.get(m.token)
+    say({ type: account ? 'welcome' : 'refused' })
+    if (account) lines.set(account, say)
+  } else if (m.type === 'text') show(m.id, m.text) // And answers, once you say { type: 'ask', id, text }.
+})
+```
+
+It runs as it is in `examples/smallest-site`. A real one also keeps what it knows when it restarts, and goes on after a broken line; the rest of this part says how.
+
 ### 1. Link, once
 
 Make a code for the person who is signed in to your site: at least 8 letters and digits, good once, for ten minutes. Then show a button to
@@ -215,6 +238,7 @@ One account may link several. Ask the one that connected last and is `ready`. A 
 
 - Answer `hello` within ten seconds, and close lines that say anything else first.
 - Give a question only to computers of the account that asked it, and take events only for questions that this computer was asked.
+- A message may have up to 32 MB. Answer a WebSocket `ping`, and mask nothing: the porter is the client.
 - `wss://` only. `ws://` is dialled to the same computer alone, for development.
 - A website is never given folders or commands. It cannot ask for them.
 
