@@ -56,4 +56,4 @@ AnyOwl 只走正門：官方的程式、官方的 API，或在自己電腦上跑
 | **Vercel AI Gateway**<br>Vercel | [vercel.com](https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions) | 供你個人或公司內部使用，要滿 16 歲。費用從預先購買的點數扣；Vercel 會把你的問題轉給其他公司，也要遵守那些公司的規定。 [2026-12-28](https://vercel.com/legal/ai-product-terms) | 還沒有 |
 | **Z.ai API**<br>Z.ai | [docs.z.ai](https://docs.z.ai/api-reference/llm/chat-completion) | API key 本來就是給其他程式用的。key 要自己保管好。費用預先付給 Z.ai，付了不退。Z.ai 表示不會拿 API 商業用戶送出的內容訓練模型。 [2026-12-28](https://docs.z.ai/legal-agreement/terms-of-use) | 還沒有 |
 
-任何講 OpenAI 格式的服務，也可以在頁面上自己填網址加進來。少了哪一個？[加一個 adapter](https://github.com/limulidae/AnyOwl/tree/main/adapters).
+任何支援 OpenAI 格式的服務，也可以在頁面上自己填網址加進來。少了哪一個？[加一個 adapter](https://github.com/limulidae/AnyOwl/tree/main/adapters).

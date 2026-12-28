@@ -25,8 +25,8 @@ const adapters = readdirSync(join(root, 'adapters'), { withFileTypes: true }).fi
 const cell = s => String(s).replaceAll('|', '\\|')
 const made = {
   errors: {
-    en: () => `# Every error\n\nAn error has a \`code\` for your program, a \`message\` that says what happened, and a \`fix\` that says what to do. Both are fit to be shown to people; with \`lang\` you choose the language. The last column is the HTTP status at the local door.\n\n| \`code\` | \`message\` | \`fix\` | |\n| --- | --- | --- | --- |\n${errors.map(e => `| \`${e.code}\` | ${cell(e.en)} | ${cell(e.fixEn)} | ${e.status} |`).join('\n')}\n\nThe packages add three of their own: \`not_running\` (AnyOwl is not running on this computer), \`refused\` (the person said no) and \`computer_off\` (none of the person's computers is connected to the site).`,
-    'zh-TW': () => `# 所有錯誤\n\n每個錯誤都有給程式看的 \`code\`、說發生什麼事的 \`message\`、說接下來怎麼辦的 \`fix\`。後兩個可以直接給人看，語言用 \`lang\` 選。最後一欄是本機的門回的 HTTP 狀態碼。\n\n| \`code\` | \`message\` | \`fix\` | |\n| --- | --- | --- | --- |\n${errors.map(e => `| \`${e.code}\` | ${cell(e.zh)} | ${cell(e.fixZh)} | ${e.status} |`).join('\n')}\n\n套件自己另外有三個：\`not_running\`（這台電腦的 AnyOwl 沒有在跑）、\`refused\`（使用者拒絕）、\`computer_off\`（使用者沒有任何一台電腦連著這個網站）。`,
+    en: () => `# Every error\n\nAn error has a \`code\` for your program, a \`message\` that says what happened, and a \`fix\` that says what to do. Both are written for the person who uses your app: show them as they are, one after the other. With \`lang\` you choose the language. The number is the HTTP status at the local door, and what follows the arrow is for you.\n\n| Code | What people read |\n| --- | --- |\n${errors.map(e => `| \`${e.code}\`<br>${e.status} | ${cell(e.en)} ${cell(e.fixEn)}${e.devEn ? `<br>→ ${cell(e.devEn)}` : ''} |`).join('\n')}\n\nThe packages add three of their own: \`not_running\` (AnyOwl is not running on this computer), \`refused\` (the person said no) and \`computer_off\` (none of the person's computers is connected to the site).`,
+    'zh-TW': () => `# 所有錯誤\n\n每個錯誤都有給程式看的 \`code\`、說發生什麼事的 \`message\`、說接下來怎麼辦的 \`fix\`。後兩個是寫給使用你 app 的人看的，照原樣接在一起顯示就好，語言用 \`lang\` 選。數字是本機的門回的 HTTP 狀態碼，箭頭後面的話是給你看的。\n\n| 代碼 | 使用者看到的話 |\n| --- | --- |\n${errors.map(e => `| \`${e.code}\`<br>${e.status} | ${cell(e.zh)}${cell(e.fixZh)}${e.devZh ? `<br>→ ${cell(e.devZh)}` : ''} |`).join('\n')}\n\n套件自己另外有三個：\`not_running\`（這台電腦的 AnyOwl 沒有在跑）、\`refused\`（使用者拒絕）、\`computer_off\`（使用者沒有任何一台電腦連著這個網站）。`,
   },
   ways: {
     en: () => ways('en'),
@@ -41,7 +41,7 @@ function ways(lang) {
   const top = zh ? '| AI | 官方文件 | 規定怎麼說 | 試過嗎 |' : '| AI | Official documentation | What the rules say | Tried with |'
   const intro = zh ? '# 各種管道\n\nAnyOwl 只走正門：官方的程式、官方的 API，或在自己電腦上跑的模型。這張表從 adapter 直接產生，每一條規定都有人讀過原文，日期寫在後面。這不是法律意見；對外公開的網站請自己看原文，需要時問那家公司。' : '# Every way in\n\nAnyOwl goes by the front door alone: a company’s own program, its own API, or a model on the person’s computer. This table is made out of the adapters. Each rule was read where it stands, on the day given. It is no legal advice: for a public site read the original, and ask the company where it matters.'
   const row = a => `| **${a.name}**<br>${a.company} | [${new URL(a.official).host}](${a.official}) | ${a.terms?.says ? `${cell(zh && a.terms.saysZh || a.terms.says)} ${a.terms.clear ? '' : zh ? '**有不清楚的地方。** ' : '**Not clear in every point.** '}${a.terms.url ? `[${a.terms.read}](${a.terms.url})` : ''}` : '–'} | ${tried[a.tried || '']} |`
-  return intro + '\n' + ['subscription', 'local', 'key'].map(w => `\n## ${heads[w]}\n\n${top}\n| --- | --- | --- | --- |\n${adapters.filter(a => a.way === w).sort((a, b) => a.name.localeCompare(b.name)).map(row).join('\n')}\n`).join('') + (zh ? '\n任何講 OpenAI 格式的服務，也可以在頁面上自己填網址加進來。少了哪一個？[加一個 adapter](' : '\nAny other service that speaks OpenAI’s format can be added on the page by its address. One is missing? [Add an adapter](') + repo + '/tree/main/adapters).'
+  return intro + '\n' + ['subscription', 'local', 'key'].map(w => `\n## ${heads[w]}\n\n${top}\n| --- | --- | --- | --- |\n${adapters.filter(a => a.way === w).sort((a, b) => a.name.localeCompare(b.name)).map(row).join('\n')}\n`).join('') + (zh ? '\n任何支援 OpenAI 格式的服務，也可以在頁面上自己填網址加進來。少了哪一個？[加一個 adapter](' : '\nAny other service that speaks OpenAI’s format can be added on the page by its address. One is missing? [Add an adapter](') + repo + '/tree/main/adapters).'
 }
 
 // Markdown, as much of it as these pages use.
@@ -129,7 +129,7 @@ function markdown(text) {
       const rows = []
       while (lines[i]?.startsWith('|')) rows.push(lines[i++].slice(1, -1).split(/(?<!\\)\|/).map(c => c.trim().replaceAll('\\|', '|')))
       const head = rows[0], body = rows.slice(2)
-      html.push(`<div class="table" tabindex="0"><table class="c${head.length}">${head.some(Boolean) ? `<thead><tr>${head.map(c => `<th>${line(c)}</th>`).join('')}</tr></thead>` : ''}<tbody>${body.map(r => `<tr>${r.map(c => `<td>${line(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`)
+      html.push(`<div class="table" tabindex="0"><table class="c${head.length}">${head.some(Boolean) ? `<thead><tr>${head.map(c => `<th>${line(c)}</th>`).join('')}</tr></thead>` : ''}<tbody>${body.map(r => `<tr>${r.map((c, k) => `<td${head[k] ? ` data-of="${esc(head[k])}"` : ''}>${line(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`)
       continue
     }
     if (l.startsWith('- ')) {

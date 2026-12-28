@@ -50,7 +50,7 @@ async for words in owl.ai("mei").stream("你好"):
 ```
 <!-- /tabs -->
 
-想先看看效果：`anyowl demo` 是內附的小聊天網站，按一下就連好。
+想先看看效果：`anyowl demo` 是內附的小聊天網站，按幾下就連好。
 
 ## 可以整個抄走的網站
 
@@ -58,15 +58,31 @@ async for words in owl.ai("mei").stream("你好"):
 
 <!-- tabs -->
 - [Node](../../examples/chat-site/server.js)
+- [Python](../../examples/python-site/server.py)
 - [PHP](../../examples/php-site/server.php)
 - [C#](../../examples/csharp-site/Program.cs)
 - [Java](../../examples/java-site/Server.java)
 - [Go](../../examples/go-site/main.go)
 <!-- /tabs -->
 
+## 上線之前
+
+- **把連結存起來。** 沒有給 `store` 的話，伺服器一重新啟動，連結就都不見了。store 就是兩張表上的六個小函式，上面的 Python 網站有一份用 SQL 寫的可以抄。只存它給你的摘要，絕對不要存 token。
+- **答到一半伺服器重新啟動。** 套件不會記得還有哪些問題沒答完。不能掉的問題，請用你自己的 `id` 存起來，伺服器回來後用同一個 `id` 再問一次：AnyOwl 會給同一個答案，不會再問 AI 第二次。
+- **停止。** Node 用 `answer.stop()`；Python 離開迴圈，或取消那個 task。從另一個請求，或重新啟動之後：`owl.stop(account, id)`。
+- **換電腦。** 使用者的電腦離線一段時間後，要讓他找得到那個按鈕，舊的那台可能不會回來了。
+- **離開。** `owl.unlink(account)` 會忘掉這個人所有的電腦。
+- **Python：** 只裝 `uvicorn` 不會有 WebSocket，請加上 `websockets`。
+
 ## 做對了嗎
 
-`anyowl check-site https://your.site/owl 碼` 會扮演一台電腦：連結、答到一半斷線、停止、斷開，然後告訴你網站哪裡做錯。
+`anyowl check-site https://your.site/owl 碼` 會扮演一台電腦：連結、答到一半斷線、停止、斷開，然後告訴你網站哪裡做錯。它叫你問的時候，要有人在網站上問。也可以交給一個指令，用那個人的身分去問並印出答案：
+
+```sh
+anyowl check-site http://127.0.0.1:8000/owl 碼 --ask "curl -sN -b session=… http://127.0.0.1:8000/ask -d 'Hello'"
+```
+
+要停的時候，它會像按 Ctrl+C 一樣中斷那個指令。如果你的網站是用另一個請求來停，請用 `--stop` 給它。
 
 ## 你的網站在哪裡跑 <!-- where-your-site-runs -->
 
@@ -79,7 +95,7 @@ async for words in owl.ai("mei").stream("你好"):
 ## 要小心的事
 
 - 答案來自使用者自己的電腦，請當成他自己打的字：當文字顯示，不要拿來評分、給權限或計費。
-- 電腦關著就照實說。等 75 秒之後，套件會給 `computer_off` 這個代碼。
+- 電腦關著就照實說。等 75 秒之後，套件會給 `computer_off` 這個代碼；從來沒連過的人會馬上拿到 `not_linked`。
 - 對外公開的網站，請先看[各家公司怎麼寫](ways.md)自己的方案。
 
 接著看：[協定和每一種訊息](reference.md#the-door-of-a-website)。

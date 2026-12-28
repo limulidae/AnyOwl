@@ -13,7 +13,7 @@ curl -fsSL https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.sh | 
 ```
 <!-- /tabs -->
 
-> 目前還沒有正式釋出，所以這兩行今天抓不到東西。有 Go 1.24 的話可以自己建：`git clone https://github.com/limulidae/AnyOwl && cd AnyOwl && go build . && ./anyowl install`
+> 目前還沒有正式釋出，所以這兩行今天抓不到東西。有 Go 1.24 的話可以自己建：`git clone https://github.com/limulidae/AnyOwl && cd AnyOwl && go build -o anyowl . && ./anyowl install`
 
 不需要系統管理員。它在你自己的資料夾放一個程式，讓它在登入時啟動，然後打開頁面。以後要更新，再執行同一行就好，連結過的都還在。
 
@@ -37,7 +37,7 @@ curl -fsSL https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.sh | 
 
 ## 它會留下什麼
 
-全部都在你家目錄的 `.anyowl` 資料夾。問過的紀錄在你的電腦上留 14 天，可以清掉，也可以設成完全不留內容。
+AnyOwl 留的東西都在你家目錄的 `.anyowl` 資料夾。連結過的程式各自保管自己的 token；Claude Code、Codex 這些程式可能有自己的紀錄，跟你自己用的時候一樣。問過的紀錄在你的電腦上留 14 天，可以清掉，也可以設成完全不留內容。
 
 它不會跟任何人說你怎麼用。它只連你連結的網站、你設定的 AI 公司；另外每天看一次有沒有新的 adapter，這個可以關。
 

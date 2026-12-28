@@ -17,7 +17,7 @@ One JSON file, no code: [adapters/README.md](adapters/README.md). Then `go test 
 Go 1.24 and nothing else; there are no dependencies, and it should stay so.
 
 ```sh
-go build . && ANYOWL_HOME=/tmp/owl ./anyowl run     # beside the one you use
+go build -o anyowl . && ANYOWL_HOME=/tmp/owl ./anyowl run     # beside the one you use
 go vet ./... && go test ./...
 node --test                                  # in clients/js
 python -m unittest discover -s tests         # in clients/python

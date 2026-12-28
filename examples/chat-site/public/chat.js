@@ -16,7 +16,7 @@ const words = {
   },
 }
 let lang = localStorage.lang || (/^zh/i.test(navigator.language) ? 'zh-TW' : 'en')
-let me = null, code = null, after = '', going = null
+let me = null, code = null, after = '', going = null, off = 0
 const w = () => words[lang]
 
 const api = async (path, body) => {
@@ -33,7 +33,7 @@ function draw() {
   $('send').textContent = going ? w().stop : w().send
   if (!me) return
   const s = me.status, first = s && s.ai.find(a => a.ready)
-  $('link').hidden = me.linked
+  $('link').hidden = me.linked && !gone()
   $('ask').hidden = $('talk').hidden = !me.linked
   $('who').className = s && s.ready ? 'on' : ''
   $('who').textContent = !me.linked ? '' : s ? s.ready ? first.name : w().wait : w().off
@@ -46,6 +46,9 @@ function draw() {
   const hello = document.querySelector('.hello')
   if (hello) hello.textContent = w().hello
 }
+
+// Away for longer than a passing trouble: that computer may be gone for good, and another can be linked.
+const gone = () => off && Date.now() - off > 30e3
 
 const add = (kind, text) => {
   const el = document.createElement('div')
@@ -111,8 +114,9 @@ async function follow() {
     try {
       const was = me && me.linked
       me = await api('me')
-      if (!me.linked && (!code || Date.now() - code.at > 9 * 60e3)) code = { ...await api('link', {}), at: Date.now() }
-      if (me.linked) code = null
+      off = me.linked && !me.status ? off || Date.now() : 0
+      if ((!me.linked || gone()) && (!code || Date.now() - code.at > 9 * 60e3)) code = { ...await api('link', {}), at: Date.now() }
+      if (me.linked && !gone()) code = null
       draw()
       if (me.linked && was === false) $('text').focus()
     } catch { /* The server is away for a moment. */ }

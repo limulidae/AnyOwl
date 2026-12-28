@@ -19,12 +19,12 @@ One prompt to paste. It does the linking for you.
 ## How it fits together
 
 ```
-your website  ◀── WebSocket ──┐
-                              │      ┌─ Claude Code, Codex …   the plan they pay for
-                          AnyOwl ─┼─ an API key             the companies' own APIs
-                              │      └─ Ollama, LM Studio …    open models on their computer
-your program  ─── HTTP ───────┘
-              the person's own computer
+your website ◀─ WebSocket ─┐
+                           │    ┌─ Claude Code, Codex   their plan
+                        AnyOwl ─┼─ API keys             official APIs
+                           │    └─ Ollama, LM Studio    open models
+your program ──── HTTP ────┘
+              on the person's own computer
 ```
 
 AnyOwl is a small program on the person's computer. It runs the AI companies' own programs, unchanged, with the sign-in the person made there. It never reads that sign-in, and never pretends to be one of those programs. Your app asks in one way, whichever AI answers.

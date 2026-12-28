@@ -16,7 +16,7 @@ const env = { ...process.env, ANYOWL_FROM: resolve('dist'), ANYOWL_NO_BROWSER: '
 const run = (c, a, more) => execFileSync(c, a, { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], timeout: 90_000, ...more })
 const exe = win ? join(process.env.LOCALAPPDATA, 'Programs', 'anyowl', 'anyowl.exe') : join(homedir(), '.local', 'bin', 'anyowl')
 const ps = line => run('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', line]).trim()
-const alive = () => run(exe, ['status']).includes(' runs at ')
+const alive = () => (spawnSync(exe, ['status'], { env, encoding: 'utf8', timeout: 90_000 }).stdout ?? '').includes(' runs at ')
 const until = async (what, f, seconds = 30) => {
   for (let i = 0; i < seconds * 4; i++) { if (await f()) return; await wait(250) }
   throw new Error('not within ' + seconds + ' seconds: ' + what)

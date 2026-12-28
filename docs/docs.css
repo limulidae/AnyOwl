@@ -17,7 +17,7 @@ header { position: sticky; top: 0; z-index: 2; display: flex; align-items: cente
 .end a:hover { color: var(--ink) }
 .menu { display: none }
 .whole { display: grid; grid-template-columns: 200px minmax(0, 720px) 180px; gap: 56px; max-width: 1230px; margin: auto; padding: 0 24px }
-nav, aside { position: sticky; top: 60px; align-self: start; max-height: calc(100vh - 60px); overflow: auto; padding: 36px 0; font-size: 14px }
+nav, aside { position: sticky; top: 60px; align-self: start; max-height: calc(100vh - 60px); overflow: auto; padding: 36px 0 36px 12px; margin-left: -12px; font-size: 14px }
 nav a, aside a { display: block; padding: 5px 12px; margin-left: -12px; color: var(--soft); text-decoration: none; border-radius: 7px; line-height: 1.45 }
 nav a:hover, aside a:hover { color: var(--ink) }
 nav a[aria-current] { color: var(--main); background: var(--main-soft); font-weight: 600 }
@@ -57,7 +57,7 @@ table { border-collapse: collapse; width: 100%; font-size: 14px; line-height: 1.
 th, td { text-align: left; vertical-align: top; padding: 9px 16px 9px 0; border-bottom: 1px solid var(--line) }
 th { font-size: 13px; color: var(--soft); font-weight: 600 }
 td:first-child code { white-space: nowrap }
-table.c4 { min-width: 640px }
+table.c4 th:last-child, table.c4 td:last-child { min-width: 7em; padding-right: 0 }
 .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 28px 0 }
 .cards a { display: block; padding: 18px 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); color: inherit; text-decoration: none; transition: border-color .12s }
 .cards a:hover { border-color: var(--main) }
@@ -79,4 +79,10 @@ img { max-width: 100% }
   main { padding-top: 26px }
   h1 { font-size: 28px }
   .cards { grid-template-columns: 1fr }
+  nav { margin: 0 }
+  table.c4, table.c4 tbody, table.c4 tr, table.c4 td { display: block }
+  table.c4 thead { display: none }
+  table.c4 tr { padding: 14px 0; border-bottom: 1px solid var(--line) }
+  table.c4 td { padding: 2px 0; border: 0 }
+  table.c4 td:last-child::before { content: attr(data-of) ": "; color: var(--soft) }
 }

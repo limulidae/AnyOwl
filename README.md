@@ -26,6 +26,8 @@ const ai = await anyowl.connect({ app: 'Notes' })
 console.log(await ai.ask('Say hello in Finnish'))
 ```
 
+(Not on npm yet: until then, `npm install ./clients/js` out of this repository.)
+
 You pay for no AI and keep no keys. The same way of asking works whichever AI answers, with streaming, stopping, talks that go on, JSON by a schema, pictures, and work in a folder where the person allowed it.
 
 - Any language: underneath it is plain HTTP and JSON, or a WebSocket at your own server for websites. There are packages for JavaScript and Python, and [whole examples](examples) in PHP, C#, Java and Go that need none.
@@ -34,7 +36,7 @@ You pay for no AI and keep no keys. The same way of asking works whichever AI an
 
 ## Install
 
-> There is no release yet, so for now: `git clone https://github.com/limulidae/AnyOwl && cd AnyOwl && go build . && ./anyowl install` (Go 1.24). The lines below are for when there is one.
+> There is no release yet, so for now: `git clone https://github.com/limulidae/AnyOwl && cd AnyOwl && go build -o anyowl . && ./anyowl install` (Go 1.24). The lines below are for when there is one.
 
 ```powershell
 irm https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.ps1 | iex    # Windows
@@ -51,7 +53,7 @@ One file of about 10 MB, no administrator, nothing else to install. `anyowl unin
 - [A program in five minutes](docs/en/program.md)
 - [Let your coding agent do it](docs/en/agents.md)
 
-To see it first: `anyowl demo` opens a small chat website that is linked with one press.
+To see it first: `anyowl demo` opens a small chat website that is linked with a few clicks.
 
 ## Which AIs
 
@@ -61,7 +63,9 @@ To see it first: `anyowl demo` opens a small chat website that is linked with on
 | Open models on the computer | Ollama, LM Studio, llama.cpp, vLLM and more |
 | API keys | Claude, OpenAI, Gemini, Mistral, DeepSeek, Grok, OpenRouter and more, or any address that speaks OpenAI's format |
 
-Only by the front door: what a company offers and documents for use from other programs. Where a company does not want it, there is no adapter. [The table of every way in](docs/en/ways.md) comes with what each company's rules say and whether it was tried yet; most of the API keys were not. Companies have rules about their plans, and some do not want a public website to be answered through its customers' plans: read them before you build one.
+Only by the front door: what a company offers and documents for use from other programs. Where a company's rules forbid it, there is no adapter. [The table of every way in](docs/en/ways.md) comes with what each company's rules say and whether it was tried yet; most of the API keys were not.
+
+**Read the rules before you open a public site.** You may run a company's own program with your own plan on your own computer. But Anthropic does not let developers route requests through their users' plans, and OpenAI recommends API keys for automation. Beyond yourself and your friends, ask the company first.
 
 An AI is one JSON file, so [adding one](adapters/README.md) touches no code.
 
@@ -69,6 +73,6 @@ An AI is one JSON file, so [adding one](adapters/README.md) touches no code.
 
 - The computer has to be on. When it is off there is no answer, and the app is told so plainly.
 - There is no server in between, and no relay. A website needs a server that can hold a WebSocket open.
-- It is young. The real programs were tested on Windows, Mac and Linux, with a stand-in for the AI companies. [What it guards and what it cannot](docs/en/safety.md)
+- It is young. The companies' real programs were tested on Windows, Mac and Linux against a stand-in for the companies themselves; it has not yet run for long with real accounts. [What it guards and what it cannot](docs/en/safety.md)
 
 [Contributing](CONTRIBUTING.md) · [Reporting a hole](SECURITY.md) · [MIT](LICENSE)

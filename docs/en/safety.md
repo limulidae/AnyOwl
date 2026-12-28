@@ -14,7 +14,7 @@ AnyOwl is made for one promise: you lend your AI, and nothing else.
 
 ## What you should know
 
-- **A site sees the answers.** Whatever your AI says to a site's question, the site has.
+- **A site sees the answers.** Whatever your AI says to a site's question, the site has. It also hears which of your AIs are ready, with their models, and how many questions it has left today.
 - **A question can try to talk your AI into something.** With words alone there is nothing for it to do. Once you give an app a folder or commands, such words have more to work with. Give those to programs you trust.
 - **Codex' sandbox shuts writing, not reading.** Commands it runs can read whatever you can.
 - **A command that takes great pains to hide** (a new session with an empty environment) can outlive a stop on Linux and a Mac.

@@ -27,5 +27,6 @@ site chat-site 7789 node server.js
 site go-site 7790 "$ANYOWL_HOME/go-site.exe"
 site php-site 7791 php server.php
 site java-site 7792 java Server.java
+site python-site 7794 env PYTHONPATH=../../clients/python python3 server.py
 site csharp-site 7793 env UseSharedCompilation=false DOTNET_NOLOGO=1 dotnet run
 exit $failed

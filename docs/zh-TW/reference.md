@@ -30,7 +30,7 @@
 | `text` | 文字 | 要問什麼。唯一必填的欄位。 |
 | `id` | 文字 | 你替這個問題取的名字：英數字和 `. : _ -`，最長 80。用同一個 `id` 再問，就是同一個問題，只會回答一次。走 WebSocket 必填。走 HTTP 不填的話，掛斷就等於停止。 |
 | `system` | 文字 | AI 是誰、要做什麼。指示放這裡，別人的話放 `text`。 |
-| `schema` | 物件 | JSON Schema。答案會是一個 JSON 值，放在 `json`。 |
+| `schema` | 物件 | JSON Schema。答案會是一個符合它的 JSON 值，放在 `json`；不符合的話是錯誤 `ai_failed`。 |
 | `images` | 清單 | `{"type": "image/png", "data": "<base64>"}` |
 | `web` | 是否 | 可以搜尋網路。需要這項權限。 |
 | `remember` | 是否 | 留成一段對話，答案會帶 `conversation`。跟 `after` 一起給時沒有作用。 |
@@ -60,7 +60,7 @@
 | `done` | `text`；有給 schema 時還有 `json`；`ai`、`name`、`model`、`ms`；`conversation`；`did` 是它做過的事，每件有 `tool`、`what`、`ok`；`used` 是花掉的 token（`in`、`out`），AI 有說才有 |
 | `error` | `code`、`message`、`fix`，有時有 `said`，說明到底哪裡不對。AI 公司自己的原話只給同一台電腦上的程式，因為裡面可能有帳號。還沒開始就被拒絕的，`n` 是 0。 |
 
-`message` 說發生了什麼，`fix` 說接下來怎麼辦，兩個都可以直接給人看。程式請看 `code`，全部列在 `errors.json`。
+`message` 說發生了什麼，`fix` 說接下來怎麼辦，兩個都是寫給使用這個 app 的人看的。程式請看 `code`，全部列在 `errors.json`。
 
 `text` 事件是答案的搶先看，算數的是 `done` 的 `text`：那是完整的答案，頭尾沒有空白。兩個顯示一個就好，不要都顯示。
 
@@ -68,7 +68,7 @@
 
 ## AI 做得到什麼 <!-- what-an-ai-can-do -->
 
-問之前先看：`status` 會依順序列出能回答這個 app 的 AI，由第一個 `ready` 的回答。
+問之前先看：`status` 會依順序列出能回答這個 app 的 AI，由第一個 `ready` 的回答。網站只會知道 `ready` 的那些；同一台電腦上的程式還會看到其他有裝的。
 
 ```json
 { "id": "claude", "name": "Claude Code", "way": "subscription", "ready": true,
@@ -107,6 +107,8 @@ GET /v1/connect/l_…?wait=25
 200 { "status": "no" }
 ```
 
+等待連結的請求會留 15 分鐘；如果沒有人再來問結果，只留 2 分鐘。問一個已經不在的請求會得到 `not_found`。
+
 token 只給一次。放在只有這個使用者讀得到的地方，之後每次都帶著：`Authorization: Bearer owl_…`。
 
 `needs` 是你想要的，使用者可以少給；`status` 會說他給了什麼。
@@ -140,7 +142,7 @@ POST /v1/ask
 | `DELETE /v1/conversations/{id}` | 忘掉一段對話 |
 | `DELETE /v1/connection` | 斷開這個 app |
 
-### 給講 OpenAI 格式的程式 <!-- the-door-for-programs-that-speak-openais-format -->
+### 給支援 OpenAI 格式的程式 <!-- the-door-for-programs-that-speak-openais-format -->
 
 網址填 `http://127.0.0.1:7717/openai/v1`，key 填這個 app 的 token；使用者可以在自己的頁面產生這種 key。有 `chat/completions`（也能串流）和 `models`。模型填 `default` 表示由使用者決定，`claude` 或 `claude/opus` 是一種希望。tools 和 functions 會用 `cannot` 拒絕。
 

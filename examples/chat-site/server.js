@@ -34,7 +34,7 @@ const api = {
     try {
       for await (const event of answer.events()) res.write(JSON.stringify(event) + '\n')
     } catch (e) {
-      res.write(JSON.stringify({ type: 'error', code: e.code, message: e.message }) + '\n')
+      res.write(JSON.stringify({ type: 'error', code: e.code, message: e.message, fix: e.fix }) + '\n')
     }
     going.delete(id)
     res.end()

@@ -7,6 +7,7 @@ Copy any of them; each is a file or two, and its comments say what to change. Al
 | | Uses |
 | --- | --- |
 | [chat-site](chat-site) | Node, with the package `anyowl` |
+| [python-site](python-site) | Python with the package `anyowl`, Starlette, and the links in a database |
 | [php-site](php-site) | PHP alone |
 | [java-site](java-site) | Java alone |
 | [csharp-site](csharp-site) | ASP.NET alone |

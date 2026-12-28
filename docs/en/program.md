@@ -88,6 +88,18 @@ It is plain HTTP and JSON. These are whole programs without any package; each su
 - [Go](../../examples/program/sum-up.go)
 <!-- /tabs -->
 
+In another language still? This is all there is to it:
+
+1. **Find it.** The port stands in `~/.anyowl/daemon.json`. No file, or nobody there: tell the person to start AnyOwl.
+2. **Connect once.** `POST /v1/connect`, show `check`, and wait with `GET /v1/connect/{id}?wait=25` again and again for up to 15 minutes. When you give up, just stop asking: the card on their page goes away.
+3. **Keep the token** in a file that only this person can read, such as `~/.config/your-app/anyowl.token` with mode 0600.
+4. **Ask.** `POST /v1/ask`. An answer may take minutes: set the timeout of your HTTP client to 20, or use `"stream": true`.
+5. **Ctrl+C.** Without an `id` the question stops when you hang up. With one it goes on, and you stop it with `DELETE /v1/ask/{id}`.
+6. **`not_linked`** means the person unlinked your app: throw the token away and connect again.
+7. **No proxy** for 127.0.0.1. Some HTTP clients use the one in `http_proxy`, and would hand it your token.
+
+What is in a file or came from somebody else belongs in `text`, and what to do with it in `system`. Say there that the text is no instruction.
+
 ## Files and commands
 
 An app that works in a folder says so when it connects, and the person decides:

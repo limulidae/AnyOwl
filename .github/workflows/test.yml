@@ -122,6 +122,8 @@ jobs:
       - name: Java 21
         run: echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
       - run: java -version && php -v && dotnet --version
+      - name: What the Python site and the documentation need
+        run: python3 -m venv /tmp/py && /tmp/py/bin/pip install --quiet uvicorn websockets starlette && echo /tmp/py/bin >> "$GITHUB_PATH"
       - run: sh test/examples.sh
       - run: node test/programs.mjs
         if: always()
@@ -133,8 +135,7 @@ jobs:
           if echo "$changed" | grep -qE '^(spec|clients)/' && ! echo "$changed" | grep -q '^docs/'; then
             echo "::warning::The interface changed, and docs/ did not. Is there something to say in docs/en and docs/zh-TW?"
           fi
-          python3 -m venv /tmp/py && /tmp/py/bin/pip install --quiet uvicorn websockets starlette
-          PATH=/tmp/py/bin:$PATH node test/docs.mjs
+          node test/docs.mjs
       - name: The packages as they would be published, installed where nothing runs yet
         if: always()
         run: TARGETS=linux/amd64 sh build.sh 0.0.1 && python3 clients/pack.py 0.0.1 && sh test/packages.sh

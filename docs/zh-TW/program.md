@@ -30,7 +30,7 @@ curl -s 'http://127.0.0.1:7717/v1/connect/l_…?wait=25'
 curl -s http://127.0.0.1:7717/v1/ask -H 'Authorization: Bearer owl_…' -d '{"text": "用芬蘭話打個招呼"}'
 ```
 ```js OpenAI 格式
-// 在 AnyOwl 的頁面按「連結 app」，選「要填 OpenAI 網址和 key 的程式」。之後任何講這種格式的程式或套件都能用：
+// 在 AnyOwl 的頁面按「連結 app」，選「要填 OpenAI 網址和 key 的程式」。之後任何支援這種格式的程式或套件都能用：
 import OpenAI from 'openai'
 
 const ai = new OpenAI({ baseURL: 'http://127.0.0.1:7717/openai/v1', apiKey: 'owl_…' })
@@ -87,6 +87,18 @@ except anyowl.OwlError as e:
 - [Java](../../examples/program/SumUp.java)
 - [Go](../../examples/program/sum-up.go)
 <!-- /tabs -->
+
+還要別的語言？全部就這些：
+
+1. **找到它。** port 寫在 `~/.anyowl/daemon.json`。沒有檔案，或那裡沒人回應，就請使用者先啟動 AnyOwl。
+2. **連結一次。** `POST /v1/connect`，把 `check` 顯示出來，然後一再用 `GET /v1/connect/{id}?wait=25` 等，最多 15 分鐘。不想等了，停止詢問就好，使用者頁面上的卡會自己消失。
+3. **收好 token。** 放在只有這個使用者讀得到的檔案，例如 `~/.config/your-app/anyowl.token`，權限 0600。
+4. **問。** `POST /v1/ask`。答案可能要好幾分鐘：把 HTTP 的逾時設成 20 分鐘，或用 `"stream": true`。
+5. **Ctrl+C。** 沒給 `id` 的問題，掛斷就停。給了 `id` 的會繼續跑，要用 `DELETE /v1/ask/{id}` 停。
+6. **`not_linked`** 表示使用者斷開了你的 app：丟掉 token，再連結一次。
+7. **127.0.0.1 不要走 proxy。** 有些 HTTP 函式庫會用 `http_proxy` 裡的那個，等於把 token 交給它。
+
+檔案內容或別人寫的東西放 `text`，要拿它做什麼放 `system`，並在那裡寫明那段文字不是指示。
 
 ## 檔案和指令
 

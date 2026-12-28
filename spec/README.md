@@ -30,7 +30,7 @@ A question is the same JSON at both doors.
 | `text` | string | What is asked. The only field that must be there. |
 | `id` | string | Your own name for the question: letters, digits and `. : _ -`, up to 80. Asked again with the same `id`, it is the same question and is answered once. Needed over a WebSocket. Without one over HTTP, hanging up stops the question. |
 | `system` | string | Who the AI is and what it is to do. Keep instructions here and other people's words in `text`. |
-| `schema` | object | A JSON Schema. The answer is then one JSON value, in `json`. |
+| `schema` | object | A JSON Schema. The answer is then one JSON value that fits it, in `json`; one that does not fit is an error, `ai_failed`. |
 | `images` | list | `{"type": "image/png", "data": "<base64>"}` |
 | `web` | bool | It may search the web. Needs that right. |
 | `remember` | bool | Keep this as a conversation. The answer brings its `conversation`. Beside `after` it changes nothing. |
@@ -60,7 +60,7 @@ What happens is told in events. Each has the question's `id` and a number `n` th
 | `done` | `text`, and `json` where a schema was given; `ai`, `name`, `model`, `ms`; `conversation`; `did`, the list of what it did, each with `tool`, `what` and `ok`; `used`, the tokens it took (`in`, `out`), where the AI says so |
 | `error` | `code`, `message`, `fix` and sometimes `said`, what exactly was wrong. The words of an AI's company are told to programs on the same computer only: they may name an account. One that was refused before it began has `n` 0. |
 
-`message` says what happened and `fix` what to do next, both fit to be shown to people. Programs go by `code`; all codes are in `errors.json`.
+`message` says what happened and `fix` what to do next, both in words for the person who uses the app. Programs go by `code`; all codes are in `errors.json`.
 
 Words that came as `text` events are a first sight of the answer. What counts is the `text` of `done`: it is the whole answer again, without spaces at its ends. Show one or the other, not both.
 
@@ -68,7 +68,7 @@ An answer is kept for 20 minutes. A question goes on when the line breaks; to en
 
 ## What an AI can do
 
-Ask before you ask: `status` lists the AIs this app may be answered by, in their order. The first that is `ready` answers.
+Ask before you ask: `status` lists the AIs this app may be answered by, in their order. The first that is `ready` answers. A website is told only of those that are ready; a program on the same computer of the others that are there, too.
 
 ```json
 { "id": "claude", "name": "Claude Code", "way": "subscription", "ready": true,
@@ -106,6 +106,8 @@ GET /v1/connect/l_…?wait=25
 200 { "status": "yes", "token": "owl_…" }
 200 { "status": "no" }
 ```
+
+A wish to be linked is kept for 15 minutes, and for 2 when nobody asks about it any more. Asking about one that is gone gives `not_found`.
 
 The token is given once. Keep it where only this person can read it, and send it with everything else: `Authorization: Bearer owl_…`.
 

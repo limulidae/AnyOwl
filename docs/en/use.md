@@ -13,7 +13,7 @@ curl -fsSL https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.sh | 
 ```
 <!-- /tabs -->
 
-> There is no release yet, so these lines find nothing today. With Go 1.24 you can build it: `git clone https://github.com/limulidae/AnyOwl && cd AnyOwl && go build . && ./anyowl install`
+> There is no release yet, so these lines find nothing today. With Go 1.24 you can build it: `git clone https://github.com/limulidae/AnyOwl && cd AnyOwl && go build -o anyowl . && ./anyowl install`
 
 It asks for no administrator. It puts one program into your own folder, has it start when you sign in, and opens its page. The same line brings a newer version later; what you linked stays.
 
@@ -37,7 +37,7 @@ What you allow is on the card, and you can change it any time by pressing the ap
 
 ## What it keeps
 
-Everything is in one folder, `.anyowl`, in your own. The history of what was asked stays 14 days on your computer. You can clear it, or have it keep no words at all.
+What AnyOwl keeps is in one folder, `.anyowl`, in your own. Each program you linked keeps its own token, and Claude Code, Codex and the like may keep records of their own, as they do when you use them yourself. The history of what was asked stays 14 days on your computer. You can clear it, or have it keep no words at all.
 
 It tells nobody how you use it. It calls the sites you linked, the AI companies you set up, and once a day looks for newer adapters if you leave that on.
 

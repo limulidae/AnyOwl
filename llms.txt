@@ -10,15 +10,22 @@ First decide which of the two you are connecting:
 Rules that hold for both:
 
 - JavaScript: `anyowl` and `anyowl/site`. Python: `anyowl` and `anyowl.site`. Not on npm or PyPI yet: install from a clone, `npm install ./clients/js` or `pip install ./clients/python`. In any other language copy the example; it needs no package.
-- Give each question an `id` that you keep, so that a retry is the same question.
-- Show an error's `message` and `fix` to the person as they are. Branch on `code`.
+- Show an error's `message` and `fix` to the person as they are; they are written for them. `said` is for you. Branch on `code`.
 - Ask for rights only when the app cannot work without them. Words need none. A website can never have folders or commands.
 - Do not name an AI in `ai` or `model` unless the user of the app chose it. Read `can` in the status before using pictures, web search or a talk that goes on.
 - The `text` of `done` is the answer. The `text` events before it are the same words early: show one or the other.
 - An answer is text from the user's own computer: show it as text, never as HTML, and do not base grades, rights or money on it.
 
+Rules for a program:
+
+- Leave `id` out, and a question stops when you hang up, as on Ctrl+C. If you give one, stop it yourself with `DELETE /v1/ask/{id}`.
+- Give the HTTP client 20 minutes, and no proxy for 127.0.0.1.
+- Keep the token in a file only the person can read. On `not_linked` throw it away and connect again.
+
 Rules for a website:
 
+- Give each question an `id` that you keep: asked again under it, it is the same question.
+- The packages keep links in memory until you give them a `store`: use the site's database.
 - Link codes: at least 8 letters and digits, good once, for ten minutes, made for the signed-in user. Show the first four beside the button; AnyOwl shows the same four.
 - The token is made by the site, 32 or more random characters. Store only its SHA-256.
 - Lines break. Keep questions that have no `done` or `error`, and ask them again with the same `id` and `seen` after `welcome`. Wait 75 seconds before saying that the computer is off.
@@ -38,6 +45,7 @@ Rules for a website:
 Websites, all doing the same:
 
 - [Node, with the package](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/chat-site/server.js)
+- [Python with Starlette, with the package and a store in SQL](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/python-site/server.py)
 - [Node, no package, as short as it gets](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/smallest-site/server.js)
 - [PHP](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/php-site/server.php)
 - [C#](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/csharp-site/Program.cs)
@@ -46,6 +54,8 @@ Websites, all doing the same:
 
 Programs:
 
+- [JavaScript, with the package](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/program/sum-up.mjs)
+- [Python, with the package](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/program/sum-up.py)
 - [PHP](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/program/sum-up.php)
 - [C#](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/program/csharp/Program.cs)
 - [Java](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/program/SumUp.java)

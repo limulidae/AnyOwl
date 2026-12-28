@@ -1,6 +1,6 @@
 # 讓你的 app 用使用者自己的 AI
 
-很多人已經付錢用 Claude、ChatGPT，或在家裡跑開源模型。有了 AnyOwl，你的 app 就能由這些 AI 來回答。你不用付 AI 的錢，也不用保管任何 key。使用者借給你的是他的 AI，其他什麼都沒有。
+很多人已經付錢用 Claude、ChatGPT，或在家裡跑開源模型。有了 AnyOwl，你的 app 就能由這些 AI 來回答。你不用付 AI 的錢，也不用保管任何 key。使用者只借出他的 AI，其他一概不給。
 
 <!-- cards -->
 [我在做網站](website.md)
@@ -19,11 +19,11 @@
 ## 整個樣子
 
 ```
-你的網站  ◀── WebSocket ──┐
-                          │      ┌─ Claude Code、Codex …   他已經在付的方案
-                      AnyOwl ─┼─ API key                各家公司自己的 API
-                          │      └─ Ollama、LM Studio …    他電腦上的開源模型
-你的程式  ─── HTTP ───────┘
+你的網站 ◀─ WebSocket ─┐
+                       │    ┌─ Claude Code、Codex   付費方案
+                    AnyOwl ─┼─ API key              官方 API
+                       │    └─ Ollama、LM Studio    開源模型
+你的程式 ──── HTTP ────┘
               使用者自己的電腦
 ```
 
