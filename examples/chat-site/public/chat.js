@@ -15,8 +15,11 @@ const w = {
   hello_how: 'This page is the app. What you write goes to AnyOwl on your computer, and your own AI answers it.',
   back: 'Connected again',
   off: 'Connection lost',
+  off_how: 'This page connects again by itself, as soon as AnyOwl can be reached.',
   wait: 'No AI is ready on your computer',
   paused: 'AnyOwl is paused on your computer',
+  paused_how: 'Go on there, and this page can ask again.',
+  wait_how: 'Look at the AnyOwl page on your computer. It says what is missing.',
   busy: 'is answering',
   say: 'Write a message',
   send: 'Send',
@@ -50,15 +53,18 @@ function draw() {
     $('open').href = code.open
     $('command').textContent = `anyowl link ${code.site} ${code.code}`
   }
-  if (me.linked && !$('talk').children.length) hello()
+  if (me.linked && !$('talk').querySelector('.mine')) hello(s && s.ready ? 'hello' : s ? s.paused ? 'paused' : 'wait' : 'off')
 }
 
-// hello is the moment the computer is there.
-function hello() {
+// hello is the moment the computer is there, and what is wrong while it is not.
+function hello(how) {
+  if (document.querySelector('.hello')?.dataset.how === how) return
+  document.querySelector('.hello')?.remove()
   const el = add('hello', '')
-  el.innerHTML = '<span class="seal"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><h1></h1><p></p>'
-  el.querySelector('h1').textContent = w.hello
-  el.querySelector('p').textContent = w.hello_how
+  el.dataset.how = how
+  el.innerHTML = `<span class="seal"><svg viewBox="0 0 24 24"><path d="${how === 'hello' ? 'M5 12.5l4.5 4.5L19 7.5' : how === 'paused' ? 'M9 6v12M15 6v12' : 'M12 6v7M12 17.5v.1'}"/></svg></span><h1></h1><p></p>`
+  el.querySelector('h1').textContent = w[how]
+  el.querySelector('p').textContent = w[how + '_how']
 }
 
 // After 30 seconds without the computer, the page offers to connect another one.

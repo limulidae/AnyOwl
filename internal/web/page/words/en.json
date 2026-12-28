@@ -129,6 +129,7 @@
     "home.none": "No AI is ready yet",
     "home.none_how": "Install or start one of these. It appears here by itself.",
     "home.paused": "Everything is paused",
+    "home.paused_how": "Apps get no answers until you press Resume.",
     "home.promise": "Apps get only the text of the answer. They cannot see your files, keys or sign-ins. A program can use a folder only if you choose one for it.",
     "home.ready": "{n} AIs are ready",
     "home.ready_one": "Your AI is ready",

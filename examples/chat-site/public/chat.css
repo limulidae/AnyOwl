@@ -31,6 +31,7 @@ button.plain { background: none; border: 0; color: var(--soft); font-size: 14px;
 .hello { margin: auto; text-align: center; color: var(--soft); max-width: 40ch; white-space: normal }
 .hello h1 { font-size: 24px; letter-spacing: -.02em; color: var(--ink); margin: 16px 0 6px }
 .seal { display: grid; place-items: center; width: 64px; height: 64px; margin: auto; border-radius: 50%; background: var(--good); animation: stamp .5s cubic-bezier(.2, 1.7, .4, 1) }
+.hello:not([data-how=hello]) .seal { background: var(--soft) }
 .seal svg { width: 34px; height: 34px; fill: none; stroke: var(--bg); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 24; animation: tick .45s .15s ease-out both }
 @keyframes stamp { from { transform: scale(.4); opacity: 0 } }
 @keyframes tick { from { stroke-dashoffset: 24 } }

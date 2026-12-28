@@ -46,7 +46,7 @@ function home() {
     : isFresh('app ' + (new_ || {}).id) || isFresh('ai ' + (new_ || {}).id) ? t(S.apps.includes(new_) ? 'link.done' : 'home.found', { app: new_.name, name: new_.name })
       : asked ? t('home.asked', { ai: asked.ai ? nameOf(asked.ai) : 'AnyOwl', app: (S.apps.find(a => a.id === asked.app) || {}).name || '' })
         : looking && !good.length ? t('home.looking') : !good.length ? t('home.none') : many('home.ready', good.length)
-  const lead = away ? t('home.away_how') : S.settings.paused ? t('all_paused') : !good.length ? (looking ? t('home.looking_where') : t('home.none_how')) : !S.apps.length ? many('home.no_apps', good.length) : many('home.apps', on)
+  const lead = away ? t('home.away_how') : S.settings.paused ? t('home.paused_how') : !good.length ? (looking ? t('home.looking_where') : t('home.none_how')) : !S.apps.length ? many('home.no_apps', good.length) : many('home.apps', on)
   return h('div', { class: 'home' },
     won && S.apps.some(a => a.id === won) ? wonCard() : h('div', { class: 'say', role: 'status', key: 'say' }, h('h1', {}, head), h('p', { class: 'lead' }, lead)),
     h('section', { class: 'hub' + (asleep ? ' asleep' : '') },
@@ -168,7 +168,7 @@ const askingCard = l => h('article', { class: 'thing app none', key: 'ask ' + l.
 const sheet = f => { dialog = f; draw() }
 function aiSheet(id) {
   const a = S.ai.find(x => x.id === id), [kind, words] = aiState(a)
-  return h('div', { class: 'about' }, h('h2', {}, a.name), light(kind, words), aiMore(a))
+  return h('div', { class: 'about' }, h('h2', {}, a.name), light(kind, words), plans(a), aiMore(a))
 }
 function appSheet(id) {
   const a = S.apps.find(x => x.id === id)

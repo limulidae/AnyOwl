@@ -374,10 +374,13 @@ function aiRow(a, i, all) {
         h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, [t('way.' + a.way), s.version].filter(Boolean).join(' · '))),
         h('span', { class: 'state' }, dot(kind), words), icon(on ? 'up' : 'down')),
       step(a)),
-    a.plans.filter(p => p.used >= 0).length > 0 && h('div', { class: 'plans' }, a.plans.filter(p => p.used >= 0).map(p => h('div', { class: 'plan' }, h('span', {}, planOf(p)), h('span', { class: 'bar' + (p.used >= .9 ? ' full' : ''), fill: Math.min(100, p.used * 100) + '%' }), h('b', {}, Math.round(p.used * 100) + '%'), new Date(p.resets) > new Date() && h('small', {}, t('plan.anew', { when: when(p.resets) }))))),
-    a.plans.length > 0 && h('p', { class: 'note' }, t('plan.read', { ago: ago(a.measured) })),
+    plans(a),
     on && aiMore(a))
 }
+
+const plans = a => a.plans.length > 0 && h('div', { class: 'plans' },
+  a.plans.map(p => h('div', { class: 'plan' }, h('span', {}, planOf(p)), h('span', { class: 'bar' + (p.used >= .9 ? ' full' : ''), fill: Math.min(100, p.used * 100) + '%' }), h('b', {}, Math.round(p.used * 100) + '%'), new Date(p.resets) > new Date() && h('small', {}, t('plan.anew', { when: when(p.resets) })))),
+  h('small', {}, t('plan.read', { ago: ago(a.measured) })))
 
 function aiMore(a) {
   const s = a.state, can = a.can, last = tried.get(a.id)
@@ -396,10 +399,10 @@ function aiMore(a) {
     last && h('p', { class: last.code ? 'careful' : 'well' }, last.code ? [failed(last.code), last.said && h('small', {}, last.said)] : [icon('check'), h('span', {}, `“${last.text}”`, h('small', {}, [t('ai.answered', { time: seconds(last.ms) }), last.model].filter(Boolean).join(' · ')))]),
     h('div', { class: 'actions' },
       ready(a) && h('span', { class: 'test' }, testButton(a), h('small', {}, t('uses.' + a.way))),
-      pressing('look ' + a.id, t('ai.look'), () => call('POST', `/ui/ai/${a.id}/look`)),
-      a.way === 'key' && a.hasKey && button(t('ai.other_key'), () => keyFor(a)),
-      a.way === 'key' && a.hasKey && button(t('ai.remove_key'), () => act('nokey', () => call('PATCH', '/ui/ai/' + a.id, { key: '' })), 'quiet danger'),
-      yours(a) && button(a.off ? t('ai.switch_on') : t('ai.switch_off'), () => act('off', () => call('PATCH', '/ui/ai/' + a.id, { off: !a.off })), 'quiet')))
+      pressing('look ' + a.id, t('ai.look'), () => call('POST', `/ui/ai/${a.id}/look`), 'small'),
+      a.way === 'key' && a.hasKey && button(t('ai.other_key'), () => keyFor(a), 'small'),
+      a.way === 'key' && a.hasKey && button(t('ai.remove_key'), () => act('nokey', () => call('PATCH', '/ui/ai/' + a.id, { key: '' })), 'quiet danger small'),
+      yours(a) && button(a.off ? t('ai.switch_on') : t('ai.switch_off'), () => act('off', () => call('PATCH', '/ui/ai/' + a.id, { off: !a.off })), 'quiet small')))
 }
 
 function ais() {

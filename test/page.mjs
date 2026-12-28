@@ -131,6 +131,7 @@ try {
   await wants.getByRole('button', { name: say('link.allow'), exact: true }).click()
   await page.locator('.won.on').getByText(say('link.done', { app: 'Small talk' })).waitFor()
   await shot('08-connected')
+  await beat(1800)
   const [chat] = await Promise.all([context.waitForEvent('page'), page.locator('.won').getByRole('link', { name: say('demo.open') }).click()])
   watch(chat)
   open_(chat)
@@ -199,7 +200,7 @@ try {
   open.close()
   for (const c of through) c.destroy()
   await card('Recipe box').getByText(say('state.lost')).waitFor()
-  await site.getByText('Connection lost').waitFor()
+  await site.getByRole('heading', { name: 'Connection lost' }).waitFor()
   await beat(2500)
   await shot('16-lost')
   await shot('17-site-lost', site)
@@ -208,7 +209,7 @@ try {
   await card('Recipe box').getByText(say('state.connected')).waitFor()
   await beat(2500)
   await shot('18-back')
-  await site.getByText('Connection lost').waitFor({ state: 'hidden' })
+  await site.getByRole('heading', { name: 'Connection lost' }).waitFor({ state: 'hidden' })
   if (record) {
     await beat(2500)
     // One picture of it all: the page on the left, and the app that is open on the right.
@@ -257,7 +258,7 @@ try {
   // Everything pauses, and the site is told.
   await tab(say('home'))
   await page.getByRole('button', { name: say('pause_all') }).click()
-  await site.getByText('AnyOwl is paused').waitFor()
+  await site.getByRole('heading', { name: 'AnyOwl is paused' }).waitFor()
   await shot('23-paused')
   await shot('23-site-paused', site)
   await page.locator('header').getByRole('button', { name: say('go_on') }).click()

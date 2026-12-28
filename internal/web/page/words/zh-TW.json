@@ -128,6 +128,7 @@
     "home.none": "還沒有可以用的 AI",
     "home.none_how": "裝好或打開其中一個，它會自己出現在這裡。",
     "home.paused": "全部暫停了",
+    "home.paused_how": "按「恢復」以前，任何 app 都不會得到回答。",
     "home.promise": "app 拿到的只有文字回答，看不到你的檔案、key 和登入。只有你自己選了資料夾，程式才能用那個資料夾。",
     "home.ready": "{n} 個 AI 可以用了",
     "home.ready_one": "你的 AI 可以用了",
