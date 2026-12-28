@@ -1,7 +1,8 @@
 // The person's page and the demo site, in a real browser, from an empty start to a site that is answered. A stand-in takes the place
 // of the AI. Pictures of every step go to test/pictures. Run: npm install --no-save playwright-core && node test/page.mjs
 import { spawn, execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
@@ -157,6 +158,34 @@ try {
   await shot('12-ai-zh')
   await tab('Apps')
   await shot('13-apps-zh')
+
+  // The documentation, made as it would be put on the web: on every page nothing is too wide, and nothing goes wrong.
+  const site = join(root, 'site')
+  execFileSync(process.execPath, ['docs/build.mjs', site], { stdio: 'inherit' })
+  const kinds = { html: 'text/html', css: 'text/css', js: 'text/javascript', svg: 'image/svg+xml' }
+  const docs = createServer((q, r) => {
+    const f = join(site, q.url.split(/[?#]/)[0].replace(/\/$/, '/index.html'))
+    if (!existsSync(f)) return r.writeHead(404).end()
+    r.writeHead(200, { 'Content-Type': kinds[f.split('.').pop()] ?? 'text/plain' }).end(readFileSync(f))
+  })
+  await new Promise(go => docs.listen(0, '127.0.0.1', go))
+  const read = await context.newPage()
+  watch(read)
+  for (const lang of ['en', 'zh-TW']) for (const name of ['index', 'website', 'program', 'agents', 'reference', 'errors', 'ways', 'use', 'safety']) {
+    await read.goto(`http://127.0.0.1:${docs.address().port}/${lang}/${name}.html`)
+    if (name === 'program') {
+      await read.getByRole('tab', { name: 'Python' }).first().click()
+      assert.equal(await read.locator('[role=tabpanel]:not([hidden])', { hasText: 'import ai_porter' }).count(), 1)
+    }
+    if (['index', 'program', 'ways'].includes(name)) await shot(`20-docs-${lang}-${name}`, read)
+    else for (const width of [1180, 390]) {
+      await read.setViewportSize({ width, height: 800 })
+      const wide = await read.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+      if (wide > 0) wrong.push(`docs ${lang}/${name} is ${wide} px too wide at ${width}`)
+    }
+  }
+  await read.close()
+  docs.close()
 
   // Unlinking holds at once.
   await page.locator('header').getByRole('button', { name: 'English' }).click()

@@ -25,9 +25,9 @@ try {
   }
   const ai = await linking
   let words = [], began = Date.now(), first = 0
-  for await (const w of ai.ask('Count from one to ten, in words.')) { first ||= Date.now() - began; words.push(w) }
+  for await (const w of ai.ask('Write three short sentences about tea.')) { first ||= Date.now() - began; words.push(w) }
   console.log(`ok   ${words.length} pieces, the first after ${first} ms: ${JSON.stringify(words.join('').slice(0, 120))}`)
-  assert.ok(words.length > 5 && /three/i.test(words.join('')))
+  assert.ok(words.length > 5 && /tea/i.test(words.join('')))
   const v = await ai.ask('Mei is 34 years old.', { schema: { type: 'object', properties: { name: { type: 'string' }, age: { type: 'integer' } }, required: ['name', 'age'] } })
   console.log('ok   JSON: ' + JSON.stringify(v))
   assert.equal(typeof v, 'object')
