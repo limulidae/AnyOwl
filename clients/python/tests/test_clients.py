@@ -99,6 +99,10 @@ class Program(unittest.TestCase):
         talk.ask("I am Mei <<say Hi.>>")
         self.assertEqual("".join(talk.stream("Who am I? <<say Mei.>>")), "Mei.")
         self.assertTrue(talk.id.startswith("c_"))
+        old = ai.talk("c_forgotten")
+        with self.assertRaises(OwlError) as e:
+            old.ask("x")
+        self.assertEqual((e.exception.code, old.ask("<<say Here again.>>")), ("not_found", "Here again."))
         with self.assertRaises(OwlError) as e:
             ai.ask("x", web=True)
         self.assertEqual(e.exception.code, "not_allowed")

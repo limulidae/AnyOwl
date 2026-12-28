@@ -74,6 +74,10 @@ test('a program brings AnyOwl along, asks the person once, and is answered', asy
   const last = (await (await fetch('http://127.0.0.1:9796/asked')).json()).at(-1)
   assert.match(last.body ?? last.Body, /I am Mei.*Be kind|Be kind.*I am Mei/s)
 
+  const old = ai.talk({ id: 'c_forgotten' })
+  await assert.rejects(old.ask('x'), e => e.code === 'not_found')
+  assert.equal(await old.ask('<<say Here again.>>'), 'Here again.')
+
   await assert.rejects(ai.ask('x', { web: true }), e => e.code === 'not_allowed' && e.fix.length > 5)
   const slow = ai.ask('<<wait 30>> <<say never>>')
   await slow.events()[Symbol.asyncIterator]().next()

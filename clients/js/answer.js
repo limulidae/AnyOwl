@@ -92,13 +92,14 @@ export class AI {
     return answer
   }
 
-  /** A conversation: each question knows what was said before. `talk.id` finds it again later. */
+  /** A conversation: each question knows what was said before. `talk.id` finds it again later. When AnyOwl has forgotten it, a
+   *  question fails with `not_found`, and the next one begins a new conversation. */
   talk({ id, ...always } = {}) {
     const talk = {
       id,
       ask: (text, more = {}) => {
         const answer = this.ask(text, { ...always, ...more, ...(talk.id ? { after: talk.id } : { remember: true }) })
-        answer.whole.then(e => { talk.id = e.conversation || talk.id }, () => {})
+        answer.whole.then(e => { talk.id = e.conversation || talk.id }, e => { if (e.code === 'not_found') talk.id = undefined })
         return answer
       },
     }

@@ -249,15 +249,23 @@ class Talk:
     def _more(self, more):
         return {**self._always, **more, **({"after": self.id} if self.id else {"remember": True})}
 
+    def _events(self, text, more):
+        try:
+            yield from self._ai.events(text, **self._more(more))
+        except OwlError as e:
+            if e.code == "not_found":  # AnyOwl has forgotten it. The next question begins a new conversation.
+                self.id = None
+            raise
+
     def ask(self, text: str, **more) -> Any:
-        for e in self._ai.events(text, **self._more(more)):
+        for e in self._events(text, more):
             pass
         self.id = e.get("conversation") or self.id
         return e["json"] if "json" in e else Answer(e)
 
     def stream(self, text: str, **more) -> Iterator[str]:
         some = False
-        for e in self._ai.events(text, **self._more(more)):
+        for e in self._events(text, more):
             if e["type"] == "text":
                 some = True
                 yield e["text"]
