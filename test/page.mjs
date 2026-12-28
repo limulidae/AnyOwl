@@ -1,7 +1,7 @@
 // The person's page and the demo site, in a real browser, from an empty start to a site that is answered. A stand-in takes the place
 // of the AI. Pictures of every step go to test/pictures. Run: npm install --no-save playwright-core && node test/page.mjs
 import { spawn, execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
@@ -10,6 +10,8 @@ import { chromium } from 'playwright-core'
 const root = mkdtempSync(join(tmpdir(), 'ai-porter-')), pictures = resolve('test/pictures')
 const exe = join(root, process.platform === 'win32' ? 'ai-porter.exe' : 'ai-porter')
 const env = { ...process.env, AI_PORTER_HOME: join(root, 'home'), AI_PORTER_NO_BROWSER: '1' }
+const project = join(root, 'garden')
+mkdirSync(project)
 rmSync(pictures, { recursive: true, force: true })
 mkdirSync(pictures, { recursive: true })
 execFileSync('go', ['build', '-o', exe, '.'], { stdio: 'inherit' })
@@ -68,7 +70,7 @@ try {
 
   // A program on this computer asks, and gets a folder less than it asked for.
   const post = (path, body, token) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) }, body: JSON.stringify(body) }).then(r => r.json())
-  const link = await post('/v1/connect', { app: 'Night watch', about: 'Reads the changes of a project every evening and writes a short report.', needs: { web: true, folders: [{ path: root }], daily: 40 } })
+  const link = await post('/v1/connect', { app: 'Night watch', about: 'Reads the changes of a project every evening and writes a short report.', needs: { web: true, folders: [{ path: project }], daily: 40 } })
   const card = page.locator('.ask', { hasText: 'Night watch' })
   await card.getByText(link.check, { exact: true }).waitFor()
   await shot('3-program-asks')
@@ -162,4 +164,6 @@ try {
   try { porter('stop') } catch {}
   for (const p of run) p.kill()
 }
+// For somebody who cannot fetch the pictures any other way: they are written into the log.
+if (process.env.PRINT_PICTURES) for (const f of readdirSync(pictures)) console.log(`PICTURE ${f} ${readFileSync(join(pictures, f)).toString('base64')}`)
 process.exit(failed ? 1 : 0)

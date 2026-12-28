@@ -163,7 +163,7 @@ pre { background: var(--sunk); border-radius: 9px; padding: 11px 13px; white-spa
 .wish pre { max-width: none; font-size: 14px }
 
 /* Rights */
-.rights { display: grid; gap: 13px; margin-top: 12px }
+.rights { display: grid; grid-template-columns: minmax(0, 1fr); gap: 13px; margin-top: 12px }
 .right.given { display: flex; gap: 12px; align-items: center }
 .right.given .mark { width: 40px; display: grid; place-items: center; color: var(--main) }
 .right .label { display: flex; gap: 10px; align-items: baseline; font-weight: 560; margin-bottom: 7px; flex-wrap: wrap }
