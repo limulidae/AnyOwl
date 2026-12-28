@@ -67,7 +67,7 @@ function aiCard(a) {
   const [kind, words] = aiState(a), id = 'ai ' + a.id
   return h('article', { class: 'thing' + (isFresh(id) ? ' fresh' : '') + (ready(a) ? '' : ' none'), key: a.id, 'data-at': id },
     h('button', { class: 'open', onclick: () => sheet(() => aiSheet(a.id)) },
-      h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, uses(a), ready(a) && modelName(a, a.model) && h('span', { class: 'whole-word' }, '\u00a0· ' + modelName(a, a.model)))),
+      h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, a.way === 'local' ? t('uses.free') : uses(a), ready(a) && modelName(a, a.model) && h('span', { class: 'whole-word' }, '\u00a0· ' + modelName(a, a.model)))),
       light(kind, words)),
     ready(a) && a.plans.length > 0 && h('div', { class: 'meters' }, a.plans.map(p => meter(p))),
     ready(a) ? h('div', { class: 'does' }, testButton(a), testSaid(a)) : next(a))
@@ -174,14 +174,14 @@ function keyForm(fixed) {
     })
   }
   return h('div', { key: 'key' }, fixed ? h('h2', {}, t('add.key_again', { name: a.name })) : back(t('add.key'), 'ai'),
-    !fixed && S.ai.some(x => ready(x) && x.way !== 'key') && h('p', { class: 'note' }, t('add.key_instead'), ' ', button(t('new.title'), () => { adding = 'program-key'; sheet(addAppSheet) }, 'link')),
     !fixed && h('label', {}, h('span', {}, t('add.company')), pick(chosen, [['', t('add.choose')], ...all.map(x => [x.id, x.name])], v => { chosen = v; draw() }, t('add.company'))),
     a && h('form', { class: 'stack', key: a.id, onsubmit: save },
       a.place && h('label', {}, h('span', {}, t('ai.address')), h('input', { name: 'address', type: 'url', required: true, spellcheck: 'false', class: 'mono', placeholder: a.place, value: a.address || '' })),
       h('label', {}, h('span', {}, t('key')), h('input', { name: 'key', type: 'password', required: true, autocomplete: 'off', class: 'mono' })),
       refused && h('p', { class: 'careful' }, a.state.trouble.code === 'not_signed_in' ? t('add.refused', { name: a.company || a.name }) : a.state.trouble.words),
       h('p', { class: 'note' }, a.keyPage && [parts('add.key_where', { site: away_(host(a.keyPage), a.keyPage) }), ' '], t('add.key_note', { name: a.company || a.name })),
-      h('div', { class: 'actions' }, h('button', { class: 'main', disabled: busy.has('key') }, busy.has('key') && h('span', { class: 'spin' }), t('add.save')), away_(t('ai.terms'), a.terms.url))))
+      h('div', { class: 'actions' }, h('button', { class: 'main', disabled: busy.has('key') }, busy.has('key') && h('span', { class: 'spin' }), t('add.save')), away_(t('ai.terms'), a.terms.url))),
+    !a && S.ai.some(x => ready(x) && x.way !== 'key') && h('p', { class: 'note' }, t('add.key_instead'), ' ', button(t('new.title'), () => { adding = 'program-key'; sheet(addAppSheet) }, 'link')))
 }
 
 // localFor is for a program that runs open models here. It is found by itself as soon as it answers.

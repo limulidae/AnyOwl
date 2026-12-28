@@ -281,6 +281,7 @@
     "stop": "停止",
     "time.minutes": "{n} 分鐘",
     "time.seconds": "{n} 秒",
+    "uses.free": "免費",
     "uses.key": "你的 API key",
     "uses.local": "免費，在這台電腦上",
     "uses.own": "你在 {name} 設定的服務",

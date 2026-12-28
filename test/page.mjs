@@ -189,7 +189,7 @@ try {
   await page.locator('.won').getByRole('button', { name: say('done') }).click()
   const { token } = await (await fetch(`${base}/v1/connect/${link.id}?wait=5`)).json()
   assert.ok(token)
-  if (!record) assert.equal((await post('/v1/ask', { text: 'x', web: true }, token)).code, 'not_allowed')
+  if (!record) assert.equal((await post('/v1/ask', { text: 'Is there frost in the forecast this week?', web: true }, token)).code, 'not_allowed')
   assert.equal((await post('/v1/ask', { text: 'What changed today?', ai: 'ollama' }, token)).text, 'Two files, both about the login.')
 
   // A website, connected from its own button. Its line goes through a gate that can be shut, as when a site is down for a moment.
@@ -277,6 +277,10 @@ try {
   await tab(say('settings'))
   await page.getByText(say('settings.advanced')).click()
   await shot('21-settings')
+  await press(say('leave'))
+  await page.getByText(say('leave.title')).waitFor()
+  await shot('21-leave')
+  await press(say('cancel'))
   await tab(say('home'))
 
   // An AI that is too old or signed out says so, and one press puts it right.
@@ -338,7 +342,7 @@ try {
   await dialog.getByLabel(say('add.company')).selectOption({ label: 'Any other service' })
   await dialog.getByLabel(say('ai.address')).fill('http://127.0.0.1:11434/v1')
   await dialog.getByLabel(say('key'), { exact: true }).fill('secret-key')
-  await dialog.getByRole('button', { name: say('add.save') }).click()
+  await dialog.getByRole('button', { name: say('add.save'), exact: true }).click()
   await card('127.0.0.1:11434').getByText(say('ai.ready')).waitFor()
   await page.getByLabel(say('home.first')).selectOption({ label: '127.0.0.1:11434' })
   await page.waitForFunction(() => document.querySelector('.ais .thing b').textContent === '127.0.0.1:11434')

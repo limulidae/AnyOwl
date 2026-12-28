@@ -274,6 +274,7 @@ button.link { display: inline; min-height: 0; padding: 0; border: 0; background:
 .folder code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left }
 .folder select { width: auto }
 .folders .add { display: flex; gap: 8px }
+label.commands { display: block; margin-top: 16px }
 .folders .add button { min-height: 40px }
 .folders > select { margin-top: 9px }
 .limits { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: end } .limits label { min-width: 0 }

@@ -281,6 +281,7 @@
     "stop": "Stop",
     "time.minutes": "{n} min",
     "time.seconds": "{n} s",
+    "uses.free": "Free",
     "uses.key": "Your API key",
     "uses.local": "Free, on this computer",
     "uses.own": "What you set up in {name}",
