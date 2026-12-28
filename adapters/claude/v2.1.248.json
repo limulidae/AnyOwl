@@ -1,0 +1,142 @@
+{
+  "ai": "claude",
+  "name": "Claude Code",
+  "company": "Anthropic",
+  "way": "subscription",
+  "speaks": "cli",
+  "official": "https://code.claude.com/docs/en/headless",
+  "terms": {
+    "says": "You may sign in to the unmodified Claude Code with your own plan. Anthropic does not let developers route requests through their users' plans, so a public website should ask Anthropic first.",
+    "url": "https://code.claude.com/docs/en/legal-and-compliance",
+    "clear": false,
+    "read": "2026-12-28"
+  },
+  "tried": "real",
+  "can": { "web": true, "images": true, "stream": true, "continue": true, "folders": true, "commands": ["ask", "box", "yes"] },
+  "program": {
+    "names": ["claude"],
+    "scripts": ["@anthropic-ai/claude-code/bin/claude.exe", "@anthropic-ai/claude-code/cli.js"],
+    "version": ["--version"],
+    "from": "2.1.248",
+    "tested": ["2.1.358"],
+    "check": [
+      {
+        "run": ["--help"],
+        "has": ["--restricted", "--strict-mcp-config", "--setting-sources", "--tools", "--input-format", "--output-format", "--include-partial-messages", "--permission-mode", "--disable-slash-commands", "--no-session-persistence", "--resume", "--settings"]
+      }
+    ],
+    "box": {
+      "mac": {},
+      "linux": { "needs": ["bwrap", "socat"], "try": ["bwrap", "--dev-bind", "/", "/", "--unshare-user", "unshare", "--user", "--map-root-user", "true"] }
+    }
+  },
+  "plan": "Claude",
+  "update": { "run": ["update"], "winget": "Anthropic.ClaudeCode" },
+  "signIn": "claude auth login",
+  "signedIn": { "run": ["auth", "status"], "json": { "loggedIn": true } },
+  "install": {
+    "windows": "irm https://claude.ai/install.ps1 | iex",
+    "mac": "curl -fsSL https://claude.ai/install.sh | bash",
+    "linux": "curl -fsSL https://claude.ai/install.sh | bash"
+  },
+  "env": { "CLAUDE_CODE_MAX_RETRIES": "3" },
+  "lists": {
+    "tools": [
+      { "if": "folder", "add": ["Read", "Grep", "Glob"] },
+      { "if": "folder write", "add": ["Edit", "Write", "NotebookEdit"] },
+      { "if": "folder commands", "add": ["Bash"] },
+      { "if": "folder commands windows", "add": ["PowerShell"] },
+      { "if": "web", "add": ["WebSearch"] },
+      { "if": "folder web", "add": ["WebFetch"] }
+    ]
+  },
+  "files": {
+    "instruction.txt": { "if": "instruction", "text": "{{instruction}}" },
+    "sandbox.json": {
+      "if": "folder box",
+      "json": {
+        "sandbox": {
+          "enabled": true,
+          "failIfUnavailable": true,
+          "autoAllowBashIfSandboxed": true,
+          "allowUnsandboxedCommands": false,
+          "filesystem": { "denyRead": ["{{shut}}"], "allowRead": ["{{folder}}"] },
+          "network": { "allowedDomains": [] }
+        }
+      }
+    }
+  },
+  "args": [
+    { "add": ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--permission-prompt-tool", "stdio", "--disable-slash-commands", "--name", "{{name}}", "--tools", "{{tools}}"] },
+    { "if": "!keep", "add": ["--no-session-persistence"] },
+    { "if": "continue", "add": ["--resume", "{{session}}"] },
+    { "if": "model", "add": ["--model", "{{model}}"] },
+    { "if": "!model", "add": ["--model", "default"] },
+    { "if": "effort", "add": ["--effort", "{{effort}}"] },
+    { "if": "instruction !folder", "add": ["--system-prompt-file", "{{file_instruction}}"] },
+    { "if": "instruction folder", "add": ["--append-system-prompt-file", "{{file_instruction}}"] },
+    { "if": "!folder", "add": ["--strict-mcp-config", "--setting-sources", "", "--disallowedTools", "mcp__*"] },
+    { "if": "!folder web", "add": ["--allowedTools", "WebSearch"] },
+    { "if": "folder write", "add": ["--permission-mode", "acceptEdits"] },
+    { "if": "folder yes", "add": ["--setting-sources", "user"] },
+    { "if": "folder !yes", "add": ["--restricted", "--strict-mcp-config"] },
+    { "if": "folder box", "add": ["--settings", "{{file_sandbox}}"] },
+    { "add": ["{{extra}}"] }
+  ],
+  "input": {
+    "open": true,
+    "lines": [
+      {
+        "type": "user",
+        "session_id": "",
+        "parent_tool_use_id": null,
+        "message": { "role": "user", "content": ["{{images}}", { "type": "text", "text": "{{text}}" }, { "type": "text", "text": "{{closing}}" }] }
+      }
+    ],
+    "image": { "type": "image", "source": { "type": "base64", "media_type": "{{type}}", "data": "{{data}}" } }
+  },
+  "read": [
+    { "when": { "type": "system", "subtype": "init" }, "is": "session", "get": { "id": "session_id" } },
+    { "when": { "type": "system", "subtype": "init" }, "is": "tools", "get": { "list": "tools" }, "name": "DeferredToolPlaceholder" },
+    { "when": { "type": "stream_event", "event.type": "message_start" }, "is": "model", "get": { "id": "event.message.model" } },
+    { "when": { "type": "stream_event", "event.delta.type": "text_delta", "parent_tool_use_id": null }, "is": "delta", "get": { "text": "event.delta.text" } },
+    { "when": { "type": "assistant" }, "each": "message.content", "where": { "type": "tool_use" }, "is": "tool", "get": { "id": "id", "name": "name" }, "what": ["input.command", "input.file_path", "input.notebook_path", "input.url", "input.query", "input.pattern", "input.path", "input"] },
+    { "when": { "type": "user" }, "each": "message.content", "where": { "type": "tool_result" }, "is": "result", "get": { "id": "tool_use_id", "failed": "is_error" } },
+    { "when": { "type": "control_request", "request.subtype": "can_use_tool" }, "is": "ask", "get": { "id": "request_id", "name": "request.tool_name", "input": "request.input" }, "what": ["request.input.command", "request.input.file_path", "request.input.notebook_path", "request.input.url", "request.input.host", "request.input"] },
+    { "when": { "type": "control_request", "request.subtype": ["hook_callback", "mcp_message", "elicitation"] }, "is": "unknown", "get": { "id": "request_id" } },
+    { "when": { "type": "result" }, "is": "session", "get": { "id": "session_id" } },
+    { "when": { "type": "result" }, "is": "done", "get": { "text": "result", "failed": "is_error", "ok": "subtype", "words": "errors", "in": "usage.input_tokens+usage.cache_creation_input_tokens+usage.cache_read_input_tokens", "out": "usage.output_tokens" } }
+  ],
+  "reply": {
+    "yes": { "type": "control_response", "response": { "subtype": "success", "request_id": "{{id}}", "response": { "behavior": "allow", "updatedInput": "{{input}}" } } },
+    "no": { "type": "control_response", "response": { "subtype": "success", "request_id": "{{id}}", "response": { "behavior": "deny", "message": "The person who owns this computer did not allow this. Go on without it." } } },
+    "else": { "type": "control_response", "response": { "subtype": "error", "request_id": "{{id}}", "error": "not supported" } },
+    "stop": { "type": "control_request", "request_id": "stop", "request": { "subtype": "interrupt" } }
+  },
+  "kinds": {
+    "Read": "read", "Grep": "read", "Glob": "read",
+    "Edit": "file", "Write": "file", "NotebookEdit": "file",
+    "Bash": "command", "PowerShell": "command",
+    "WebSearch": "web", "WebFetch": "web"
+  },
+  "models": {
+    "args": ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence"],
+    "say": { "type": "control_request", "request_id": "list", "request": { "subtype": "initialize" } },
+    "when": { "type": "control_response" },
+    "each": "response.response.models",
+    "id": "value",
+    "title": "displayName",
+    "real": "resolvedModel",
+    "usual": "default",
+    "called": ["^claude-([a-z]+)-(\\d+)-(\\d+).*$", "$1 $2.$3"]
+  },
+  "usage": {
+    "from": "2.1.273",
+    "args": ["-p", "/usage", "--output-format", "stream-json", "--verbose", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence"],
+    "when": { "type": "assistant" },
+    "read": [
+      { "each": "usage_report.rate_limits.limits", "where": { "scope": null }, "kind": "kind", "kinds": { "session": "five_hour", "weekly_all": "seven_day" }, "used": "percent", "resets": "resets_at" },
+      { "each": "usage_report.rate_limits.limits", "where": { "kind": "weekly_scoped" }, "kind": "kind", "kinds": { "weekly_scoped": "seven_day" }, "model": "scope.model.display_name", "used": "percent", "resets": "resets_at" }
+    ]
+  }
+}

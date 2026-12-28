@@ -111,7 +111,7 @@ type remote struct {
 
 func (c remote) Look(ctx context.Context, specs []Spec, set Set) State {
 	spec := specs[0]
-	s := State{Adapter: spec.Adapter, At: time.Now(), Fit: FitTested, Models: []Model{}}
+	s := State{At: time.Now(), Fit: FitTested, Models: []Model{}}
 	at0, t := address(spec, set)
 	if t != nil {
 		s.Trouble = t

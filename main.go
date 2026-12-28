@@ -76,6 +76,9 @@ func command(args []string) error {
 		pressed := len(args) == 1
 		if pressed {
 			u, err := url.Parse(args[0])
+			if err == nil && u.Scheme == keep.Name && u.Host == "open" {
+				return show("", "") // The page's own button, for when nothing runs any more.
+			}
 			if err != nil || u.Scheme != keep.Name || u.Host != "link" {
 				return errors.New("use: anyowl link <site> <code>")
 			}
@@ -390,7 +393,7 @@ func status() error {
 		}
 		adapter := ""
 		if a.State.Version != "" && a.State.Fit != ai.FitNone {
-			adapter = fmt.Sprintf(", adapter v%d (%s)", a.State.Adapter, a.State.Fit)
+			adapter = ", " + fitting(a.State.Adapter, a.State.Fit)
 		}
 		fmt.Printf("  %-14s %-10s %s%s\n", a.Name, a.State.Version, say, adapter)
 	}
@@ -417,13 +420,21 @@ func status() error {
 	return nil
 }
 
+// fitting says how well this version of a program is known.
+func fitting(since, fit string) string {
+	if fit == ai.FitTested {
+		return "tested, adapter for " + since + " and newer"
+	}
+	return "not tested yet, adapter for " + since + " and newer"
+}
+
 // check prints what an AI does with a real account, fit to be pasted where everyone can read it.
 func check(id string) error {
 	if err := ensure(); err != nil {
 		return err
 	}
 	var v struct {
-		Adapter int
+		Adapter string
 		Checked []desk.Checked
 		Fit     string
 		Version string
@@ -432,9 +443,9 @@ func check(id string) error {
 	if err := call("POST", "/command/check/"+url.PathEscape(id), nil, &v); err != nil {
 		return err
 	}
-	adapter := fmt.Sprintf("adapter v%d", v.Adapter)
+	adapter := "an API"
 	if v.Version != "" {
-		adapter += fmt.Sprintf(" (%s), program %s", v.Fit, v.Version)
+		adapter = "version " + v.Version + ", " + fitting(v.Adapter, v.Fit)
 	}
 	fmt.Printf("anyowl check %s\n%s, AnyOwl %s, %s %s\n", id, adapter, keep.Version, runtime.GOOS, runtime.GOARCH)
 	bad := false

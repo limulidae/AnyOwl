@@ -28,8 +28,9 @@ func TestAdaptersComeAndGo(t *testing.T) {
 	}
 	PublicKey = base64.StdEncoding.EncodeToString(public)
 
-	raw, _ := adapters.Files.ReadFile("claude/v1.json")
-	next := json.RawMessage(strings.Replace(string(raw), `"adapter": 1`, `"adapter": 2`, 1))
+	had := built["claude"][0]
+	raw, _ := adapters.Files.ReadFile(had.Path())
+	next := json.RawMessage(strings.NewReplacer(`"from": "`+had.Since(), `"from": "2.9.1`, `"tested": [`, `"tested": ["2.9.2"], "scripts": [`).Replace(string(raw)))
 	var serve []byte
 	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(serve) }))
 	defer web.Close()
@@ -38,24 +39,24 @@ func TestAdaptersComeAndGo(t *testing.T) {
 		serve, _ = Sign(b, k)
 		return a.Fetch(context.Background())
 	}
-	version := func() int { l, _ := a.Now(); return l["claude"][0].Adapter }
+	version := func() string { l, _ := a.Now(); return l["claude"][0].Since() }
 
-	if _, err := fetch(Bundle{Serial: 5, Adapters: []json.RawMessage{next}}, stranger); err == nil || version() != 1 {
+	if _, err := fetch(Bundle{Serial: 5, Adapters: []json.RawMessage{next}}, stranger); err == nil || version() != had.Since() {
 		t.Error("a stranger's was taken")
 	}
-	if _, err := fetch(Bundle{Serial: 5, Adapters: []json.RawMessage{next, json.RawMessage(`{"ai":"x","new":1}`)}}, private); err == nil || version() != 1 {
+	if _, err := fetch(Bundle{Serial: 5, Adapters: []json.RawMessage{next, json.RawMessage(`{"ai":"x","new":1}`)}}, private); err == nil || version() != had.Since() {
 		t.Error("one that it does not understand was taken")
 	}
-	if n, err := fetch(Bundle{Serial: 5, Adapters: []json.RawMessage{next}}, private); !n || err != nil || version() != 2 {
+	if n, err := fetch(Bundle{Serial: 5, Adapters: []json.RawMessage{next}}, private); !n || err != nil || version() != "2.9.1" {
 		t.Fatal(n, err)
 	}
 	if n, _ := fetch(Bundle{Serial: 5, Adapters: []json.RawMessage{next}}, private); n {
 		t.Error("the same is new again")
 	}
-	if _, err := fetch(Bundle{Serial: 4}, private); err == nil || version() != 2 {
+	if _, err := fetch(Bundle{Serial: 4}, private); err == nil || version() != "2.9.1" {
 		t.Error("an older one was taken")
 	}
-	if err := a.Back(); err != nil || version() != 1 {
+	if err := a.Back(); err != nil || version() != had.Since() {
 		t.Error("it does not go back")
 	}
 	if _, st := a.Now(); !st.Back {
@@ -64,26 +65,26 @@ func TestAdaptersComeAndGo(t *testing.T) {
 	if _, err := fetch(Bundle{Serial: 4}, private); err == nil {
 		t.Error("an older one was taken after going back")
 	}
-	if n, err := fetch(Bundle{Serial: 5, Adapters: []json.RawMessage{next}}, private); !n || err != nil || version() != 2 {
+	if n, err := fetch(Bundle{Serial: 5, Adapters: []json.RawMessage{next}}, private); !n || err != nil || version() != "2.9.1" {
 		t.Error("it does not come again when it is wanted", n, err)
 	}
 	// A program that is newer than the bundle brought newer ones itself.
 	keep.Made = "2026-12-28"
 	defer func() { keep.Made = "" }()
-	if version() != 1 {
+	if version() != had.Since() {
 		t.Error("adapters from before the program are used")
 	}
 	if n, _ := fetch(Bundle{Serial: 6, Made: "2026-12-27", Adapters: []json.RawMessage{next}}, private); n {
 		t.Error("adapters from before the program are fetched")
 	}
-	if n, err := fetch(Bundle{Serial: 7, Made: "2026-12-29", Adapters: []json.RawMessage{next}}, private); !n || err != nil || version() != 2 {
+	if n, err := fetch(Bundle{Serial: 7, Made: "2026-12-29", Adapters: []json.RawMessage{next}}, private); !n || err != nil || version() != "2.9.1" {
 		t.Error("newer ones are not taken", n, err)
 	}
 	// Somebody who writes into the folder changes nothing either.
 	b, _ := os.ReadFile(a.path())
 	b[len(b)/2] ^= 1
 	_ = os.WriteFile(a.path(), b, 0o600)
-	if version() != 1 {
+	if version() != had.Since() {
 		t.Error("a changed file is used")
 	}
 }

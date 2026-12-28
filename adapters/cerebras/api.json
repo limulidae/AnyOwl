@@ -1,0 +1,22 @@
+{
+  "ai": "cerebras",
+  "name": "Cerebras Inference",
+  "company": "Cerebras",
+  "way": "key",
+  "speaks": "openai",
+  "official": "https://inference-docs.cerebras.ai/resources/openai",
+  "terms": {
+    "says": "API keys are made for use from other programs. Keys may not be bought, sold or given to others. Cerebras does not train on what you send. Except for what is free, you pay in advance.",
+    "url": "https://cerebras.ai/terms-of-service",
+    "clear": true,
+    "read": "2026-12-28"
+  },
+  "tried": "",
+  "can": {
+    "images": true,
+    "stream": true,
+    "continue": true
+  },
+  "address": "https://api.cerebras.ai/v1",
+  "keyPage": "https://cloud.cerebras.ai"
+}

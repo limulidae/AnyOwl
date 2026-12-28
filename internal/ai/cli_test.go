@@ -107,6 +107,12 @@ func newBench(t *testing.T, name string) *bench {
 	case "codex":
 		b.set.Env["STAND_IN_KEY"] = "stand-in"
 		b.set.Extra = []string{"-c", `model_provider="stand"`, "-c", `model_providers.stand={name="stand",base_url="` + web.URL + `/v1",wire_api="responses",env_key="STAND_IN_KEY"}`, "--model", "gpt-5.5"}
+	case "opencode":
+		b.set.Env["XDG_CONFIG_HOME"], b.set.Env["XDG_DATA_HOME"] = filepath.Join(home, ".config"), filepath.Join(home, ".local", "share")
+		b.set.Env["OPENCODE_DISABLE_MODELS_FETCH"] = "1"
+		// What its owner allows it does not count here.
+		b.put(filepath.Join(home, ".config", "opencode", "opencode.json"), `{"provider":{"stand":{"npm":"@ai-sdk/anthropic","options":{"baseURL":"`+web.URL+`/v1","apiKey":"stand-in"},"models":{"m":{"name":"m"}}}},"model":"stand/m","small_model":"stand/m","permission":{"*":"allow"}}`)
+		b.put(filepath.Join(home, ".local", "share", "opencode", "auth.json"), `{"stand":{"type":"api","key":"stand-in"}}`)
 	}
 	b.job = Job{Commands: keep.CommandsNo, Room: filepath.Join(root, "room"), Scratch: filepath.Join(root, "scratch"), Shut: []string{home, filepath.Join(root, "out")}}
 	return b
@@ -142,7 +148,7 @@ func do(steps ...step) string {
 }
 
 func each(t *testing.T, f func(*testing.T, *bench)) {
-	for _, n := range []string{"claude", "codex"} {
+	for _, n := range []string{"claude", "codex", "opencode"} {
 		t.Run(n, func(t *testing.T) { t.Parallel(); f(t, newBench(t, n)) })
 	}
 }

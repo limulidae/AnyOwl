@@ -1,0 +1,23 @@
+{
+  "ai": "xai",
+  "name": "Grok API",
+  "company": "SpaceXSI (xAI)",
+  "way": "key",
+  "speaks": "openai",
+  "official": "https://docs.grok.com/developers/rest-api-reference/inference/chat-completions",
+  "terms": {
+    "says": "These terms are for business use. The Grok app for consumers has its own terms. Your login is only for you. xAI does not use what you send to train its models. You pay for each question.",
+    "url": "https://spacexsi.com/legal/terms-of-service-enterprise",
+    "clear": true,
+    "read": "2026-12-28"
+  },
+  "tried": "",
+  "can": {
+    "images": true,
+    "stream": true,
+    "continue": true
+  },
+  "address": "https://api.grok.com/v1",
+  "keyPage": "https://console.x.ai/team/default/api-keys",
+  "count": true
+}

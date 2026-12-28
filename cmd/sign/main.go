@@ -45,7 +45,7 @@ func run() error {
 		return fmt.Errorf("ADAPTERS_KEY is not a private key")
 	}
 	b := update.Bundle{Serial: serial, Made: time.Now().UTC().Format("2006-01-02")}
-	files, _ := fs.Glob(adapters.Files, "*/v*.json")
+	files, _ := fs.Glob(adapters.Files, "*/*.json")
 	for _, f := range files {
 		raw, err := fs.ReadFile(adapters.Files, f)
 		if err != nil {

@@ -17,7 +17,7 @@ const nav = [
 
 const errors = JSON.parse(read('spec/errors.json'))
 const adapters = readdirSync(join(root, 'adapters'), { withFileTypes: true }).filter(d => d.isDirectory()).map(d => {
-  const last = readdirSync(join(root, 'adapters', d.name)).filter(f => /^v\d+\.json$/.test(f)).sort((a, b) => parseInt(b.slice(1)) - parseInt(a.slice(1)))[0]
+  const last = readdirSync(join(root, 'adapters', d.name)).sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))[0]
   return JSON.parse(read(`adapters/${d.name}/${last}`))
 }).filter(a => a.ai !== 'own')
 

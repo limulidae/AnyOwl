@@ -119,7 +119,7 @@ const (
 
 // State is what is known of an AI without asking its company anything.
 type State struct {
-	Adapter  int       `json:"adapter"`
+	Adapter  string    `json:"adapter"`         // The first version that the adapter in use is for.
 	Apart    bool      `json:"apart,omitempty"` // It has a sign-in for AnyOwl alone.
 	At       time.Time `json:"at"`
 	Box      bool      `json:"box"` // Whether its commands can be shut in a folder on this computer.
@@ -130,7 +130,8 @@ type State struct {
 	Path     string    `json:"path,omitempty"`
 	SignedIn bool      `json:"signedIn"`
 	Trouble  *Trouble  `json:"trouble,omitempty"`
-	Usual    string    `json:"usual,omitempty"` // The model that is taken when nobody chose one, where that is known.
+	Usual    string    `json:"usual,omitempty"`  // The model that is taken when nobody chose one, where that is known.
+	Called   string    `json:"called,omitempty"` // What people call it.
 	Version  string    `json:"version,omitempty"`
 }
 
@@ -154,6 +155,8 @@ type Set struct {
 type Finder struct {
 	// Paths are searched before the usual places.
 	Paths func() []string
+	// More are the places of the one program that is looked for now, under the person's home.
+	More []string
 	// Apart is where a program gets a folder of its own, when the person's holds what no app should be given.
 	Apart string
 }
@@ -196,6 +199,9 @@ func (f Finder) Folders() []string {
 		)
 	} else {
 		all = append(all, filepath.Join(home, ".local", "bin"), filepath.Join(home, ".claude", "local"), filepath.Join(home, ".npm-global", "bin"), filepath.Join(home, ".bun", "bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin")
+	}
+	for _, d := range f.More {
+		all = append(all, filepath.Join(home, filepath.FromSlash(strings.TrimPrefix(d, "~/"))))
 	}
 	seen := map[string]bool{}
 	out := []string{}

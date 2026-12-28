@@ -7,7 +7,7 @@ import { join } from 'node:path'
 
 // Those whose attacks run in internal/ai/cli_test.go.
 const packages = { claude: '@anthropic-ai/claude-code', codex: '@openai/codex', opencode: 'opencode-ai' }
-const file = ai => `adapters/${ai}/` + readdirSync(`adapters/${ai}`).filter(f => /^v\d+\.json$/.test(f)).sort((a, b) => parseInt(b.slice(1)) - parseInt(a.slice(1)))[0]
+const file = ai => `adapters/${ai}/` + readdirSync(`adapters/${ai}`).sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))[0]
 const run = (c, ...a) => execFileSync(c, a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim()
 
 if (process.argv[2] === 'look') {

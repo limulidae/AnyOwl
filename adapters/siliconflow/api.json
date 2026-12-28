@@ -1,0 +1,22 @@
+{
+  "ai": "siliconflow",
+  "name": "SiliconFlow",
+  "company": "SiliconFlow",
+  "way": "key",
+  "speaks": "openai",
+  "official": "https://docs.siliconflow.com/en/api-reference/chat-completions/chat-completions",
+  "terms": {
+    "says": "Only for you, not for commercial purposes, and not from mainland China. You pay for what you use. Use outside Singapore is unclear: the terms give the right to use it \"in Singapore\".",
+    "url": "https://docs.siliconflow.com/en/legals/terms-of-service",
+    "clear": false,
+    "read": "2026-12-28"
+  },
+  "tried": "",
+  "can": {
+    "images": true,
+    "stream": true,
+    "continue": true
+  },
+  "address": "https://api.siliconflow.com/v1",
+  "keyPage": "https://cloud.siliconflow.com/account/ak"
+}

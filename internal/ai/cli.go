@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -40,7 +41,9 @@ type held struct {
 // copies finds the program in all the places it is.
 func (c *CLI) copies(specs []Spec, set Set) [][]string {
 	p := specs[0].Program
-	all := c.find(p.Names, p.Scripts...)
+	f := c.Finder
+	f.More = p.Folders
+	all := f.find(p.Names, p.Scripts...)
 	if set.Path != "" {
 		for i, one := range all {
 			if one[len(one)-1] == set.Path {
@@ -49,6 +52,30 @@ func (c *CLI) copies(specs []Spec, set Set) [][]string {
 		}
 	}
 	return all
+}
+
+// Updater is the command that brings a program up to date in the way it was installed, and who does it.
+func (c *CLI) Updater(specs []Spec, set Set) (command []string, by string) {
+	all := c.copies(specs, set)
+	if len(all) == 0 || specs[0].Update == nil {
+		return nil, ""
+	}
+	u, at := specs[0].Update, all[0][len(all[0])-1]
+	real, _ := filepath.EvalSymlinks(at)
+	where := strings.ToLower(filepath.ToSlash(at + "|" + real))
+	for _, m := range [][2]string{{"/microsoft/winget/", "WinGet"}, {"/scoop/", "Scoop"}, {"/chocolatey/", "Chocolatey"}, {"/cellar/", "Homebrew"}, {"/caskroom/", "Homebrew"}, {"/node_modules/", "npm"}} {
+		if strings.Contains(where, m[0]) {
+			by = m[1]
+			break
+		}
+	}
+	if by == "WinGet" && u.WinGet != "" {
+		// It stands there as a link that only starting it can follow.
+		if winget, err := exec.LookPath(filepath.Join(os.Getenv("LOCALAPPDATA"), "Microsoft", "WindowsApps", "winget.exe")); err == nil {
+			return append([]string{winget}, "upgrade", "--id", u.WinGet, "--exact", "--source", "winget", "--silent", "--disable-interactivity"), by
+		}
+	}
+	return append(slices.Clone(all[0]), u.Run...), by
 }
 
 // stamp changes when a program is replaced, as it is when it updates itself.
@@ -69,7 +96,7 @@ func stamp(command []string) string {
 func (c *CLI) hold(ctx context.Context, specs []Spec, set Set, command []string) *held {
 	key := stamp(command)
 	for _, s := range specs {
-		key += fmt.Sprintf("|%d:%d", s.Adapter, len(s.Program.Tested))
+		key += fmt.Sprintf("|%s:%d", s.Since(), len(s.Program.Tested))
 	}
 	c.mu.Lock()
 	h := c.known[key]
@@ -89,26 +116,20 @@ func (c *CLI) hold(ctx context.Context, specs []Spec, set Set, command []string)
 		h.trouble = &Trouble{Down, "its output has no version number: " + keep.Clip(said, 100)}
 		return h
 	}
-	oldest := ""
-	for _, s := range specs {
-		if s.Program.covers(h.version) {
-			h.spec = s
-			break
-		}
-		if oldest == "" || Compare(s.Program.From, oldest) < 0 {
-			oldest = s.Program.From
-		}
+	oldest := specs[len(specs)-1].Since()
+	if i := slices.IndexFunc(specs, func(s Spec) bool { return Compare(h.version, s.Since()) >= 0 }); i >= 0 {
+		h.spec = specs[i]
 	}
 	switch {
-	case h.spec.AI == "" && Compare(h.version, oldest) < 0:
-		h.trouble = &Trouble{OldProgram, fmt.Sprintf("version %s is installed, but %s or newer is needed", h.version, oldest)}
 	case h.spec.AI == "":
-		h.trouble = &Trouble{NewProgram, "no adapter supports version " + h.version + " yet"}
+		h.trouble = &Trouble{OldProgram, fmt.Sprintf("version %s is installed, but %s or newer is needed", h.version, oldest)}
+	case h.spec.Program.another(h.version):
+		h.trouble = &Trouble{NewProgram, "version " + h.version + " was not tested with AnyOwl yet"}
 	case h.spec.Program.tested(h.version):
 		h.fit = FitTested
 	default:
 		if err := c.check(ctx, h, env); err != nil {
-			h.trouble = &Trouble{NewProgram, fmt.Sprintf("version %s did not pass the check of adapter v%d: %v", h.version, h.spec.Adapter, err)}
+			h.trouble = &Trouble{NewProgram, fmt.Sprintf("version %s did not pass the check: %v", h.version, err)}
 		} else {
 			h.fit = FitChecked
 		}
@@ -180,7 +201,7 @@ func (c *CLI) box(s Spec) string {
 // Look asks a program what it is and whether someone is signed in. It is asked in its own words and always left to end by
 // itself: ended while it renews a sign-in, it would lose it.
 func (c *CLI) Look(ctx context.Context, specs []Spec, set Set) State {
-	s := State{Adapter: specs[0].Adapter, At: time.Now(), Fit: FitNone, Models: []Model{}}
+	s := State{Adapter: specs[0].Since(), At: time.Now(), Fit: FitNone, Models: []Model{}}
 	all := c.copies(specs, set)
 	if len(all) == 0 {
 		return s
@@ -198,14 +219,26 @@ func (c *CLI) Look(ctx context.Context, specs []Spec, set Set) State {
 	if first.trouble != nil {
 		return s
 	}
-	s.Adapter, s.Box = first.spec.Adapter, c.box(first.spec) == ""
+	s.Adapter, s.Box = first.spec.Since(), c.box(first.spec) == ""
 	env := c.environmentOf(first.spec, set, "")
 	_, s.Apart = c.SignIn(first.spec, set)
 	s.SignedIn, _ = c.probe(ctx, first.command, env, *first.spec.SignedIn)
 	if m := first.spec.Models; m != nil {
 		s.Models, s.Usual = c.models(first.command, env, m)
+		s.Called = m.called(s.Usual)
 	}
 	return s
+}
+
+func (m *Models) called(id string) string {
+	if m.Called[0] == "" {
+		return id
+	}
+	if p, err := regexp.Compile(m.Called[0]); err == nil && p.MatchString(id) {
+		id = p.ReplaceAllString(id, m.Called[1])
+		return strings.ToUpper(id[:1]) + id[1:]
+	}
+	return id
 }
 
 func (c *CLI) models(command, env []string, m *Models) (out []Model, usual string) {

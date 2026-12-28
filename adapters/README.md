@@ -1,6 +1,6 @@
 # Adapters
 
-An adapter tells AnyOwl how to use one AI. It is one JSON file with no code: `<ai>/v<number>.json`. No other part of AnyOwl knows any AI by name. To add an AI, you add one file.
+An adapter tells AnyOwl how to use one AI. It is one JSON file with no code. No other part of AnyOwl knows any AI by name. To add an AI, you add one file.
 
 ## Only official ways
 
@@ -16,34 +16,39 @@ An adapter never reads a login, a token or a cookie. It never uses a protocol th
 
 Read both pages before you add an adapter. If the rules forbid or discourage what an adapter does, do not add it. `"clear": false` is for rules that say nothing about it, or that can be read in two ways. A program that is used with an API key is not a `subscription`: add the API instead.
 
-## Versions
+## Files and versions
 
-Programs change. An adapter says which versions of its program it supports:
+The name of a file says what it is for:
+
+- `claude/v2.1.325.json` is for Claude Code **2.1.325 and newer**. The number is the version of the program, not of the adapter.
+- `openai/api.json` is for an API. An API has no version that you install, so its file has no number.
+
+A new file comes only when a program changes so much that the old file does not fit any more. It begins at that version, and the old file is then for the versions before it. People who have not updated keep the old one.
 
 ```json
 "program": {
   "names": ["claude"],
   "version": ["--version"],
-  "from": "2.1.248",
-  "before": "3.0",
-  "tested": ["2.1.358"],
+  "from": "2.1.325",
+  "tested": ["2.1.325", "2.1.326"],
   "check": [{ "run": ["--help"], "has": ["--restricted", "--tools"] }]
 }
 ```
 
-- AnyOwl asks for the version before every question. It asks the same program file that it is about to run.
-- A version in `tested` runs. A newer version inside the range runs only if `check` passes. `check` reads what the program says about itself, without contacting its company. Everything that the adapter depends on must still be there. No other version runs, and the person is told.
-- If a new version of a program needs other arguments, add `v2.json` next to `v1.json` with the new range. Keep the old file for people who have not updated.
-- To fix a mistake in a released adapter, also add a new number, with the same range. AnyOwl uses the highest number that fits.
+- `from` is the first version that passed every test and has every fix that the limits on apps depend on. It is the same number as in the file name; a test checks this.
+- `tested` lists the versions that passed every test. For this, the program itself was installed and attacked: see [Testing an adapter](#testing-an-adapter).
+- AnyOwl asks for the version before every question. It asks the same program file that it is about to run. A version in `tested` runs.
+- A version after `from` that is not in `tested` runs only if `check` passes. `check` reads what the program says about itself, without contacting its company. The page tells the person that this version is not tested yet.
+- A version that begins with a higher number than any tested one (3.0 after 2.1) does not run until somebody has tested it. An older version than `from` does not run either. The person sees why, and a button to update.
+- To fix a mistake in an adapter, change the file. People get it with the next AnyOwl, or with the signed update of the adapters.
 
 ## An API
 
-Most APIs use the format that OpenAI made. This is a complete adapter:
+Most APIs use the format that OpenAI made. This is a complete adapter, `example/api.json`:
 
 ```json
 {
   "ai": "example",
-  "adapter": 1,
   "name": "Example API",
   "company": "Example",
   "way": "key",
@@ -75,7 +80,7 @@ Most APIs use the format that OpenAI made. This is a complete adapter:
 
 ## A program
 
-AnyOwl starts a program for one question. The program gets the question through its input, and reports what happens as lines of JSON. The adapter describes the format of each part. `claude/v1.json` uses everything on this page, and `codex/v1.json` uses most of it. Read them together with this page.
+AnyOwl starts a program for one question. The program gets the question through its input, and reports what happens as lines of JSON. The adapter describes the format of each part. The one for `claude` uses everything on this page, and the one for `codex` uses most of it. Read them together with this page.
 
 ### What the program must be able to do
 
@@ -121,7 +126,7 @@ AnyOwl replaces `{{name}}` in `args`, `files`, `input` and `reply`. If a text is
 | `input` | `text`, or `lines` of JSON. `image`: the format of one image, used in place of `{{images}}`. `open`: the input stays open, for a program that asks for permission. |
 | `switches` | For a program that lists its own features (`list`): the features to turn off (`off`), the features that must exist so that they can be turned off (`must`), and the argument that turns one off (`flag`) |
 | `env` | Variables that are set for the program with every question. `{{…}}` works here too. They are not set for `check`, `signedIn`, `models` and `usage`. |
-| `models` | How the program lists its models without asking a model: `args`, `say`, `when`, `each`, `id`, `title`, and, if the program says which model it uses when none is chosen, `usual` (its `id`) and `real` (the path to the full name) |
+| `models` | How the program lists its models without asking a model: `args`, `say`, `when`, `each`, `id`, `title`, and, if the program says which model it uses when none is chosen, `usual` (its `id`) and `real` (the path to the full name). `called` is a pattern and its replacement, to show a full name in the way people say it |
 | `usage` | How the program says how much of the plan is used, without asking a model: `args`, `say` (lines), `when`, and `from`, the first version that can. In `read`: `each`, `where`, `kind`, `kinds` (the program's names, and `five_hour` or `seven_day`), `used` (in percent), `resets`, and `model` where a limit is for one model only. Without it, people cannot limit an app to a part of their plan. |
 | `kinds` | The program's tools, grouped by what they do: `read`, `file` (changes a file), `command`, `web` |
 | `reply` | For a program that asks for permission: `yes`, `no`, `else` (the answer to any other request), `stop` |
@@ -159,6 +164,8 @@ go test ./internal/ai ./adapters
 ```
 
 This checks that every adapter is complete. For a program, the attacks in `internal/ai/cli_test.go` are the real test. They run the program itself with a simulated AI in place of its company. The simulated answers try everything that text from a stranger could make an AI try. Add your program to the table at the top of that file. CI installs it and runs the attacks on Windows, Mac and Linux.
+
+To find out which versions an adapter fits, run the workflow `versions` with the name of the AI and the first version to try. It installs every version since then and attacks each one. No account is used.
 
 `tried` says how far the adapter was tested:
 

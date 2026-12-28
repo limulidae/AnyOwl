@@ -120,9 +120,9 @@ func (a Adapters) Now() (map[string][]ai.Spec, State) {
 	}
 	st.Serial, st.Made = bundle.Serial, bundle.Made
 	for _, s := range specs {
-		l := slices.DeleteFunc(out[s.AI], func(o ai.Spec) bool { return o.Adapter == s.Adapter })
+		l := slices.DeleteFunc(out[s.AI], func(o ai.Spec) bool { return o.Since() == s.Since() })
 		l = append(l, s)
-		slices.SortFunc(l, func(x, y ai.Spec) int { return y.Adapter - x.Adapter })
+		ai.Order(l)
 		out[s.AI] = l
 	}
 	return out, st

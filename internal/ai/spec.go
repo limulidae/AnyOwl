@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"path"
 	"regexp"
 	"runtime"
 	"slices"
@@ -19,7 +18,6 @@ import (
 // apart from AnyOwl itself. The contract is written down in adapters/README.md.
 type Spec struct {
 	AI      string `json:"ai"`
-	Adapter int    `json:"adapter"`
 	Name    string `json:"name"`
 	Company string `json:"company"`
 	// Way is how the person has this AI: "subscription", "key" or "local".
@@ -36,6 +34,9 @@ type Spec struct {
 	SignIn   string            `json:"signIn,omitempty"` // What the person types to sign in.
 	SignedIn *Probe            `json:"signedIn,omitempty"`
 	Install  map[string]string `json:"install,omitempty"`
+	Asks     []string          `json:"asks,omitempty"` // Which of install, signin and update ask something in a terminal.
+	Update   *Update           `json:"update,omitempty"`
+	Plan     string            `json:"plan,omitempty"` // What the person calls the plan that it uses.
 	Own      *Own              `json:"own,omitempty"`
 	Lists    map[string][]Part `json:"lists,omitempty"`
 	Switches *Switches         `json:"switches,omitempty"`
@@ -75,13 +76,14 @@ type Can struct {
 	Web      bool     `json:"web,omitempty"`
 }
 
-// Program is a CLI: how it is found and which versions of it this adapter is for.
+// Program is a CLI: how it is found and which versions of it this adapter is for: From, and those after it until another adapter
+// begins.
 type Program struct {
 	Names   []string `json:"names"`
 	Scripts []string `json:"scripts,omitempty"` // Where npm puts it on Windows, under node_modules.
+	Folders []string `json:"folders,omitempty"` // Where its own installer puts it, when that is not where programs usually are.
 	Version []string `json:"version"`
 	From    string   `json:"from"`
-	Before  string   `json:"before,omitempty"`
 	// Tested are the versions the whole test passed with. A newer one is used only after Check.
 	Tested []string `json:"tested"`
 	Check  []Probe  `json:"check"`
@@ -162,6 +164,14 @@ type Models struct {
 	Title string          `json:"title"`
 	Real  string          `json:"real,omitempty"`  // Where the full name of the model is, when id is a short one.
 	Usual string          `json:"usual,omitempty"` // The id that stands for the model it takes when none is named.
+	// Called turns a full name into what people call that model: a pattern, and what is written for it.
+	Called [2]string `json:"called,omitzero"`
+}
+
+// Update is how a program is brought up to date: by itself, or by WinGet when it came from there and does not see to that.
+type Update struct {
+	Run    []string `json:"run"`
+	WinGet string   `json:"winget,omitempty"`
 }
 
 // Usage is how a program says how much of the person's plan is used, without asking an AI.
@@ -207,9 +217,6 @@ func (s Spec) Valid() error {
 	if !idShape.MatchString(s.AI) {
 		no("ai %q must be a short name in lower case", s.AI)
 	}
-	if s.Adapter < 1 {
-		no("adapter must be a number, 1 or higher")
-	}
 	if s.Name == "" || s.Company == "" {
 		no("name and company are missing")
 	}
@@ -246,12 +253,9 @@ func (s Spec) Valid() error {
 			no("a program needs names, version, from and check")
 			break
 		}
-		if p.Before != "" && Compare(p.Before, p.From) <= 0 {
-			no("before must be a later version than from")
-		}
 		for _, v := range p.Tested {
-			if !isVersion(v) || !p.covers(v) {
-				no("tested version %q is outside the range", v)
+			if !isVersion(v) || Compare(v, p.From) < 0 {
+				no("tested version %q is older than from", v)
 			}
 		}
 		if s.Input == nil || (s.Input.Text == "") == (len(s.Input.Lines) == 0) {
@@ -296,6 +300,9 @@ func (s Spec) Valid() error {
 		for n, f := range s.Files {
 			check("files."+n, f.If)
 		}
+		if s.Update != nil && len(s.Update.Run) == 0 {
+			no("update needs run")
+		}
 		if u := s.Usage; u != nil && (len(u.Args) == 0 || len(u.When) == 0 || len(u.Read) == 0) {
 			no("usage needs args, say, when and read")
 		}
@@ -316,13 +323,32 @@ func (s Spec) Valid() error {
 		no("speaks %q must be cli, openai or anthropic", s.Speaks)
 	}
 	if len(bad) > 0 {
-		return fmt.Errorf("adapter %s v%d: %s", s.AI, s.Adapter, strings.Join(bad, "; "))
+		return fmt.Errorf("adapter %s: %s", s.Path(), strings.Join(bad, "; "))
 	}
 	return nil
 }
 
-func (p Program) covers(v string) bool {
-	return Compare(v, p.From) >= 0 && (p.Before == "" || Compare(v, p.Before) < 0)
+// Since is the first version of the program that this adapter is for. An API has none: its address says which it is.
+func (s Spec) Since() string {
+	if s.Program == nil {
+		return ""
+	}
+	return s.Program.From
+}
+
+// Path is where an adapter stands.
+func (s Spec) Path() string {
+	if s.Program == nil {
+		return s.AI + "/api.json"
+	}
+	return s.AI + "/v" + s.Since() + ".json"
+}
+
+// another tells whether a version begins with a higher number than any that was tested. Then its makers say themselves that it is not
+// what it was.
+func (p Program) another(v string) bool {
+	first := func(v string) string { n, _, _ := strings.Cut(v, "."); return n }
+	return !slices.ContainsFunc(append([]string{p.From}, p.Tested...), func(t string) bool { return Compare(first(v), first(t)) <= 0 })
 }
 
 func (p Program) tested(v string) bool { return slices.Contains(p.Tested, v) }
@@ -352,11 +378,11 @@ func Compare(a, b string) int {
 	return 0
 }
 
-// Load reads adapters out of a folder of folders: <ai>/v<number>.json. One that is not right is left out and named.
+// Load reads adapters out of a folder of folders: <ai>/v<first version>.json for a program, <ai>/api.json for an API. One that is not right is left out and named.
 func Load(from fs.FS) (map[string][]Spec, []error) {
 	out := map[string][]Spec{}
 	var bad []error
-	files, err := fs.Glob(from, "*/v*.json")
+	files, err := fs.Glob(from, "*/*.json")
 	if err != nil {
 		return out, []error{err}
 	}
@@ -367,8 +393,8 @@ func Load(from fs.FS) (map[string][]Spec, []error) {
 			continue
 		}
 		s, err := Parse(b)
-		if err == nil && path.Join(s.AI, "v"+strconv.Itoa(s.Adapter)+".json") != f {
-			err = errors.New("the file name does not match ai and adapter in the file")
+		if err == nil && s.Path() != f {
+			err = errors.New("by what it says its name must be " + s.Path())
 		}
 		if err != nil {
 			bad = append(bad, fmt.Errorf("%s: %w", f, err))
@@ -377,9 +403,14 @@ func Load(from fs.FS) (map[string][]Spec, []error) {
 		out[s.AI] = append(out[s.AI], s)
 	}
 	for _, l := range out {
-		sort.Slice(l, func(i, j int) bool { return l[i].Adapter > l[j].Adapter })
+		Order(l)
 	}
 	return out, bad
+}
+
+// Order puts an AI's adapters in the order they are taken: the one for the newest versions first.
+func Order(l []Spec) {
+	sort.Slice(l, func(i, j int) bool { return Compare(l[i].Since(), l[j].Since()) > 0 })
 }
 
 // Parse reads one adapter. A word it does not know is an error: it may have been the one that holds something back.

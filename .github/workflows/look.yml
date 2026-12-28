@@ -24,7 +24,7 @@ jobs:
         with:
           node-version: 24
       - run: |
-          timeout 120 sudo apt-get install -y -q fonts-noto-cjk ffmpeg
+          for _ in 1 2 3; do timeout 100 sudo apt-get install -y -q fonts-noto-cjk ffmpeg && break; done
           npm install --no-save --no-fund --no-audit playwright-core@1.63.0
           npx playwright-core install ffmpeg
           sudo install -d -o "$USER" /home/sam/garden

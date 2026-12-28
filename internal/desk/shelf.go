@@ -116,6 +116,18 @@ func (s *Shelf) SignIn(id string) (string, bool) {
 	return specs[0].SignIn, false
 }
 
+// Updater is the command that brings an AI's program up to date, and who does it.
+func (s *Shelf) Updater(id string) ([]string, string) {
+	specs := s.Specs(id)
+	if len(specs) == 0 {
+		return nil, ""
+	}
+	if c, ok := s.drivers[specs[0].Speaks].(*ai.CLI); ok {
+		return c.Updater(specs, s.set(id))
+	}
+	return nil, ""
+}
+
 // Look finds out about one AI now, unless somebody is at it already: then it waits for them.
 func (s *Shelf) Look(ctx context.Context, id string) ai.State { return s.look(ctx, id, false) }
 
@@ -385,7 +397,7 @@ func (s *Shelf) For(a keep.App) []About {
 func (s *Shelf) spec(id string) ai.Spec {
 	specs, st := s.Specs(id), s.State(id)
 	for _, one := range specs {
-		if one.Adapter == st.Adapter {
+		if one.Since() == st.Adapter {
 			return one
 		}
 	}

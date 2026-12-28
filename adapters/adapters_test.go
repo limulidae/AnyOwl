@@ -13,13 +13,13 @@ func TestEveryAdapterIsWhole(t *testing.T) {
 	for _, b := range bad {
 		t.Error(b)
 	}
-	files, _ := fs.Glob(adapters.Files, "*/v*.json")
+	files, _ := fs.Glob(adapters.Files, "*/*.json")
 	n := 0
-	for id, l := range all {
+	for _, l := range all {
 		n += len(l)
 		for i := 1; i < len(l); i++ {
-			if l[i].Adapter == l[i-1].Adapter {
-				t.Errorf("%s has v%d twice", id, l[i].Adapter)
+			if l[i].Since() == l[i-1].Since() {
+				t.Errorf("%s is there twice", l[i].Path())
 			}
 		}
 	}

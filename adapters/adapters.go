@@ -3,5 +3,5 @@ package adapters
 
 import "embed"
 
-//go:embed */v*.json
+//go:embed */*.json
 var Files embed.FS

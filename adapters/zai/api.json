@@ -1,0 +1,27 @@
+{
+  "ai": "zai",
+  "name": "Z.ai API",
+  "company": "Z.ai",
+  "way": "key",
+  "speaks": "openai",
+  "official": "https://docs.z.ai/api-reference/llm/chat-completion",
+  "terms": {
+    "says": "API keys are made for use from other programs. Do not share the key. You pay Z.ai in advance, and it does not refund this. Z.ai says it does not train on what business users of the API send.",
+    "url": "https://docs.z.ai/legal-agreement/terms-of-use",
+    "clear": true,
+    "read": "2026-12-28"
+  },
+  "tried": "",
+  "can": {
+    "stream": true,
+    "continue": true
+  },
+  "address": "https://api.z.ai/api/paas/v4",
+  "keyPage": "https://z.ai/manage-apikey/apikey-list",
+  "offers": [
+    "glm-5.4",
+    "glm-5.3",
+    "glm-5.3-flash",
+    "glm-5.2"
+  ]
+}
