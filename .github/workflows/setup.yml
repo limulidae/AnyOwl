@@ -1,0 +1,35 @@
+# The buttons for installing, updating and signing in, pressed on computers that never had an AI. By hand, and when they change: they load
+# the official programs from their companies.
+name: setup
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [internal/web/setup.go, internal/boot/**, test/setup.mjs, .github/workflows/setup.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    concurrency:
+      group: setup-${{ matrix.os }}-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: node test/setup.mjs

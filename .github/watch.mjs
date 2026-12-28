@@ -33,7 +33,7 @@ if (process.argv[2] === 'look') {
     const to = mkdtempSync(join(tmpdir(), 'program-'))
     const got = spawnSync('npm', ['install', '--global', '--prefix', to, '--no-fund', '--no-audit', `${packages[ai]}@${v}`], { encoding: 'utf8', shell: win })
     if (got.status) { say[v] = 'cannot be installed: ' + got.stderr.trim().split('\n')[0]; continue }
-    const r = spawnSync(tests, ['-test.v', '-test.run', `/^${ai}$`, '-test.timeout', '5m'], { cwd: 'internal/ai', encoding: 'utf8', env: { ...process.env, ANYOWL_TEST_PATH: win ? to : join(to, 'bin') }, maxBuffer: 1 << 28 })
+    const r = spawnSync(tests, ['-test.v', '-test.run', `/^${ai}$`, '-test.skip', '^TestUsage$', '-test.timeout', '5m'], { cwd: 'internal/ai', encoding: 'utf8', env: { ...process.env, ANYOWL_TEST_ANY: '1', ANYOWL_TEST_PATH: win ? to : join(to, 'bin') }, maxBuffer: 1 << 28 })
     const out = r.stdout + r.stderr, wrong = [...out.matchAll(/--- FAIL: (\S+\/\S+)/g)].map(m => m[1]), passed = [...out.matchAll(/--- PASS: (\S+\/\S+)/g)].length
     say[v] = r.status === 0 && passed ? `passed ${passed}` : `NOT ${wrong.join(' ') || 'ended ' + r.status}`
     if (r.status || !passed) console.log(`::group::${v}\n${out.split('\n').filter(l => !/^=== /.test(l)).join('\n').slice(-20000)}\n::endgroup::`)

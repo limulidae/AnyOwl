@@ -21,6 +21,7 @@ func (s *Site) Chat(owl, door string) http.Handler {
 	}
 	files, _ := fs.Sub(examples.Files, "chat-site/public")
 	m.Handle("GET /", http.FileServerFS(files))
+	m.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }) // Asked for before the page is read.
 	m.Handle("GET /owl", s)
 	m.HandleFunc("GET /api/me", func(w http.ResponseWriter, _ *http.Request) {
 		give(w, map[string]any{"linked": s.Linked(me), "status": s.Status(me)})

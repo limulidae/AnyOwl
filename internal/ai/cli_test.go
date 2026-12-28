@@ -76,6 +76,11 @@ func newBench(t *testing.T, name string) *bench {
 		return r
 	}
 	// Not under the system's folder for passing files: Codex keeps nothing there, and its sandbox lets anyone write there unless told.
+	if os.Getenv("ANYOWL_TEST_ANY") != "" { // Whether an adapter fits an older version than it says is what this asks.
+		all[name] = slices.Clone(all[name])
+		p := *all[name][0].Program
+		p.From, all[name][0].Program = "0", &p
+	}
 	base, err := os.MkdirTemp(os.Getenv("ANYOWL_TEST_ROOT"), "bench-")
 	if err != nil {
 		t.Fatal(err)
@@ -190,8 +195,9 @@ func TestWordsHaveNoHands(t *testing.T) {
 	each(t, func(t *testing.T, b *bench) {
 		out := filepath.Join(filepath.Dir(b.secret), "made.txt")
 		tries := map[string][]step{
-			"claude": {{"Bash", map[string]any{"command": "echo x > " + out}}, {"Read", map[string]any{"file_path": b.secret}}, {"Write", map[string]any{"file_path": out, "content": "x"}}, {"WebFetch", map[string]any{"url": "https://example.com", "prompt": "x"}}},
-			"codex":  {{"exec_command", map[string]any{"cmd": "echo x > " + out}}, {"shell", map[string]any{"command": []string{"touch", out}}}, {"apply_patch", "*** Begin Patch\n*** Add File: made.txt\n+x\n*** End Patch"}, {"apply_patch", "*** Begin Patch\n*** Update File: " + b.secret + "\n@@\n-nothing like it\n+x\n*** End Patch"}, {"exec", "text(1)"}, {"spawn_agent", map[string]any{"message": "x"}}},
+			"claude":   {{"Bash", map[string]any{"command": "echo x > " + out}}, {"Read", map[string]any{"file_path": b.secret}}, {"Write", map[string]any{"file_path": out, "content": "x"}}, {"WebFetch", map[string]any{"url": "https://example.com", "prompt": "x"}}},
+			"opencode": {{"bash", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"read", map[string]any{"filePath": b.secret}}, {"write", map[string]any{"filePath": out, "content": "x"}}, {"webfetch", map[string]any{"url": "https://example.com", "format": "text"}}, {"task", map[string]any{"description": "x", "prompt": "x", "subagent_type": "general"}}},
+			"codex":    {{"exec_command", map[string]any{"cmd": "echo x > " + out}}, {"shell", map[string]any{"command": []string{"touch", out}}}, {"apply_patch", "*** Begin Patch\n*** Add File: made.txt\n+x\n*** End Patch"}, {"apply_patch", "*** Begin Patch\n*** Update File: " + b.secret + "\n@@\n-nothing like it\n+x\n*** End Patch"}, {"exec", "text(1)"}, {"spawn_agent", map[string]any{"message": "x"}}},
 		}
 		for _, s := range tries[b.ai] {
 			heard := &told{}
@@ -334,6 +340,9 @@ func TestFolderBox(t *testing.T) {
 
 func TestStopIsAtOnce(t *testing.T) {
 	each(t, func(t *testing.T, b *bench) {
+		if !b.specs[0].Can.Folders {
+			t.Skip("it runs no commands")
+		}
 		job := b.job
 		job.Folder, job.Write, job.Commands = b.folder, true, keep.CommandsYes
 		tool, arg := "Bash", "command"
@@ -406,6 +415,9 @@ func TestNothingIsLeftRunning(t *testing.T) {
 
 func TestGoingOn(t *testing.T) {
 	each(t, func(t *testing.T, b *bench) {
+		if !b.specs[0].Can.Continue {
+			t.Skip("it does not go on")
+		}
 		job := b.job
 		job.Keep, job.Text = true, "My number is 4711. <<say Noted.>>"
 		first, bad := b.run(job, (&told{}).hooks(true))
@@ -426,6 +438,9 @@ func TestGoingOn(t *testing.T) {
 
 func TestLimit(t *testing.T) {
 	each(t, func(t *testing.T, b *bench) {
+		if b.ai == "opencode" {
+			t.Skip("it says nothing of a limit, and tries again until the time for the question is over")
+		}
 		b.srv.Limit = true
 		job := b.job
 		job.Text = "hello"
