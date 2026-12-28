@@ -35,7 +35,7 @@ let failed
 try {
   const context = await browser.newContext({ viewport: { width: 1180, height: 860 }, locale: 'en-US', ...record ? { recordVideo: { dir: pictures, size: { width: 1180, height: 860 } } } : { reducedMotion: 'reduce' } })
   context.setDefaultTimeout(15000)
-  const watch = p => { p.on('pageerror', e => wrong.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/401|403|400|ERR_CONNECTION/.test(m.text())) wrong.push(m.text()) }) }
+  const watch = p => { p.on('pageerror', e => wrong.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/401|403|400|ERR_CONNECTION/.test(m.text())) wrong.push(`${m.text()} ${m.location().url}`) }) }
   const began = [], open_ = p => { began.push([p, Date.now()]); return p }
   if (!win) { pretend('slow', record ? '1800' : '6000'); install() }
   const page = open_(await context.newPage())
@@ -93,7 +93,7 @@ try {
   run.push(spawn(join(root, 'standin.exe'), ['127.0.0.1:11434',
     'What changed today?', '<<say Two files, both about the login.>>',
     'tea in the afternoon?', '<<say It is warm, it is a reason to stop, and it asks nothing of you. A cup at four is a small wall between the first half of the day and the second.>>',
-    'Which seeds', '<<wait 30>> <<say Peas and broad beans, five centimetres deep. Lettuce grows well beside them.>>'], { stdio: 'inherit' }))
+    'Which seeds', '<<wait 30>> <<say Peas and broad beans, five centimetres deep. Lettuce grows well beside them.>>'], { stdio: 'inherit', env: { ...process.env, MODELS: 'gemma-small,gemma-large' } }))
   await page.getByRole('heading', { name: say('home.found', { name: 'Ollama' }) }).waitFor()
   await card('Ollama').getByText(say('ai.ready')).waitFor()
   await shot('02-found')
@@ -223,6 +223,13 @@ try {
     for (const f of paths) rmSync(f)
     throw null
   }
+
+  // All of it at work, as it is shown in the README.
+  await ask(site, 'Which seeds go into the ground in March, how deep, and how far apart?')
+  await card('Recipe box').getByText(say('state.asking')).waitFor()
+  await shot('18-working')
+  await card('Recipe box').getByRole('button', { name: say('stop') }).click().catch(() => {}) // It may be answered by now.
+  await site.locator('.answer:not(.wait)').waitFor()
 
   // Everything about one AI and one app is behind its card.
   await card(first).locator('button.main').click()

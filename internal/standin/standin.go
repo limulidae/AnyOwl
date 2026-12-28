@@ -36,6 +36,8 @@ type Server struct {
 	Limit bool
 	// Known gives, for a question that holds the first text, the instruction in the second.
 	Known map[string]string
+	// Models are the names it goes by.
+	Models []string
 }
 
 type step struct {
@@ -78,7 +80,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.chat(w, r, body)
 	case strings.HasSuffix(r.URL.Path, "/models"):
 		w.Header().Set("content-type", "application/json")
-		_, _ = io.WriteString(w, `{"object":"list","data":[{"id":"stand-in-small","object":"model"},{"id":"stand-in-large","object":"model"}]}`)
+		names, list := s.Models, []map[string]string{}
+		if len(names) == 0 {
+			names = []string{"stand-in-small", "stand-in-large"}
+		}
+		for _, n := range names {
+			list = append(list, map[string]string{"id": n, "object": "model"})
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"object": "list", "data": list})
 	case r.URL.Path == "/asked":
 		_ = json.NewEncoder(w).Encode(s.Asked())
 	default:

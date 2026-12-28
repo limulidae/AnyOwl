@@ -18,6 +18,7 @@ const w = {
   off_how: 'This page connects again by itself, as soon as AnyOwl can be reached.',
   wait: 'No AI is ready on your computer',
   paused: 'AnyOwl is paused on your computer',
+  paused_short: 'Paused',
   paused_how: 'Go on there, and this page can ask again.',
   wait_how: 'Look at the AnyOwl page on your computer. It says what is missing.',
   busy: 'is answering',
@@ -47,7 +48,7 @@ function draw() {
   $('who').className = how + (going && s ? ' busy' : '')
   $('who').hidden = !me.linked
   $('ai').textContent = first ? first.name : 'AI'
-  $('how').textContent = !me.linked ? '' : s && s.ready ? going ? `${first.name} ${w.busy}` : dropped ? w.back : '' : s ? s.paused ? w.paused : w.wait : w.off
+  $('how').textContent = !me.linked ? '' : s && s.ready ? going ? `${first.name} ${w.busy}` : dropped ? w.back : '' : s ? s.paused ? w.paused_short : w.wait : w.off
   if (code) {
     $('check').textContent = code.code.slice(0, 4).toUpperCase()
     $('open').href = code.open

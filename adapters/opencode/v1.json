@@ -18,9 +18,9 @@
     "names": ["opencode"],
     "scripts": ["opencode-ai/bin/opencode.exe"],
     "version": ["--version"],
-    "from": "1.19.6",
+    "from": "1.19.5",
     "before": "1.20",
-    "tested": ["1.19.6"],
+    "tested": ["1.19.5", "1.19.6"],
     "check": [
       { "run": ["run", "--help"], "has": ["--pure", "--agent", "--title", "--format", "--model", "--variant"] }
     ]

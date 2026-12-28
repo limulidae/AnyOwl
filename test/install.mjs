@@ -47,7 +47,30 @@ await step('refuses a download that was changed', () => {
   if (!said || existsSync(exe)) throw new Error('it was installed')
 })
 await step('installs with one line', () => { const said = install(); if (!alive()) throw new Error('it does not run'); return said })
-await step('installs again over itself, while it runs', () => { install(); if (!alive()) throw new Error('it does not run') })
+// The person's half, as the page does it.
+const page = async () => {
+  const [base, ticket] = run(exe, ['page']).split('\n')[0].split('/#ticket=')
+  const ask = async (method, path, body, more) => {
+    const r = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', Connection: 'close', ...more }, body: body && JSON.stringify(body) })
+    if (!r.ok) throw new Error(`${path}: ${r.status} ${await r.text()}`)
+    return r.status === 204 ? null : r.json()
+  }
+  const { key } = await ask('POST', '/ui/enter', { ticket })
+  return (method, path, body, more = { 'X-Page-Key': key }) => ask(method, path, body, more)
+}
+await step('installs again over itself, while it runs, and keeps what the person chose', async () => {
+  let ui = await page()
+  const app = await ui('POST', '/ui/apps', { name: 'Notes' })
+  await ui('PATCH', '/ui/ai/claude', { model: 'sonnet' })
+  await ui('PATCH', '/ui/settings', { paused: true })
+  install()
+  if (!alive()) throw new Error('it does not run')
+  ui = await page()
+  const now = await ui('GET', '/ui/state?rev=-1')
+  if (!now.settings.paused || now.ai.find(a => a.id === 'claude').model !== 'sonnet' || now.apps.length !== 1) throw new Error(JSON.stringify([now.settings, now.apps]))
+  if (!(await ui('GET', '/v1/status', null, { Authorization: 'Bearer ' + app.token })).paused) throw new Error('the app is not told that it is paused')
+  await ui('PATCH', '/ui/settings', { paused: false })
+})
 if (win) await step('the command is on the PATH, and nothing else there changed', () => {
   const now = path()
   if (!now.startsWith('%USERPROFILE%\\some tools;C:\\other;') || !now.endsWith('Programs\\anyowl') || now.split(';').length !== 3) throw new Error(now)
