@@ -54,6 +54,7 @@ type Needs struct {
 // State is how a line is, for the page.
 type State struct {
 	On      bool      `json:"on"`
+	Next    time.Time `json:"next"` // When it is tried again, while it is down.
 	Since   time.Time `json:"since"`
 	Trouble string    `json:"trouble,omitempty"`
 }
@@ -82,11 +83,12 @@ type Lines struct {
 	mu    sync.Mutex
 	state map[string]State
 	stop  map[string]context.CancelFunc
+	soon  map[string]chan struct{} // Tells a line that waits to try now.
 	all   context.Context
 }
 
 func New(ctx context.Context, k *keep.Keeper, d *desk.Desk) *Lines {
-	return &Lines{all: ctx, d: d, k: k, state: map[string]State{}, stop: map[string]context.CancelFunc{}}
+	return &Lines{all: ctx, d: d, k: k, state: map[string]State{}, stop: map[string]context.CancelFunc{}, soon: map[string]chan struct{}{}}
 }
 
 // Door makes the address of a site's door out of what a person or a link gives. Only https is dialled, but for a site under
@@ -243,7 +245,7 @@ func (l *Lines) Open(id string) {
 		return
 	}
 	ctx, stop := context.WithCancel(l.all)
-	l.stop[id] = stop
+	l.stop[id], l.soon[id] = stop, make(chan struct{}, 1)
 	go l.keep(ctx, id)
 }
 
@@ -253,9 +255,20 @@ func (l *Lines) Close(id string) {
 	stop := l.stop[id]
 	delete(l.stop, id)
 	delete(l.state, id)
+	delete(l.soon, id)
 	l.mu.Unlock()
 	if stop != nil {
 		stop()
+	}
+}
+
+// Again tries a line that is down now, and not only when its turn comes.
+func (l *Lines) Again(id string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	select {
+	case l.soon[id] <- struct{}{}:
+	default:
 	}
 }
 
@@ -282,6 +295,9 @@ var (
 )
 
 func (l *Lines) keep(ctx context.Context, id string) {
+	l.mu.Lock()
+	soon := l.soon[id]
+	l.mu.Unlock()
 	wait := first
 	for ctx.Err() == nil {
 		began := time.Now()
@@ -299,10 +315,13 @@ func (l *Lines) keep(ctx context.Context, id string) {
 		if time.Since(began) > time.Minute {
 			wait = first
 		}
-		l.set(ctx, id, State{Trouble: reason(err)})
 		// Not all at the same moment when a site comes back.
+		pause := time.Duration(float64(wait) * (0.5 + rand.Float64()))
+		l.set(ctx, id, State{Next: time.Now().Add(pause), Trouble: reason(err)})
 		select {
-		case <-time.After(time.Duration(float64(wait) * (0.5 + rand.Float64()))):
+		case <-time.After(pause):
+		case <-soon:
+			l.set(ctx, id, State{})
 		case <-ctx.Done():
 		}
 		wait = min(slowest, wait*2)

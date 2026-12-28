@@ -727,6 +727,18 @@ func (k *Keeper) Note(d Done) {
 	}
 }
 
+// Last is when an app was last answered, as far as the log goes back.
+func (k *Keeper) Last(app string) time.Time {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	for i := len(k.log) - 1; i >= 0; i-- {
+		if k.log[i].App == app && k.log[i].AI != "" {
+			return k.log[i].At
+		}
+	}
+	return time.Time{}
+}
+
 // Log gives the newest lines first.
 func (k *Keeper) Log(most int) []Done {
 	k.mu.Lock()

@@ -21,6 +21,7 @@ The number is the HTTP status that programs on the same computer get. The text a
 | `not_linked`<br>401 | This app is not connected to AnyOwl. Connect it again.<br>→ The token does not work any more. Delete it and connect again. |
 | `not_signed_in`<br>503 | You are not signed in to this AI on your computer. Sign in on the AnyOwl page, under AI. |
 | `paused`<br>503 | AnyOwl is paused, for this app or for all apps. Press Resume on the AnyOwl page. |
+| `share_unknown`<br>503 | AnyOwl cannot see how much of your plan is used, so it did not ask your AI. Try again in a few minutes, or remove this limit on the AnyOwl page.<br>→ The person limited this app to a part of their plan. |
 | `share_used_up`<br>429 | This app has reached the part of your plan that you allowed. It can go on when the plan resets. You can raise the limit on the AnyOwl page. |
 | `stopped`<br>409 | The question was stopped. Ask again if you still want an answer.<br>→ The app or the person stopped it. |
 | `too_long`<br>413 | The question is too long. Ask about less text at once.<br>→ `text` can have 8 MB, `system` 400 KB, and one question 32 MB in all. |

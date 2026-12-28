@@ -39,15 +39,22 @@ func TestShareOfThePlan(t *testing.T) {
 		e, _ := r.Wait(context.Background())
 		return e
 	}
-	if e := ask(); e.Type != "done" {
-		t.Fatal("nothing is known of the plan, and it was refused", e)
+	if e := ask(); e.Code != ShareDark {
+		t.Fatal("nothing is known of the plan, and it was asked", e)
 	}
-	d.Shelf.notePlan("ollama", ai.Plan{Kind: "five_hour", Used: 0.2, Resets: time.Now().Add(time.Hour)})
-	d.Shelf.notePlan("ollama", ai.Plan{Kind: "seven_day", Used: 0.5, Resets: time.Now().Add(time.Hour)})
+	d.Shelf.notePlans("ollama", []ai.Plan{{Kind: "five_hour", Used: 0.2, Resets: time.Now().Add(time.Hour)}, {Kind: "seven_day", Used: 0.4, Resets: time.Now().Add(time.Hour)}})
+	if e := ask(); e.Type != "done" {
+		t.Error(e)
+	}
+	d.Shelf.notePlans("ollama", nil) // It says nothing for once: what it said before still holds.
+	if e := ask(); e.Type != "done" {
+		t.Error(e)
+	}
+	d.Shelf.notePlans("ollama", []ai.Plan{{Kind: "five_hour", Used: 0.2, Resets: time.Now().Add(time.Hour)}, {Kind: "seven_day", Used: 0.5, Resets: time.Now().Add(time.Hour)}})
 	if e := ask(); e.Code != ShareUsed {
 		t.Error(e)
 	}
-	d.Shelf.notePlan("ollama", ai.Plan{Kind: "seven_day", Used: 0.5, Resets: time.Now().Add(-time.Second)})
+	d.Shelf.notePlans("ollama", []ai.Plan{{Kind: "seven_day", Used: 0.5, Resets: time.Now().Add(-time.Second)}})
 	if e := ask(); e.Type != "done" {
 		t.Error("the week began anew, and it is still refused", e)
 	}

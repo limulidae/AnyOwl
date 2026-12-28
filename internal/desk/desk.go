@@ -114,6 +114,7 @@ type Run struct {
 	size     int       // About how much memory its events take.
 	spent    time.Duration
 	wishes   int
+	writing  bool // The first words of the answer are there.
 }
 
 // Desk is where everything meets.
@@ -394,14 +395,15 @@ func (r *Run) Wait(ctx context.Context) (Event, bool) {
 
 // Now is a question as the page shows it.
 type Now struct {
-	AI     string     `json:"ai"`
-	App    string     `json:"app"`
-	At     time.Time  `json:"at"`
-	Did    []keep.Did `json:"did"`
-	Folder string     `json:"folder,omitempty"`
-	ID     string     `json:"id"`
-	Model  string     `json:"model,omitempty"`
-	Title  string     `json:"title"`
+	AI      string     `json:"ai"`
+	App     string     `json:"app"`
+	At      time.Time  `json:"at"`
+	Did     []keep.Did `json:"did"`
+	Folder  string     `json:"folder,omitempty"`
+	ID      string     `json:"id"`
+	Model   string     `json:"model,omitempty"`
+	Title   string     `json:"title"`
+	Writing bool       `json:"writing"` // The answer is arriving.
 }
 
 // Going lists the questions that are not answered yet, the oldest first.
@@ -416,7 +418,7 @@ func (d *Desk) Going() []Now {
 			if len(did) > 5 {
 				did = did[len(did)-5:]
 			}
-			out = append(out, Now{AI: r.ai, App: r.App.ID, At: r.At, Did: did, Folder: r.Q.Folder, ID: r.Q.ID, Model: r.model, Title: r.title()})
+			out = append(out, Now{AI: r.ai, App: r.App.ID, At: r.At, Did: did, Folder: r.Q.Folder, ID: r.Q.ID, Model: r.model, Title: r.title(), Writing: r.writing})
 		}
 		r.mu.Unlock()
 	}
@@ -776,8 +778,17 @@ func (d *Desk) run(r *Run) Event {
 		return Say(DailyLimit, fmt.Sprintf("%d tokens", most))
 	}
 	if share := now.Rights.Share; share > 0 {
-		// The person keeps the rest of the plan for themself.
-		left := slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return d.Shelf.used(id) >= float64(share) })
+		// The person keeps the rest of the plan for themself. An AI that does not say how much is gone cannot be held to that.
+		dark := true
+		left := slices.DeleteFunc(slices.Clone(ids), func(id string) bool {
+			d.Shelf.Measure(id)
+			used, known := d.Shelf.Used(id)
+			dark = dark && !known
+			return !known || used >= float64(share)
+		})
+		if dark {
+			return Say(ShareDark, "")
+		}
 		if len(left) == 0 {
 			return Say(ShareUsed, fmt.Sprintf("%d%% of %s", share, d.Shelf.spec(ids[0]).Name))
 		}
@@ -960,7 +971,14 @@ func (d *Desk) ask(r *Run, a keep.App, id, folder string, talk *keep.Talk) (ai.R
 		Began: begin,
 		Said: func(w string) {
 			begin(model)
+			r.mu.Lock()
+			first := !r.writing
+			r.writing = true
+			r.mu.Unlock()
 			r.add(Event{Type: "text", Text: w})
+			if first {
+				d.Changed()
+			}
 		},
 		Did: func(tool, what string, ok bool) {
 			r.mu.Lock()
@@ -971,8 +989,7 @@ func (d *Desk) ask(r *Run, a keep.App, id, folder string, talk *keep.Talk) (ai.R
 			r.add(Event{Type: "doing", OK: &ok, What: strings.TrimSuffix(tool+": "+what, ": ")})
 			d.Changed()
 		},
-		May:  func(ctx context.Context, tool, what string) bool { return d.wish(ctx, r, tool, what) },
-		Plan: func(p ai.Plan) { d.Shelf.notePlan(id, p) },
+		May: func(ctx context.Context, tool, what string) bool { return d.wish(ctx, r, tool, what) },
 	})
 	if bad == nil {
 		begin(got.Model)
@@ -1071,13 +1088,12 @@ func (d *Desk) Check(ctx context.Context, id string) []Checked {
 		add("reports how many tokens it used", e.Used != nil, "")
 	}
 	if plan {
+		d.Shelf.Measure(id)
 		kinds := []string{}
-		known := false
 		for _, p := range d.Shelf.Plans(id) {
 			kinds = append(kinds, p.Kind)
-			known = known || p.Used >= 0
 		}
-		add("reports how much of the plan is used", known, strings.Join(kinds, ", "))
+		add("reports how much of the plan is used", len(kinds) > 0, strings.Join(kinds, ", "))
 	}
 	return out
 }

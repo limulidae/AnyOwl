@@ -96,6 +96,13 @@
     "fix": "Press Resume on the AnyOwl page."
   },
   {
+    "code": "share_unknown",
+    "status": 503,
+    "message": "AnyOwl cannot see how much of your plan is used, so it did not ask your AI.",
+    "fix": "Try again in a few minutes, or remove this limit on the AnyOwl page.",
+    "dev": "The person limited this app to a part of their plan."
+  },
+  {
     "code": "share_used_up",
     "status": 429,
     "message": "This app has reached the part of your plan that you allowed.",

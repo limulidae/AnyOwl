@@ -2,10 +2,11 @@ package desk
 
 import (
 	"context"
+	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 
@@ -19,11 +20,24 @@ type Shelf struct {
 	drivers map[string]ai.Driver
 	finder  ai.Finder
 	mu      sync.Mutex
-	plans   map[string]map[string]ai.Plan // By AI, then by kind: a plan may have a limit for hours and one for the week.
+	plans   map[string]measured
+	asking  map[string]chan struct{} // AIs that are being asked how much of the plan is used.
 	specs   map[string][]ai.Spec
 	states  map[string]ai.State
-	looking map[string]chan struct{}
+	looking map[string]*looking
 	changed func()
+}
+
+// looking is somebody finding out how an AI is. The page shows it, unless it is the quiet look that goes on while the page is open.
+type looking struct {
+	done  chan struct{}
+	quiet bool
+}
+
+// measured is what an AI said of the person's plan: a plan may have a limit for some hours and one for the week.
+type measured struct {
+	at    time.Time
+	plans []ai.Plan
 }
 
 func NewShelf(k *keep.Keeper, specs map[string][]ai.Spec, changed func()) *Shelf {
@@ -33,8 +47,9 @@ func NewShelf(k *keep.Keeper, specs map[string][]ai.Spec, changed func()) *Shelf
 		changed: changed,
 		drivers: map[string]ai.Driver{"anthropic": ai.Anthropic(), "cli": &ai.CLI{Finder: f}, "openai": ai.OpenAI()},
 		k:       k,
-		looking: map[string]chan struct{}{},
-		plans:   map[string]map[string]ai.Plan{},
+		looking: map[string]*looking{},
+		asking:  map[string]chan struct{}{},
+		plans:   map[string]measured{},
 		specs:   specs,
 		states:  map[string]ai.State{},
 	}
@@ -100,28 +115,76 @@ func (s *Shelf) SignIn(id string) (string, bool) {
 }
 
 // Look finds out about one AI now, unless somebody is at it already: then it waits for them.
-func (s *Shelf) Look(ctx context.Context, id string) ai.State {
+func (s *Shelf) Look(ctx context.Context, id string) ai.State { return s.look(ctx, id, false) }
+
+func (s *Shelf) look(ctx context.Context, id string, quiet bool) ai.State {
 	specs := s.Specs(id)
 	if len(specs) == 0 {
 		return ai.State{}
 	}
 	s.mu.Lock()
-	if wait, busy := s.looking[id]; busy {
+	if at := s.looking[id]; at != nil {
 		s.mu.Unlock()
-		<-wait
+		<-at.done
 		return s.State(id)
 	}
-	done := make(chan struct{})
-	s.looking[id] = done
+	at := &looking{done: make(chan struct{}), quiet: quiet}
+	s.looking[id] = at
+	was, known := s.states[id]
 	s.mu.Unlock()
+	if !quiet {
+		s.changed()
+	}
 	st := s.drivers[specs[0].Speaks].Look(ctx, specs, s.set(id))
 	s.mu.Lock()
 	s.states[id] = st
 	delete(s.looking, id)
 	s.mu.Unlock()
-	close(done)
-	s.changed()
+	close(at.done)
+	was.At = st.At
+	if !quiet || !known || !reflect.DeepEqual(was, st) {
+		s.changed()
+	}
+	if st.SignedIn && !quiet {
+		go s.Measure(id)
+	}
 	return st
+}
+
+// Looking tells whether it is being found out at this moment how an AI is.
+func (s *Shelf) Looking(id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.looking[id] != nil && !s.looking[id].quiet
+}
+
+// Watch looks again and again while the person has the page open, so that what they start, install or end shows there by itself. It
+// looks only where that costs nothing: at programs that were not there yet, and at addresses of this computer.
+func (s *Shelf) Watch(ctx context.Context, seen func() bool) {
+	for {
+		select {
+		case <-time.After(4 * time.Second):
+		case <-ctx.Done():
+			return
+		}
+		if !seen() {
+			continue
+		}
+		var all sync.WaitGroup
+		for _, id := range s.IDs() {
+			st, spec := s.State(id), s.spec(id)
+			gone := false
+			if st.Found && spec.Speaks == "cli" {
+				_, err := os.Stat(st.Path)
+				gone = err != nil
+			}
+			if s.Looked(id) && (gone || spec.Way == "local" || spec.Speaks == "cli" && !st.Found) {
+				all.Add(1)
+				go func() { defer all.Done(); s.look(ctx, id, true) }()
+			}
+		}
+		all.Wait()
+	}
 }
 
 // LookAll finds out about all of them.
@@ -160,35 +223,80 @@ func (s *Shelf) Ready(id string) bool {
 	return st.Found && st.SignedIn && st.Trouble == nil && !s.k.AI(id).Off
 }
 
-// Plans is what an AI last said of the person's allowance, without what has started anew since.
+const (
+	planFresh = 2 * time.Minute // After this it is asked again before an app with a limit is answered.
+	planKnown = time.Hour       // For so long it is believed when it cannot be asked.
+)
+
+// Plans is what an AI last said of the person's plan, without what has started anew since.
 func (s *Shelf) Plans(id string) []ai.Plan {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := []ai.Plan{}
-	for _, p := range s.plans[id] {
-		if p.Resets.IsZero() || time.Now().Before(p.Resets) {
-			out = append(out, p)
+	if m := s.plans[id]; time.Since(m.at) < planKnown {
+		for _, p := range m.plans {
+			if p.Resets.IsZero() || time.Now().Before(p.Resets) {
+				out = append(out, p)
+			}
 		}
 	}
-	slices.SortFunc(out, func(a, b ai.Plan) int { return strings.Compare(a.Kind, b.Kind) })
 	return out
 }
 
-// used is how much of the plan is gone, in percent, by the limit that is nearest; -1 when nothing is known.
-func (s *Shelf) used(id string) float64 {
-	most := -1.0
+// Used is how much of the plan is gone, in percent, by the limit that is nearest. Not known when the AI did not say.
+func (s *Shelf) Used(id string) (float64, bool) {
+	most := 0.0
 	for _, p := range s.Plans(id) {
 		most = max(most, p.Used*100)
 	}
-	return most
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m := s.plans[id]
+	return most, len(m.plans) > 0 && time.Since(m.at) < planKnown
 }
 
-func (s *Shelf) notePlan(id string, p ai.Plan) {
+// Tells says whether an app can be held to a part of the plan at this AI: it has a way to say how much is used, and did say it.
+func (s *Shelf) Tells(id string) bool {
+	spec := s.spec(id)
 	s.mu.Lock()
-	if s.plans[id] == nil {
-		s.plans[id] = map[string]ai.Plan{}
+	defer s.mu.Unlock()
+	m, asked := s.plans[id]
+	return spec.Usage != nil && (!asked || len(m.plans) > 0)
+}
+
+// Measure asks an AI how much of the plan is used, unless it said so just now. It uses nothing up.
+func (s *Shelf) Measure(id string) {
+	c, ok := s.drivers["cli"].(*ai.CLI)
+	if !ok || s.spec(id).Usage == nil {
+		return
 	}
-	s.plans[id][p.Kind] = p
+	s.mu.Lock()
+	if time.Since(s.plans[id].at) < planFresh {
+		s.mu.Unlock()
+		return
+	}
+	if at := s.asking[id]; at != nil {
+		s.mu.Unlock()
+		<-at
+		return
+	}
+	at := make(chan struct{})
+	s.asking[id] = at
+	s.mu.Unlock()
+	said := c.Usage(context.Background(), s.Specs(id), s.set(id))
+	s.notePlans(id, said)
+	s.mu.Lock()
+	delete(s.asking, id)
+	s.mu.Unlock()
+	close(at)
+}
+
+func (s *Shelf) notePlans(id string, said []ai.Plan) {
+	s.mu.Lock()
+	// Asked too often it says nothing for a while; what it said before still holds.
+	if m := s.plans[id]; len(said) > 0 || len(m.plans) == 0 || time.Since(m.at) > planKnown {
+		s.plans[id] = measured{time.Now(), said}
+	}
 	s.mu.Unlock()
 	s.changed()
 }

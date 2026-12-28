@@ -27,6 +27,7 @@ const (
 	NotLinked  = "not_linked"
 	OddAnswer  = "wrong_format"
 	Paused     = "paused"
+	ShareDark  = "share_unknown"
 	ShareUsed  = "share_used_up"
 	TookLong   = "took_too_long"
 	TooLong    = "too_long"
@@ -65,6 +66,8 @@ var Errors = []Meaning{
 		"You are not signed in to this AI on your computer.", "Sign in on the AnyOwl page, under AI.", ""},
 	{Paused, http.StatusServiceUnavailable,
 		"AnyOwl is paused, for this app or for all apps.", "Press Resume on the AnyOwl page.", ""},
+	{ShareDark, http.StatusServiceUnavailable,
+		"AnyOwl cannot see how much of your plan is used, so it did not ask your AI.", "Try again in a few minutes, or remove this limit on the AnyOwl page.", "The person limited this app to a part of their plan."},
 	{ShareUsed, http.StatusTooManyRequests,
 		"This app has reached the part of your plan that you allowed.", "It can go on when the plan resets. You can raise the limit on the AnyOwl page.", ""},
 	{ai.Stopped, http.StatusConflict,
