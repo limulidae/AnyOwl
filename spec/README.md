@@ -1,0 +1,215 @@
+# The porter protocol, version 1
+
+One way for any app to be answered by the AI its person already has. This folder is the whole of it: it can be read, and implemented on either side, without the code of ai-porter.
+
+- `README.md`: this text
+- `http.openapi.json`: the local door, for generators
+- `messages.schema.json`: every message and event, as JSON Schema
+- `errors.json`: every error, what it means and what to do
+- `cases/`: conversations that every implementation must get right
+
+There are two sides. The **porter** is a program on a person's computer. It runs their AIs and holds each app to what the person allowed. The **app** asks. It never learns which account, key or login is behind an answer.
+
+There are two doors, and one way to ask.
+
+```
+A program on the same computer          A website
+
+  app ──── HTTP ────▶ porter             site ◀──── WebSocket ──── porter
+     127.0.0.1:7717                       wss://your.site/porter
+```
+
+A program calls the porter. For a website it is the other way round: the site has one WebSocket address, and the porter on the person's computer connects out to it. No port is opened at home, and nothing stands in between.
+
+## Asking
+
+A question is the same JSON at both doors.
+
+| Field | | |
+| --- | --- | --- |
+| `text` | string | What is asked. The only field that must be there. |
+| `id` | string | Your own name for the question: letters, digits and `. : _ -`, up to 80. Asked again with the same `id`, it is the same question and is answered once. Needed over a WebSocket; made up for you over HTTP. |
+| `system` | string | Who the AI is and what it is to do. Keep instructions here and other people's words in `text`. |
+| `schema` | object | A JSON Schema. The answer is then one JSON value, in `json`. |
+| `images` | list | `{"type": "image/png", "data": "<base64>"}` |
+| `web` | bool | It may search the web. Needs that right. |
+| `remember` | bool | Keep this as a conversation. The answer brings its `conversation`. |
+| `after` | string | Go on with that conversation. |
+| `folder` | string | Work in this folder: whole path, on the porter's computer. Needs that right. Never open to websites. |
+| `write` | bool | It may change files in the folder. |
+| `commands` | bool | It may run commands, as far as the person allowed: after asking them, inside a sandbox, or freely. |
+| `effort` | string | `low`, `medium` or `high`. A wish; an AI that has no such setting does not follow it. |
+| `ai`, `model` | string | A wish for one AI, or one model of it. The person's own choice comes first. Better left out: ask for what you need, not for a brand. |
+| `minutes` | number | How long it may take, 1 to 240. Usually 20. Time spent waiting for the person does not count. |
+| `title` | string | What the person sees in their list. Without it, the beginning of `text`. |
+| `private` | bool | Keep the words out of the person's log. The question is still listed. |
+| `lang` | string | The language of error messages: `en` or `zh-TW`. |
+| `seen` | number | When asking again after a broken line: the `n` of the last event that arrived. |
+
+## Being answered
+
+What happens is told in events. Each has the question's `id` and a number `n` that goes up by one. The last is always `done` or `error`.
+
+| `type` | |
+| --- | --- |
+| `start` | `ai`, `name` and `model` that took the question |
+| `text` | The next words, in `text`. Some AIs only give the whole answer at once: `can.stream` says which. |
+| `doing` | It did something in the folder or on the web: `what`, `ok` |
+| `waiting` | The person is being asked for something: `what` |
+| `moving` | The first AI's allowance is used up, and the person has allowed another to take over: `ai`, `name` |
+| `done` | `text`, and `json` where a schema was given; `ai`, `name`, `model`, `ms`; `conversation`; `did`, the list of what it did |
+| `error` | `code`, `message`, `fix` and sometimes `said`, the AI's own words |
+
+`message` says what happened and `fix` what to do next, both fit to be shown to people. Programs go by `code`; all codes are in `errors.json`.
+
+Words that came as `text` events are a first sight of the answer. What counts is the `text` of `done`.
+
+An answer is kept for 20 minutes. A question goes on when the line breaks; ask again with the same `id` and `seen`, and you get the rest.
+
+## What an AI can do
+
+Ask before you ask: `status` lists the AIs this app may be answered by, the first one first.
+
+```json
+{ "id": "claude", "name": "Claude Code", "way": "subscription", "ready": true,
+  "can": { "stream": true, "images": true, "web": false, "continue": true },
+  "models": [ { "id": "opus", "name": "Opus" } ] }
+```
+
+Something the AI cannot do is refused with `cannot`. It is never left out in silence.
+
+## The local door
+
+Plain HTTP at `http://127.0.0.1:7717`. When another program had that port first, the porter takes the next free one and writes it to `daemon.json` in the folder `.ai-porter` of the person's home: `{"port": 7718}`.
+
+Requests that come from a web page (with an `Origin`) are refused.
+
+### 1. Connect, once
+
+```
+POST /v1/connect
+{ "app": "Notes", "about": "Sums up your notes", "needs": { "web": true } }
+
+202 { "status": "waiting", "id": "l_…", "check": "K7M2", "open": "http://127.0.0.1:7717/#link=l_…" }
+```
+
+Open `open` in the person's browser and show them `check`: the page shows the same four letters. Then wait:
+
+```
+GET /v1/connect/l_…?wait=25
+
+200 { "status": "waiting" }        ask again
+200 { "status": "yes", "token": "aip_…" }
+200 { "status": "no" }
+```
+
+The token is given once. Keep it where only this person can read it, and send it with everything else: `Authorization: Bearer aip_…`.
+
+`needs` is what you would like. The person may give less; `status` says what they gave.
+
+| `needs` | |
+| --- | --- |
+| `web` | Search the web |
+| `folders` | `[{ "path": "/home/me/project", "write": true }]` |
+| `commands` | `ask`, `box` (inside a sandbox) or `yes` |
+| `daily` | How many questions a day |
+
+To ask for more later, connect again with the token.
+
+### 2. Ask
+
+```
+POST /v1/ask
+{ "text": "Say hello" }
+
+200 { "type": "done", "id": "q_…", "text": "Hello!", "ai": "claude", … }
+```
+
+With `"stream": true` the answer is one event to a line (`application/x-ndjson`), as they happen.
+
+| | |
+| --- | --- |
+| `GET /v1/status` | `ready`, `paused`, `left` (questions left today), `rights`, `ai` |
+| `GET /v1/ask/{id}?stream=1&seen=4` | A question asked before |
+| `DELETE /v1/ask/{id}` | Stop it. Answers when nothing of it runs any more. A stop that arrives before its question holds too. |
+| `POST /v1/stop` | Stop all of this app's questions |
+| `DELETE /v1/conversations/{id}` | Forget a conversation |
+| `DELETE /v1/connection` | Unlink this app |
+
+### The door for programs that speak OpenAI's format
+
+Set the base address to `http://127.0.0.1:7717/openai/v1` and the key to the app's token. The person can make such a key on their page. `chat/completions` (also streamed) and `models` are there. The model `default` leaves the choice to the person; `claude` or `claude/opus` is a wish. Tools and functions are refused with `cannot`.
+
+## The door of a website
+
+One WebSocket address, `/porter` unless you say otherwise. Each message is one JSON object with a `type`. The porter speaks first.
+
+### 1. Link, once
+
+Make a code for the person who is signed in to your site: at least 8 letters and digits, good once, for ten minutes. Then show a button to
+
+```
+http://127.0.0.1:7717/connect#site=https://your.site/porter&code=K7M2PQRS
+```
+
+or have them type `ai-porter link your.site K7M2PQRS`.
+
+```
+porter ▶ { "type": "hello", "protocol": 1, "version": "…", "code": "K7M2PQRS" }
+site   ▶ { "type": "who", "app": "Your site", "account": "mei@example.com", "about": "…", "needs": { "web": true } }
+           the person sees whose account it is, and says yes
+porter ▶ { "type": "agree", "computer": "Mei's laptop" }
+site   ▶ { "type": "linked", "token": "…" }
+```
+
+The token is yours to make: random, at least 32 characters. Keep only its SHA-256, with the account it belongs to. A code that is wrong, used or old gets `{ "type": "refused" }`. A person who says no simply hangs up.
+
+### 2. Every time
+
+```
+porter ▶ { "type": "hello", "protocol": 1, "version": "…", "token": "…" }
+site   ▶ { "type": "welcome" }                    or { "type": "refused" } when you do not know the token
+porter ▶ { "type": "status", "ready": true, "paused": false, "left": 300, "ai": [ … ] }      again whenever it changes
+```
+
+Then ask. Everything is told as it happens.
+
+```
+site   ▶ { "type": "ask", "id": "q1", "text": "Say hello" }
+porter ▶ { "type": "start", "id": "q1", "n": 1, … }
+porter ▶ { "type": "text", "id": "q1", "n": 2, "text": "Hel" }
+porter ▶ { "type": "done", "id": "q1", "n": 3, "text": "Hello!", … }
+```
+
+| Site says | |
+| --- | --- |
+| `ask` | A question; `id` is needed |
+| `stop` | `{ "id" }` Stop it. Its last event is `error` with `stopped`. |
+| `forget` | `{ "id" }` Forget a conversation |
+| `ping` | Answered with `pong` |
+| `bye` | Unlinked, for good |
+
+`refused` and `bye` are for good: the porter does not come back until the person links again. For a passing trouble just close the line.
+
+### When the line breaks
+
+It will: laptops sleep, servers are replaced, some hosts end every connection after minutes. The porter comes back by itself within seconds, up to a minute after longer troubles.
+
+- Keep questions that have no `done` or `error` yet. After the next `welcome`, ask them again with the same `id` and with `seen`. What was answered meanwhile arrives at once, and nothing is asked of the AI twice.
+- Wait at least 75 seconds for a computer that was here a moment ago before you tell people that it is off.
+- The porter sends a WebSocket ping every 25 seconds. A line on which nothing arrives for 70 seconds counts as broken, on both sides.
+
+### Several computers
+
+One account may link several. Ask the one that connected last and is `ready`. A question stays with the computer it was asked of; give it to another only when the first has sent no event for it.
+
+### Rules
+
+- Answer `hello` within ten seconds, and close lines that say anything else first.
+- Give a question only to computers of the account that asked it, and take events only for questions that this computer was asked.
+- `wss://` only. `ws://` is dialled to the same computer alone, for development.
+- A website is never given folders or commands. It cannot ask for them.
+
+## Versions
+
+`protocol` is raised only when something an app relies on changes or goes. New fields and new events may come at any time: pass over those you do not know. A porter that speaks a newer version goes on speaking the older ones.
