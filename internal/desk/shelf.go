@@ -123,7 +123,7 @@ func (s *Shelf) Updater(id string) ([]string, string) {
 		return nil, ""
 	}
 	if c, ok := s.drivers[specs[0].Speaks].(*ai.CLI); ok {
-		return c.Updater(specs, s.set(id))
+		return c.Updater(specs, s.set(id), s.State(id))
 	}
 	return nil, ""
 }

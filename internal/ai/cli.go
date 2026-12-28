@@ -55,15 +55,15 @@ func (c *CLI) copies(specs []Spec, set Set) [][]string {
 }
 
 // Updater is the command that brings a program up to date in the way it was installed, and who does it.
-func (c *CLI) Updater(specs []Spec, set Set) (command []string, by string) {
+func (c *CLI) Updater(specs []Spec, set Set, now State) (command []string, by string) {
 	all := c.copies(specs, set)
 	if len(all) == 0 {
 		return nil, ""
 	}
-	// What was right for one version need not be for another.
+	// What is right for one version need not be for another. The program is not asked again: this is needed whenever the page is drawn.
 	spec := specs[len(specs)-1]
-	if h := c.hold(context.Background(), specs, set, all[0]); h.spec.AI != "" {
-		spec = h.spec
+	if i := slices.IndexFunc(specs, func(s Spec) bool { return now.Version != "" && Compare(now.Version, s.Since()) >= 0 }); i >= 0 {
+		spec = specs[i]
 	}
 	if spec.Update == nil {
 		return nil, ""
