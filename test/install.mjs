@@ -125,12 +125,12 @@ await step('is taken out, and leaves nothing that starts', async () => {
 })
 // The same for somebody who never sees a terminal: a file that is opened, and the lists where the system shows its programs.
 const uninstall = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\AnyOwl', menu = win && join(process.env.APPDATA, 'Microsoft\\Windows\\Start Menu\\Programs\\AnyOwl.url')
-const app = '/Applications/AnyOwl.app'
+const app = '/Applications/AnyOwl.app', setup = arch === 'amd64' ? 'dist/AnyOwl-Setup.exe' : 'dist/AnyOwl-Setup-arm64.exe'
 if (win || mac) {
   if (mac) run('sh', ['pack/mac.sh', '0.0.1-test'])
   const opened = async () => {
     if (win) {
-      copyFileSync('dist/AnyOwl-Setup.exe', join(process.env.TEMP, 'AnyOwl-Setup (1).exe')) // As a browser calls the second one.
+      copyFileSync(setup, join(process.env.TEMP, 'AnyOwl-Setup (1).exe')) // As a browser calls the second one.
       const r = spawnSync(join(process.env.TEMP, 'AnyOwl-Setup (1).exe'), [], { env, timeout: 60_000 })
       if (r.status !== 0) throw new Error(`it ended with ${r.status} ${r.error ?? ''}`)
     } else {
@@ -149,7 +149,7 @@ if (win || mac) {
   })
   await step('is opened again, and replaces the one that runs', opened)
   if (win) await step('is installed without a word, as WinGet does it', async () => {
-    const r = spawnSync('dist/AnyOwl-Setup.exe', ['--quiet'], { env, timeout: 60_000 })
+    const r = spawnSync(setup, ['--quiet'], { env, timeout: 60_000 })
     if (r.status !== 0) throw new Error(`it ended with ${r.status} ${r.error ?? ''}`)
     await until('it runs', alive)
   })
