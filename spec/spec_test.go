@@ -85,21 +85,25 @@ func TestCasesAgainstTheDemo(t *testing.T) {
 	defer web.Close()
 	ctx, end := context.WithTimeout(context.Background(), 30*time.Second)
 	defer end()
-	var asked *demo.Asked
-	ready := make(chan bool, 1)
+	asking := make(chan *demo.Asked, 1)
+	now := func() *demo.Asked { a := <-asking; asking <- a; return a }
 	person := spec.Person{
 		Ask: func() {
+			select {
+			case <-asking:
+			default:
+			}
 			go func() {
-				var err error
-				if asked, err = site.Ask(ctx, "mei", map[string]any{"text": "Count"}); err != nil {
+				a, err := site.Ask(ctx, "mei", map[string]any{"text": "Count"})
+				if err != nil {
 					t.Error(err)
 				}
-				ready <- true
+				asking <- a
 			}()
 		},
-		Stop: func() { site.Stop("mei", asked.ID()) },
+		Stop: func() { site.Stop("mei", now().ID()) },
 		Shows: func(want string) error {
-			<-ready
+			asked := now()
 			for {
 				select {
 				case e := <-asked.Events:

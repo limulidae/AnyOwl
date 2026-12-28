@@ -93,6 +93,7 @@ func play(ctx context.Context, door string, steps []step, known map[string]strin
 				}
 			}(c, heard)
 		case s.Line == "breaks":
+			time.Sleep(300 * time.Millisecond) // A busy site may not have read the last words yet.
 			c.Break()
 		case s.Line == "closed":
 			select {

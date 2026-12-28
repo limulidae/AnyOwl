@@ -117,6 +117,7 @@ export async function connect({ app, about, needs, exe, keep = file(app), onAsk 
           } catch (e) {
             if (e instanceof OwlError && e.code !== 'not_running' || signal?.aborted) throw e
             if (++tries > 5) throw e
+            at = await find() ?? at // Started anew, it may be at another port.
           }
           await wait(200 * 2 ** tries)
         }
