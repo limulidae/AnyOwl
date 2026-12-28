@@ -16,6 +16,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -79,6 +80,7 @@ type Server struct {
 	links   map[string]*Link
 	port    int
 	tickets map[string]ticket
+	setups  setups
 	Newer   update.Adapters
 	Proof   string // By this a program knows that it is this daemon that answers, and not something else on its port.
 }
@@ -552,10 +554,27 @@ func (s *Server) enter(w http.ResponseWriter, r *http.Request) {
 	give(w, 200, map[string]any{"key": value, "site": one.site, "code": one.code})
 }
 
+// languages are the files in words/. Another one there is another language on the page.
+func languages() []map[string]string {
+	out := []map[string]string{}
+	all, _ := fs.Glob(files, "page/words/*.json")
+	for _, f := range all {
+		var w struct{ Language string }
+		if b, err := fs.ReadFile(files, f); err == nil && json.Unmarshal(b, &w) == nil {
+			out = append(out, map[string]string{"code": strings.TrimSuffix(path.Base(f), ".json"), "name": w.Language})
+		}
+	}
+	return out
+}
+
 func (s *Server) static(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimPrefix(r.URL.Path, "/")
 	if name == "" || name == "connect" {
 		name = "index.html"
+	}
+	if name == "words" {
+		give(w, 200, languages())
+		return
 	}
 	b, err := fs.ReadFile(files, "page/"+name)
 	if err != nil {

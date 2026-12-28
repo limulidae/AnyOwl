@@ -202,7 +202,9 @@ func (s *Server) page(m *http.ServeMux) {
 		s.d.Shelf.Look(r.Context(), r.PathValue("id"))
 		w.WriteHeader(http.StatusNoContent)
 	}))
-	m.HandleFunc("POST /ui/ai/{id}/terminal", mine(s.terminal))
+	m.HandleFunc("POST /ui/ai/{id}/setup", mine(s.setUp))
+	m.HandleFunc("DELETE /ui/ai/{id}/setup", mine(s.setUpEnd))
+	m.HandleFunc("POST /ui/ai/{id}/terminal", mine(s.window))
 	m.HandleFunc("POST /ui/ai/{id}/try", mine(s.try))
 }
 
@@ -297,7 +299,12 @@ type AIView struct {
 	Tells    Tells     `json:"tells"`
 	Ready    bool      `json:"ready"`
 	Reads    bool      `json:"reads,omitempty"` // Its sandbox keeps commands from changing things, not from reading them.
+	Plan     string    `json:"plan,omitempty"`
+	Setup    *Setup    `json:"setup,omitempty"` // What was begun on the page to get it ready.
+	Asks     []string  `json:"asks,omitempty"`  // What it asks about in a terminal, so that it needs a window.
 	SignIn   string    `json:"signIn,omitempty"`
+	Update   string    `json:"update,omitempty"` // The command, for those who want to see it.
+	UpdateBy string    `json:"updateBy,omitempty"`
 	State    ai.State  `json:"state"`
 	Terms    ai.Terms  `json:"terms"`
 	Tried    string    `json:"tried"`
@@ -339,7 +346,7 @@ func (s *Server) everything() map[string]any {
 		}
 		spec := specs[0]
 		for _, one := range specs {
-			if one.Adapter == st.Adapter {
+			if one.Since() == st.Adapter {
 				spec = one
 			}
 		}
@@ -351,6 +358,10 @@ func (s *Server) everything() map[string]any {
 			v.Reads = spec.Program.Box[ai.System()].Reads
 		}
 		v.SignIn, _ = s.d.Shelf.SignIn(id)
+		v.Asks, v.Plan, v.Setup = spec.Asks, spec.Plan, s.setups.now(id)
+		if up, by := s.d.Shelf.Updater(id); up != nil {
+			v.Update, v.UpdateBy = strings.Join(up, " "), by
+		}
 		v.Plans, v.Measured = s.d.Shelf.Plans(id), s.d.Shelf.Measured(id)
 		_, v.Tells.Tokens = spec.Tells()
 		v.Tells.Plan, v.Looking = s.d.Shelf.Tells(id), s.d.Shelf.Looking(id)
@@ -722,49 +733,6 @@ func (s *Server) changeAI(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.d.Shelf.Look(r.Context(), id)
-	w.WriteHeader(http.StatusNoContent)
-}
-
-// terminal opens a window in which the AI's own installer, or its own way to sign in, runs before the person's eyes. The words come from
-// the adapter, never from the request.
-func (s *Server) terminal(w http.ResponseWriter, r *http.Request) {
-	var in struct{ What string }
-	if err := read(w, r, 1<<10, &in); err != nil {
-		bad(w, "request")
-		return
-	}
-	id := r.PathValue("id")
-	specs := s.d.Shelf.Specs(id)
-	if len(specs) == 0 {
-		give(w, 404, map[string]any{"code": "ai_unknown"})
-		return
-	}
-	command := ""
-	switch in.What {
-	case "install":
-		command = specs[0].Install[ai.System()]
-	case "signin":
-		command, _ = s.d.Shelf.SignIn(id)
-	}
-	if command == "" {
-		bad(w, "request")
-		return
-	}
-	if err := boot.Terminal(command, s.d.Shelf.Folders()); err != nil {
-		bad(w, "no_screen")
-		return
-	}
-	// The person is at it now. Look again for a while, so that the page follows by itself.
-	go func() {
-		for range 100 {
-			time.Sleep(3 * time.Second)
-			st := s.d.Shelf.State(id)
-			if in.What == "install" && st.Found && st.Trouble == nil || in.What == "signin" && st.SignedIn {
-				return
-			}
-			s.d.Shelf.Look(context.Background(), id)
-		}
-	}()
 	w.WriteHeader(http.StatusNoContent)
 }
 

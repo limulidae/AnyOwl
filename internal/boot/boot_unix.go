@@ -325,5 +325,15 @@ func Shell(line string) *exec.Cmd {
 	return c
 }
 
+// Quiet runs what nobody has to see: a program with its arguments, or one line for the shell.
+func Quiet(command ...string) *exec.Cmd {
+	if len(command) == 1 {
+		command = []string{"bash", "-c", "set -o pipefail; " + command[0]}
+	}
+	c := exec.Command(command[0], command[1:]...)
+	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true} // Without a terminal it cannot wait for a password there.
+	return c
+}
+
 // Interrupt does what Ctrl+C does to all that a Shell started.
 func Interrupt(c *exec.Cmd) { _ = syscall.Kill(-c.Process.Pid, syscall.SIGINT) }

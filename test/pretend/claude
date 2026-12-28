@@ -3,14 +3,25 @@
 // the real one but the lines it writes. The real one is tried in internal/ai.
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
 
 const args = process.argv.slice(2), say = v => console.log(JSON.stringify(v)), wait = ms => new Promise(r => setTimeout(r, ms))
 const told = (name, otherwise) => existsSync(join(import.meta.dirname, name)) ? readFileSync(join(import.meta.dirname, name), 'utf8') || true : otherwise
 await wait(args[0] === '--version' ? Number(told('slow', 250)) : 250)
 if (args[0] === '--version') console.log(told('version', '2.1.358') + ' (Claude Code)')
 else if (args[0] === '--help') console.log('--restricted --strict-mcp-config --setting-sources --tools --input-format --output-format --include-partial-messages --permission-mode --disable-slash-commands --no-session-persistence --resume --settings')
-else if (args[0] === 'auth') say({ loggedIn: !told('signed-out', false) })
+else if (args[0] === 'update') {
+  console.log('Checking for updates to latest version...')
+  const stuck = told('stuck')
+  if (stuck) { console.log(stuck); process.exit(stuck === '1' ? 0 : 1) }
+  await wait(3000)
+  rmSync(join(import.meta.dirname, 'version'), { force: true })
+  console.log('Successfully updated')
+} else if (args[1] === 'login') {
+  console.log('Opening browser to sign in…\nIf the browser did not open, visit: https://example.com/sign-in')
+  await wait(3000)
+  rmSync(join(import.meta.dirname, 'signed-out'), { force: true })
+} else if (args[0] === 'auth') say({ loggedIn: !told('signed-out', false) })
 else if (args[1] === '/usage') {
   const limit = (kind, percent, hours, scope = null) => ({ kind, percent, resets_at: new Date(Date.now() + hours * 36e5).toISOString(), scope })
   say({ type: 'assistant', message: { content: [] }, usage_report: { rate_limits: { limits: [limit('session', 18, 3), limit('weekly_all', 42, 60)] } } })

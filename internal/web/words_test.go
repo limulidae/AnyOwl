@@ -11,18 +11,12 @@ import (
 	"testing"
 	"unicode"
 
-	"github.com/limulidae/AnyOwl/adapters"
-	"github.com/limulidae/AnyOwl/internal/ai"
 	"github.com/limulidae/AnyOwl/internal/desk"
 )
 
 type wordsFile struct {
 	Language string            `json:"language"`
 	Page     map[string]string `json:"page"`
-	Rules    map[string]struct {
-		Read string `json:"read"`
-		Says string `json:"says"`
-	} `json:"rules"`
 }
 
 func words(t *testing.T, lang string) (w wordsFile) {
@@ -40,9 +34,12 @@ func words(t *testing.T, lang string) (w wordsFile) {
 // Every text the page uses exists in English. The translation has no others, and puts in the same things.
 func TestWords(t *testing.T) {
 	en, zh := words(t, "en"), words(t, "zh-TW")
-	page, _ := files.ReadFile("page/app.js")
-	more, _ := files.ReadFile("page/home.js")
-	page = append(page, more...)
+	var page []byte
+	scripts, _ := fs.Glob(files, "page/*.js")
+	for _, f := range scripts {
+		b, _ := files.ReadFile(f)
+		page = append(page, b...)
+	}
 	used := map[string]bool{}
 	for _, m := range regexp.MustCompile(`'([a-z0-9]+(?:[._][a-z0-9]+)*)'`).FindAllStringSubmatch(string(page), -1) {
 		used[m[1]] = true
@@ -77,12 +74,6 @@ func TestWords(t *testing.T) {
 	for key := range en.Page {
 		if zh.Page[key] == "" {
 			t.Logf("not translated, shown in English: %s", key)
-		}
-	}
-	all, _ := ai.Load(adapters.Files)
-	for id, specs := range all {
-		if r, there := zh.Rules[id]; there && r.Read != specs[len(specs)-1].Terms.Read || !there && specs[0].Terms.Says != "" {
-			t.Logf("the rules of %s are shown in English: they were read again, or not translated", id)
 		}
 	}
 }

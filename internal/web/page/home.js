@@ -4,7 +4,7 @@
 
 let began = {}          // When each test was started here.
 let won = null          // The app that was allowed just now, until the person has seen that it is connected.
-let adding = null       // Which way of connecting an app is being shown.
+let adding = null       // What is being added, while a sheet for it is open.
 const fresh = new Map() // What became ready or connected while the page was open, and until when that shows.
 let before = null       // How things stood the last time.
 
@@ -36,35 +36,36 @@ function owl(mood) {
 }
 
 function home() {
-  const mine = S.ai.filter(a => yours(a)), searched = S.ai.filter(a => a.looking && !yours(a) && a.way !== 'key')
+  const mine = S.ai.filter(yours), searched = S.ai.filter(a => a.looking && !yours(a) && a.way !== 'key')
   const good = mine.filter(ready), asked = S.going[0], trying = Object.keys(began), asleep = away || S.settings.paused
   const looking = S.ai.some(a => a.way !== 'key' && (a.looking || !a.looked))
-  const new_ = S.apps.find(a => isFresh('app ' + a.id)) || S.ai.find(a => isFresh('ai ' + a.id))
-  const mood = asleep ? 'asleep' : new_ ? 'happy' : asked || trying.length ? 'busy' : looking ? 'looks' : 'awake'
-  const on = S.apps.filter(a => linked(a) && !a.paused).length
+  const news = S.apps.find(a => isFresh('app ' + a.id)) || S.ai.find(a => isFresh('ai ' + a.id))
+  const mood = asleep ? 'asleep' : news ? 'happy' : asked || trying.length || mine.some(doing) ? 'busy' : looking ? 'looks' : 'awake'
   const head = away ? t('home.away') : S.settings.paused ? t('home.paused')
-    : isFresh('app ' + (new_ || {}).id) || isFresh('ai ' + (new_ || {}).id) ? t(S.apps.includes(new_) ? 'link.done' : 'home.found', { app: new_.name, name: new_.name })
+    : news ? t(S.apps.includes(news) ? 'link.done' : 'home.found', { app: news.name, name: news.name })
       : asked ? t('home.asked', { ai: asked.ai ? nameOf(asked.ai) : 'AnyOwl', app: (S.apps.find(a => a.id === asked.app) || {}).name || '' })
-        : looking && !good.length ? t('home.looking') : !good.length ? t('home.none') : many('home.ready', good.length)
-  const lead = away ? t('home.away_how') : S.settings.paused ? t('home.paused_how') : !good.length ? (looking ? t('home.looking_where') : t('home.none_how')) : !S.apps.length ? many('home.no_apps', good.length) : many('home.apps', on)
+        : looking && !good.length ? t('home.looking') : !good.length ? t(mine.length ? 'home.almost' : 'home.none') : many('home.ready', good.length)
+  const lead = away ? null : S.settings.paused ? t('home.paused_how') : !good.length ? (looking ? '' : t(mine.length ? 'home.almost_how' : 'home.none_how')) : !S.apps.length ? t('home.no_apps') : ''
   return h('div', { class: 'home' },
-    won && S.apps.some(a => a.id === won) ? wonCard() : h('div', { class: 'say', role: 'status', key: 'say' }, h('h1', {}, head), h('p', { class: 'lead' }, lead)),
+    won && S.apps.some(a => a.id === won) ? wonCard() : h('div', { class: 'say', role: 'status', key: 'say' }, h('h1', {}, head), away ? wake() : lead && h('p', { class: 'lead' }, lead)),
     h('section', { class: 'hub' + (asleep ? ' asleep' : '') },
-      h('svg', { class: 'wires', 'aria-hidden': 'true' }, [...mine, ...searched].map(aiWire), S.apps.map(appWire), S.links.filter(l => !l.more).map(l => wire('ask ' + l.id, 'down'))),
+      h('svg', { class: 'wires', 'aria-hidden': 'true' }, [...mine, ...searched].map(aiWire), S.apps.map(appWire)),
       h('div', { class: 'side ais' }, h('h2', {}, t('home.ais')),
         mine.map(aiCard),
         searched.length > 0 && h('div', { class: 'seek', key: 'seek' }, searched.map(a => h('span', { class: 'chip', key: a.id, 'data-at': 'ai ' + a.id }, h('span', { class: 'spin' }), a.name))),
-        !mine.length && !looking && S.ai.filter(a => a.way === 'subscription').map(a => h('article', { class: 'thing none bare', key: a.id }, h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, t('ai.not_here'))), step(a))),
-        h('button', { class: 'quiet small add', key: 'add', onclick: () => go('ai') }, icon('plus'), t('home.add_ai'))),
+        good.length > 1 && h('label', { class: 'first', key: 'first' }, h('span', {}, t('home.first')), pick(good[0].id, good.map(a => [a.id, a.name]), id => act('order', () => call('PATCH', '/ui/settings', { order: [id, ...S.ai.map(a => a.id).filter(x => x !== id)] })), t('home.first'))),
+        h('button', { class: mine.length || looking ? 'quiet small add' : 'main', key: 'add', onclick: addAI }, icon('plus'), t('add.title'))),
       h('div', { class: 'middle', 'data-at': 'owl' }, h('div', { class: 'nest ' + mood }, owl(mood)), h('b', {}, 'AnyOwl'), h('small', {}, t('home.here'))),
       h('div', { class: 'side apps' }, h('h2', {}, t('home.your_apps')),
         S.apps.map(appCard),
-        S.links.filter(l => !l.more).map(askingCard),
-        !S.apps.length && S.links.length ? null : !S.apps.length ? h('div', { class: 'slot', key: 'slot' }, h('b', {}, t('slot.title')), h('p', {}, t('slot.words')),
-          pressing('demo', t('demo.try'), tryDemo, 'main', !good.length), button(t('slot.other'), linkApp, 'quiet small'))
-          : h('button', { class: 'quiet small add', key: 'add', onclick: linkApp }, icon('plus'), t('apps.link')))),
+        !S.apps.length && good.length > 0 && h('div', { class: 'slot', key: 'slot' }, h('p', {}, t('slot.words')), pressing('demo', t('demo.try'), tryDemo, 'main')),
+        (good.length > 0 || S.apps.length > 0) && h('button', { class: 'quiet small add', key: 'add', onclick: addApp }, icon('plus'), t('new.title')))),
     h('p', { class: 'foot promise' }, icon('shield'), t('home.promise')))
 }
+
+// wake is for when AnyOwl itself has stopped: the page cannot start it, but the computer can.
+const wake = () => h('div', { class: 'wake' }, h('a', { class: 'button', href: 'anyowl://open' }, t('home.wake')),
+  h('details', {}, h('summary', {}, t('home.wake_how')), code('anyowl')))
 
 const many = (key, n) => t(n === 1 && text(key + '_one') ? key + '_one' : key, { n })
 
@@ -109,73 +110,53 @@ addEventListener('resize', place)
 // light is how something is, in one glance and in one word.
 const light = (kind, words) => h('span', { class: 'light ' + kind }, h('i', { 'aria-hidden': 'true' }), words)
 
-function aiCard(a) {
-  const [kind, words] = aiState(a), s = a.state, id = 'ai ' + a.id, model = a.model || s.usual
-  return h('article', { class: 'thing' + (isFresh(id) ? ' fresh' : '') + (ready(a) ? '' : ' none'), key: a.id, 'data-at': id },
-    h('button', { class: 'main', onclick: () => sheet(() => aiSheet(a.id)) },
-      h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, [t('way.' + a.way), model || s.version].filter(Boolean).join(' · '))),
-      a.looking ? light('look', t('ai.looking')) : light(kind, words)),
-    ready(a) && a.plans.length > 0 && h('div', { class: 'meters' }, a.plans.map(p => h('span', { class: 'meter', title: new Date(p.resets) > new Date() ? t('plan.anew', { when: when(p.resets) }) : undefined }, h('small', {}, planOf(p)), h('span', { class: 'bar' + (p.used >= .9 ? ' full' : ''), fill: Math.min(100, p.used * 100) + '%' }), h('small', {}, Math.round(p.used * 100) + '%')))),
-    ready(a) ? h('div', { class: 'does' }, testButton(a), testSaid(a)) : a.looking ? null : step(a) && h('div', { class: 'does' }, step(a)))
+function appState(a) {
+  const l = a.line || {}
+  if (a.paused || S.settings.paused) return ['off', t('state.paused')]
+  if (S.going.some(g => g.app === a.id)) return ['busy', t('state.asking')]
+  if (a.kind !== 'site' || l.on) return ['good', t('state.connected')]
+  return l.trouble === 'site_cut' ? ['bad', t('state.cut')] : ['wait', t('state.connecting')]
 }
-
-const testButton = a => button(began[a.id] ? [h('span', { class: 'spin', 'aria-hidden': 'true' }), h('span', { class: 'clock' }, seconds(Date.now() - began[a.id]))] : t('ai.try'), () => test(a), 'small', { disabled: !!began[a.id] || S.settings.paused })
-function testSaid(a) {
-  const last = tried.get(a.id)
-  if (began[a.id]) return h('small', { key: 'said' }, t('ai.trying'))
-  if (!last) return h('small', { key: 'said' }, t('uses.' + a.way))
-  if (last.code) return h('small', { class: 'no', key: 'said' }, failed(last.code))
-  return h('small', { class: 'yes', key: 'said' }, icon('check'), t('ai.answered', { time: seconds(last.ms) }))
-}
-
-async function test(a) {
-  tried.delete(a.id)
-  began[a.id] = Date.now()
-  tick()
-  await act('try ' + a.id, async () => { tried.set(a.id, await call('POST', `/ui/ai/${a.id}/try`)) })
-  delete began[a.id]
-  draw()
-}
+const whereOf = a => a.kind !== 'site' || a.open ? t('app.local') : `${host(a.site)} · ${a.account}`
 
 function appCard(a) {
-  const id = 'app ' + a.id, now = S.going.filter(g => g.app === a.id), site = a.kind === 'site', l = a.line || {}
-  let state
-  if (a.paused || S.settings.paused) state = light('off', t('state.paused'))
-  else if (now.length) state = light('busy', t('state.asking'))
-  else if (!site) state = light('good', t('state.allowed'))
-  else if (l.on) state = light('good', t('state.connected'))
-  else if (l.trouble === 'site_cut') state = light('bad', wrong(l.trouble))
-  else state = light('wait', l.trouble ? t('state.lost') : t('state.connecting'))
-  const wait = Math.ceil((new Date(l.next) - Date.now()) / 1000), down = site && !l.on && l.trouble && l.trouble !== 'site_cut' && !a.paused
+  const id = 'app ' + a.id, now = S.going.filter(g => g.app === a.id), l = a.line || {}
+  const down = a.kind === 'site' && !l.on && l.trouble && !a.paused && !S.settings.paused, cut = l.trouble === 'site_cut'
   return h('article', { class: 'thing app' + (isFresh(id) ? ' fresh' : '') + (linked(a) && !a.paused ? '' : ' none'), key: a.id, 'data-at': id },
     h('button', { class: 'main', onclick: () => sheet(() => appSheet(a.id)) },
       h('span', { class: 'face' }, [...a.name][0]?.toUpperCase()),
-      h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, site ? a.open ? t('demo.card') : `${host(a.site)} · ${a.account}` : t('app.local'))),
-      state),
+      h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, whereOf(a))),
+      light(...appState(a))),
     now.map(g => h('div', { class: 'asking', key: g.id }, h('span', { class: 'title' }, g.title || t('log.private')), button(t('stop'), () => act(g.id, () => call('POST', '/ui/stop', { app: a.id, id: g.id })), 'small'))),
-    down && h('div', { class: 'does' }, h('small', {}, wrong(l.trouble), ' ', wait > 0 ? t('state.again_in', { n: wait }) : t('state.again_now')), button(t('state.again'), () => act('again ' + a.id, () => call('POST', `/ui/apps/${a.id}/again`)), 'small')),
-    !down && !now.length && h('div', { class: 'does' },
+    down && h('div', { class: 'next' }, h('p', {}, cut ? t('app.cut') : wrong(l.trouble)), h('div', {}, cut ? button(t('remove'), () => removeApp(a), 'small') : button(t('state.again'), () => act('again ' + a.id, () => call('POST', `/ui/apps/${a.id}/again`)), 'small'))),
+    a.paused && h('div', { class: 'next' }, h('div', {}, button(t('go_on'), () => pauseApp(a), 'main small'))),
+    !down && !a.paused && !now.length && h('div', { class: 'does' },
       a.open && l.on && h('a', { class: 'button small', href: a.open, target: 'small-talk' }, t('demo.open')),
-      h('small', {}, new Date(a.last).getFullYear() > 2000 ? t('app.last', { ago: ago(a.last), n: a.today }) : t('app.never'))))
+      h('small', {}, new Date(a.last).getFullYear() > 2000 ? t('app.last', { ago: ago(a.last) }) : t('app.never'))))
 }
 
-// askingCard is an app that is not connected yet: its line waits for the person's answer.
-const askingCard = l => h('article', { class: 'thing app none', key: 'ask ' + l.id, 'data-at': 'ask ' + l.id },
-  h('div', { class: 'main' }, h('span', { class: 'face' }, [...l.app][0]?.toUpperCase()), h('span', { class: 'who' }, h('b', {}, l.app), h('small', {}, l.own ? t('demo.card') : l.kind === 'site' ? host(l.site) : t('app.local'))), light('wait', t('state.wants'))),
-  h('div', { class: 'does' }, h('small', {}, t('app.wants'))))
+const pauseApp = a => act('pause ' + a.id, () => call('PATCH', '/ui/apps/' + a.id, { paused: !a.paused }))
+const removeApp = a => ask({ title: t('app.remove_title', { name: a.name }), words: t('app.remove_words'), yes: t('remove'), kind: 'danger', act: () => call('DELETE', '/ui/apps/' + a.id) })
 
-// Sheets: everything about one AI or one app.
 const sheet = f => { dialog = f; draw() }
-function aiSheet(id) {
-  const a = S.ai.find(x => x.id === id), [kind, words] = aiState(a)
-  return h('div', { class: 'about' }, h('h2', {}, a.name), light(kind, words), plans(a), aiMore(a))
-}
+
+// appSheet is everything about one app: what it may do, and how to take that back.
 function appSheet(id) {
   const a = S.apps.find(x => x.id === id)
   if (!a) { setTimeout(shut); return h('div', {}) }
-  return h('div', { class: 'about' }, h('h2', {}, a.name),
-    a.kind === 'site' && h('p', { class: 'note' }, a.line.on ? t('app.since', { when: when(a.line.since), site: host(a.site) }) : t('state.lost')),
-    h('p', { class: 'note' }, t('app.today', { n: a.today, most: number(a.rights.most) })), appMore(a))
+  const r = rightsOf(id, { ...a.rights, folders: a.rights.folders || [], share: a.rights.share || 0, tokens: a.rights.tokens || 0, ai: a.ai || '', model: a.model || '' })
+  return h('div', { class: 'about' }, h('h2', {}, a.name), h('p', { class: 'from' }, light(...appState(a)), h('span', {}, whereOf(a))),
+    h('h3', {}, t('gives.title')),
+    allowed(id, r, a.kind),
+    h('p', { class: 'note' }, t('app.today', { n: a.today })),
+    h('div', { class: 'actions' },
+      r.changed ? [pressing('save ' + id, t('save'), async () => {
+        await call('PATCH', '/ui/apps/' + id, { ai: r.ai, model: r.model, rights: plain(r) })
+        draft.delete(id)
+        unfolded.delete('rights ' + id)
+        say(t('saved'))
+      }, 'main'), button(t('undo'), () => { draft.delete(id); draw() })]
+        : [button(a.paused ? t('go_on') : t('pause'), () => pauseApp(a), a.paused ? 'main' : 'plain'), button(t('remove'), () => removeApp(a), 'quiet danger')]))
 }
 
 // The small chat: connected with one press and a yes.
@@ -196,32 +177,26 @@ function wonCard() {
     h('span', { class: 'seal' }, on ? icon('check') : h('span', { class: 'spin' })),
     h('div', {}, h('h1', {}, on ? t('link.done', { app: a.name }) : t('won.wait', { app: a.name })),
       h('p', {}, a.open ? t('won.demo') : a.kind === 'site' ? t('won.site', { site: host(a.site) }) : t('won.local'))),
-    h('div', { class: 'actions' }, a.open && on && h('a', { class: 'button main', href: a.open, target: 'small-talk', onclick: () => { won = null; setTimeout(draw) } }, t('demo.open')), button(t('done'), () => { won = null; draw() }, a.open ? 'quiet' : 'plain')))
+    h('div', { class: 'actions' }, a.open && on && h('a', { class: 'button main', href: a.open, target: 'small-talk', onclick: () => { won = null; setTimeout(draw) } }, t('demo.open')), button(t('done'), () => { won = null; draw() }, a.open && on ? 'quiet' : 'main')))
 }
 
-// linkApp shows one way at a time, and says for each what comes next.
-function linkApp() { adding = 'ways'; sheet(addSheet) }
-function addSheet() {
-  const to = way => () => { adding = way; draw() }, good = S.ai.some(ready), chat = S.apps.find(a => a.open)
-  const way = (ic, title, words, onclick, more) => h('button', { class: 'way', onclick, ...more }, icon(ic), h('span', {}, h('b', {}, title), h('small', {}, words)), icon('right'))
-  const back = title => h('div', { class: 'back' }, button(icon('left'), to('ways'), 'icon-button', { 'aria-label': t('back') }), h('h2', {}, title))
-  const steps = (...all) => h('ol', { class: 'steps' }, all.map(x => h('li', {}, x)))
-  const waiting = words => h('p', { class: 'waiting', role: 'status' }, light('look', words))
-  if (adding === 'site') return h('div', { key: 'site' }, back(t('new.site')),
-    steps(t('new.site_1'), t('new.site_2'), t('new.site_3')), waiting(t('new.site_wait')),
-    h('details', {}, h('summary', {}, t('new.site_code_how')),
-      h('form', { class: 'two', onsubmit: e => { e.preventDefault(); const f = e.target.elements; knock(f.site.value, f.code.value) } },
-        h('label', {}, h('span', {}, t('new.site_address')), h('input', { name: 'site', type: 'text', required: true, spellcheck: 'false', autocapitalize: 'off', placeholder: 'your.site' })),
-        h('label', {}, h('span', {}, t('new.site_code')), h('input', { name: 'code', type: 'text', required: true, spellcheck: 'false', autocomplete: 'off', class: 'mono' })),
-        h('button', { class: 'main', disabled: busy.has('knock') }, t('next')))))
-  if (adding === 'local') return h('div', { key: 'local' }, back(t('new.local')), steps(t('new.local_1'), t('new.local_2'), t('new.local_3')), waiting(t('new.local_wait')))
-  if (adding === 'key') return h('div', { key: 'key' }, back(t('new.key')), steps(t('new.key_1'), t('new.key_2'), t('new.key_3')),
+// addApp waits for an app to ask. The other ways are for what cannot.
+function addApp() { adding = 'app'; sheet(addAppSheet) }
+function addAppSheet() {
+  if (adding === 'key') return h('div', { key: 'key' }, back(t('new.key'), 'app'), h('p', {}, t('new.key_words')),
     h('form', { class: 'two', onsubmit: e => { e.preventDefault(); newKey(e.target.elements.name.value) } },
       h('label', {}, h('span', {}, t('new.key_name')), h('input', { name: 'name', type: 'text', required: true, placeholder: t('new.key_like'), ready: el => setTimeout(() => el.focus(), 30) })),
       h('button', { class: 'main', disabled: busy.has('newkey') }, t('new.key_make'))))
-  return h('div', { key: 'ways' }, h('h2', {}, t('new.title')),
-    h('button', { class: 'way first', disabled: !good || busy.has('demo'), onclick: () => act('demo', tryDemo) }, busy.has('demo') ? h('span', { class: 'spin' }) : icon('chat'), h('span', {}, h('b', {}, chat ? t('demo.open') : t('demo.try')), h('small', {}, !good ? t('home.none') : chat ? t('demo.where') : t('demo.words'))), icon('right')),
-    h('div', { class: 'ways' }, way('site', t('new.site'), t('new.site_how'), to('site')), way('local', t('new.local'), t('new.local_how'), to('local')), way('key', t('new.key'), t('new.key_how'), to('key'))))
+  return h('div', { key: 'app' }, h('h2', {}, t('new.title')),
+    h('p', {}, t('new.words')),
+    h('p', { class: 'waiting', role: 'status' }, light('look', t('new.wait'))),
+    !S.apps.some(a => a.open) && S.ai.some(ready) && h('div', { class: 'ways' }, way('chat', t('demo.try'), t('demo.words'), () => act('demo', tryDemo), { disabled: busy.has('demo') })),
+    h('details', {}, h('summary', {}, t('new.others')),
+      h('form', { class: 'two', onsubmit: e => { e.preventDefault(); const f = e.target.elements; knock(f.site.value, f.code.value) } },
+        h('label', {}, h('span', {}, t('new.site_address')), h('input', { name: 'site', type: 'text', required: true, spellcheck: 'false', autocapitalize: 'off', placeholder: 'your.site' })),
+        h('label', {}, h('span', {}, t('new.site_code')), h('input', { name: 'code', type: 'text', required: true, spellcheck: 'false', autocomplete: 'off', class: 'mono' })),
+        h('button', { disabled: busy.has('knock') }, t('next'))),
+      h('div', { class: 'ways' }, way('key', t('new.key'), t('new.key_how'), () => { adding = 'key'; draw() }))))
 }
 
 const newKey = name => act('newkey', async () => {
@@ -232,8 +207,8 @@ const newKey = name => act('newkey', async () => {
     return h('div', {},
       h('h2', {}, t('key.title', { name: secret.name })),
       h('h3', {}, t('key.address')), code(`http://127.0.0.1:${S.port}/openai/v1`),
-      h('h3', {}, 'Key'), code(secret.token), h('p', { class: 'note' }, t('key.once')),
-      h('h3', {}, t('model')), code('default'), h('p', { class: 'note' }, t('key.default')),
+      h('h3', {}, t('key')), code(secret.token), h('p', { class: 'note' }, t('key.once')),
+      h('h3', {}, t('model')), code('default'),
       h('p', { class: 'waiting', role: 'status' }, used ? light('good', t('key.works', { name: secret.name })) : light('look', t('key.wait', { name: secret.name }))),
       h('div', { class: 'actions' }, button(t('done'), shut, used ? 'main' : 'plain')))
   }
@@ -244,7 +219,7 @@ let ticking = false
 function tick() {
   if (ticking || !S) return
   const now = Date.now(), quick = Object.keys(began).length > 0
-  const slow = [...fresh.values()].some(at => at > now) || S.apps.some(a => a.line && !a.line.on && new Date(a.line.next) > now)
+  const slow = [...fresh.values()].some(at => at > now)
   if (!quick && !slow) return
   ticking = true
   setTimeout(() => { ticking = false; draw() }, quick ? 100 : 500)

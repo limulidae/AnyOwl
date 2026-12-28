@@ -265,6 +265,17 @@ func Shell(line string) *exec.Cmd {
 	return c
 }
 
+// Quiet runs what nobody has to see: a program with its arguments, or one line for PowerShell.
+func Quiet(command ...string) *exec.Cmd {
+	if len(command) == 1 {
+		shell := filepath.Join(os.Getenv("SYSTEMROOT"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+		command = []string{shell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", "$ProgressPreference='SilentlyContinue'; " + command[0]}
+	}
+	c := exec.Command(command[0], command[1:]...)
+	c.SysProcAttr = &syscall.SysProcAttr{CreationFlags: noWindow, HideWindow: true}
+	return c
+}
+
 // Interrupt ends all that a Shell started. There is no gentle way here.
 func Interrupt(c *exec.Cmd) {
 	_ = exec.Command(filepath.Join(os.Getenv("SYSTEMROOT"), "System32", "taskkill.exe"), "/t", "/f", "/pid", strconv.Itoa(c.Process.Pid)).Run()

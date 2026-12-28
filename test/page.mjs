@@ -51,11 +51,15 @@ try {
     await stranger.close()
   }
 
-  const shot = async (name, p = page) => {
+  let chat_ = null, site_ = null
+  // A picture of the page is taken in both languages, unless what it shows is over by then.
+  const shot = async (name, p = page, quick) => {
     if (record) return wait(1400)
     await wait(350)
     await p.mouse.move(2, 400)
     await wait(500) // A yes can be pressed only after it could be read.
+    for (const l of p === chat_ || p === site_ || quick ? [''] : ['', 'zh-']) {
+    if (l) await p.evaluate(() => speak('zh-TW').then(draw))
     for (const [kind, size, scheme] of [['desktop', { width: 1180, height: 860 }, 'light'], ['phone', { width: 390, height: 844 }, 'light'], ['dark', { width: 1180, height: 860 }, 'dark']]) {
       await p.setViewportSize(size)
       await p.emulateMedia({ colorScheme: scheme })
@@ -64,7 +68,9 @@ try {
       if (all > size.height) { await p.setViewportSize({ width: size.width, height: all }); await wait(120) }
       const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)
       if (wide > 0) wrong.push(`${name} is ${wide} px too wide on ${kind}`)
-      await p.screenshot({ path: join(pictures, `${name}-${kind}.jpg`), type: 'jpeg', quality: 62 })
+      await p.screenshot({ path: join(pictures, `${name}-${l}${kind}.jpg`), type: 'jpeg', quality: 62 })
+    }
+    if (l) await p.evaluate(() => speak('en').then(draw))
     }
     await p.setViewportSize({ width: 1180, height: 860 })
     await p.emulateMedia({ colorScheme: 'light' })
@@ -110,16 +116,32 @@ try {
   await card(first).getByText(/^Answered in \d/).waitFor()
   await shot('04-tested')
 
-  // The ways of connecting an app, one at a time.
+  // Adding an AI: what does the person have already?
+  const dialog = page.locator('dialog'), close = () => page.locator('dialog .shut').click()
   if (!record) {
-    await press(say('slot.other'))
-    await shot('05-ways')
-    for (const way of ['site', 'local', 'key']) {
-      await page.locator('dialog .way', { hasText: say('new.' + way) }).click()
-      await shot('06-way-' + way)
-      await page.locator('dialog').getByRole('button', { name: say('back') }).click()
+    await press(say('add.title'))
+    await shot('05-add-ai')
+    for (const kind of ['plan', 'free', 'key']) {
+      await dialog.locator('.way', { hasText: say('add.' + kind) }).click()
+      if (kind === 'key') await dialog.getByLabel(say('add.company')).selectOption({ label: 'OpenAI API' })
+      await shot('05-add-ai-' + kind)
+      if (kind === 'free') {
+        await dialog.locator('.way', { hasText: 'LM Studio' }).click()
+        await shot('05-add-ai-lm-studio')
+        await dialog.getByRole('button', { name: say('back') }).click()
+      }
+      await dialog.getByRole('button', { name: say('back') }).click()
     }
-    await page.locator('dialog .shut').click()
+    await close()
+  }
+
+  // Adding an app is waiting for it to ask. What cannot ask has other ways.
+  if (!record) {
+    await press(say('new.title'))
+    await shot('06-add-app')
+    await dialog.getByText(say('new.others')).click()
+    await shot('06-add-app-others')
+    await close()
   }
 
   // The small chat, with one press and a yes.
@@ -134,6 +156,7 @@ try {
   await beat(1800)
   const [chat] = await Promise.all([context.waitForEvent('page'), page.locator('.won').getByRole('link', { name: say('demo.open') }).click()])
   watch(chat)
+  chat_ = chat
   open_(chat)
   if (record) await chat.setViewportSize({ width: 590, height: 860 })
   await chat.getByRole('heading', { name: 'Connected to your computer' }).waitFor()
@@ -143,7 +166,7 @@ try {
   await chat.locator('.answer:not(.wait)').getByText(first, { exact: false }).waitFor()
   await ask(chat, 'Which seeds go into the ground in March, how deep, how far apart, and what should stand beside them? My garden is small and faces west.')
   await page.getByRole('heading', { name: say('home.asked', { ai: first, app: 'Small talk' }) }).waitFor()
-  await shot('10-answering')
+  await shot('10-answering', page, true)
   if (record) await wait(7000)
   else if (await chat.locator('.answer.wait').count()) {
     await card('Small talk').getByRole('button', { name: say('stop') }).click()
@@ -157,14 +180,16 @@ try {
   const night = page.locator('.ask', { hasText: 'Night watch' })
   await night.getByText(link.check, { exact: true }).waitFor()
   await shot('12-program-asks')
-  await night.getByText(say('right.web')).click()
+  if (!record) await night.getByRole('button', { name: say('change') }).click()
+  await shot('12-program-asks-change')
+  if (!record) await night.getByText(say('right.web'), { exact: true }).click()
   await night.getByRole('button', { name: say('link.allow'), exact: true }).click()
   await page.locator('.won.on').getByText(say('link.done', { app: 'Night watch' })).waitFor()
   await beat()
   await page.locator('.won').getByRole('button', { name: say('done') }).click()
   const { token } = await (await fetch(`${base}/v1/connect/${link.id}?wait=5`)).json()
   assert.ok(token)
-  assert.equal((await post('/v1/ask', { text: 'x', web: true }, token)).code, 'not_allowed')
+  if (!record) assert.equal((await post('/v1/ask', { text: 'x', web: true }, token)).code, 'not_allowed')
   assert.equal((await post('/v1/ask', { text: 'What changed today?', ai: 'ollama' }, token)).text, 'Two files, both about the login.')
 
   // A website, connected from its own button. Its line goes through a gate that can be shut, as when a site is down for a moment.
@@ -175,6 +200,7 @@ try {
   let open = await gate()
   const site = open_(await context.newPage())
   watch(site)
+  site_ = site
   if (record) await site.setViewportSize({ width: 590, height: 860 })
   for (let i = 0; ; i++) try { await site.goto('http://localhost:7791'); break } catch (e) { if (i > 40) throw e; await wait(250) }
   await site.locator('#check').getByText(/^[A-Z2-9]{4}$/).waitFor()
@@ -199,7 +225,7 @@ try {
   await beat()
   open.close()
   for (const c of through) c.destroy()
-  await card('Recipe box').getByText(say('state.lost')).waitFor()
+  await card('Recipe box').getByText(say('state.connecting')).waitFor()
   await site.getByRole('heading', { name: 'Connection lost' }).waitFor()
   await beat(2500)
   await shot('16-lost')
@@ -227,36 +253,60 @@ try {
   // All of it at work, as it is shown in the README.
   await ask(site, 'Which seeds go into the ground in March, how deep, and how far apart?')
   await card('Recipe box').getByText(say('state.asking')).waitFor()
-  await shot('18-working')
+  await shot('18-working', page, true)
   await card('Recipe box').getByRole('button', { name: say('stop') }).click().catch(() => {}) // It may be answered by now.
   await site.locator('.answer:not(.wait)').waitFor()
 
   // Everything about one AI and one app is behind its card.
   await card(first).locator('button.main').click()
-  await page.locator('dialog').getByText(say('rules.open')).waitFor()
+  await dialog.getByText(say('details')).click()
+  await dialog.getByText(say('ai.terms')).waitFor()
   await shot('19-one-ai')
-  await page.locator('dialog .shut').click()
+  await close()
   await card('Night watch').locator('button.main').click()
-  await page.locator('dialog').getByText(project).waitFor()
+  await dialog.getByText(project).waitFor()
   await shot('20-one-app')
-  await page.locator('dialog .shut').click()
+  await close()
 
-  await tab('History')
+  await tab(say('log'))
   await page.locator('.head', { hasText: 'What is good about tea' }).click()
   await page.getByText('It is warm').first().waitFor()
-  await shot('21-history')
+  await page.locator('.head', { hasText: say('failed.not_allowed') }).click()
+  await page.getByRole('button', { name: say('mend.rights') }).waitFor()
+  await shot('21-asked')
+  await tab(say('settings'))
+  await page.getByText(say('settings.advanced')).click()
+  await shot('21-settings')
+  await tab(say('home'))
 
-  // An AI that is no longer signed in, or that is too old, says so, and says what helps.
+  // An AI that is too old or signed out says so, and one press puts it right.
   if (!win) {
-    for (const [name, words, state] of [['signed-out', 'x', 'ai.signed_out'], ['version', '1.0.9']]) {
+    for (const [name, words, state, button, doing] of [['version', '1.0.9', 'ai.old', 'ai.update', 'setup.update'], ['signed-out', 'x', 'ai.signed_out', 'ai.signin', 'setup.signin']]) {
       pretend(name, words)
       install() // What is known of a program is asked again when its file is another.
       await page.reload()
-      await tab(say('home'))
-      await card('Claude Code').getByText(state ? say(state) : english.page['failed.ai_too_old']).waitFor()
+      await card('Claude Code').getByText(say(state)).waitFor()
       await shot('22-' + name)
-      pretend(name)
+      await card('Claude Code').getByRole('button', { name: say(button), exact: true }).click()
+      await card('Claude Code').getByText(say(doing)).waitFor()
+      await shot(`22-${name}-doing`, page, true)
+      if (name === 'version') install() // As a new version is another file.
+      await card('Claude Code').getByText(say('ai.ready')).waitFor()
     }
+    // One that has no newer version says that, and one that fails too. Nothing goes round and round.
+    pretend('version', '1.0.9')
+    pretend('stuck', '1')
+    install()
+    await page.reload()
+    await card('Claude Code').getByRole('button', { name: say('ai.update'), exact: true }).click()
+    await card('Claude Code').getByText(say('setup.same', { name: 'Claude Code' }), { exact: false }).waitFor()
+    await shot('22-no-newer')
+    pretend('stuck', 'EACCES: permission denied')
+    await card('Claude Code').getByRole('button', { name: say('setup.again'), exact: true }).click()
+    await card('Claude Code').getByText(say('setup.admin')).waitFor()
+    await shot('22-permission')
+    pretend('stuck')
+    pretend('version')
     install()
     await page.reload()
     await card('Claude Code').getByText(say('ai.ready')).waitFor()
@@ -270,35 +320,39 @@ try {
   await shot('23-site-paused', site)
   await page.locator('header').getByRole('button', { name: say('go_on') }).click()
 
-  // The key for a program that speaks OpenAI's format, and the way a missing program is installed.
-  await press(say('apps.link'))
-  await page.locator('dialog .way', { hasText: say('new.key') }).click()
-  await page.getByLabel(say('new.key_name'), { exact: true }).fill('My editor')
-  await page.getByRole('button', { name: say('new.key_make') }).click()
-  const key = await page.locator('dialog code', { hasText: 'owl_' }).textContent()
-  await page.getByText(say('key.wait', { name: 'My editor' })).waitFor()
+  // The key for a program that speaks OpenAI's format.
+  await press(say('new.title'))
+  await dialog.getByText(say('new.others')).click()
+  await dialog.locator('.way', { hasText: say('new.key') }).click()
+  await dialog.getByLabel(say('new.key_name'), { exact: true }).fill('My editor')
+  await dialog.getByRole('button', { name: say('new.key_make') }).click()
+  const key = await dialog.locator('code', { hasText: 'owl_' }).textContent()
+  await dialog.getByText(say('key.wait', { name: 'My editor' })).waitFor()
   assert.equal((await post('/openai/v1/chat/completions', { model: 'default', messages: [{ role: 'user', content: 'x' }] }, key)).choices.length, 1)
-  await page.getByText(say('key.works', { name: 'My editor' })).waitFor()
+  await dialog.getByText(say('key.works', { name: 'My editor' })).waitFor()
   await shot('24-key')
-  await page.locator('dialog').getByRole('button', { name: 'Done' }).click()
-  await tab('AI')
-  // A service with an address and a key of the person's own.
-  await page.getByRole('button', { name: 'Any other service' }).click()
-  await page.getByLabel(say('service.address')).fill('http://127.0.0.1:11434/v1')
-  await page.getByLabel('Key', { exact: true }).fill('secret-key')
-  await shot('25-service')
-  await page.getByRole('button', { name: say('service.save') }).click()
-  await page.locator('li.ai', { hasText: 'Any other service' }).getByText('Ready').waitFor()
-  const setUp = page.getByRole('button', { name: /^(Install|Sign in)$/ }).first()
-  await setUp.click()
-  await shot('26-install')
-  await page.locator('dialog').getByRole('button', { name: 'Close' }).last().click()
+  await dialog.getByRole('button', { name: say('done') }).click()
+  // A service with an address and a key of the person's own: it charges for every question, and an app that asks for it says so.
+  await press(say('add.title'))
+  await dialog.locator('.way', { hasText: say('add.key') }).click()
+  await dialog.getByLabel(say('add.company')).selectOption({ label: 'Any other service' })
+  await dialog.getByLabel(say('ai.address')).fill('http://127.0.0.1:11434/v1')
+  await dialog.getByLabel(say('key'), { exact: true }).fill('secret-key')
+  await dialog.getByRole('button', { name: say('add.save') }).click()
+  await card('Any other service').getByText(say('ai.ready')).waitFor()
+  await page.getByLabel(say('home.first')).selectOption({ label: 'Any other service' })
+  await page.waitForFunction(() => document.querySelector('.ais .thing b').textContent === 'Any other service')
+  const more = await post('/v1/connect', { app: 'Fix it', about: 'Repairs what the tests find.', needs: { folders: [{ path: project, write: true }], commands: 'yes' } })
+  await page.locator('.ask', { hasText: 'Fix it' }).getByText(more.check, { exact: true }).waitFor()
+  await shot('25-asks-for-much')
+  await page.locator('.ask', { hasText: 'Fix it' }).getByRole('button', { name: say('link.no') }).click()
+  await shot('26-many')
 
-  // The other language, on the widest and the narrowest page there is.
-  await page.locator('header').getByRole('button', { name: chinese.language }).click()
-  await shot('27-ai-zh')
-  await tab(chinese.page.home)
-  await shot('28-home-zh')
+  // The other language, by the list with the globe. It is kept.
+  await page.locator('.globe select').selectOption({ label: chinese.language })
+  await page.reload()
+  await page.getByRole('button', { name: chinese.page['pause_all'] }).waitFor()
+  await page.locator('.globe select').selectOption({ label: english.language })
 
   // The documentation, made as it would be put on the web: on every page nothing is too wide, and nothing goes wrong.
   const made = join(root, 'site')
@@ -329,12 +383,18 @@ try {
   docs.close()
 
   // Unlinking holds at once.
-  await page.locator('header').getByRole('button', { name: 'English' }).click()
   await card('Night watch').locator('button.main').click()
-  await page.locator('dialog').getByRole('button', { name: say('unlink') }).click()
-  await page.locator('dialog').getByRole('button', { name: say('unlink') }).click()
+  await dialog.getByRole('button', { name: say('remove') }).click()
+  await shot('27-remove')
+  await dialog.getByRole('button', { name: say('remove') }).click()
   await card('Night watch').waitFor({ state: 'detached' })
   assert.equal((await post('/v1/ask', { text: 'x' }, token)).code, 'not_linked')
+  // AnyOwl stops while the page is open.
+  if (!win) {
+    owl('stop')
+    await page.getByRole('heading', { name: say('home.away') }).waitFor()
+    await shot('28-stopped')
+  }
   assert.deepEqual(wrong, [])
   console.log('The page and the small chat work.')
 } catch (e) {
