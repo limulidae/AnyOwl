@@ -22,11 +22,11 @@ var (
 	regSetValue   = advapi.NewProc("RegSetKeyValueW")
 	regDelValue   = advapi.NewProc("RegDeleteKeyValueW")
 	regDelTree    = advapi.NewProc("RegDeleteTreeW")
+	sendMessage   = syscall.NewLazyDLL("user32.dll").NewProc("SendMessageTimeoutW")
 )
 
 const (
 	noWindow   = 0x08000000
-	detached   = 0x00000008
 	newGroup   = 0x00000200
 	runKey     = `Software\Microsoft\Windows\CurrentVersion\Run`
 	breakaway  = 0x01000000
@@ -83,7 +83,7 @@ func Terminal(command string, path []string) error {
 func Detach(self string, args ...string) error {
 	var err error
 	// Some terminals keep all they start in a job of their own; it leaves that where it may.
-	for _, flags := range []uint32{detached | newGroup | breakaway, detached | newGroup} {
+	for _, flags := range []uint32{noWindow | newGroup | breakaway, noWindow | newGroup} {
 		c := exec.Command(self, args...)
 		c.Dir = filepath.Dir(self)
 		c.SysProcAttr = &syscall.SysProcAttr{CreationFlags: flags, HideWindow: true}
@@ -94,24 +94,92 @@ func Detach(self string, args ...string) error {
 	return err
 }
 
+// quiet is this same program built without a window, beside it: what starts by itself must not flash a black one.
+func quiet(self string) string {
+	q := strings.TrimSuffix(self, ".exe") + "w.exe"
+	if _, err := os.Stat(q); err == nil {
+		return q
+	}
+	return self
+}
+
 // Install has the daemon start when the person signs in, and starts it.
 func Install(self string) (string, error) {
+	self = quiet(self)
 	if err := write(runKey, keep.Name, `"`+self+`" run`); err != nil {
 		return "", err
 	}
 	if err := Detach(self, "run"); err != nil {
 		return "", err
 	}
-	return `starts when you sign in (HKCU\` + runKey + ")", nil
+	note := `starts when you sign in (HKCU\` + runKey + ")"
+	// Where it has a folder to itself, the command becomes known to terminals.
+	if dir := filepath.Dir(self); filepath.Base(dir) == keep.Name {
+		if changed, err := onPath(dir, true); err != nil {
+			note += "\nThe command is not on your PATH: " + err.Error()
+		} else if changed {
+			note += "\nThe command ai-porter works in terminals you open from now on."
+		}
+	}
+	return note, nil
+}
+
+// onPath puts a folder on the person's PATH, or takes it off. What else stands there stays to the letter: %NAMES% too.
+func onPath(dir string, want bool) (bool, error) {
+	var h syscall.Handle
+	env, _ := syscall.UTF16PtrFromString("Environment")
+	if err := syscall.RegOpenKeyEx(syscall.HKEY_CURRENT_USER, env, 0, syscall.KEY_READ, &h); err != nil {
+		return false, err
+	}
+	defer syscall.RegCloseKey(h)
+	name, _ := syscall.UTF16PtrFromString("Path")
+	kind, size := uint32(syscall.REG_EXPAND_SZ), uint32(0)
+	was := ""
+	if err := syscall.RegQueryValueEx(h, name, nil, &kind, nil, &size); err == nil && size > 1 {
+		b := make([]uint16, size/2+1)
+		if err := syscall.RegQueryValueEx(h, name, nil, &kind, (*byte)(unsafe.Pointer(&b[0])), &size); err != nil {
+			return false, err
+		}
+		was = syscall.UTF16ToString(b)
+	} else if err != nil && err != syscall.ERROR_FILE_NOT_FOUND {
+		return false, err // Not known is not the same as empty.
+	}
+	if kind != syscall.REG_SZ && kind != syscall.REG_EXPAND_SZ {
+		return false, errors.New("it is of a kind this program does not know")
+	}
+	is := false
+	var rest []string
+	for _, p := range strings.Split(was, ";") {
+		if strings.EqualFold(strings.TrimRight(p, `\`), dir) {
+			is = true
+			continue
+		}
+		rest = append(rest, p)
+	}
+	if is == want {
+		return false, nil
+	}
+	now := strings.Join(rest, ";")
+	if want {
+		now = strings.TrimPrefix(strings.TrimRight(was, ";")+";"+dir, ";")
+	}
+	if err := writeAs("Environment", "Path", now, kind); err != nil {
+		return false, err
+	}
+	// Tells the desktop, so that new terminals know without a sign-out.
+	_, _, _ = sendMessage.Call(0xffff, 0x001a, 0, wide("Environment"), 2, 2000, 0)
+	return true, nil
 }
 
 // write puts a text into the person's own part of the registry.
-func write(key, name, value string) error {
+func write(key, name, value string) error { return writeAs(key, name, value, syscall.REG_SZ) }
+
+func writeAs(key, name, value string, kind uint32) error {
 	data, err := syscall.UTF16FromString(value)
 	if err != nil {
 		return err
 	}
-	if r, _, _ := regSetValue.Call(uintptr(syscall.HKEY_CURRENT_USER), wide(key), wide(name), syscall.REG_SZ, uintptr(unsafe.Pointer(&data[0])), uintptr(len(data)*2)); r != 0 {
+	if r, _, _ := regSetValue.Call(uintptr(syscall.HKEY_CURRENT_USER), wide(key), wide(name), uintptr(kind), uintptr(unsafe.Pointer(&data[0])), uintptr(len(data)*2)); r != 0 {
 		return syscall.Errno(r)
 	}
 	return nil
@@ -121,6 +189,7 @@ const linkKey = `Software\Classes\` + keep.Name
 
 // Register has the system open ai-porter for addresses that begin with "ai-porter:", as the button of a website has.
 func Register(self string) error {
+	self = quiet(self)
 	return errors.Join(
 		write(linkKey, "", "URL:"+keep.Name),
 		write(linkKey, "URL Protocol", ""),
@@ -133,6 +202,9 @@ func Register(self string) error {
 func Uninstall() {
 	_, _, _ = regDelTree.Call(uintptr(syscall.HKEY_CURRENT_USER), wide(linkKey))
 	_, _, _ = regDelValue.Call(uintptr(syscall.HKEY_CURRENT_USER), wide(runKey), wide(keep.Name))
+	if self, err := Self(); err == nil {
+		_, _ = onPath(filepath.Dir(self), false)
+	}
 }
 
 func Installed() bool {
@@ -157,8 +229,15 @@ func End(pid int) error {
 
 // RemoveSelf deletes the program once it has ended: a running one cannot be.
 func RemoveSelf(self string) error {
+	dir := filepath.Dir(self)
+	files := `"` + self + `" "` + strings.TrimSuffix(self, ".exe") + `w.exe"`
+	if filepath.Base(dir) == keep.Name {
+		files += ` "` + filepath.Join(dir, "LICENSE") + `"`
+	}
+	// The folder goes only when nothing else is in it.
 	c := exec.Command(filepath.Join(os.Getenv("SYSTEMROOT"), "System32", "cmd.exe"))
-	c.SysProcAttr = &syscall.SysProcAttr{CmdLine: `cmd /c ping -n 3 127.0.0.1 >nul & del /f /q "` + self + `" & rmdir "` + filepath.Dir(self) + `"`, CreationFlags: noWindow, HideWindow: true}
+	c.Dir = os.TempDir()
+	c.SysProcAttr = &syscall.SysProcAttr{CmdLine: `cmd /c ping -n 3 127.0.0.1 >nul & del /f /q ` + files + ` & rmdir "` + dir + `"`, CreationFlags: noWindow, HideWindow: true}
 	return c.Start()
 }
 

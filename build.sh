@@ -1,0 +1,24 @@
+#!/bin/sh
+# Builds ai-porter for every system into dist/. sh build.sh 0.1.0
+# The same source and the same Go give the same bytes, wherever this runs.
+set -e
+version=${1:-0.0.0-dev}
+name=$(sed -n 's/^\tName *= "\(.*\)"$/\1/p' internal/keep/keep.go)
+rm -rf dist && mkdir dist
+for target in ${TARGETS:-linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64}; do
+  os=${target%/*} arch=${target#*/} at="dist/$name-$(echo "$target" | tr / -)"
+  mkdir "$at"
+  cp LICENSE "$at/"
+  flags="-s -w -buildid= -X $(go list -m)/internal/keep.Version=$version"
+  export GOOS=$os GOARCH=$arch CGO_ENABLED=0
+  if [ "$os" = windows ]; then
+    go build -trimpath -buildvcs=false -ldflags "$flags" -o "$at/$name.exe" .
+    go build -trimpath -buildvcs=false -ldflags "$flags -H windowsgui" -o "$at/${name}w.exe" .
+    if command -v zip >/dev/null; then (cd "$at" && zip -qX "../$(basename "$at").zip" ./*); else (cd "$at" && powershell -NoProfile -Command "Compress-Archive * ../$(basename "$at").zip"); fi
+  else
+    go build -trimpath -buildvcs=false -ldflags "$flags" -o "$at/$name" .
+    tar -C "$at" -czf "$at.tar.gz" "$name" LICENSE
+  fi
+  rm -r "$at"
+done
+cd dist && (sha256sum * 2>/dev/null || shasum -a 256 *) > SHA256SUMS && ls -l

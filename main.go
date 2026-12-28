@@ -428,8 +428,12 @@ func stop() error {
 		}
 	}
 	for range 100 {
+		// It is gone when it lets go of its folder, a moment after it stops answering.
 		if !alive() {
-			return nil
+			if free, ok := boot.Lock(home()); ok {
+				free()
+				return nil
+			}
 		}
 		time.Sleep(100 * time.Millisecond)
 	}

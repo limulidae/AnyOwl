@@ -1,0 +1,95 @@
+// Installs what build.sh makes, with the install line a person uses, on a computer that may be thrown away: it changes the account it
+// runs in. node test/install.mjs
+import { execFileSync, spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { homedir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
+
+if (!process.env.CI) throw new Error('this is for a computer that may be thrown away')
+const win = process.platform === 'win32', mac = process.platform === 'darwin'
+const os = win ? 'windows' : process.platform
+const arch = process.arch === 'x64' ? 'amd64' : 'arm64'
+const env = { ...process.env, AI_PORTER_FROM: resolve('dist'), AI_PORTER_NO_BROWSER: '1' }
+const run = (c, a, more) => execFileSync(c, a, { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], timeout: 90_000, ...more })
+const exe = win ? join(process.env.LOCALAPPDATA, 'Programs', 'ai-porter', 'ai-porter.exe') : join(homedir(), '.local', 'bin', 'ai-porter')
+const ps = line => run('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', line]).trim()
+const alive = () => run(exe, ['status']).includes(' runs at ')
+const until = async (what, f, seconds = 30) => {
+  for (let i = 0; i < seconds * 4; i++) { if (await f()) return; await wait(250) }
+  throw new Error('not within ' + seconds + ' seconds: ' + what)
+}
+let failed = false
+const step = async (name, f) => {
+  const began = Date.now()
+  try {
+    const note = await f()
+    console.log(`ok   ${name} (${((Date.now() - began) / 1000).toFixed(1)} s)${note ? '\n     ' + String(note).trim().replaceAll('\n', '\n     ') : ''}`)
+  } catch (e) {
+    failed = true
+    console.log(`NOT  ${name}: ${e.message}`)
+  }
+}
+const install = () => win ? run('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', "Get-Content -Raw install.ps1 | iex"]) : run('sh', ['-c', 'cat install.sh | sh'])
+const path = () => ps("(Get-Item HKCU:\\Environment).GetValue('Path', '', 'DoNotExpandEnvironmentNames')")
+
+run('bash', ['build.sh', '0.0.1-test'], { env: { ...env, TARGETS: `${os}/${arch}` } })
+if (win) ps("Set-ItemProperty HKCU:\\Environment Path '%USERPROFILE%\\some tools;C:\\other' -Type ExpandString")
+
+await step('refuses a download that was changed', () => {
+  const sums = readFileSync('dist/SHA256SUMS', 'utf8')
+  writeFileSync('dist/SHA256SUMS', sums.replace(/^\w{64}/gm, createHash('sha256').update('else').digest('hex')))
+  let said = ''
+  try { install() } catch (e) { said = 'refused' }
+  writeFileSync('dist/SHA256SUMS', sums)
+  if (!said || existsSync(exe)) throw new Error('it was installed')
+})
+await step('installs with one line', () => { const said = install(); if (!alive()) throw new Error('it does not run'); return said })
+await step('installs again over itself, while it runs', () => { install(); if (!alive()) throw new Error('it does not run') })
+if (win) await step('the command is on the PATH, and nothing else there changed', () => {
+  const now = path()
+  if (!now.startsWith('%USERPROFILE%\\some tools;C:\\other;') || !now.endsWith('Programs\\ai-porter') || now.split(';').length !== 3) throw new Error(now)
+})
+await step('starts the way the system starts it', async () => {
+  run(exe, ['stop'])
+  if (alive()) throw new Error('it did not stop')
+  if (win) {
+    const line = ps("(Get-Item HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run).GetValue('ai-porter')")
+    if (!line.includes('ai-porterw.exe')) throw new Error(line)
+    ps(`Start-Process -FilePath ${line.split('" ')[0]}" -ArgumentList run`)
+  } else if (mac) run('launchctl', ['kickstart', `gui/${process.getuid()}/dev.ai-porter`])
+  else run('systemctl', ['--user', 'start', 'default.target', 'ai-porter'])
+  await until('it runs', alive)
+})
+if (!win) await step('comes back after it was killed', async () => {
+  const pid = () => run('sh', ['-c', 'pgrep -f "bin/ai-porter run" || true']).trim()
+  const was = pid()
+  run('kill', ['-9', ...was.split('\n')])
+  await until('it runs again', () => pid() && pid() !== was && alive(), 45)
+})
+await step('a website\'s button opens it, and it calls the site', async () => {
+  let came = false
+  const site = createServer((q, r) => r.end()).on('upgrade', (q, s) => { came = q.url === '/porter'; s.destroy() })
+  await new Promise(go => site.listen(0, '127.0.0.1', go))
+  const at = `ai-porter://link?site=${encodeURIComponent(`http://127.0.0.1:${site.address().port}/porter`)}&code=ABCD123456`
+  const open = { env: { ...process.env }, timeout: 20_000, encoding: 'utf8' }
+  const r = win ? spawnSync('powershell', ['-NoProfile', '-Command', `Start-Process '${at}'`], open) : mac ? spawnSync('open', [at], open) : spawnSync('sh', ['-c', `xvfb-run -a sh -c 'xdg-open "${at}"; sleep 15' 2>&1`], open)
+  try { await until('the site was called', () => came, 40) } catch (e) { throw new Error(e.message + '\n' + (r.stdout || '') + (r.stderr || '')) } finally { site.close(); site.closeAllConnections() }
+})
+await step('is taken out, and leaves nothing that starts', async () => {
+  const said = run(exe, ['uninstall', '--all'])
+  await until('the program is gone', () => !existsSync(exe), 15)
+  if (win) {
+    if (existsSync(join(exe, '..'))) await until('its folder is gone', () => !existsSync(join(exe, '..')), 15)
+    const left = ps("(Get-Item HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run).GetValue('ai-porter'); Test-Path HKCU:\\Software\\Classes\\ai-porter; Get-Process ai-porter* | Select-Object -Expand Path")
+    if (left !== 'False') throw new Error(left)
+    if (path() !== '%USERPROFILE%\\some tools;C:\\other') throw new Error(path())
+  } else {
+    const left = [mac && join(homedir(), 'Library/LaunchAgents/dev.ai-porter.plist'), mac && join(homedir(), 'Applications/ai-porter.app'), join(homedir(), '.config/systemd/user/ai-porter.service'), join(homedir(), '.local/share/applications/ai-porter.desktop')].filter(f => f && existsSync(f))
+    if (left.length || run('sh', ['-c', 'pgrep -f "bin/ai-porter run" || true']).trim()) throw new Error('left: ' + left)
+  }
+  return said
+})
+process.exit(failed ? 1 : 0)
