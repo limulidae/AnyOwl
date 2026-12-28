@@ -16,13 +16,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/limulidae/anyowl/adapters"
-	"github.com/limulidae/anyowl/internal/ai"
-	"github.com/limulidae/anyowl/internal/demo"
-	"github.com/limulidae/anyowl/internal/desk"
-	"github.com/limulidae/anyowl/internal/keep"
-	"github.com/limulidae/anyowl/internal/line"
-	"github.com/limulidae/anyowl/internal/standin"
+	"github.com/limulidae/AnyOwl/adapters"
+	"github.com/limulidae/AnyOwl/internal/ai"
+	"github.com/limulidae/AnyOwl/internal/demo"
+	"github.com/limulidae/AnyOwl/internal/desk"
+	"github.com/limulidae/AnyOwl/internal/keep"
+	"github.com/limulidae/AnyOwl/internal/line"
+	"github.com/limulidae/AnyOwl/internal/standin"
 )
 
 // house is the whole of AnyOwl with a stand-in for the AI.
@@ -199,7 +199,7 @@ func TestRefusals(t *testing.T) {
 	if len(h.ai.Asked()) != 0 {
 		t.Error("something was asked all the same")
 	}
-	if _, v := h.json("POST", "/v1/ask", `{"text":"x","lang":"zh-TW","web":true}`, token); !strings.Contains(v["message"].(string), "權限") {
+	if _, v := h.json("POST", "/v1/ask", `{"text":"x","lang":"zh-TW","web":true}`, token); !strings.Contains(v["message"].(string), "沒有允許") {
 		t.Error(v)
 	}
 	if code, _ := h.json("POST", "/v1/ask", `{"text":"x"}`, "owl_wrong"); code != 401 {

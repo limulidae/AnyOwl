@@ -34,13 +34,13 @@ console.log(await ai.ask('用芬蘭話打個招呼'))
 
 ## 安裝
 
-> 目前還沒有正式釋出，請先這樣裝：`git clone https://github.com/limulidae/anyowl && cd AnyOwl && go build . && ./anyowl install`（需要 Go 1.24）。下面兩行等釋出後才能用。
+> 目前還沒有正式釋出，請先這樣裝：`git clone https://github.com/limulidae/AnyOwl && cd AnyOwl && go build . && ./anyowl install`（需要 Go 1.24）。下面兩行等釋出後才能用。
 
 ```powershell
-irm https://raw.githubusercontent.com/limulidae/anyowl/main/install.ps1 | iex    # Windows
+irm https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.ps1 | iex    # Windows
 ```
 ```sh
-curl -fsSL https://raw.githubusercontent.com/limulidae/anyowl/main/install.sh | sh    # Mac 和 Linux
+curl -fsSL https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.sh | sh    # Mac 和 Linux
 ```
 
 一個大約 10 MB 的檔案，不需要系統管理員，也不用裝別的。`anyowl uninstall` 就能移除。[更多](docs/zh-TW/use.md)

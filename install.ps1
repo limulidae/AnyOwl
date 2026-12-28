@@ -1,10 +1,10 @@
 # Installs AnyOwl on Windows, for you alone; nothing asks for an administrator.
-#   irm https://raw.githubusercontent.com/limulidae/anyowl/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.ps1 | iex
 # It puts a folder into %LOCALAPPDATA%\Programs, has it start when you sign in, and opens its page. `anyowl uninstall` takes it all out.
 & {
   $ErrorActionPreference = 'Stop'
   $ProgressPreference = 'SilentlyContinue' # Without it a download takes many times as long.
-  $from = if ($env:ANYOWL_FROM) { $env:ANYOWL_FROM } else { 'https://github.com/limulidae/anyowl/releases/latest/download' }
+  $from = if ($env:ANYOWL_FROM) { $env:ANYOWL_FROM } else { 'https://github.com/limulidae/AnyOwl/releases/latest/download' }
   $to = Join-Path $env:LOCALAPPDATA 'Programs\anyowl'
   $machine = [Environment]::GetEnvironmentVariable('PROCESSOR_ARCHITECTURE', 'Machine')
   $arch = switch ($machine) { 'AMD64' { 'amd64' } 'ARM64' { 'arm64' } default { throw "AnyOwl: there is no build for $machine" } }

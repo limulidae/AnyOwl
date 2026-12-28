@@ -117,7 +117,25 @@ export function owlSite({ app, about, needs, url, store = memoryStore(), bus = m
       wake()
     })
     const now = key => [...all.values()].filter(l => !key || l.key === key).sort((a, b) => b.status.ready - a.status.ready || (b.since > a.since ? 1 : -1))[0]
-    return { off, now, news: ms => Promise.race([new Promise(r => { wake = r }), wait(ms)]), ask: () => tell('who:' + account, {}) }
+    return { off, now, all: key => [...all.values()].filter(l => !key || l.key === key), news: ms => Promise.race([new Promise(r => { wake = r }), ...ms ? [wait(ms)] : []]), ask: () => tell('who:' + account, {}) }
+  }
+
+  /** Tells a computer to stop, and again when its line comes back, until the question is over. Without a key it may be any of them. */
+  async function stopAt(account, key, id) {
+    const f = follow(account), told = new Set()
+    let over = false
+    const off = listen('from:' + id, e => { over ||= e.type === 'done' || e.type === 'error' })
+    try {
+      await f.ask()
+      for (let end = Date.now() + patience; !over && Date.now() < end;) {
+        for (const l of f.all(key)) if (!told.has(l.since)) {
+          told.add(l.since)
+          tell('to:' + l.key, { type: 'stop', id })
+          end = Math.min(end, Date.now() + 10_000) // It heard it, or its line broke just then and is back before that.
+        }
+        await Promise.race([f.news(), new Promise(r => setTimeout(r, 500).unref?.())]) // It does not keep a server from ending.
+      }
+    } finally { off(); f.off() }
   }
 
   return {
@@ -159,8 +177,8 @@ export function owlSite({ app, about, needs, url, store = memoryStore(), bus = m
       return {
         async stop() {
           stopped = true
-          if (to) tell('to:' + to.key, { type: 'stop', id })
-          else come({ type: 'error', code: 'stopped', message: 'The question was stopped.' })
+          if (!to) come({ type: 'error', code: 'stopped', message: 'The question was stopped.', fix: 'Ask again if you still want an answer.' })
+          if (to || question.id) stopAt(account, to?.key, id) // Asked before under this name, it may be running at one of them.
           await Promise.race([end, wait(10_000)])
         },
         events: (async function* () {
@@ -174,6 +192,10 @@ export function owlSite({ app, about, needs, url, store = memoryStore(), bus = m
           try {
             await f.ask()
             const began = Date.now()
+            if (!f.now()) {
+              await f.news(Math.max(20, delay))
+              if (!f.now() && !(await store.listTokens(account)).length) throw new OwlError({ code: 'not_linked', message: 'No computer of yours is linked here.', fix: 'Link one first.' })
+            }
             for (let lost = began; ;) {
               while (got.length) {
                 const e = got.shift()
@@ -184,7 +206,8 @@ export function owlSite({ app, about, needs, url, store = memoryStore(), bus = m
               const l = f.now(to?.key)
               if (l && l.since !== to?.since && (l.status.ready || to || Date.now() - began >= delay)) {
                 to = l
-                tell('to:' + l.key, stopped ? { type: 'stop', id } : { ...question, type: 'ask', id, seen })
+                if (stopped) tell('to:' + l.key, { type: 'stop', id }) // A stop counts for what comes after it too; asked again, it tells its end.
+                tell('to:' + l.key, { ...question, type: 'ask', id, seen })
               }
               if (l) lost = Date.now()
               else if (Date.now() - lost > patience) throw new OwlError({ code: 'computer_off', message: 'Your computer is not connected.', fix: 'Turn it on and see that AnyOwl runs there.' })
@@ -194,6 +217,9 @@ export function owlSite({ app, about, needs, url, store = memoryStore(), bus = m
         })(),
       }
     }),
+
+    /** Stops a question by the `id` it was asked with, from anywhere: another request, or after this server was started anew. */
+    stop(account, id) { stopAt(account, null, id).catch(() => {}) },
 
     /** Forgets all of a person's computers. */
     async unlink(account) {

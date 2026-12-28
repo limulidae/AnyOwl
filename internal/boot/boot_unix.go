@@ -9,11 +9,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
 
-	"github.com/limulidae/anyowl/internal/keep"
+	"github.com/limulidae/AnyOwl/internal/keep"
 )
 
 // Lock lets one copy run in a folder. The system lets go of it when the program ends, however it ends.
@@ -261,6 +262,26 @@ func unregister() {
 		return
 	}
 	_ = os.Remove(desktop())
+	forgetButton()
+}
+
+// forgetButton takes the line out that xdg-mime wrote for us, and leaves all others as they are.
+func forgetButton() {
+	at := os.Getenv("XDG_CONFIG_HOME")
+	if at == "" {
+		h, _ := os.UserHomeDir()
+		at = filepath.Join(h, ".config")
+	}
+	at = filepath.Join(at, "mimeapps.list")
+	b, err := os.ReadFile(at)
+	if err != nil {
+		return
+	}
+	lines := strings.Split(string(b), "\n")
+	left := slices.DeleteFunc(slices.Clone(lines), func(l string) bool { return strings.HasPrefix(l, "x-scheme-handler/"+keep.Name+"=") })
+	if len(left) < len(lines) {
+		_ = os.WriteFile(at, []byte(strings.Join(left, "\n")), 0o644)
+	}
 }
 
 // Uninstall takes out what Install and Register put in, and stops the daemon.
@@ -296,3 +317,13 @@ func RemoveSelf(self string) error { return os.Remove(self) }
 
 // Console is for Windows, where a program without a window has no way to speak to the terminal it was started from.
 func Console() {}
+
+// Shell is a command line as the person would type it, in a group of its own, so that all it starts can be ended together.
+func Shell(line string) *exec.Cmd {
+	c := exec.Command("sh", "-c", line)
+	c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	return c
+}
+
+// Interrupt does what Ctrl+C does to all that a Shell started.
+func Interrupt(c *exec.Cmd) { _ = syscall.Kill(-c.Process.Pid, syscall.SIGINT) }

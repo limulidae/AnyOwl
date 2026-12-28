@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/limulidae/anyowl/blob/main/spec/messages.schema.json",
+  "$id": "https://github.com/limulidae/AnyOwl/blob/main/spec/messages.schema.json",
   "title": "The owl protocol, version 1: everything that is said",
   "description": "Fields and events that are not listed here may come at any time. Pass over them.",
   "$defs": {

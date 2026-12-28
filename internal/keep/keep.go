@@ -117,8 +117,10 @@ type Done struct {
 	AI     string    `json:"ai,omitempty"`
 	Folder string    `json:"folder,omitempty"`
 	ID     string    `json:"id"`
+	In     int64     `json:"in,omitempty"` // The tokens it took, where the AI says.
 	Model  string    `json:"model,omitempty"`
 	Ms     int64     `json:"ms"`
+	Out    int64     `json:"out,omitempty"`
 	Name   string    `json:"name"`
 	Text   string    `json:"text,omitempty"`
 	Said   string    `json:"said,omitempty"`  // What went wrong, in the AI's own words.

@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/limulidae/anyowl/internal/ai"
-	"github.com/limulidae/anyowl/internal/demo"
-	"github.com/limulidae/anyowl/internal/desk"
-	"github.com/limulidae/anyowl/internal/line"
-	"github.com/limulidae/anyowl/spec"
+	"github.com/limulidae/AnyOwl/internal/ai"
+	"github.com/limulidae/AnyOwl/internal/demo"
+	"github.com/limulidae/AnyOwl/internal/desk"
+	"github.com/limulidae/AnyOwl/internal/line"
+	"github.com/limulidae/AnyOwl/spec"
 )
 
 var update = flag.Bool("update", false, "write errors.json anew")

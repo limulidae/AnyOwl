@@ -17,21 +17,22 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
-	"github.com/limulidae/anyowl/adapters"
-	"github.com/limulidae/anyowl/internal/ai"
-	"github.com/limulidae/anyowl/internal/boot"
-	"github.com/limulidae/anyowl/internal/demo"
-	"github.com/limulidae/anyowl/internal/desk"
-	"github.com/limulidae/anyowl/internal/keep"
-	"github.com/limulidae/anyowl/internal/line"
-	"github.com/limulidae/anyowl/internal/update"
-	"github.com/limulidae/anyowl/internal/web"
-	"github.com/limulidae/anyowl/spec"
+	"github.com/limulidae/AnyOwl/adapters"
+	"github.com/limulidae/AnyOwl/internal/ai"
+	"github.com/limulidae/AnyOwl/internal/boot"
+	"github.com/limulidae/AnyOwl/internal/demo"
+	"github.com/limulidae/AnyOwl/internal/desk"
+	"github.com/limulidae/AnyOwl/internal/keep"
+	"github.com/limulidae/AnyOwl/internal/line"
+	"github.com/limulidae/AnyOwl/internal/update"
+	"github.com/limulidae/AnyOwl/internal/web"
+	"github.com/limulidae/AnyOwl/spec"
 )
 
 const help = `AnyOwl lets your apps use the AI you already have, as far as you allow.
@@ -63,6 +64,9 @@ func command(args []string) error {
 	if len(args) > 0 {
 		name, args = args[0], args[1:]
 	}
+	if len(args) > 0 && slices.Contains([]string{"", "open", "run", "start", "page", "demo", "status", "stop", "restart", "install", "version"}, name) {
+		return errors.New("anyowl " + name + " takes nothing more; see anyowl help")
+	}
 	switch name {
 	case "run":
 		return run()
@@ -70,7 +74,8 @@ func command(args []string) error {
 		return show("", "")
 	case "link":
 		// The button of a website gives the whole address: anyowl://link?site=…&code=…
-		if len(args) == 1 {
+		pressed := len(args) == 1
+		if pressed {
 			u, err := url.Parse(args[0])
 			if err != nil || u.Scheme != keep.Name || u.Host != "link" {
 				return errors.New("use: anyowl link <site> <code>")
@@ -80,9 +85,28 @@ func command(args []string) error {
 		if len(args) != 2 || args[0] == "" || args[1] == "" {
 			return errors.New("use: anyowl link <site> <code>")
 		}
+		if !pressed {
+			// Typed in a terminal: what is wrong is said here, before any page is opened.
+			if err := ensure(); err != nil {
+				return err
+			}
+			if err := call("POST", "/command/knock", map[string]string{"site": args[0], "code": args[1]}, nil); err != nil {
+				return err
+			}
+			fmt.Println("The site waits for your yes on the page.")
+			return show("", "")
+		}
 		return show(args[0], args[1])
 	case "start":
-		return ensure()
+		if alive() {
+			fmt.Println("AnyOwl runs already.")
+			return nil
+		}
+		if err := ensure(); err != nil {
+			return err
+		}
+		fmt.Println("AnyOwl runs. Open your page with: " + myself())
+		return nil
 	case "page":
 		if err := ensure(); err != nil {
 			return err
@@ -106,16 +130,31 @@ func command(args []string) error {
 	case "status":
 		return status()
 	case "stop":
-		return stop()
+		if !alive() {
+			fmt.Println("AnyOwl was not running.")
+			return nil
+		}
+		if err := stop(); err != nil {
+			return err
+		}
+		fmt.Println("AnyOwl is stopped.")
+		return nil
 	case "restart":
 		if err := stop(); err != nil {
 			return err
 		}
-		return ensure()
+		if err := ensure(); err != nil {
+			return err
+		}
+		fmt.Println("AnyOwl runs again.")
+		return nil
 	case "install":
 		return install()
 	case "uninstall":
-		return uninstall(len(args) > 0 && args[0] == "--all")
+		if len(args) > 1 || len(args) == 1 && args[0] != "--all" {
+			return errors.New("use: anyowl uninstall [--all]")
+		}
+		return uninstall(len(args) == 1)
 	case "version", "--version", "-v":
 		fmt.Println(keep.Name, keep.Version)
 		return nil
@@ -198,6 +237,32 @@ func settle() error {
 	return errors.New("it did not start; see what it says with: anyowl run")
 }
 
+// meant are the page's codes in words, for a terminal.
+var meant = map[string]string{
+	"ai_unknown":       "there is no AI by that name; `anyowl status` shows yours, and the page all there are",
+	"links_many":       "other sites wait for your yes already; open your page with: anyowl",
+	"site_address":     "that is not the address of a site",
+	"site_code":        "the site does not know this code; codes are good once and for ten minutes, so make a new one there",
+	"site_insecure":    "a site has to be reached over https",
+	"site_no_door":     "that site does not work with AnyOwl",
+	"site_odd":         "the site answered in a way AnyOwl does not understand",
+	"site_unreachable": "the site cannot be reached",
+}
+
+// myself is how this very program is started from here.
+func myself() string {
+	self, err := boot.Self()
+	if err != nil {
+		return keep.Name
+	}
+	if at, err := exec.LookPath(keep.Name); err == nil {
+		if at, err = filepath.EvalSymlinks(at); err == nil && at == self {
+			return keep.Name
+		}
+	}
+	return self
+}
+
 func call(method, path string, in, out any) error {
 	h, ok := found()
 	if !ok {
@@ -225,7 +290,15 @@ func call(method, path string, in, out any) error {
 		return nil
 	}
 	if a.StatusCode != 200 {
-		return fmt.Errorf("it answered %d", a.StatusCode)
+		var v struct{ Code string }
+		_ = json.NewDecoder(a.Body).Decode(&v)
+		if words, ok := meant[v.Code]; ok {
+			return errors.New(words)
+		}
+		return fmt.Errorf("it answered %d %s", a.StatusCode, v.Code)
+	}
+	if out == nil {
+		return nil
 	}
 	return json.NewDecoder(a.Body).Decode(out)
 }
@@ -260,15 +333,18 @@ func demonstrate() error {
 	if err := ensure(); err != nil {
 		return err
 	}
+	// Links are kept for the usual address alone: at another it is another site.
+	file := filepath.Join(home(), "demo.json")
 	l, err := net.Listen("tcp", "127.0.0.1:7788")
 	if err != nil {
+		file = ""
 		if l, err = net.Listen("tcp", "127.0.0.1:0"); err != nil {
 			return err
 		}
 	}
 	at := fmt.Sprintf("127.0.0.1:%d", l.Addr().(*net.TCPAddr).Port)
 	site := demo.NewSite("Small talk")
-	site.About, site.File = "A small chat that comes with AnyOwl, on this computer only.", filepath.Join(home(), "demo.json")
+	site.About, site.File = "A small chat that comes with AnyOwl, on this computer only.", file
 	site.Read()
 	fmt.Printf("A small chat site runs at http://%s\nCtrl+C ends it.\n", at)
 	_ = boot.Open("http://" + at)
@@ -278,16 +354,16 @@ func demonstrate() error {
 
 func status() error {
 	if !alive() {
-		fmt.Println("AnyOwl is not running. Start it with: anyowl")
-		return nil
+		return errors.New("not running; start it with: " + myself())
 	}
 	var s struct {
 		AI []struct {
-			Name  string
-			Off   bool
-			Ready bool
-			State ai.State
-			Way   string
+			HasKey bool
+			Name   string
+			Off    bool
+			Ready  bool
+			State  ai.State
+			Way    string
 		}
 		Apps []struct {
 			Kind   string
@@ -297,14 +373,19 @@ func status() error {
 			Rights keep.Rights
 			Today  int
 		}
-		Version string
+		Settings struct{ Paused bool }
+		Version  string
 	}
 	if err := call("GET", "/command/status", nil, &s); err != nil {
 		return err
 	}
-	fmt.Printf("AnyOwl %s runs at http://127.0.0.1:%s\n\nAI\n", s.Version, port())
+	fmt.Printf("AnyOwl %s runs at http://127.0.0.1:%s\n", s.Version, port())
+	if s.Settings.Paused {
+		fmt.Println("Everything is paused. Go on from your page.")
+	}
+	fmt.Println("\nAI")
 	for _, a := range s.AI {
-		if !a.State.Found && a.Way != "subscription" || a.Way == "key" && !a.State.SignedIn {
+		if !a.State.Found && a.Way != "subscription" || a.Way == "key" && !a.HasKey {
 			continue
 		}
 		say := "ready"
@@ -331,9 +412,15 @@ func status() error {
 	for _, a := range s.Apps {
 		how := "on this computer"
 		if a.Line != nil {
-			how = map[bool]string{false: "not connected", true: "connected"}[a.Line.On]
+			how = "connected"
+			if !a.Line.On {
+				how = "not connected"
+				if a.Line.Trouble == "site_cut" {
+					how = "unlinked by the site"
+				}
+			}
 		}
-		if a.Paused {
+		if a.Paused || s.Settings.Paused {
 			how += ", paused"
 		}
 		fmt.Printf("  %-24s %s, %d of %d today\n", a.Name, how, a.Today, a.Rights.Most)
@@ -356,7 +443,11 @@ func check(id string) error {
 	if err := call("POST", "/command/check/"+url.PathEscape(id), nil, &v); err != nil {
 		return err
 	}
-	fmt.Printf("anyowl check %s\nadapter v%d (%s), program %s, AnyOwl %s, %s %s\n", id, v.Adapter, v.Fit, v.Version, keep.Version, runtime.GOOS, runtime.GOARCH)
+	adapter := fmt.Sprintf("adapter v%d", v.Adapter)
+	if v.Version != "" {
+		adapter += fmt.Sprintf(" (%s), program %s", v.Fit, v.Version)
+	}
+	fmt.Printf("anyowl check %s\n%s, AnyOwl %s, %s %s\n", id, adapter, keep.Version, runtime.GOOS, runtime.GOARCH)
 	bad := false
 	for _, c := range v.Checked {
 		mark := "ok  "
@@ -374,8 +465,19 @@ func check(id string) error {
 // checkSite plays the cases of the protocol against a site. What a person does there is left to whoever runs it, or to a command
 // that asks and prints the answer.
 func checkSite(args []string) error {
-	const use = "use: anyowl check-site <address> <code> [--ask <a command that asks and prints the answer>]"
-	if len(args) != 2 && (len(args) != 4 || args[2] != "--ask") {
+	const use = "use: anyowl check-site <address> <code> [--ask <a command that asks and prints the answer> [--stop <a command that stops it>]]"
+	asks, stops := "", ""
+	for rest := args[min(2, len(args)):]; len(rest) > 0; rest = rest[2:] {
+		switch {
+		case len(rest) >= 2 && rest[0] == "--ask":
+			asks = rest[1]
+		case len(rest) >= 2 && rest[0] == "--stop":
+			stops = rest[1]
+		default:
+			return errors.New(use)
+		}
+	}
+	if len(args) < 2 || stops != "" && asks == "" {
 		return errors.New(use)
 	}
 	door, err := line.Door(args[0])
@@ -387,19 +489,30 @@ func checkSite(args []string) error {
 		Stop:  func() { fmt.Println("     Now stop it.") },
 		Shows: func(words string) error { fmt.Printf("     It should show: %s\n", words); return nil },
 	}
-	if len(args) == 4 {
+	if asks == "" {
+		fmt.Println("You play the person: when it says so, ask on your site, or stop. Four minutes are given for each.")
+	} else {
 		var c *exec.Cmd
 		var said *bytes.Buffer
 		person.Patience = 15 * time.Second
 		person.Ask = func() {
 			said = &bytes.Buffer{}
-			c = exec.Command("sh", "-c", args[3])
+			c = boot.Shell(asks)
 			c.Stdout, c.Stderr = said, os.Stderr
 			if err := c.Start(); err != nil {
 				fmt.Fprintln(os.Stderr, err)
 			}
 		}
-		person.Stop = func() { time.Sleep(300 * time.Millisecond); _ = c.Process.Kill() }
+		person.Stop = func() {
+			time.Sleep(300 * time.Millisecond)
+			if stops != "" {
+				if out, err := boot.Shell(stops).CombinedOutput(); err != nil {
+					fmt.Fprintf(os.Stderr, "%v\n%s", err, out)
+				}
+			} else {
+				boot.Interrupt(c) // As if somebody pressed Ctrl+C: it can still tell the site.
+			}
+		}
 		person.Shows = func(words string) error {
 			_ = c.Wait()
 			if strings.Contains(words, "stopped") {
@@ -482,6 +595,7 @@ func install() error {
 		note += "\nThe button of a website may not open it: " + err.Error()
 	}
 	fmt.Println("AnyOwl " + note)
+	fmt.Println("Open your page with: " + myself())
 	return nil
 }
 
@@ -499,13 +613,17 @@ func uninstall(all bool) error {
 	if err != nil {
 		return err
 	}
-	if err := boot.RemoveSelf(self); err != nil {
+	gone := "AnyOwl is taken out."
+	if _, err := os.Stat(filepath.Join(filepath.Dir(self), "go.mod")); err == nil {
+		gone += " The program you built is still there: " + self
+	} else if err := boot.RemoveSelf(self); err != nil {
 		return err
 	}
-	fmt.Println("AnyOwl is taken out.")
+	fmt.Println(gone)
 	if !all {
-		fmt.Println("What you linked and the log are still in " + home() + "; delete that folder to forget them too.")
+		fmt.Println("Your links, API keys, conversations and history are still in " + home() + ". Delete that folder to forget them too.")
 	}
+	fmt.Println("What Claude Code, Codex and the others keep themselves was not touched.")
 	return nil
 }
 

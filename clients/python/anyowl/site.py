@@ -31,7 +31,7 @@ from urllib.parse import quote
 from .errors import OwlError
 from .local import Answer
 
-__all__ = ["MemoryBus", "MemoryStore", "OwlError", "OwlSite"]
+__all__ = ["MemoryBus", "MemoryStore", "OwlError", "OwlSite", "SiteAI"]
 
 _LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # None that is taken for another.
 
@@ -99,6 +99,7 @@ class OwlSite:
         self.app, self.url, self.about, self.needs, self.patience = app, url, about, needs, patience
         self.store, self.bus = store or MemoryStore(), bus or MemoryBus()
         self.delay = getattr(self.bus, "delay", 0.3)
+        self._later: set[asyncio.Task] = set()
 
     async def _tell(self, channel: str, v: dict) -> None:
         await _settled(self.bus.publish("owl:" + channel, json.dumps(v)))
@@ -219,7 +220,8 @@ class OwlSite:
         return {"code": code, "check": code[:4], "site": self.url, "open": "anyowl://link?" + to, "open_running": "http://127.0.0.1:7717/connect#" + to}
 
     async def status(self, account: str) -> dict:
-        """Whether the person linked a computer, and what the one that would answer says of itself."""
+        """Whether the person linked a computer, and what the one that would answer says of itself: `linked`, `on` (it is connected now),
+        `ready` (it can answer), `computer` (its name), `ai` (what can answer, with `can`) and `left` (questions left today)."""
         async with _Follow(self, account) as f:
             end = time.monotonic() + self.delay
             while not (f.now() and f.now()["status"]["ready"]) and (left := end - time.monotonic()) > 0:
@@ -232,6 +234,15 @@ class OwlSite:
     def ai(self, account: str) -> "SiteAI":
         """The person's own AI."""
         return SiteAI(self, account)
+
+    async def stop(self, account: str, id: str) -> None:
+        """Stops a question by the `id` it was asked with, from anywhere: another request, or after this server was started anew."""
+        self._stop_later(account, id, None)
+
+    def _stop_later(self, account: str, id: str, key: str | None) -> None:
+        task = asyncio.ensure_future(SiteAI(self, account)._stop(id, key))
+        self._later.add(task)
+        task.add_done_callback(self._later.discard)
 
     async def unlink(self, account: str) -> None:
         """Forgets all of a person's computers."""
@@ -265,8 +276,11 @@ class _Follow:
             del self._all[v["key"]]
         self._news.set()
 
+    def all(self, key: str | None = None) -> list[dict]:
+        return [v for v in self._all.values() if key in (None, v["key"])]
+
     def now(self, key: str | None = None) -> dict | None:
-        some = [v for v in self._all.values() if key in (None, v["key"])]
+        some = self.all(key)
         return max(some, key=lambda v: (bool(v["status"].get("ready")), v["since"]), default=None)
 
     async def news(self, within: float) -> None:
@@ -294,6 +308,10 @@ class SiteAI:
         try:
             async with _Follow(site, self._account) as f:
                 began = lost = time.monotonic()
+                if not f.now():
+                    await f.news(max(0.05, site.delay))
+                    if not f.now() and not await site.store.list_tokens(self._account):
+                        raise OwlError("not_linked", "No computer of yours is linked here.", "Link one first.")
                 while True:
                     # Asked of one computer, it stays with that one; when its line comes back, it goes on from what was seen.
                     here = f.now(to and to["key"])
@@ -316,8 +334,24 @@ class SiteAI:
                     if over:
                         return
         finally:
-            if to and not over:
-                await site._tell("to:" + to["key"], {"type": "stop", "id": q["id"]})
+            await off()
+            if not over:
+                site._stop_later(self._account, q["id"], to and to["key"])
+
+    async def _stop(self, id: str, key: str | None) -> None:
+        # It is told again when its line comes back, until the question is over. Without a key it may be any of the person's computers.
+        told, end, over = set(), time.monotonic() + self._site.patience, []
+        off = await self._site._listen("from:" + id, lambda e: over.append(e) if e["type"] in ("done", "error") else None)
+        try:
+            async with _Follow(self._site, self._account) as f:
+                while not over and time.monotonic() < end:
+                    for here in f.all(key):
+                        if here["since"] not in told:
+                            told.add(here["since"])
+                            await self._site._tell("to:" + here["key"], {"type": "stop", "id": id})
+                            end = min(end, time.monotonic() + 10)  # It heard it, or its line broke just then and is back before that.
+                    await f.news(0.5)
+        finally:
             await off()
 
     async def ask(self, text: str, **more) -> Any:

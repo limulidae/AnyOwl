@@ -7,11 +7,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"unsafe"
 
-	"github.com/limulidae/anyowl/internal/keep"
+	"github.com/limulidae/AnyOwl/internal/keep"
 )
 
 var (
@@ -255,4 +256,16 @@ func Console() {
 	if f, err := os.OpenFile("CONOUT$", os.O_RDWR, 0); err == nil {
 		os.Stdout, os.Stderr = f, f
 	}
+}
+
+// Shell is a command line as the person would type it.
+func Shell(line string) *exec.Cmd {
+	c := exec.Command(filepath.Join(os.Getenv("SYSTEMROOT"), "System32", "cmd.exe"))
+	c.SysProcAttr = &syscall.SysProcAttr{CmdLine: `cmd /s /c "` + line + `"`}
+	return c
+}
+
+// Interrupt ends all that a Shell started. There is no gentle way here.
+func Interrupt(c *exec.Cmd) {
+	_ = exec.Command(filepath.Join(os.Getenv("SYSTEMROOT"), "System32", "taskkill.exe"), "/t", "/f", "/pid", strconv.Itoa(c.Process.Pid)).Run()
 }

@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/limulidae/anyowl/internal/ai"
-	"github.com/limulidae/anyowl/internal/keep"
+	"github.com/limulidae/AnyOwl/internal/ai"
+	"github.com/limulidae/AnyOwl/internal/keep"
 )
 
 // Shelf holds the AIs: their adapters, how each is spoken to, and what is known of them on this computer.
@@ -141,7 +141,12 @@ func (s *Shelf) State(id string) ai.State {
 	return s.states[id]
 }
 
-// Looked tells whether it was looked at since the start.
+// AllLooked tells whether it was found out already how all of them are.
+func (s *Shelf) AllLooked() bool {
+	return !slices.ContainsFunc(s.IDs(), func(id string) bool { return !s.Looked(id) })
+}
+
+// Looked tells whether it was found out already how this AI is.
 func (s *Shelf) Looked(id string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -208,7 +213,8 @@ type About struct {
 	Way    string     `json:"way"`
 }
 
-// For lists the AIs an app may be answered by, the one it would get first.
+// For lists the AIs an app may be answered by, the one it would get first. A program on this computer is told of those that are here and
+// not ready too, so that it can say what is missing; a site has no business knowing.
 func (s *Shelf) For(a keep.App) []About {
 	out := []About{}
 	for _, id := range s.IDs() {
@@ -216,7 +222,8 @@ func (s *Shelf) For(a keep.App) []About {
 			continue
 		}
 		spec, st := s.spec(id), s.State(id)
-		if !st.Found && a.AI == "" {
+		here := st.Found && (spec.Way != "key" || st.SignedIn) || a.AI == id
+		if ready := s.Ready(id); !ready && (a.Kind == keep.Site || !here) {
 			continue
 		}
 		can := spec.Can

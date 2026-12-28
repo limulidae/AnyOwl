@@ -5,7 +5,7 @@
 ```text
 把這個 app 串上 AnyOwl，讓它由使用者自己的 AI 來回答。
 
-先讀 https://raw.githubusercontent.com/limulidae/anyowl/main/llms.txt 。裡面會說接著讀哪一頁：網站一頁，在使用者自己電腦上跑的程式一頁。先判斷這個 app 是哪一種。
+先讀 https://raw.githubusercontent.com/limulidae/AnyOwl/main/llms.txt 。裡面會說接著讀哪一頁：網站一頁，在使用者自己電腦上跑的程式一頁。先判斷這個 app 是哪一種。
 
 - JavaScript 或 Python 用套件；其他語言照那個語言的範例抄，行為要一樣。
 - 收在自己的一個小模組後面，app 的其他地方只呼叫「問」。
@@ -17,4 +17,4 @@
 最後告訴我你改了什麼、還有什麼要我自己做。
 ```
 
-[llms.txt](https://raw.githubusercontent.com/limulidae/anyowl/main/llms.txt) 是給機器看的一頁版文件。
+[llms.txt](https://raw.githubusercontent.com/limulidae/AnyOwl/main/llms.txt) 是給機器看的一頁版文件。

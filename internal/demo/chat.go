@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/limulidae/anyowl/examples"
+	"github.com/limulidae/AnyOwl/examples"
 )
 
 // Chat is a whole small site around the door: one page, one person, everything on this computer. owl is where the person's own

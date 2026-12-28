@@ -3,7 +3,7 @@
 export class OwlError extends Error {
   name = 'OwlError'
   constructor({ code = 'ai_failed', message = '', fix = '', said = '' }) {
-    super([message, fix].filter(Boolean).join(' '))
+    super(message)
     this.code = code
     this.fix = fix
     this.said = said

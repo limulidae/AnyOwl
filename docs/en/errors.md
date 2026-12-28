@@ -4,23 +4,23 @@ An error has a `code` for your program, a `message` that says what happened, and
 
 | `code` | `message` | `fix` | |
 | --- | --- | --- | --- |
-| `ai_failed` | The AI did not manage to answer. | Try again. `said` holds the AI's own words. | 502 |
-| `limit_used_up` | This AI's own allowance is used up for now. | Wait until it comes back, or have the person choose another AI for this app. | 429 |
-| `ai_too_new` | The AI's program is newer than any adapter here, so it is not run. | The person can update the adapters, or go back to a version that is known. | 503 |
-| `ai_too_old` | The AI's program is too old to be held safely. | The person updates it. | 503 |
-| `bad_request` | The question is not written the way it has to be. | `said` names the field. | 400 |
-| `blocked` | Something in the text told the AI to use this computer. It was held back, and the answer was thrown away. | Look at where the text comes from. Asking the same again gives the same. | 422 |
-| `busy` | Too many questions are waiting. | Ask again when some are answered. | 429 |
-| `cannot` | The AI that answers this app cannot do that. | Look at what each AI can do (`can` in the status), or ask for less. | 422 |
-| `daily_limit` | This app has asked as often as the person lets it in a day. | It starts again at midnight. The person can raise the number. | 429 |
-| `no_ai` | There is no AI on this computer that can answer. | The person sets one up on the management page. | 503 |
-| `not_allowed` | The person has not given this app that right. | Ask for it: connect again with `needs`. | 403 |
-| `not_found` | There is nothing by that name here. | A question is kept for 20 minutes after it is answered, a conversation for 60 days. | 404 |
-| `not_linked` | This app is not linked here, or was unlinked. | Connect again. | 401 |
-| `not_signed_in` | The person is not signed in to this AI. | They sign in on the management page. | 503 |
-| `paused` | The person has paused this. | They can go on from the management page. | 503 |
-| `share_used_up` | This app may use the plan only up to a point, and that is reached. | It goes on when the plan starts anew. The person can raise the share. | 429 |
-| `stopped` | The question was stopped. | Nothing to do: the app or the person stopped it. | 409 |
-| `took_too_long` | The answer took longer than allowed. | Ask for less at once, or give `minutes`. | 504 |
+| `ai_failed` | The AI did not manage to answer. | Try again in a moment. | 502 |
+| `limit_used_up` | This AI's allowance is used up for now. | Wait until it comes back, or choose another AI for this app on AnyOwl's page. | 429 |
+| `ai_too_new` | The AI's program is newer than AnyOwl knows, so it was not run. | Look for newer adapters on AnyOwl's page, under AI. | 503 |
+| `ai_too_old` | The AI's program is too old to be held safely. | Update it. AnyOwl's page shows how, under AI. | 503 |
+| `bad_request` | This app asked in a way AnyOwl does not understand. | Whoever makes the app has to mend it. | 400 |
+| `blocked` | Something in the text told the AI to use this computer. It was held back, and the answer was thrown away. | Look at where the text comes from. Asking the same again will not help. | 422 |
+| `busy` | Too many questions are waiting. | Try again when some are answered. | 429 |
+| `cannot` | The AI that answers this app cannot do that. | Choose another AI for this app on AnyOwl's page. | 422 |
+| `daily_limit` | This app has used up its questions for today. | It starts again at midnight. You can raise the number on AnyOwl's page. | 429 |
+| `no_ai` | There is no AI on your computer that can answer yet. | Set one up on AnyOwl's page, under AI. | 503 |
+| `not_allowed` | You have not allowed this app to do that. | You can allow it on AnyOwl's page, at this app. | 403 |
+| `not_found` | That is not there any more. | Start anew. | 404 |
+| `not_linked` | This app is not linked with AnyOwl. | Link it again. | 401 |
+| `not_signed_in` | You are not signed in to this AI on your computer. | Sign in on AnyOwl's page, under AI. | 503 |
+| `paused` | AnyOwl is paused, for this app or for all. | Press Go on, on AnyOwl's page. | 503 |
+| `share_used_up` | This app may use only a part of your plan, and that part is used up. | It goes on when the plan starts anew. You can raise the share on AnyOwl's page. | 429 |
+| `stopped` | The question was stopped. | Ask again if you still want an answer. | 409 |
+| `took_too_long` | The answer took longer than allowed. | Ask for less at once. | 504 |
 
 The packages add three of their own: `not_running` (AnyOwl is not running on this computer), `refused` (the person said no) and `computer_off` (none of the person's computers is connected to the site).

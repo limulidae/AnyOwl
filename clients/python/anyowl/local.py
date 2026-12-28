@@ -106,7 +106,7 @@ def connect(app: str, about: str | None = None, needs: dict | None = None, *, ex
     if port is None and (own := exe or _brought()):
         port = _start(own)
     if port is None:
-        raise OwlError("not_running", "AnyOwl is not running on this computer.", "Start it, or get it at https://github.com/limulidae/anyowl")
+        raise OwlError("not_running", "AnyOwl is not running on this computer.", "Start it, or get it at https://github.com/limulidae/AnyOwl")
     ai = AI(app, about, port, Path(token_file) if token_file else _token_file(app), on_ask)
     if ai._token:
         try:

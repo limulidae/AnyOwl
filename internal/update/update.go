@@ -16,15 +16,15 @@ import (
 	"slices"
 	"time"
 
-	"github.com/limulidae/anyowl/internal/ai"
-	"github.com/limulidae/anyowl/internal/keep"
+	"github.com/limulidae/AnyOwl/internal/ai"
+	"github.com/limulidae/AnyOwl/internal/keep"
 )
 
 // PublicKey checks the signature. Without one nothing is ever fetched. The other half is with the maintainers alone.
 var PublicKey = ""
 
 // From is where the newest bundle is.
-var From = "https://github.com/limulidae/anyowl/releases/download/adapters/adapters.json"
+var From = "https://github.com/limulidae/AnyOwl/releases/download/adapters/adapters.json"
 
 const most = 4 << 20
 

@@ -4,8 +4,8 @@ import (
 	"io/fs"
 	"testing"
 
-	"github.com/limulidae/anyowl/adapters"
-	"github.com/limulidae/anyowl/internal/ai"
+	"github.com/limulidae/AnyOwl/adapters"
+	"github.com/limulidae/AnyOwl/internal/ai"
 )
 
 func TestEveryAdapterIsWhole(t *testing.T) {

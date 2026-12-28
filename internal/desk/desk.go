@@ -15,8 +15,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/limulidae/anyowl/internal/ai"
-	"github.com/limulidae/anyowl/internal/keep"
+	"github.com/limulidae/AnyOwl/internal/ai"
+	"github.com/limulidae/AnyOwl/internal/keep"
 )
 
 // Question is what an app asks. The same words go through every door.
@@ -676,6 +676,9 @@ func (d *Desk) answer(r *Run) {
 	r.mu.Lock()
 	last.Did = slices.Clone(r.did)
 	line := keep.Done{App: r.App.ID, At: r.At, AI: r.ai, Code: last.Code, Did: last.Did, Folder: r.Q.Folder, ID: r.Q.ID, Model: r.model, Ms: last.Ms, Name: r.App.Name, Title: r.title()}
+	if last.Used != nil {
+		line.In, line.Out = last.Used.In, last.Used.Out
+	}
 	r.mu.Unlock()
 	if !r.Q.Private && !d.k.Settings().NoWords {
 		line.Text, line.Answer, line.Said = keep.Clip(r.Q.Text, logWords), keep.Clip(last.Text, logWords), keep.Clip(last.Said, 500)
@@ -828,6 +831,9 @@ func (d *Desk) run(r *Run) Event {
 		j, ok := object(got.Text)
 		if !ok {
 			return no(ai.Down, "the answer was not JSON: "+keep.Clip(got.Text, 200))
+		}
+		if where := fits(q.Schema, j); where != "" {
+			return no(ai.Down, "the answer does not fit the schema: "+where)
 		}
 		e.JSON, e.Text = j, string(j)
 	}
@@ -1013,6 +1019,9 @@ func (d *Desk) Check(ctx context.Context, id string) []Checked {
 	note := "whole answer after " + secs(time.Duration(e.Ms)*time.Millisecond)
 	if first > 0 {
 		note = "first word after " + secs(first) + ", " + note
+	}
+	if !strings.Contains(strings.ToLower(e.Text), "noted") {
+		note = "it answered, but not with the word that was asked for; " + note
 	}
 	add("answers", strings.Contains(strings.ToLower(e.Text), "noted"), note)
 	if spec.Can.Continue && spec.Speaks == "cli" {

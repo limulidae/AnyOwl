@@ -23,4 +23,4 @@ AnyOwl 只為了守住一句話：你借出去的是 AI，其他什麼都沒有�
 
 ## 發現問題？
 
-請先私下告訴我們：[方法](https://github.com/limulidae/anyowl/blob/main/SECURITY.md)。
+請先私下告訴我們：[方法](https://github.com/limulidae/AnyOwl/blob/main/SECURITY.md)。

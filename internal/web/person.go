@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/limulidae/anyowl/internal/ai"
-	"github.com/limulidae/anyowl/internal/boot"
-	"github.com/limulidae/anyowl/internal/keep"
-	"github.com/limulidae/anyowl/internal/line"
+	"github.com/limulidae/AnyOwl/internal/ai"
+	"github.com/limulidae/AnyOwl/internal/boot"
+	"github.com/limulidae/AnyOwl/internal/keep"
+	"github.com/limulidae/AnyOwl/internal/line"
 )
 
 // page is what the person's own page asks for. Every call but the static files and `enter` needs the key that `enter` gave.
@@ -38,10 +38,24 @@ func (s *Server) page(m *http.ServeMux) {
 		_ = read(w, r, 4<<10, &in)
 		give(w, 200, map[string]any{"ticket": s.Ticket(in.Site, in.Code)})
 	})
+	m.HandleFunc("POST /command/knock", func(w http.ResponseWriter, r *http.Request) {
+		if !s.command(r) {
+			http.Error(w, "no", http.StatusForbidden)
+			return
+		}
+		s.knock(w, r)
+	})
 	m.HandleFunc("GET /command/status", func(w http.ResponseWriter, r *http.Request) {
 		if !s.command(r) {
 			http.Error(w, "no", http.StatusForbidden)
 			return
+		}
+		// Just after a start it is still finding out what there is.
+		for range 40 {
+			if s.d.Shelf.AllLooked() || r.Context().Err() != nil {
+				break
+			}
+			time.Sleep(100 * time.Millisecond)
 		}
 		give(w, 200, s.everything())
 	})
@@ -254,7 +268,15 @@ func (s *Server) everything() map[string]any {
 	links := []Link{}
 	s.mu.Lock()
 	for _, l := range s.links {
-		if l.answer == "" && time.Since(l.At) < linkWaits {
+		l.Same = ""
+		if l.Kind == keep.Local && l.More == "" {
+			for _, a := range apps {
+				if a.Kind == keep.Local && a.Name == l.App {
+					l.Same = a.ID
+				}
+			}
+		}
+		if l.answer == "" && time.Since(l.At) < linkWaits && !l.left(2*time.Minute) {
 			links = append(links, *l)
 		}
 	}
@@ -335,9 +357,10 @@ func (s *Server) rightsFrom(in keep.Rights, kind string) (keep.Rights, string) {
 
 func (s *Server) answerLink(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		AI     string      `json:"ai"`
-		Rights keep.Rights `json:"rights"`
-		Yes    bool        `json:"yes"`
+		AI      string      `json:"ai"`
+		Replace string      `json:"replace"` // An app of the same name that goes, since this one takes its place.
+		Rights  keep.Rights `json:"rights"`
+		Yes     bool        `json:"yes"`
 	}
 	if err := read(w, r, 256<<10, &in); err != nil {
 		bad(w, "request")
@@ -382,11 +405,25 @@ func (s *Server) answerLink(w http.ResponseWriter, r *http.Request) {
 		}
 		_ = s.k.Change(a.ID, func(a *keep.App) { a.AI = in.AI })
 	default:
-		var err error
-		if _, token, err = s.k.Add(keep.App{About: k.About, AI: in.AI, Kind: keep.Local, Name: k.App, Rights: given}); err != nil {
+		if old, ok := s.k.App(in.Replace); ok && old.Kind == keep.Local && old.Name == k.App {
+			s.cut(old.ID)
+		}
+		a, t, err := s.k.Add(keep.App{About: k.About, AI: in.AI, Kind: keep.Local, Name: k.App, Rights: given})
+		if err != nil {
 			bad(w, "disk")
 			return
 		}
+		token = t
+		// A program that went away in the last moment never fetched its token, and cannot come back.
+		time.AfterFunc(2*time.Minute, func() {
+			s.mu.Lock()
+			lost := k.token != ""
+			delete(s.links, k.ID)
+			s.mu.Unlock()
+			if lost {
+				s.cut(a.ID)
+			}
+		})
 	}
 	s.mu.Lock()
 	k.token = token
@@ -550,6 +587,10 @@ func (s *Server) changeAI(w http.ResponseWriter, r *http.Request) {
 	set := s.k.AI(id)
 	if in.Address != nil {
 		set.Address = line.Line(*in.Address, 300)
+		if u, err := url.Parse("http://" + set.Address); set.Address != "" && !strings.Contains(set.Address, "://") && err == nil {
+			// People write localhost:11434, and mean it.
+			set.Address = map[bool]string{false: "https://", true: "http://"}[ai.OwnNetwork(u.Hostname())] + set.Address
+		}
 	}
 	if in.Model != nil {
 		set.Model = line.Line(*in.Model, 150)

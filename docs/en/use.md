@@ -6,14 +6,14 @@ AnyOwl lends your AI to the apps you choose. It runs in the background and has o
 
 <!-- tabs -->
 ```powershell Windows
-irm https://raw.githubusercontent.com/limulidae/anyowl/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.ps1 | iex
 ```
 ```sh Mac and Linux
-curl -fsSL https://raw.githubusercontent.com/limulidae/anyowl/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.sh | sh
 ```
 <!-- /tabs -->
 
-> There is no release yet, so these lines find nothing today. With Go 1.24 you can build it: `git clone https://github.com/limulidae/anyowl && cd AnyOwl && go build . && ./anyowl install`
+> There is no release yet, so these lines find nothing today. With Go 1.24 you can build it: `git clone https://github.com/limulidae/AnyOwl && cd AnyOwl && go build . && ./anyowl install`
 
 It asks for no administrator. It puts one program into your own folder, has it start when you sign in, and opens its page. The same line brings a newer version later; what you linked stays.
 

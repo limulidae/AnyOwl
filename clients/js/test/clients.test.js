@@ -42,7 +42,7 @@ before(async () => {
 after(() => { try { execFileSync(exe, ['stop']) } catch { /* It never began. */ } standin.kill() })
 
 test('a program brings AnyOwl along, asks the person once, and is answered', async () => {
-  await assert.rejects(anyowl.connect({ app: 'Notes', keep: token() }), e => e instanceof OwlError && e.code === 'not_running' && /get it at/.test(e.message))
+  await assert.rejects(anyowl.connect({ app: 'Notes', keep: token() }), e => e instanceof OwlError && e.code === 'not_running' && /get it at/.test(e.fix))
   const asked = []
   const keep = token()
   const linking = anyowl.connect({ app: 'Notes', exe, keep, needs: { web: true }, onAsk: a => asked.push(a) })
@@ -148,8 +148,21 @@ test('a site is answered by the person\'s own computer, through a broken line to
   await slow.events()[Symbol.asyncIterator]().next()
   await slow.stop()
   await assert.rejects(slow, { code: 'stopped' })
+  // A stop reaches the computer although its line is down at that moment, and from a server that knows nothing but the name.
+  for (const how of ['answer', 'name']) {
+    const late = ai.ask('<<wait 30>> <<say never>>', { id: 'late-' + how })
+    late.catch(() => {})
+    await late.events()[Symbol.asyncIterator]().next()
+    move()
+    how === 'name' ? s.stop('mei', 'late-name') : late.stop()
+    for (let i = 0; (await person('GET', '/ui/state?rev=-1')).going.length; i++) { assert.ok(i < 100, 'it still runs'); await wait(50) }
+    await assert.rejects(late, { code: 'stopped' })
+  }
   // Nobody else's computer answers.
-  await assert.rejects(owlSite({ app: 'x', url: l.site, patience: 200 }).ai('tom').ask('x'), { code: 'computer_off' })
+  await assert.rejects(s.ai('tom').ask('x'), { code: 'not_linked' })
+  const store = memoryStore()
+  await store.putToken('t', { account: 'tom', computer: 'off', since: 1 })
+  await assert.rejects(owlSite({ app: 'x', url: l.site, patience: 200, store }).ai('tom').ask('x'), { code: 'computer_off' })
   await s.unlink('mei')
   await wait(300)
   assert.equal((await s.status('mei')).linked, false)

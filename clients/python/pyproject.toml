@@ -11,7 +11,7 @@ requires-python = ">=3.10"
 classifiers = ["Private :: Do Not Upload"]
 
 [project.urls]
-Source = "https://github.com/limulidae/anyowl"
+Source = "https://github.com/limulidae/AnyOwl"
 
 [tool.setuptools]
 packages = ["anyowl"]

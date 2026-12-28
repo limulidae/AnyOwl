@@ -58,7 +58,7 @@ def npm(found: dict[str, dict[str, bytes]]) -> None:
         platform, arch = name.split("-")
         (at / "package.json").write_text(json.dumps({
             "name": f"@{NAME}/{name}", "version": version, "description": f"{NAME} for {name}", "license": "MIT",
-            "repository": "github:limulidae/anyowl", "os": [platform], "cpu": [arch], "files": sorted(files),
+            "repository": "github:limulidae/AnyOwl", "os": [platform], "cpu": [arch], "files": sorted(files),
         }, indent=2))
         made.append(f"@{NAME}/{name}")
         subprocess.run(["npm", "pack", "--silent", "--pack-destination", str(out)], cwd=at, check=True, shell=os.name == "nt")

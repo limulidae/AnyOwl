@@ -15,8 +15,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/limulidae/anyowl/internal/keep"
-	"github.com/limulidae/anyowl/internal/ws"
+	"github.com/limulidae/AnyOwl/internal/keep"
+	"github.com/limulidae/AnyOwl/internal/ws"
 )
 
 // Site is the site's side of the protocol (spec/README.md).

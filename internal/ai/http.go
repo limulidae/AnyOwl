@@ -37,15 +37,16 @@ func address(s Spec, set Set) (string, *Trouble) {
 	}
 	u, err := url.Parse(strings.TrimRight(at, "/"))
 	if err != nil || u.Host == "" || u.Scheme != "https" && u.Scheme != "http" {
-		return "", &Trouble{NoAI, "no address is set for " + s.Name}
+		return "", &Trouble{NoAI, "there is no address of " + s.Name + " that can be used; one begins with http:// or https://"}
 	}
-	if u.Scheme == "http" && set.Key != "" && !ownNetwork(u.Hostname()) {
+	if u.Scheme == "http" && set.Key != "" && !OwnNetwork(u.Hostname()) {
 		return "", &Trouble{Down, "a key is not sent over plain http to " + u.Host}
 	}
 	return u.String(), nil
 }
 
-func ownNetwork(host string) bool {
+// OwnNetwork tells whether a host is this computer or stands beside it.
+func OwnNetwork(host string) bool {
 	return host == "localhost" || strings.HasPrefix(host, "127.") || host == "::1" || strings.HasPrefix(host, "10.") || strings.HasPrefix(host, "192.168.") || strings.HasSuffix(host, ".local") || !strings.Contains(host, ".") && !strings.Contains(host, ":")
 }
 

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/limulidae/anyowl/internal/ws"
+	"github.com/limulidae/AnyOwl/internal/ws"
 )
 
 //go:embed cases/*.json errors.json messages.schema.json http.openapi.json
@@ -128,6 +128,9 @@ func play(ctx context.Context, door string, steps []step, known map[string]strin
 					continue
 				}
 				if why := fits(m, s.Site, known); why != "" {
+					if m["type"] == "refused" && s.Site["type"] == "who" {
+						return at("the site does not know this code. Codes are good once and for ten minutes: make a new one there")
+					}
 					return at("waited for %s and heard %s: %s", short(s.Site), short(m), why)
 				}
 				break

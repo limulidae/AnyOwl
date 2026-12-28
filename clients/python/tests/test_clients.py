@@ -178,8 +178,26 @@ class Site(unittest.IsolatedAsyncioTestCase):
         # The line breaks in the middle; every word comes once.
         asyncio.get_running_loop().call_later(0.7, self.drop)
         self.assertEqual("".join([w async for w in ai.stream("<<wait 2>><<say 0123456789abcdefghij>>")]), "0123456789abcdefghij")
+        # A stop reaches the computer although its line is down at that moment, and from a server that knows nothing but the name.
+        for by_name in (False, True):
+            events = ai.events("<<wait 30>> <<say never>>", id=f"late-{by_name}")
+            await anext(events)
+            self.drop()
+            await (site.stop("mei", "late-True") if by_name else events.aclose())
+            for _ in range(100):
+                if not (await asyncio.to_thread(self.person.call, "GET", "/ui/state?rev=-1"))["going"]:
+                    break
+                await asyncio.sleep(0.05)
+            else:
+                self.fail("it still runs")
+            await events.aclose()
         with self.assertRaises(OwlError) as e:
-            await OwlSite("x", site.url, patience=0.2).ai("tom").ask("x")
+            await site.ai("tom").ask("x")
+        self.assertEqual(e.exception.code, "not_linked")
+        store = MemoryStore()
+        await store.put_token("t", {"account": "tom", "computer": "off", "since": 1})
+        with self.assertRaises(OwlError) as e:
+            await OwlSite("x", site.url, patience=0.2, store=store).ai("tom").ask("x")
         self.assertEqual(e.exception.code, "computer_off")
         await site.unlink("mei")
         await asyncio.sleep(0.3)

@@ -1,11 +1,11 @@
 #!/bin/sh
 # Installs AnyOwl on Linux or a Mac, for you alone; nothing asks for an administrator.
-#   curl -fsSL https://raw.githubusercontent.com/limulidae/anyowl/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.sh | sh
 # It puts one file into ~/.local/bin, has it start when you sign in, and opens its page. `anyowl uninstall` takes it all out.
 set -eu
 
 main() {
-  from=${ANYOWL_FROM:-https://github.com/limulidae/anyowl/releases/latest/download}
+  from=${ANYOWL_FROM:-https://github.com/limulidae/AnyOwl/releases/latest/download}
   to=${ANYOWL_BIN:-$HOME/.local/bin}
   say() { printf '%s\n' "$*" >&2; }
   fail() { say "AnyOwl: $*"; exit 1; }

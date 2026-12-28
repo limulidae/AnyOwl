@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), out = process.argv[2] || join(root, 'site')
 const read = f => readFileSync(join(root, f), 'utf8')
-const repo = 'https://github.com/limulidae/anyowl'
+const repo = 'https://github.com/limulidae/AnyOwl'
 const langs = { en: 'English', 'zh-TW': '中文' }
 const say = { en: { copy: 'Copy', copied: 'Copied', menu: 'Pages', other: '中文', edit: 'Change this page' }, 'zh-TW': { copy: '複製', copied: '已複製', menu: '目錄', other: 'English', edit: '修改這一頁' } }
 const nav = {

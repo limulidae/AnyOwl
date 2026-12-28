@@ -26,27 +26,27 @@ Rules for a website:
 
 ## Documentation
 
-- [A website in five minutes](https://raw.githubusercontent.com/limulidae/anyowl/main/docs/en/website.md)
-- [A program in five minutes](https://raw.githubusercontent.com/limulidae/anyowl/main/docs/en/program.md)
-- [The protocol in full](https://raw.githubusercontent.com/limulidae/anyowl/main/spec/README.md)
-- [Errors](https://raw.githubusercontent.com/limulidae/anyowl/main/spec/errors.json)
-- [OpenAPI of the local door](https://raw.githubusercontent.com/limulidae/anyowl/main/spec/http.openapi.json)
-- [Schema of every message](https://raw.githubusercontent.com/limulidae/anyowl/main/spec/messages.schema.json)
+- [A website in five minutes](https://raw.githubusercontent.com/limulidae/AnyOwl/main/docs/en/website.md)
+- [A program in five minutes](https://raw.githubusercontent.com/limulidae/AnyOwl/main/docs/en/program.md)
+- [The protocol in full](https://raw.githubusercontent.com/limulidae/AnyOwl/main/spec/README.md)
+- [Errors](https://raw.githubusercontent.com/limulidae/AnyOwl/main/spec/errors.json)
+- [OpenAPI of the local door](https://raw.githubusercontent.com/limulidae/AnyOwl/main/spec/http.openapi.json)
+- [Schema of every message](https://raw.githubusercontent.com/limulidae/AnyOwl/main/spec/messages.schema.json)
 
 ## Whole examples to copy
 
 Websites, all doing the same:
 
-- [Node, with the package](https://raw.githubusercontent.com/limulidae/anyowl/main/examples/chat-site/server.js)
-- [Node, no package, as short as it gets](https://raw.githubusercontent.com/limulidae/anyowl/main/examples/smallest-site/server.js)
-- [PHP](https://raw.githubusercontent.com/limulidae/anyowl/main/examples/php-site/server.php)
-- [C#](https://raw.githubusercontent.com/limulidae/anyowl/main/examples/csharp-site/Program.cs)
-- [Java](https://raw.githubusercontent.com/limulidae/anyowl/main/examples/java-site/Server.java)
-- [Go](https://raw.githubusercontent.com/limulidae/anyowl/main/examples/go-site/main.go)
+- [Node, with the package](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/chat-site/server.js)
+- [Node, no package, as short as it gets](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/smallest-site/server.js)
+- [PHP](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/php-site/server.php)
+- [C#](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/csharp-site/Program.cs)
+- [Java](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/java-site/Server.java)
+- [Go](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/go-site/main.go)
 
 Programs:
 
-- [PHP](https://raw.githubusercontent.com/limulidae/anyowl/main/examples/program/sum-up.php)
-- [C#](https://raw.githubusercontent.com/limulidae/anyowl/main/examples/program/csharp/Program.cs)
-- [Java](https://raw.githubusercontent.com/limulidae/anyowl/main/examples/program/SumUp.java)
-- [Go](https://raw.githubusercontent.com/limulidae/anyowl/main/examples/program/sum-up.go)
+- [PHP](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/program/sum-up.php)
+- [C#](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/program/csharp/Program.cs)
+- [Java](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/program/SumUp.java)
+- [Go](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/program/sum-up.go)

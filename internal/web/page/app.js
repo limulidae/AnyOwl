@@ -223,7 +223,7 @@ const tag = check => h('div', { class: 'tag' }, h('span', { class: 'hole', 'aria
 function linkCard(l) {
   const r = rightsOf(l.id, wanted(l)), site = l.kind === 'site', more = l.more
   const answer = async yes => {
-    await call('POST', '/ui/links/' + l.id, yes ? { yes: true, ai: r.ai, rights: plain(r) } : { yes: false })
+    await call('POST', '/ui/links/' + l.id, yes ? { yes: true, ai: r.ai, rights: plain(r), replace: l.same && r.beside ? '' : l.same || '' } : { yes: false })
     draft.delete(l.id)
     if (yes) say(t(`${l.app} is linked`, `${l.app} 連上了`))
   }
@@ -238,6 +238,7 @@ function linkCard(l) {
       more && h('p', { class: 'note' }, t('This is what it has now, with what it asks for added. Your limits stay as they are.', '下面是它現在有的，加上它這次想要的。你設的上限不變。')),
       (l.needs || {}).daily > r.most && h('p', { class: 'note' }, t(`It would like ${number(l.needs.daily)} questions a day.`, `它想要一天 ${number(l.needs.daily)} 個問題。`)),
       rightsForm(l.id, r, l.kind),
+      l.same && h('div', { class: 'right' }, sw(t(`Take the place of the ${l.app} that is linked already`, `取代已經連結的那個 ${l.app}`), !r.beside, v => { r.beside = !v; draw() }, t('The old one can ask nothing any more. Switch this off when they are two programs.', '舊的就不能再問了。如果是兩個不同的程式，請關掉這一項。'))),
       h('div', { class: 'actions' },
         yesButton(l.id, soon => soon ? button(more ? t('Allow this', '允許') : t('Allow', '允許'), null, 'main', { disabled: true }) : pressing(l.id, more ? t('Allow this', '允許') : t('Allow', '允許'), () => answer(true), 'main')),
         button(t('No', '拒絕'), () => act(l.id, () => answer(false))))))
@@ -422,14 +423,20 @@ function keyFor(a) {
 
 // localFor is for a program that runs open models here: how it is started is its own matter.
 function localFor(a) {
+  const there = async () => {
+    await call('PATCH', '/ui/ai/' + a.id, { address: document.querySelector('dialog [name=at]').value })
+    S = await call('GET', '/ui/state?rev=-1')
+    const n = S.ai.find(x => x.id === a.id).state
+    if (!n.found) say(t('Nothing answers there.', '那裡沒有人回應。') + (n.trouble ? ' ' + n.trouble.words : ''), true)
+  }
   dialog = () => {
     const now = S.ai.find(x => x.id === a.id)
     if (now.state.found) return h('div', {}, h('h2', {}, a.name), h('p', { class: 'well' }, icon('check'), now.state.models.length ? t(`${a.name} is here, with ${now.state.models.length} models.`, `找到 ${a.name} 了，有 ${now.state.models.length} 個模型。`) : t(`${a.name} is here, but has no model yet. Get one with it.`, `找到 ${a.name} 了，但還沒有模型，請用它下載一個。`)), h('div', { class: 'actions' }, button(t('Done', '好了'), shut, 'main')))
     return h('div', {}, h('h2', {}, a.name), rules(a),
       h('p', {}, t('Start it, with a model loaded. AnyOwl looks for it at ', '先啟動它並載入模型。AnyOwl 會到這裡找它：'), h('code', {}, now.address), t('. ', '。'), away_(t('How to start it', '怎麼啟動'), a.official)),
       a.install && button(t('Not installed yet?', '還沒安裝？'), () => inWindow(a, 'install'), 'small'),
-      h('form', { class: 'two', onsubmit: e => { e.preventDefault(); const v = e.target.elements.at.value; act('at', () => call('PATCH', '/ui/ai/' + a.id, { address: v })) } },
-        h('label', {}, h('span', {}, t('Another address', '換一個網址')), h('input', { name: 'at', type: 'text', class: 'mono', spellcheck: 'false', value: now.address })), pressing('at', t('Look there', '去那裡找'), () => call('PATCH', '/ui/ai/' + a.id, { address: document.querySelector('dialog [name=at]').value }), 'main')))
+      h('form', { class: 'two', onsubmit: e => { e.preventDefault(); act('at', there) } },
+        h('label', {}, h('span', {}, t('Another address', '換一個網址')), h('input', { name: 'at', type: 'text', class: 'mono', spellcheck: 'false', value: now.address })), pressing('at', t('Look there', '去那裡找'), there, 'main')))
   }
   draw()
 }
@@ -512,7 +519,7 @@ function logRow(d, i) {
   return h('li', { class: 'row' + (on ? ' on' : ''), key: id },
     h('button', { class: 'head', 'aria-expanded': String(on), onclick: () => { on ? unfolded.delete(id) : unfolded.add(id); draw() } },
       dot(!d.code ? 'good' : d.code === 'stopped' ? 'off' : 'bad'),
-      h('span', { class: 'who' }, h('b', {}, d.title || t('A private question', '私密的問題')), h('small', {}, [d.name, d.ai && nameOf(d.ai), d.code && failed(d.code), d.times > 1 && t(`${number(d.times)} times`, `${number(d.times)} 次`)].filter(Boolean).join(' · '))),
+      h('span', { class: 'who' }, h('b', {}, d.title || t('A private question', '私密的問題')), h('small', {}, [d.name, d.ai && nameOf(d.ai), (d.in || d.out) && `${number((d.in || 0) + (d.out || 0))} token${t('s', '')}`, d.code && failed(d.code), d.times > 1 && t(`${number(d.times)} times`, `${number(d.times)} 次`)].filter(Boolean).join(' · '))),
       h('span', { class: 'count' }, h('small', {}, when(d.at)), h('small', {}, took(d.ms)))),
     on && h('div', { class: 'more' },
       d.folder && h('p', { class: 'from' }, icon('folder'), h('code', {}, d.folder)),

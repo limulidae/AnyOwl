@@ -39,6 +39,8 @@ export interface Site {
   link(account: string, more?: { name?: string }): Promise<{ code: string; check: string; site: string; open: string; openRunning: string }>
   status(account: string): Promise<{ linked: boolean; on: boolean; ready: boolean; computer?: string; ai: About[]; left: number }>
   ai(account: string): AI
+  /** Stops a question by the `id` it was asked with, from anywhere. */
+  stop(account: string, id: string): void
   unlink(account: string): Promise<void>
   close(): void
 }

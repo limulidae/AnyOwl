@@ -45,4 +45,4 @@ text = await owl.ai("mei").ask("Hello")        # answered at mei's home, by mei'
 
 ## When something goes wrong
 
-Every error is a `OwlError` with a `code` for your program, and a `message` and a `fix` to show to people. All codes, and the protocol underneath for any other language: [spec](https://github.com/limulidae/anyowl/tree/main/spec).
+Every error is a `OwlError` with a `code` for your program, and a `message` and a `fix` to show to people. All codes, and the protocol underneath for any other language: [spec](https://github.com/limulidae/AnyOwl/tree/main/spec).

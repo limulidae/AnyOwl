@@ -12,8 +12,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/limulidae/anyowl/adapters"
-	"github.com/limulidae/anyowl/internal/update"
+	"github.com/limulidae/AnyOwl/adapters"
+	"github.com/limulidae/AnyOwl/internal/update"
 )
 
 func main() {

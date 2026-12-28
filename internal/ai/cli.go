@@ -18,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/limulidae/anyowl/internal/keep"
+	"github.com/limulidae/AnyOwl/internal/keep"
 )
 
 // CLI drives a company's own program, one process to a question, as that program's adapter says.

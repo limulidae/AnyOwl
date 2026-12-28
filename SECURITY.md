@@ -1,6 +1,6 @@
 # Reporting a hole
 
-Please do not open a public issue. Use **[Report a vulnerability](https://github.com/limulidae/anyowl/security/advisories/new)**, which only the maintainers can read. Say what an app, a website or another program could do that the person did not allow, and how to see it happen. The newest version is the one that gets fixed.
+Please do not open a public issue. Use **[Report a vulnerability](https://github.com/limulidae/AnyOwl/security/advisories/new)**, which only the maintainers can read. Say what an app, a website or another program could do that the person did not allow, and how to see it happen. The newest version is the one that gets fixed.
 
 What counts most:
 

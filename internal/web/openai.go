@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/limulidae/anyowl/internal/ai"
-	"github.com/limulidae/anyowl/internal/desk"
-	"github.com/limulidae/anyowl/internal/keep"
+	"github.com/limulidae/AnyOwl/internal/ai"
+	"github.com/limulidae/AnyOwl/internal/desk"
+	"github.com/limulidae/AnyOwl/internal/keep"
 )
 
 // This door speaks the format OpenAI made, for programs that know it already: they change the address and the key. The key is the

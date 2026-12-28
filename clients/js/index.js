@@ -64,7 +64,7 @@ export async function connect({ app, about, needs, exe, keep = file(app), onAsk 
   let at = await find()
   const own = exe ?? brought()
   if (!at && own) at = await start(own)
-  if (!at) throw new OwlError({ code: 'not_running', message: 'AnyOwl is not running on this computer.', fix: 'Start it, or get it at https://github.com/limulidae/anyowl' })
+  if (!at) throw new OwlError({ code: 'not_running', message: 'AnyOwl is not running on this computer.', fix: 'Start it, or get it at https://github.com/limulidae/AnyOwl' })
 
   const call = async (method, path, body, token) => {
     let r

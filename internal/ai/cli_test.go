@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/limulidae/anyowl/adapters"
-	"github.com/limulidae/anyowl/internal/keep"
-	"github.com/limulidae/anyowl/internal/standin"
+	"github.com/limulidae/AnyOwl/adapters"
+	"github.com/limulidae/AnyOwl/internal/keep"
+	"github.com/limulidae/AnyOwl/internal/standin"
 )
 
 // These tests drive the real programs, against a stand-in for their companies that does what an attacker in the text says. Where a

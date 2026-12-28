@@ -23,4 +23,4 @@ AnyOwl is made for one promise: you lend your AI, and nothing else.
 
 ## Something wrong?
 
-Please write to us in private first: [how](https://github.com/limulidae/anyowl/blob/main/SECURITY.md).
+Please write to us in private first: [how](https://github.com/limulidae/AnyOwl/blob/main/SECURITY.md).

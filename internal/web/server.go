@@ -23,11 +23,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/limulidae/anyowl/internal/boot"
-	"github.com/limulidae/anyowl/internal/desk"
-	"github.com/limulidae/anyowl/internal/keep"
-	"github.com/limulidae/anyowl/internal/line"
-	"github.com/limulidae/anyowl/internal/update"
+	"github.com/limulidae/AnyOwl/internal/boot"
+	"github.com/limulidae/AnyOwl/internal/desk"
+	"github.com/limulidae/AnyOwl/internal/keep"
+	"github.com/limulidae/AnyOwl/internal/line"
+	"github.com/limulidae/AnyOwl/internal/update"
 )
 
 //go:embed page
@@ -52,9 +52,12 @@ type Link struct {
 	Kind    string     `json:"kind"`
 	More    string     `json:"more,omitempty"` // The app that is linked already and asks for more.
 	Needs   line.Needs `json:"needs"`
+	Same    string     `json:"same,omitempty"` // A program of the same name that is linked already.
 	Site    string     `json:"site,omitempty"`
 
 	answer string // "", "yes" or "no"
+	asks   int    // How often the program asks at this moment whether there is an answer.
+	asked  time.Time
 	done   chan struct{}
 	token  string
 	wait   *line.Waiting
@@ -63,6 +66,7 @@ type Link struct {
 type Server struct {
 	quit    func()
 	shown   time.Time // When it last opened the page by itself.
+	showed  bool      // Whether that worked.
 	d       *desk.Desk
 	k       *keep.Keeper
 	l       *line.Lines
@@ -210,7 +214,11 @@ func (s *Server) app(f func(http.ResponseWriter, *http.Request, keep.App)) http.
 	return func(w http.ResponseWriter, r *http.Request) {
 		a, ok := s.who(r)
 		if !ok {
-			refuse(w, r, desk.NotLinked, "")
+			if strings.HasPrefix(r.URL.Path, "/openai/") {
+				openaiError(w, desk.NotLinked, "", r.Header.Get("Accept-Language"))
+			} else {
+				refuse(w, r, desk.NotLinked, "")
+			}
 			return
 		}
 		f(w, r, a)
@@ -262,12 +270,18 @@ func (s *Server) connect(w http.ResponseWriter, r *http.Request) {
 // gets nothing by it but that the person looks.
 func (s *Server) show(more string) bool {
 	s.mu.Lock()
-	soon := time.Since(s.shown) < 5*time.Second
-	if !soon {
+	defer s.mu.Unlock()
+	if time.Since(s.shown) > 5*time.Second {
 		s.shown = time.Now()
+		s.showed = boot.Open(fmt.Sprintf("http://127.0.0.1:%d/#ticket=%s%s", s.port, s.ticket("", ""), more)) == nil
 	}
-	s.mu.Unlock()
-	return soon || boot.Open(fmt.Sprintf("http://127.0.0.1:%d/#ticket=%s%s", s.port, s.Ticket("", ""), more)) == nil
+	return s.showed
+}
+
+// left tells whether the program that asked has gone away. One that waits asks again and again; between two steps of somebody trying
+// it by hand there may be a while.
+func (k *Link) left(within time.Duration) bool {
+	return k.Kind == keep.Local && k.answer == "" && k.asks == 0 && time.Since(k.asked) > within
 }
 
 func (s *Server) addLink(k *Link) bool {
@@ -275,7 +289,7 @@ func (s *Server) addLink(k *Link) bool {
 	defer s.mu.Unlock()
 	waiting := 0
 	for id, o := range s.links {
-		if time.Since(o.At) > linkWaits {
+		if time.Since(o.At) > linkWaits || o.left(2*time.Minute) || o.left(time.Second) && o.App == k.App && o.More == k.More {
 			s.end(o, "no")
 			delete(s.links, id)
 		} else if o.answer == "" && o.Kind == k.Kind {
@@ -285,7 +299,7 @@ func (s *Server) addLink(k *Link) bool {
 	if waiting >= linksMost {
 		return false
 	}
-	k.ID, k.At, k.done = "l_"+keep.Random(9), time.Now(), make(chan struct{})
+	k.ID, k.At, k.asked, k.done = "l_"+keep.Random(9), time.Now(), time.Now(), make(chan struct{})
 	s.links[k.ID] = k
 	s.d.Changed()
 	return true
@@ -305,7 +319,17 @@ func (s *Server) end(k *Link, answer string) {
 func (s *Server) connected(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	k := s.links[r.PathValue("id")]
+	if k != nil {
+		k.asks++
+	}
 	s.mu.Unlock()
+	if k != nil {
+		defer func() {
+			s.mu.Lock()
+			k.asks, k.asked = k.asks-1, time.Now()
+			s.mu.Unlock()
+		}()
+	}
 	if k == nil || k.Kind != keep.Local {
 		refuse(w, r, desk.Unknown, "nobody waits under this id; connect again")
 		return
@@ -318,24 +342,19 @@ func (s *Server) connected(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	out := map[string]any{"status": "waiting"}
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	switch k.answer {
-	case "yes":
-		out := map[string]any{"status": "yes"}
-		if k.token != "" {
-			// Given once. Whoever comes later with the same id gets nothing.
-			out["token"] = k.token
-			k.token = ""
-		}
+	if k.answer != "" {
+		out["status"] = k.answer
 		delete(s.links, k.ID)
-		give(w, 200, out)
-	case "no":
-		delete(s.links, k.ID)
-		give(w, 200, map[string]any{"status": "no"})
-	default:
-		give(w, 200, map[string]any{"status": "waiting"})
 	}
+	if k.token != "" {
+		// Given once. Whoever comes later with the same id gets nothing.
+		out["token"] = k.token
+		k.token = ""
+	}
+	s.mu.Unlock()
+	give(w, 200, out)
 }
 
 func (s *Server) cut(id string) {
@@ -449,6 +468,10 @@ func (s *Server) follow(w http.ResponseWriter, r *http.Request, run *desk.Run, s
 func (s *Server) Ticket(site, code string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.ticket(site, code)
+}
+
+func (s *Server) ticket(site, code string) string {
 	for t, one := range s.tickets {
 		if time.Now().After(one.until) {
 			delete(s.tickets, t)

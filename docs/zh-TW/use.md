@@ -6,14 +6,14 @@ AnyOwl 把你的 AI 借給你選的 app。它在背景執行，瀏覽器裡有�
 
 <!-- tabs -->
 ```powershell Windows
-irm https://raw.githubusercontent.com/limulidae/anyowl/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.ps1 | iex
 ```
 ```sh Mac 和 Linux
-curl -fsSL https://raw.githubusercontent.com/limulidae/anyowl/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.sh | sh
 ```
 <!-- /tabs -->
 
-> 目前還沒有正式釋出，所以這兩行今天抓不到東西。有 Go 1.24 的話可以自己建：`git clone https://github.com/limulidae/anyowl && cd AnyOwl && go build . && ./anyowl install`
+> 目前還沒有正式釋出，所以這兩行今天抓不到東西。有 Go 1.24 的話可以自己建：`git clone https://github.com/limulidae/AnyOwl && cd AnyOwl && go build . && ./anyowl install`
 
 不需要系統管理員。它在你自己的資料夾放一個程式，讓它在登入時啟動，然後打開頁面。以後要更新，再執行同一行就好，連結過的都還在。
 

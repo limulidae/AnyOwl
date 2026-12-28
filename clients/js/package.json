@@ -13,5 +13,5 @@
   "files": ["*.js", "*.d.ts", "README.md"],
   "engines": { "node": ">=20" },
   "scripts": { "test": "node --test" },
-  "repository": { "type": "git", "url": "git+https://github.com/limulidae/anyowl.git", "directory": "clients/js" }
+  "repository": { "type": "git", "url": "git+https://github.com/limulidae/AnyOwl.git", "directory": "clients/js" }
 }

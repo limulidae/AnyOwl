@@ -34,13 +34,13 @@ You pay for no AI and keep no keys. The same way of asking works whichever AI an
 
 ## Install
 
-> There is no release yet, so for now: `git clone https://github.com/limulidae/anyowl && cd AnyOwl && go build . && ./anyowl install` (Go 1.24). The lines below are for when there is one.
+> There is no release yet, so for now: `git clone https://github.com/limulidae/AnyOwl && cd AnyOwl && go build . && ./anyowl install` (Go 1.24). The lines below are for when there is one.
 
 ```powershell
-irm https://raw.githubusercontent.com/limulidae/anyowl/main/install.ps1 | iex    # Windows
+irm https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.ps1 | iex    # Windows
 ```
 ```sh
-curl -fsSL https://raw.githubusercontent.com/limulidae/anyowl/main/install.sh | sh    # Mac and Linux
+curl -fsSL https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.sh | sh    # Mac and Linux
 ```
 
 One file of about 10 MB, no administrator, nothing else to install. `anyowl uninstall` takes it out again. [More](docs/en/use.md)

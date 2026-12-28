@@ -5,7 +5,7 @@ Paste this into Claude Code, Codex, Cursor or whichever you use, in the folder o
 ```text
 Link this app to AnyOwl, so that it is answered by the AI its user already has.
 
-Read https://raw.githubusercontent.com/limulidae/anyowl/main/llms.txt first. It says which page to read next: one for a website, one for a program that runs on the user's own computer. Decide which this app is.
+Read https://raw.githubusercontent.com/limulidae/AnyOwl/main/llms.txt first. It says which page to read next: one for a website, one for a program that runs on the user's own computer. Decide which this app is.
 
 - Use the package for JavaScript or Python. For any other language copy from the example in that language and keep its behaviour.
 - Put it behind one small module of its own, so that the rest of the app only calls "ask".
@@ -17,4 +17,4 @@ Read https://raw.githubusercontent.com/limulidae/anyowl/main/llms.txt first. It 
 Tell me what you changed, and what I have to do myself.
 ```
 
-[llms.txt](https://raw.githubusercontent.com/limulidae/anyowl/main/llms.txt) is this documentation in one short page for machines.
+[llms.txt](https://raw.githubusercontent.com/limulidae/AnyOwl/main/llms.txt) is this documentation in one short page for machines.

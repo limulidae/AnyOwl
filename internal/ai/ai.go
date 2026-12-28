@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/limulidae/anyowl/internal/keep"
+	"github.com/limulidae/AnyOwl/internal/keep"
 )
 
 // Job is one question as an AI is given it. The rights in it were decided by AnyOwl, not by the app.
