@@ -16,15 +16,16 @@ site() {
   (cd "examples/$name" && PORT=$port exec "$@") & pid=$!
   for _ in $(seq 300); do curl -s -o /dev/null "http://127.0.0.1:$port/api/me" && break; sleep 0.2; done
   code=$(curl -s -X POST "http://127.0.0.1:$port/api/link" | sed 's/.*"code" *: *"\([A-Z0-9]*\)".*/\1/')
-  "$exe" check-site "http://127.0.0.1:$port/porter" "$code" --ask "exec curl -sN -X POST http://127.0.0.1:$port/api/ask -d '{\"id\":\"q\$\$\",\"text\":\"Count\"}'" || failed=1
+  "$exe" check-site "http://127.0.0.1:$port/porter" "$code" --ask "exec curl -sN -X POST http://127.0.0.1:$port/api/ask -d '{\"id\":\"q'\$\$'\",\"text\":\"Count\"}'" || failed=1
   kill $pid 2>/dev/null || true
   wait $pid 2>/dev/null || true
 }
 
 case "$wanted" in "  " | *" chat-site "*) (cd examples/chat-site && npm install --silent --no-fund --no-audit) ;; esac
 site chat-site 7789 node server.js
-site go-site 7790 go run .
+(cd examples/go-site && go build -o "$AI_PORTER_HOME/go-site.exe" .)
+site go-site 7790 "$AI_PORTER_HOME/go-site.exe"
 site php-site 7791 php server.php
 site java-site 7792 java Server.java
-site csharp-site 7793 dotnet run
+site csharp-site 7793 env UseSharedCompilation=false DOTNET_NOLOGO=1 dotnet run
 exit $failed

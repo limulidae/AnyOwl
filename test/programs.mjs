@@ -27,9 +27,9 @@ writeFileSync(text, 'A long text, "with quotes",\n and 長 letters. <<say It is 
 execFileSync(exe, ['start'], { env, stdio: 'inherit' })
 const base = 'http://127.0.0.1:' + JSON.parse(readFileSync(join(home, 'daemon.json'))).port
 const ticket = /ticket=([^&\s]+)/.exec(execFileSync(exe, ['page'], { env, encoding: 'utf8' }))[1]
-const page = (await fetch(base + '/ui/enter', { method: 'POST', body: JSON.stringify({ ticket }) })).headers.get('set-cookie').split(';')[0]
+const page = (await (await fetch(base + '/ui/enter', { method: 'POST', body: JSON.stringify({ ticket }) })).json()).key
 const person = async (method, path, body) => {
-  const r = await fetch(base + path, { method, headers: { cookie: page, 'content-type': 'application/json' }, body: body && JSON.stringify(body) })
+  const r = await fetch(base + path, { method, headers: { 'X-Page-Key': page, 'content-type': 'application/json' }, body: body && JSON.stringify(body) })
   return r.status === 204 ? null : r.json()
 }
 // Each program keeps its token where the person's settings are, <settings>/<app>/ai-porter.token: another place for each here.
