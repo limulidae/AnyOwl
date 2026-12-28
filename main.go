@@ -567,10 +567,6 @@ func install() error {
 	if err != nil {
 		return err
 	}
-	k, err := keep.Open(home())
-	if err != nil {
-		return err
-	}
 	// Started at sign-in it is given a shorter PATH than this terminal has.
 	var paths []string
 	for _, p := range filepath.SplitList(os.Getenv("PATH")) {
@@ -579,6 +575,10 @@ func install() error {
 		}
 	}
 	if err := stop(); err != nil {
+		return err
+	}
+	k, err := keep.Open(home())
+	if err != nil {
 		return err
 	}
 	if err := k.SetPaths(paths); err != nil {
@@ -652,15 +652,19 @@ func look(ctx context.Context, k *keep.Keeper, s *web.Server) {
 // run is the daemon.
 func run() error {
 	dir := home()
-	k, err := keep.Open(dir)
-	if err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
+	// Opening the folder tidies it, so only the one that runs may.
 	free, ok := boot.Lock(dir)
 	if !ok {
 		return errors.New("AnyOwl is already running")
 	}
 	defer free()
+	k, err := keep.Open(dir)
+	if err != nil {
+		return err
+	}
 	specs, wrong := ai.Load(adapters.Files)
 	for _, w := range wrong {
 		fmt.Fprintln(os.Stderr, "AnyOwl: an adapter was not loaded:", w)

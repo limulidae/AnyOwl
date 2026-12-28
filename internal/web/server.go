@@ -117,7 +117,7 @@ func (s *Server) Handler() http.Handler {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	m.HandleFunc("DELETE /v1/connection", s.app(func(w http.ResponseWriter, _ *http.Request, a keep.App) {
-		s.cut(a.ID)
+		_ = s.cut(a.ID)
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	m.HandleFunc("POST /openai/v1/chat/completions", s.app(s.chat))
@@ -364,17 +364,19 @@ func (s *Server) connected(w http.ResponseWriter, r *http.Request) {
 	give(w, 200, out)
 }
 
-func (s *Server) cut(id string) {
+// cut disconnects an app at once. An error says that this could not be written down, so that it would not hold after a restart.
+func (s *Server) cut(id string) error {
 	a, ok := s.k.App(id)
 	if !ok {
-		return
+		return nil
 	}
-	_ = s.k.Drop(id)
+	err := s.k.Drop(id)
 	if a.Kind == keep.Site {
 		s.l.Close(id)
 	}
 	s.d.StopApp(id)
 	s.d.Changed()
+	return err
 }
 
 // Asking

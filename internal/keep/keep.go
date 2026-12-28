@@ -178,7 +178,7 @@ func Open(dir string) (*Keeper, error) {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
-	if len(b) > 0 {
+	if err == nil {
 		if err := json.Unmarshal(b, &k.now); err != nil {
 			k.mend(err)
 		} else {
@@ -187,6 +187,11 @@ func Open(dir string) (*Keeper, error) {
 	}
 	if k.now.AIs == nil {
 		k.now.AIs = map[string]AI{}
+	}
+	// What was being written when the computer went off.
+	left, _ := filepath.Glob(filepath.Join(dir, ".new-*"))
+	for _, f := range left {
+		_ = os.Remove(f)
 	}
 	k.readLog()
 	old := time.Now().AddDate(0, 0, -talkDays)
@@ -422,7 +427,8 @@ func (k *Keeper) Count(id string) bool {
 		return false
 	}
 	a.Used.Count++
-	return k.save() == nil
+	_ = k.save() // On a full disk it still counts, for as long as this runs.
+	return true
 }
 
 // Settings
@@ -483,25 +489,33 @@ func (k *Keeper) SetAI(id string, a AI) error {
 
 func (k *Keeper) keysPath() string { return filepath.Join(k.Dir, "keys.json") }
 
-func (k *Keeper) keys() map[string]string {
+func (k *Keeper) keys() (map[string]string, error) {
 	out := map[string]string{}
-	if b, err := os.ReadFile(k.keysPath()); err == nil {
-		_ = json.Unmarshal(b, &out)
+	b, err := os.ReadFile(k.keysPath())
+	if errors.Is(err, os.ErrNotExist) {
+		return out, nil
 	}
-	return out
+	if err == nil && json.Unmarshal(b, &out) != nil {
+		out = map[string]string{} // Nothing in it can be used any more.
+	}
+	return out, err
 }
 
 func (k *Keeper) Key(ai string) string {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	return k.keys()[ai]
+	all, _ := k.keys()
+	return all[ai]
 }
 
 // SetKey keeps a key, or forgets it when it is empty.
 func (k *Keeper) SetKey(ai, key string) error {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	all := k.keys()
+	all, err := k.keys()
+	if err != nil {
+		return err // Writing now would lose the other keys.
+	}
 	if key == "" {
 		delete(all, ai)
 	} else {

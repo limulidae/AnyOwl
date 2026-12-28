@@ -1,0 +1,66 @@
+package keep
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func open(t *testing.T, dir string) *Keeper {
+	t.Helper()
+	k, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(k.Close)
+	return k
+}
+
+// A computer that went off in the middle of writing can leave a file empty, cut short, or full of zeros.
+func TestBrokenStateIsPutAsideAndEverythingPauses(t *testing.T) {
+	for name, broken := range map[string]string{"empty": "", "cut": `{"apps":[{"id":"a`, "zeros": "\x00\x00\x00\x00", "odd": `[]`} {
+		dir := t.TempDir()
+		k := open(t, dir)
+		if _, _, err := k.Add(App{Kind: Local, Name: "Notes"}); err != nil {
+			t.Fatal(err)
+		}
+		k.Close()
+		k = open(t, dir) // This one is good, and a copy is kept.
+		k.Close()
+		for _, f := range []string{"state.json", ".new-123"} {
+			if err := os.WriteFile(filepath.Join(dir, f), []byte(broken), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		k = open(t, dir)
+		if len(k.Apps()) != 1 || !k.Settings().Paused || k.Mended == "" {
+			t.Error(name, len(k.Apps()), k.Settings().Paused, k.Mended)
+		}
+		if b, err := os.ReadFile(filepath.Join(dir, k.Mended)); err != nil || string(b) != broken {
+			t.Error(name, "the broken file is not there to look at", err)
+		}
+		if _, err := os.Stat(filepath.Join(dir, ".new-123")); err == nil {
+			t.Error(name, "a half-written file was left")
+		}
+	}
+}
+
+func TestKeysAreNotLostWhenTheirFileCannotBeRead(t *testing.T) {
+	k := open(t, t.TempDir())
+	if err := k.SetKey("one", "1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := k.SetKey("two", "2"); err != nil || k.Key("one") != "1" {
+		t.Fatal(err, k.Key("one"))
+	}
+	// A folder in its place is something that cannot be read on any system.
+	if err := os.Rename(k.keysPath(), k.keysPath()+".kept"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(k.keysPath(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if k.SetKey("three", "3") == nil {
+		t.Error("a key was written although the others could not be read")
+	}
+}

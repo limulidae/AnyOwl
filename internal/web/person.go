@@ -110,7 +110,10 @@ func (s *Server) page(m *http.ServeMux) {
 	m.HandleFunc("POST /ui/apps", mine(s.newKey))
 	m.HandleFunc("PATCH /ui/apps/{id}", mine(s.changeApp))
 	m.HandleFunc("DELETE /ui/apps/{id}", mine(func(w http.ResponseWriter, r *http.Request) {
-		s.cut(r.PathValue("id"))
+		if s.cut(r.PathValue("id")) != nil {
+			bad(w, "disk")
+			return
+		}
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	m.HandleFunc("POST /ui/wishes/{id}", mine(func(w http.ResponseWriter, r *http.Request) {
@@ -405,18 +408,18 @@ func (s *Server) answerLink(w http.ResponseWriter, r *http.Request) {
 		}
 		_ = s.k.Change(a.ID, func(a *keep.App) { a.AI = in.AI })
 		if old, ok := s.k.App(in.Replace); ok && old.Kind == keep.Site && old.Site == a.Site && old.Account == a.Account {
-			s.cut(old.ID)
+			_ = s.cut(old.ID)
 		}
 	default:
-		if old, ok := s.k.App(in.Replace); ok && old.Kind == keep.Local && old.Name == k.App {
-			s.cut(old.ID)
-		}
 		a, t, err := s.k.Add(keep.App{About: k.About, AI: in.AI, Kind: keep.Local, Name: k.App, Rights: given})
 		if err != nil {
 			bad(w, "disk")
 			return
 		}
 		token = t
+		if old, ok := s.k.App(in.Replace); ok && old.Kind == keep.Local && old.Name == k.App {
+			_ = s.cut(old.ID)
+		}
 		// A program that went away in the last moment never fetched its token, and cannot come back.
 		time.AfterFunc(2*time.Minute, func() {
 			s.mu.Lock()
@@ -424,7 +427,7 @@ func (s *Server) answerLink(w http.ResponseWriter, r *http.Request) {
 			delete(s.links, k.ID)
 			s.mu.Unlock()
 			if lost {
-				s.cut(a.ID)
+				_ = s.cut(a.ID)
 			}
 		})
 	}
