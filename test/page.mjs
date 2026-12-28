@@ -265,7 +265,7 @@ try {
   // Everything pauses, and the site is told.
   await tab(say('home'))
   await page.getByRole('button', { name: say('pause_all') }).click()
-  await site.getByRole('heading', { name: 'AnyOwl is paused' }).waitFor()
+  await site.locator('#how', { hasText: 'Paused' }).waitFor()
   await shot('23-paused')
   await shot('23-site-paused', site)
   await page.locator('header').getByRole('button', { name: say('go_on') }).click()

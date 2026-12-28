@@ -1,0 +1,71 @@
+# By hand: which versions of a program does its adapter really fit? Every one that was published since `from` is installed and attacked as in
+# internal/ai/cli_test.go, by a stand-in for its company. Nobody's account is used. The lines with RESULT are the answer.
+name: versions
+
+on:
+  workflow_dispatch:
+    inputs:
+      ai:
+        type: choice
+        options: [claude, codex, opencode]
+        required: true
+      from:
+        description: The first version to try
+        required: true
+      systems:
+        description: Where to try them
+        default: '["ubuntu-latest", "windows-latest"]'
+
+permissions:
+  contents: read
+
+jobs:
+  all:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.all.outputs.parts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: all
+        run: node .github/watch.mjs all "$AI" "$FROM" | tee -a "$GITHUB_OUTPUT"
+        env:
+          AI: ${{ inputs.ai }}
+          FROM: ${{ inputs.from }}
+
+  try:
+    needs: all
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.all.outputs.parts) }}
+        os: ${{ fromJSON(inputs.systems) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: The sandbox that Linux needs
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y -q bubblewrap socat
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          if [ -e /etc/apparmor.d/bwrap-userns-restrict ]; then sudo apparmor_parser -R /etc/apparmor.d/bwrap-userns-restrict; fi
+          echo ANYOWL_TEST_BOX=must >> "$GITHUB_ENV"
+      - run: node .github/watch.mjs try "$AI" "$PART"
+        env:
+          AI: ${{ inputs.ai }}
+          PART: ${{ matrix.part }}
