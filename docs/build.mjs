@@ -42,6 +42,16 @@ The packages add three codes of their own: \`not_running\` (AnyOwl is not runnin
     return `# Supported AIs
 
 AnyOwl uses only official ways: a company’s own program, a company’s own API, or a model on the person’s computer. This table is made from the adapters. We read the rules of each company on the date shown. This is not legal advice. For a public website, read the original rules, and ask the company if something is important for you.
+
+| You use | Supported |
+| --- | --- |
+| Plans, through the company's own program | Claude Code, Codex, OpenCode |
+| Open models on the computer | Ollama, LM Studio, llama.cpp, vLLM and more |
+| API keys | Claude, OpenAI, Gemini, Mistral, DeepSeek, Grok, OpenRouter and more, or any address that uses the OpenAI format |
+
+If a company's rules forbid the use from other programs, AnyOwl has no adapter for it. We have not tested most of the API keys yet. Each AI is described in one JSON file, so you can [add an AI](${repo}/tree/main/adapters) without changing any code.
+
+**Read the rules before you open a public website.** You may run a company's own program with your own plan on your own computer. But Anthropic does not allow developers to route requests through their users' plans, and OpenAI recommends API keys for automation. If people other than you and your friends will use your app, ask the company first.
 ${['subscription', 'local', 'key'].map(w => `
 ## ${heads[w]}
 

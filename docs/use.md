@@ -1,6 +1,12 @@
 # Use AnyOwl
 
-AnyOwl lets the apps you choose use your own AI. It runs in the background. It has one page in your browser, and you decide everything there.
+Do you pay for Claude or ChatGPT? With AnyOwl, your other apps can use that AI too. You do not pay twice, and the apps never see your sign-in. No plan? A key from an AI company works too, or a free AI that runs on your own computer.
+
+AnyOwl runs in the background. It has one page in your browser, and you decide everything there:
+
+- **An app gets only the answers.** It sees none of your files, unless you allow a folder. A website can never have one.
+- **You set the limits:** how many questions a day, and how much of your plan.
+- **You see what was asked,** and you can pause or remove an app at any time.
 
 ## Install
 
@@ -15,7 +21,7 @@ AnyOwl lets the apps you choose use your own AI. It runs in the background. It h
 - **Windows** says "Windows protected your PC". Press **More info**, then **Run anyway**.
 - **A Mac** says that it could not check the app. Press **Done**. Then open **System Settings**, **Privacy & Security**, and press **Open Anyway**.
 
-You do not need administrator rights. AnyOwl goes into your own folder, starts when you sign in, and opens its page in your browser.
+You do not need administrator rights, and nothing else has to be installed. AnyOwl goes into your own folder, starts when you sign in, and opens its page in your browser.
 
 **A newer version:** download and open the file again. Your apps stay connected.
 
@@ -43,6 +49,8 @@ AnyOwl looks for the AI on your computer and shows it on its page. If nothing is
 Press **Test** to see that it answers. If the AI needs an update, press **Update**.
 
 ## Add an app
+
+To see it work first, press **Try Small talk**. It is a small chat that comes with AnyOwl.
 
 - **A website or a program:** press its AnyOwl button. Its request appears on the AnyOwl page. If the page shows a code with four characters, the app must show the same code. Then press **Allow**.
 - **A program that asks for an OpenAI address and key:** press **Add an app**, then **Other ways**. Copy the address and the key into the program.

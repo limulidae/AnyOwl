@@ -22,6 +22,14 @@ Paste one prompt. The agent connects your app for you.
 
 AnyOwl is a small program on the person's computer. It runs the AI companies' own programs, unchanged, with the sign-in that the person made there. It never reads that sign-in, and it never pretends to be one of those programs. Your app asks in the same way, whichever AI answers.
 
+## What your app can do
+
+Your code is the same for every AI. You can stream an answer, stop it, continue a conversation, get JSON that follows a schema, send images, and work in a folder if the person allowed it.
+
+- **You can use any language.** A program uses plain HTTP and JSON. A website uses a WebSocket on your own server. There are packages for JavaScript and Python, and [complete examples](https://github.com/limulidae/AnyOwl/tree/main/examples) in PHP, C#, Java and Go that need no package.
+- **A program that already uses the OpenAI format** needs only an address and a key.
+- **The [protocol](../spec/README.md) is fully documented** and has test conversations. You can build either side without our code.
+
 ## What the person decides
 
 - **Whether your app is connected.** AnyOwl asks them once. They can disconnect your app at any time.
@@ -33,4 +41,5 @@ AnyOwl is a small program on the person's computer. It runs the AI companies' ow
 
 - The answer comes from the person's computer. If it is off, there is no answer, and your app gets a clear error.
 - There is no server in between. A website needs a server that can keep a WebSocket open. [What this means for your hosting](website.md#where-your-site-runs)
-- Companies have rules about their plans. Some do not want public websites to use the plans of their customers. AnyOwl shows each rule to the person. The [table of supported AIs](ways.md) shows what each company writes. If you build a public website, read it first.
+- Companies have rules about their plans. Some do not want public websites to use the plans of their customers. AnyOwl shows each rule to the person. The [table of supported AIs](ways.md) shows what each company writes. If people other than you and your friends will use your app, read it first, and ask the company.
+- AnyOwl is new. We tested it with the companies' real programs on Windows, Mac and Linux, but mostly with a simulated AI. It has not yet run for a long time with real accounts. [What AnyOwl protects, and what it cannot protect](safety.md)
