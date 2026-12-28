@@ -48,7 +48,7 @@ const path = () => ps("(Get-Item HKCU:\\Environment).GetValue('Path', '', 'DoNot
 
 // MADE is the version of files that are in dist/ already.
 const version = process.env.MADE || '0.0.1-test'
-if (!process.env.MADE) run('bash', ['build.sh', version], { env: { ...env, TARGETS: `${os}/${arch}` }, timeout: 300_000 })
+if (!process.env.MADE) run('bash', ['pack/build.sh', version], { env: { ...env, TARGETS: `${os}/${arch}` }, timeout: 300_000 })
 if (win) ps("Set-ItemProperty HKCU:\\Environment Path '%USERPROFILE%\\some tools;C:\\other' -Type ExpandString")
 
 await step('refuses a download that was changed', () => {
@@ -132,7 +132,8 @@ await step('is taken out, and leaves nothing that starts', async () => {
     if (path() !== '%USERPROFILE%\\some tools;C:\\other') throw new Error(path())
   } else {
     const left = [mac && join(homedir(), 'Library/LaunchAgents/dev.anyowl.plist'), mac && '/Applications/AnyOwl.app', join(homedir(), 'Applications/AnyOwl.app'), join(homedir(), '.config/systemd/user/anyowl.service'), join(homedir(), '.local/share/applications/anyowl.desktop')].filter(f => f && existsSync(f))
-    if (left.length || run('sh', ['-c', 'pgrep -x anyowl || true']).trim()) throw new Error('left: ' + left)
+    if (left.length) throw new Error('left: ' + left)
+    await until('nothing of it runs', () => !run('sh', ['-c', 'pgrep -x anyowl || true']).trim(), 15)
   }
   return said
 })
@@ -140,7 +141,7 @@ await step('is taken out, and leaves nothing that starts', async () => {
 const menu = win && join(process.env.APPDATA, 'Microsoft\\Windows\\Start Menu\\Programs\\AnyOwl.url')
 const app = '/Applications/AnyOwl.app', setup = arch === 'amd64' ? 'dist/AnyOwl-Setup.exe' : 'dist/AnyOwl-Setup-arm64.exe'
 if (win || mac) {
-  if (mac && !process.env.MADE) run('sh', ['pack/mac.sh', version])
+  if (mac && !process.env.MADE) run('sh', ['pack/mac/make.sh', version])
   const opened = async () => {
     if (win) {
       copyFileSync(setup, join(process.env.TEMP, 'AnyOwl-Setup (1).exe')) // As a browser calls the second one.

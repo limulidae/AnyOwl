@@ -18,7 +18,7 @@ for (const d of [project, programs]) mkdirSync(d, { recursive: true })
 rmSync(pictures, { recursive: true, force: true })
 mkdirSync(pictures, { recursive: true })
 execFileSync('go', ['build', '-o', exe, '.'], { stdio: 'inherit' })
-execFileSync('go', ['build', '-o', join(root, 'standin.exe'), './cmd/standin'], { stdio: 'inherit' })
+execFileSync('go', ['build', '-o', join(root, 'standin.exe'), './test/standin'], { stdio: 'inherit' })
 const run = []
 const owl = (...args) => execFileSync(exe, args, { env, encoding: 'utf8' })
 const [english, chinese] = ['en', 'zh-TW'].map(l => JSON.parse(readFileSync(`internal/web/page/words/${l}.json`, 'utf8')))

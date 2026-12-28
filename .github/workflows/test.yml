@@ -131,7 +131,7 @@ jobs:
       - name: The documentation, and the code in it
         if: always()
         run: |
-          node docs/build.mjs && git diff --exit-code docs
+          node docs/build.mjs && node docs/images/how.mjs && node docs/images/buttons.mjs && git diff --exit-code docs README.md
           changed="$(git diff --name-only HEAD^ HEAD || true)"
           if echo "$changed" | grep -qE '^(spec|clients)/' && ! echo "$changed" | grep -q '^docs/'; then
             echo "::warning::The interface changed, and docs/ did not. Is there something to say in docs?"
@@ -139,7 +139,7 @@ jobs:
           node test/docs.mjs
       - name: The packages as they would be published, installed where nothing runs yet
         if: always()
-        run: TARGETS=linux/amd64 sh build.sh 0.0.1 && python3 clients/pack.py 0.0.1 && sh test/packages.sh
+        run: TARGETS=linux/amd64 sh pack/build.sh 0.0.1 && python3 clients/pack.py 0.0.1 && sh test/packages.sh
 
   # A small open model, really asked.
   model:

@@ -24,4 +24,4 @@ AnyOwl makes one promise: an app gets only the answers, and nothing else.
 
 ## Found a problem?
 
-Please tell us in private first: [how to report it](https://github.com/limulidae/AnyOwl/blob/main/SECURITY.md).
+Please tell us in private first: [how to report it](https://github.com/limulidae/AnyOwl/blob/main/.github/SECURITY.md).

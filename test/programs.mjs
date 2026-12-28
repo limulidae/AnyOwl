@@ -19,7 +19,7 @@ const home = join(root, 'home'), exe = join(root, 'anyowl.exe'), standin = join(
 const port = 9700 + process.pid % 200
 const env = { ...process.env, ANYOWL_HOME: home, ANYOWL_NO_BROWSER: '1', PYTHONPATH: resolve('clients/python') }
 execFileSync('go', ['build', '-o', exe, '.'], { stdio: 'inherit' })
-execFileSync('go', ['build', '-o', standin, './cmd/standin'], { stdio: 'inherit' })
+execFileSync('go', ['build', '-o', standin, './test/standin'], { stdio: 'inherit' })
 const model = spawn(standin, ['127.0.0.1:' + port], { stdio: 'ignore' })
 mkdirSync(home, { recursive: true })
 writeFileSync(join(home, 'state.json'), JSON.stringify({ ais: { ollama: { address: `http://127.0.0.1:${port}/v1` } }, apps: [], paths: [] }))

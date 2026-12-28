@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What Windows reads of AnyOwl when it comes from the Microsoft Store. pack/store.ps1 fills in what stands in {braces}. -->
+<!-- What Windows reads of AnyOwl when it comes from the Microsoft Store. pack/windows/store/make.ps1 fills in what stands in {braces}. -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"

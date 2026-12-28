@@ -10,7 +10,7 @@ const root = mkdtempSync(join(tmpdir(), 'owl-docs-')), home = join(root, 'home')
 const exe = join(root, 'anyowl.exe'), standin = join(root, 'standin.exe')
 const env = { ...process.env, ANYOWL_HOME: home, ANYOWL_NO_BROWSER: '1', PYTHONPATH: resolve('clients/python'), PYTHONUNBUFFERED: '1' }
 execFileSync('go', ['build', '-o', exe, '.'], { stdio: 'inherit' })
-execFileSync('go', ['build', '-o', standin, './cmd/standin'], { stdio: 'inherit' })
+execFileSync('go', ['build', '-o', standin, './test/standin'], { stdio: 'inherit' })
 const model = spawn(standin, ['127.0.0.1:' + port], { stdio: 'ignore' })
 mkdirSync(join(root, 'node_modules'), { recursive: true })
 mkdirSync(home)

@@ -1,8 +1,8 @@
 // looks makes the parts of the program that only the system shows: the icon and the details of the .exe on Windows, and the icon of the
 // application on a Mac. It runs from build.sh.
 //
-//	go run ./cmd/looks windows <version> <folder>   writes looks_windows_amd64.syso and looks_windows_arm64.syso, which go build takes in
-//	go run ./cmd/looks mac <file.icns>
+//	go run ./pack/looks windows <version> <folder>   writes looks_windows_amd64.syso and looks_windows_arm64.syso, which go build takes in
+//	go run ./pack/looks mac <file.icns>
 package main
 
 import (

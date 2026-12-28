@@ -1,6 +1,6 @@
 #!/bin/sh
 # Makes the file that a person downloads on a Mac: dist/AnyOwl-Mac.zip, with an application for both kinds of processor that installs
-# AnyOwl when it is opened. It needs a Mac, and what build.sh made. sh pack/mac.sh 0.1.0
+# AnyOwl when it is opened. It needs a Mac, and what build.sh made. sh pack/mac/make.sh 0.1.0
 set -eu
 version=${1:-0.0.0-dev}
 tmp=$(mktemp -d)

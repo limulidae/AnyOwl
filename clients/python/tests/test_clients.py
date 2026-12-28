@@ -52,7 +52,7 @@ class Person:
 def setUpModule():
     global standin
     subprocess.run(["go", "build", "-o", EXE, "."], cwd=REPO, check=True)
-    subprocess.run(["go", "build", "-o", str(ROOT / "standin.exe"), "./cmd/standin"], cwd=REPO, check=True)
+    subprocess.run(["go", "build", "-o", str(ROOT / "standin.exe"), "./test/standin"], cwd=REPO, check=True)
     standin = subprocess.Popen([str(ROOT / "standin.exe"), "127.0.0.1:9795"])
     (ROOT / "home").mkdir()
     (ROOT / "home" / "state.json").write_text(json.dumps({"ais": {"ollama": {"address": "http://127.0.0.1:9795/v1"}}, "apps": [], "paths": []}))

@@ -10,4 +10,4 @@ These problems are the most important:
 - a login, a key or a token appears in a log, an answer or an error;
 - something continues to run after AnyOwl said that it was stopped.
 
-The limits that we already know are described here: [What AnyOwl protects, and what it does not](docs/safety.md).
+The limits that we already know are described here: [What AnyOwl protects, and what it does not](https://github.com/limulidae/AnyOwl/blob/main/docs/safety.md).

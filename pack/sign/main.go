@@ -1,5 +1,5 @@
-// Command sign makes the bundle of adapters that AnyOwl fetches: go run ./cmd/sign <serial> > adapters.json
-// ADAPTERS_KEY holds the private key. go run ./cmd/sign new makes a pair.
+// Command sign makes the bundle of adapters that AnyOwl fetches: go run ./pack/sign <serial> > adapters.json
+// ADAPTERS_KEY holds the private key. go run ./pack/sign new makes a pair.
 package main
 
 import (

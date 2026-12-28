@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: ["**"]
-    paths: [VERSION, pack/**, internal/boot/**, main.go, build.sh, test/store.ps1, .github/workflows/store.yml]
+    paths: [pack/**, internal/boot/**, main.go, test/store.ps1, .github/workflows/store.yml]
 
 permissions:
   contents: read
@@ -27,12 +27,12 @@ jobs:
           cache: false
       - name: Two versions, to bring the one up to date with the other
         run: |
-          sh build.sh 0.1.1 && pwsh pack/store.ps1 0.1.1 && mkdir /tmp/newer && mv dist/*.msixbundle /tmp/newer/
-          sh build.sh 0.1.0 && pwsh pack/store.ps1 0.1.0 && mv /tmp/newer dist/
+          sh pack/build.sh 0.1.1 && pwsh pack/windows/store/make.ps1 0.1.1 && mkdir /tmp/newer && mv dist/*.msixbundle /tmp/newer/
+          sh pack/build.sh 0.1.0 && pwsh pack/windows/store/make.ps1 0.1.0 && mv /tmp/newer dist/
         shell: bash
         env:
           TARGETS: windows/amd64 windows/arm64
-      - run: winget validate --manifest pack/winget --disable-interactivity
+      - run: winget validate --manifest pack/windows/winget --disable-interactivity
         shell: pwsh
       - run: powershell -NoProfile -ExecutionPolicy Bypass -File test/store.ps1
         shell: pwsh

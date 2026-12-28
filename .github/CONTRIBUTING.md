@@ -10,7 +10,7 @@ Issues and pull requests are welcome. Before you start a large change, open an i
 
 ## Add an AI
 
-You need one JSON file and no code: [adapters/README.md](adapters/README.md). Then run `go test ./adapters ./internal/ai`. If you have an account for this AI, also run `anyowl check <ai>`. If the AI can work in folders, also run `node test/real.mjs <ai>`. Say in the pull request whether you did this.
+You need one JSON file and no code: [adapters/README.md](../adapters/README.md). Then run `go test ./adapters ./internal/ai`. If you have an account for this AI, also run `anyowl check <ai>`. If the AI can work in folders, also run `node test/real.mjs <ai>`. Say in the pull request whether you did this.
 
 ## Work on the program
 
@@ -23,9 +23,10 @@ node --test                                  # in clients/js
 python -m unittest discover -s tests         # in clients/python
 sh test/examples.sh && node test/programs.mjs
 node docs/build.mjs                          # builds the documentation into site/
+sh test/keys.sh                              # before you push: no key or password in the code
 ```
 
-Some tests try to attack through an AI. They use the real Claude Code and Codex with a simulated AI (`cmd/standin`), so they need no account. If these programs are not installed, the tests are skipped. Never put an account, a key or a plan into a test.
+Some tests try to attack through an AI. They use the real Claude Code and Codex with a simulated AI (`test/standin`), so they need no account. If these programs are not installed, the tests are skipped. Never put an account, a key or a plan into a test.
 
 | | |
 | --- | --- |
@@ -41,13 +42,13 @@ If you change the protocol, change `spec/README.md`, the schemas, both packages 
 
 ## Releases
 
-**Only the owner of AnyOwl decides that there is a release, and its version number.** Nobody else picks a number, writes it into `VERSION`, pushes a tag or publishes anything, not even as a test. This holds for coding agents too.
+**Only the owner of AnyOwl decides that there is a release, and its version number.** Nobody else picks a number, writes it into `pack/VERSION`, pushes a tag or publishes anything, not even as a test. This holds for coding agents too.
 
 A push to `main` only runs the tests. When the owner has decided:
 
-1. The number goes into `VERSION`, and the texts stop saying that there is no release yet. This is one commit on `main`.
-2. When `test`, `store` and `apple` have passed for this commit, it gets the tag `v` and the number.
-3. The workflow `release` compares the tag with `VERSION`, makes the files, installs them on every system, and publishes them only if the owner has switched this on and approves it.
+1. The number goes into `pack/VERSION`, `node docs/images/buttons.mjs` turns the buttons of the front page into downloads, and the texts stop saying that there is no release yet. This is one commit on `main`.
+2. When `test`, `store`, `apple` and `keys` have passed for this commit, it gets the tag `v` and the number.
+3. The workflow `release` compares the tag with `pack/VERSION`, makes the files, installs them on every system, and publishes them only if the owner has switched this on and approves it.
 
 To rehearse this, start `release` by hand. It does the same and publishes nothing.
 

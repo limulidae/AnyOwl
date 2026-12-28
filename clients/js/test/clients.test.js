@@ -36,7 +36,7 @@ const token = () => { let kept = null; return { get: async () => kept, set: asyn
 
 before(async () => {
   execFileSync('go', ['build', '-o', exe, '.'], { cwd: repo, stdio: 'inherit' })
-  execFileSync('go', ['build', '-o', model, './cmd/standin'], { cwd: repo, stdio: 'inherit' })
+  execFileSync('go', ['build', '-o', model, './test/standin'], { cwd: repo, stdio: 'inherit' })
   standin = spawn(model, ['127.0.0.1:9796'], { stdio: 'ignore' })
   mkdirSync(process.env.ANYOWL_HOME, { recursive: true })
   writeFileSync(join(process.env.ANYOWL_HOME, 'state.json'), JSON.stringify({ ais: { ollama: { address: 'http://127.0.0.1:9796/v1' } }, apps: [], paths: [] }))

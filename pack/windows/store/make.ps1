@@ -1,5 +1,5 @@
 # Makes the packages for the Microsoft Store out of what build.sh made: dist/AnyOwl-<version>.msixbundle. It needs the Windows SDK.
-#   pwsh pack/store.ps1 0.1.0 [-Name … -Publisher … -Person …]
+#   pwsh pack/windows/store/make.ps1 0.1.0 [-Name … -Publisher … -Person …]
 # The Store gives the last three when the name is reserved there, and signs the package itself. Without them this makes one to try.
 param([string]$Version = '0.0.0', [string]$Name = 'AnyOwl.Test', [string]$Publisher = 'CN=AnyOwl Test', [string]$Person = 'AnyOwl')
 $ErrorActionPreference = 'Stop'
@@ -13,7 +13,7 @@ foreach ($arch in 'amd64', 'arm64') {
   $as = @{ amd64 = 'x64'; arm64 = 'arm64' }[$arch]
   Expand-Archive $zip "$all\$as"
   Copy-Item pack\icons\44.png, pack\icons\50.png, pack\icons\150.png "$all\$as"
-  $text = Get-Content -Raw pack\store\AppxManifest.xml
+  $text = Get-Content -Raw pack\windows\store\AppxManifest.xml
   foreach ($v in @{ name = $Name; publisher = $Publisher; person = $Person; version = $number; arch = $as }.GetEnumerator()) {
     $text = $text.Replace('{' + $v.Key + '}', [Security.SecurityElement]::Escape($v.Value))
   }

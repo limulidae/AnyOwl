@@ -1,4 +1,4 @@
-// The stand-in for the companies' servers, for trying the real programs by hand: go run ./cmd/standin 127.0.0.1:9999
+// The stand-in for the companies' servers, for trying the real programs by hand: go run ./test/standin 127.0.0.1:9999
 // After the address may come pairs: a piece of a question, and what to do when it is asked, like "<<wait 5>>".
 // MODELS=one,two gives it other names.
 package main

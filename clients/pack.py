@@ -1,6 +1,6 @@
 """Makes the packages as they would be published, each with the AnyOwl that it brings along. Nothing is published here.
 
-    sh build.sh 0.1.0 && python clients/pack.py 0.1.0
+    sh pack/build.sh 0.1.0 && python clients/pack.py 0.1.0
 
 dist/npm holds one package for each system, which npm installs only there, and the package itself; dist/pypi one wheel for each system.
 """

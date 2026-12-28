@@ -113,6 +113,6 @@ await ai.ask('Make the failing test pass', { folder: '/home/me/project', write: 
 
 ## Ship AnyOwl with your app
 
-The packages can include AnyOwl, so that your users install only one thing. If AnyOwl already runs, your app uses it and does not start a second one. `sh build.sh 0.1.0 && python clients/pack.py 0.1.0` builds such packages. You can also give the path of an AnyOwl program yourself: `connect({ app, exe })`.
+The packages can include AnyOwl, so that your users install only one thing. If AnyOwl already runs, your app uses it and does not start a second one. `sh pack/build.sh 0.1.0 && python clients/pack.py 0.1.0` builds such packages. You can also give the path of an AnyOwl program yourself: `connect({ app, exe })`.
 
 Next: [all fields of a question](../spec/README.md) and [all errors](errors.md).
