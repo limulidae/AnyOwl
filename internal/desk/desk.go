@@ -1,0 +1,945 @@
+// Package desk takes the questions of all apps, whichever door they came through, and holds each to the rights its person gave.
+package desk
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+
+	"github.com/limulidae/ai-porter/internal/ai"
+	"github.com/limulidae/ai-porter/internal/keep"
+)
+
+// Question is what an app asks. The same words go through every door.
+type Question struct {
+	After    string          `json:"after,omitempty"`    // The conversation to go on with, from an earlier answer.
+	AI       string          `json:"ai,omitempty"`       // A wish. The person's own choice comes first.
+	Commands bool            `json:"commands,omitempty"` // Whether the work needs commands.
+	Effort   string          `json:"effort,omitempty"`
+	Folder   string          `json:"folder,omitempty"`
+	ID       string          `json:"id,omitempty"`
+	Images   []ai.Image      `json:"images,omitempty"`
+	Lang     string          `json:"lang,omitempty"` // The language errors are written in.
+	Minutes  int             `json:"minutes,omitempty"`
+	Model    string          `json:"model,omitempty"`
+	Private  bool            `json:"private,omitempty"` // Keeps the words out of the log.
+	Remember bool            `json:"remember,omitempty"`
+	Schema   json.RawMessage `json:"schema,omitempty"`
+	Seen     int             `json:"seen,omitempty"` // The last event that arrived, when a question is asked again after a broken line.
+	System   string          `json:"system,omitempty"`
+	Text     string          `json:"text"`
+	Title    string          `json:"title,omitempty"`
+	Web      bool            `json:"web,omitempty"`
+	Write    bool            `json:"write,omitempty"`
+}
+
+// Event is one thing that happened on the way to an answer. The last is "done" or "error".
+type Event struct {
+	Type string `json:"type"`
+	ID   string `json:"id"`
+	N    int    `json:"n"`
+
+	AI           string          `json:"ai,omitempty"`
+	Code         string          `json:"code,omitempty"`
+	Conversation string          `json:"conversation,omitempty"`
+	Did          []keep.Did      `json:"did,omitempty"`
+	Fix          string          `json:"fix,omitempty"`
+	JSON         json.RawMessage `json:"json,omitempty"`
+	Message      string          `json:"message,omitempty"`
+	Model        string          `json:"model,omitempty"`
+	Ms           int64           `json:"ms,omitempty"`
+	Name         string          `json:"name,omitempty"`
+	OK           *bool           `json:"ok,omitempty"`
+	Said         string          `json:"said,omitempty"`
+	Text         string          `json:"text,omitempty"`
+	What         string          `json:"what,omitempty"`
+}
+
+func (e Event) last() bool { return e.Type == "done" || e.Type == "error" }
+
+const (
+	atOnce     = 6
+	perApp     = 3
+	waiting    = 30
+	keptFor    = 20 * time.Minute
+	keptMost   = 200
+	usualTime  = 20
+	longest    = 240
+	answerIn   = 10 * time.Minute // How long the person is waited for before the answer is no.
+	textMost   = 8_000_000
+	systemMost = 400_000
+	logWords   = 4000
+	historyMax = 2_000_000
+)
+
+// Wish is something an AI wants to do that only the person can allow.
+type Wish struct {
+	App    string    `json:"app"`
+	At     time.Time `json:"at"`
+	Folder string    `json:"folder"`
+	ID     string    `json:"id"`
+	Run    string    `json:"run"`
+	Tool   string    `json:"tool"`
+	What   string    `json:"what"`
+	answer chan bool
+	run    *Run
+}
+
+// Run is one question on its way.
+type Run struct {
+	App      keep.App
+	At       time.Time
+	Q        Question
+	allowAll bool // The person said yes to everything in this one question.
+	ai       string
+	cancel   context.CancelFunc
+	ctx      context.Context
+	did      []keep.Did
+	ended    time.Time
+	events   []Event
+	model    string
+	more     chan struct{} // Closed and made anew whenever something happened.
+	mu       sync.Mutex
+	pausedAt time.Time // Set while it waits for the person: their time does not count.
+	spent    time.Duration
+	wishes   int
+}
+
+// Desk is where everything meets.
+type Desk struct {
+	Shelf *Shelf
+	k     *keep.Keeper
+
+	mu     sync.Mutex
+	busy   map[string]int
+	halted bool
+	queue  []chan struct{}
+	runs   map[string]*Run
+	stops  map[string]time.Time // Stops that came before their question did.
+	total  int
+	wishes map[string]*Wish
+
+	revMu sync.Mutex
+	rev   int
+	revs  chan struct{}
+}
+
+func New(k *keep.Keeper, specs map[string][]ai.Spec) *Desk {
+	d := &Desk{k: k, busy: map[string]int{}, revs: make(chan struct{}), runs: map[string]*Run{}, stops: map[string]time.Time{}, wishes: map[string]*Wish{}}
+	d.Shelf = NewShelf(k, specs, d.Changed)
+	return d
+}
+
+// Changed tells whoever watches that there is something new to see.
+func (d *Desk) Changed() {
+	d.revMu.Lock()
+	defer d.revMu.Unlock()
+	d.rev++
+	close(d.revs)
+	d.revs = make(chan struct{})
+}
+
+// Rev counts changes; the channel closes at the next one.
+func (d *Desk) Rev() (int, <-chan struct{}) {
+	d.revMu.Lock()
+	defer d.revMu.Unlock()
+	return d.rev, d.revs
+}
+
+var questionID = regexp.MustCompile(`^[\w.:-]{1,80}$`)
+
+func (q *Question) check() string {
+	switch {
+	case strings.TrimSpace(q.Text) == "" && len(q.Images) == 0:
+		return "text is empty"
+	case len(q.Text) > textMost:
+		return "text is longer than 8 MB"
+	case !utf8.ValidString(q.Text) || !utf8.ValidString(q.System):
+		return "text is not UTF-8"
+	case len(q.System) > systemMost:
+		return "system is longer than 400 KB"
+	case q.ID != "" && !questionID.MatchString(q.ID):
+		return "id may have letters, digits and . : _ - and be 80 long"
+	case q.Minutes < 0 || q.Minutes > longest:
+		return "minutes goes from 1 to 240"
+	case q.Effort != "" && !slices.Contains([]string{"low", "medium", "high"}, q.Effort):
+		return "effort is low, medium or high"
+	case q.Model != "" && !regexp.MustCompile(`^[A-Za-z0-9][\w.:/@+\[\]-]{0,150}$`).MatchString(q.Model):
+		return "model is not a model's name"
+	case len(q.Images) > 20:
+		return "images: at most 20"
+	case (q.Write || q.Commands) && q.Folder == "":
+		return "write and commands need a folder"
+	}
+	for _, i := range q.Images {
+		if !slices.Contains([]string{"image/png", "image/jpeg", "image/gif", "image/webp"}, i.Type) || i.Data == "" {
+			return "images: type is image/png, image/jpeg, image/gif or image/webp, data is base64"
+		}
+	}
+	if len(q.Schema) > 0 {
+		var v map[string]any
+		if len(q.Schema) > 200_000 || json.Unmarshal(q.Schema, &v) != nil {
+			return "schema is not a JSON Schema object"
+		}
+	}
+	return ""
+}
+
+func key(app, id string) string { return app + " " + id }
+
+// Ask takes a question. The same id asked again is the same question: it is answered once, however often the line breaks.
+func (d *Desk) Ask(a keep.App, q Question) (*Run, *Event) {
+	no := func(code, said string) (*Run, *Event) {
+		e := Say(code, said, q.Lang)
+		e.ID = q.ID
+		return nil, &e
+	}
+	if bad := q.check(); bad != "" {
+		return no(BadRequest, bad)
+	}
+	if q.ID == "" {
+		q.ID = "q_" + keep.Random(9)
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.sweep()
+	if r := d.runs[key(a.ID, q.ID)]; r != nil {
+		return r, nil
+	}
+	if d.halted {
+		return no(Busy, "stopping")
+	}
+	mine := 0
+	for _, r := range d.runs {
+		r.mu.Lock()
+		if r.App.ID == a.ID && r.ended.IsZero() {
+			mine++
+		}
+		r.mu.Unlock()
+	}
+	if mine >= waiting {
+		return no(Busy, "")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	r := &Run{App: a, At: time.Now(), Q: q, cancel: cancel, ctx: ctx, more: make(chan struct{})}
+	d.runs[key(a.ID, q.ID)] = r
+	if _, early := d.stops[key(a.ID, q.ID)]; early {
+		cancel()
+	}
+	go d.answer(r)
+	return r, nil
+}
+
+// sweep forgets what nobody will ask for again.
+func (d *Desk) sweep() {
+	now := time.Now()
+	type old struct {
+		at time.Time
+		k  string
+	}
+	var done []old
+	for k, r := range d.runs {
+		r.mu.Lock()
+		ended := r.ended
+		r.mu.Unlock()
+		if !ended.IsZero() {
+			if now.Sub(ended) > keptFor {
+				delete(d.runs, k)
+			} else {
+				done = append(done, old{ended, k})
+			}
+		}
+	}
+	slices.SortFunc(done, func(a, b old) int { return a.at.Compare(b.at) })
+	for i := 0; i < len(done)-keptMost; i++ {
+		delete(d.runs, done[i].k)
+	}
+	for k, at := range d.stops {
+		if now.Sub(at) > keptFor {
+			delete(d.stops, k)
+		}
+	}
+}
+
+// Find gives a question that was asked before.
+func (d *Desk) Find(app, id string) *Run {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.runs[key(app, id)]
+}
+
+// Stop ends a question and returns when nothing of it runs any more. A stop that comes before its question holds too.
+func (d *Desk) Stop(app, id string) bool {
+	d.mu.Lock()
+	r := d.runs[key(app, id)]
+	if r == nil && questionID.MatchString(id) && len(d.stops) < 10_000 {
+		d.stops[key(app, id)] = time.Now()
+	}
+	d.mu.Unlock()
+	if r == nil {
+		return false
+	}
+	r.cancel()
+	r.Wait(context.Background())
+	return true
+}
+
+// StopApp ends all of an app's questions; with "" those of every app.
+func (d *Desk) StopApp(app string) int {
+	d.mu.Lock()
+	var mine []*Run
+	for _, r := range d.runs {
+		r.mu.Lock()
+		if (app == "" || r.App.ID == app) && r.ended.IsZero() {
+			mine = append(mine, r)
+		}
+		r.mu.Unlock()
+	}
+	d.mu.Unlock()
+	for _, r := range mine {
+		r.cancel()
+	}
+	for _, r := range mine {
+		r.Wait(context.Background())
+	}
+	return len(mine)
+}
+
+// Halt ends everything, for good.
+func (d *Desk) Halt() {
+	d.mu.Lock()
+	d.halted = true
+	d.mu.Unlock()
+	d.StopApp("")
+}
+
+func (r *Run) add(e Event) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.ended.IsZero() {
+		return
+	}
+	e.ID, e.N = r.Q.ID, len(r.events)+1
+	r.events = append(r.events, e)
+	if e.last() {
+		r.ended = time.Now()
+	}
+	close(r.more)
+	r.more = make(chan struct{})
+}
+
+// After gives the events after the n-th, waiting for the next when there is none yet. It gives none when ctx ends, or when all were seen.
+func (r *Run) After(ctx context.Context, n int) []Event {
+	for {
+		r.mu.Lock()
+		if n < 0 {
+			n = 0
+		}
+		if n < len(r.events) {
+			out := slices.Clone(r.events[n:])
+			r.mu.Unlock()
+			return out
+		}
+		over, more := !r.ended.IsZero(), r.more
+		r.mu.Unlock()
+		if over {
+			return nil
+		}
+		select {
+		case <-more:
+		case <-ctx.Done():
+			return nil
+		}
+	}
+}
+
+// Wait gives the last event.
+func (r *Run) Wait(ctx context.Context) (Event, bool) {
+	n := 0
+	for {
+		got := r.After(ctx, n)
+		if len(got) == 0 {
+			return Event{}, false
+		}
+		if e := got[len(got)-1]; e.last() {
+			return e, true
+		}
+		n += len(got)
+	}
+}
+
+// Now is a question as the page shows it.
+type Now struct {
+	AI     string     `json:"ai"`
+	App    string     `json:"app"`
+	At     time.Time  `json:"at"`
+	Did    []keep.Did `json:"did"`
+	Folder string     `json:"folder,omitempty"`
+	ID     string     `json:"id"`
+	Model  string     `json:"model,omitempty"`
+	Title  string     `json:"title"`
+}
+
+// Going lists the questions that are not answered yet, the oldest first.
+func (d *Desk) Going() []Now {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	out := []Now{}
+	for _, r := range d.runs {
+		r.mu.Lock()
+		if r.ended.IsZero() {
+			did := slices.Clone(r.did)
+			if len(did) > 5 {
+				did = did[len(did)-5:]
+			}
+			out = append(out, Now{AI: r.ai, App: r.App.ID, At: r.At, Did: did, Folder: r.Q.Folder, ID: r.Q.ID, Model: r.model, Title: r.title()})
+		}
+		r.mu.Unlock()
+	}
+	slices.SortFunc(out, func(a, b Now) int { return a.At.Compare(b.At) })
+	return out
+}
+
+func (r *Run) title() string {
+	t := r.Q.Title
+	if t == "" && !r.Q.Private {
+		t = r.Q.Text
+	}
+	return keep.Clip(strings.Join(strings.Fields(t), " "), 120)
+}
+
+// Wishes lists what waits for the person.
+func (d *Desk) Wishes() []Wish {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	out := []Wish{}
+	for _, w := range d.wishes {
+		out = append(out, *w)
+	}
+	slices.SortFunc(out, func(a, b Wish) int { return a.At.Compare(b.At) })
+	return out
+}
+
+// Answer is the person's yes or no to a wish; all means for the rest of that question too.
+func (d *Desk) Answer(id string, yes, all bool) bool {
+	d.mu.Lock()
+	w := d.wishes[id]
+	delete(d.wishes, id)
+	d.mu.Unlock()
+	if w == nil {
+		return false
+	}
+	if yes && all {
+		w.run.mu.Lock()
+		w.run.allowAll = true
+		w.run.mu.Unlock()
+	}
+	w.answer <- yes
+	d.Changed()
+	return true
+}
+
+func (d *Desk) wish(ctx context.Context, r *Run, tool, what string) bool {
+	r.mu.Lock()
+	all := r.allowAll
+	r.mu.Unlock()
+	if all {
+		return true
+	}
+	w := &Wish{App: r.App.ID, At: time.Now(), Folder: r.Q.Folder, ID: keep.Random(9), Run: r.Q.ID, Tool: tool, What: what, answer: make(chan bool, 1), run: r}
+	d.mu.Lock()
+	d.wishes[w.ID] = w
+	d.mu.Unlock()
+	r.hold(1)
+	r.add(Event{Type: "waiting", What: tool + ": " + what})
+	d.Changed()
+	defer func() {
+		d.mu.Lock()
+		delete(d.wishes, w.ID)
+		d.mu.Unlock()
+		r.hold(-1)
+		d.Changed()
+	}()
+	select {
+	case yes := <-w.answer:
+		return yes
+	case <-time.After(answerIn):
+	case <-ctx.Done():
+	}
+	return false
+}
+
+// hold stops the clock while somebody is asked.
+func (r *Run) hold(n int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.wishes == 0 && n > 0 {
+		r.pausedAt = time.Now()
+	}
+	r.wishes += n
+	if r.wishes == 0 {
+		r.spent += time.Since(r.pausedAt)
+		r.pausedAt = time.Time{}
+	}
+}
+
+func (r *Run) took() time.Duration {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	t := time.Since(r.At) - r.spent
+	if !r.pausedAt.IsZero() {
+		t -= time.Since(r.pausedAt)
+	}
+	return t
+}
+
+// allowed holds a question to the app's rights, and gives the folder as it really is.
+func (d *Desk) allowed(a keep.App, q Question) (folder string, code, said string) {
+	if q.Web && !a.Rights.Web {
+		return "", NotAllowed, "web"
+	}
+	if q.Folder == "" {
+		return "", "", ""
+	}
+	if a.Kind == keep.Site {
+		return "", NotAllowed, "a site is never given folders"
+	}
+	real, err := d.k.CheckFolder(q.Folder)
+	if err != nil {
+		return "", BadRequest, "folder: " + err.Error()
+	}
+	for _, f := range a.Rights.Folders {
+		// The right is to the folder as it is now: a link put in its place since leads nowhere.
+		base, err := filepath.EvalSymlinks(f.Path)
+		if err != nil || base != f.Path || !keep.Inside(real, base) || q.Write && !f.Write {
+			continue
+		}
+		if q.Commands && (a.Rights.Commands == keep.CommandsNo || a.Rights.Commands == "") {
+			return "", NotAllowed, "commands"
+		}
+		return real, "", ""
+	}
+	if q.Write {
+		return "", NotAllowed, "writing in " + q.Folder
+	}
+	return "", NotAllowed, "folder " + q.Folder
+}
+
+// choose lists the AIs to try for a question, the first one first.
+func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Talk) ([]string, string, string) {
+	set := d.k.Settings()
+	ids := d.Shelf.IDs()
+	for _, id := range ids {
+		if !d.Shelf.Looked(id) {
+			d.Shelf.LookAll(ctx)
+			break
+		}
+	}
+	name := func(id string) string { return d.Shelf.spec(id).Name }
+	one := ""
+	switch {
+	case talk != nil:
+		one = talk.AI // A conversation is with the one it began with.
+	case a.AI != "":
+		one = a.AI
+	case q.AI != "":
+		one = q.AI
+		if !slices.Contains(ids, one) {
+			return nil, ai.NoAI, q.AI + " is not an AI that is known here"
+		}
+	}
+	able := func(id string) string {
+		can := d.Shelf.spec(id).Can
+		switch {
+		case q.Web && !can.Web:
+			return name(id) + " cannot search the web here"
+		case len(q.Images) > 0 && !can.Images:
+			return name(id) + " cannot be given images here"
+		case q.Folder != "" && !can.Folders:
+			return name(id) + " cannot work in folders here"
+		}
+		return ""
+	}
+	var out []string
+	refused := ""
+	if one != "" {
+		if why := able(one); why != "" {
+			return nil, ai.Cannot, why
+		}
+		if st := d.Shelf.State(one); !d.Shelf.Ready(one) {
+			// It may have been set up since. One look, before the person is told.
+			st = d.Shelf.Look(ctx, one)
+			switch {
+			case d.k.AI(one).Off:
+				return nil, ai.NoAI, name(one) + " is switched off"
+			case st.Trouble != nil:
+				return nil, st.Trouble.Code, st.Trouble.Words
+			case !st.Found:
+				return nil, ai.NoAI, name(one) + " is not on this computer"
+			case !st.SignedIn:
+				return nil, ai.SignedOut, name(one)
+			}
+		}
+		out = append(out, one)
+		if !set.MoveOn || talk != nil {
+			return out, "", ""
+		}
+	}
+	for _, id := range ids {
+		if id == one || !d.Shelf.Ready(id) {
+			continue
+		}
+		if why := able(id); why != "" {
+			if refused == "" {
+				refused = why
+			}
+			continue
+		}
+		out = append(out, id)
+	}
+	if len(out) > 0 {
+		if !set.MoveOn {
+			out = out[:1]
+		}
+		return out, "", ""
+	}
+	if refused != "" {
+		return nil, ai.Cannot, refused
+	}
+	// Nothing is ready. Say the nearest reason there is: signing in is less than installing.
+	for _, id := range ids {
+		if st := d.Shelf.State(id); st.Found && !st.SignedIn && st.Trouble == nil && d.Shelf.spec(id).Way == "subscription" {
+			return nil, ai.SignedOut, name(id)
+		}
+	}
+	for _, id := range ids {
+		if st := d.Shelf.State(id); st.Found && st.Trouble != nil {
+			return nil, st.Trouble.Code, name(id) + ": " + st.Trouble.Words
+		}
+	}
+	return nil, ai.NoAI, ""
+}
+
+// enter waits for a place; false when the question was stopped first.
+func (d *Desk) enter(r *Run) bool {
+	for {
+		d.mu.Lock()
+		if d.total < atOnce && d.busy[r.App.ID] < perApp {
+			d.total++
+			d.busy[r.App.ID]++
+			d.mu.Unlock()
+			return true
+		}
+		wait := make(chan struct{})
+		d.queue = append(d.queue, wait)
+		d.mu.Unlock()
+		select {
+		case <-wait:
+		case <-r.ctx.Done():
+			return false
+		}
+	}
+}
+
+func (d *Desk) leave(r *Run) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.total--
+	d.busy[r.App.ID]--
+	// All look again: the first in line may be an app that has its fill.
+	for _, w := range d.queue {
+		close(w)
+	}
+	d.queue = nil
+}
+
+func (d *Desk) answer(r *Run) {
+	d.Changed()
+	last := d.run(r)
+	last.Ms = time.Since(r.At).Milliseconds()
+	r.mu.Lock()
+	last.Did = slices.Clone(r.did)
+	line := keep.Done{App: r.App.ID, At: r.At, AI: r.ai, Code: last.Code, Did: last.Did, Folder: r.Q.Folder, ID: r.Q.ID, Model: r.model, Ms: last.Ms, Name: r.App.Name, Title: r.title()}
+	r.mu.Unlock()
+	if !r.Q.Private && !d.k.Settings().NoWords {
+		line.Text, line.Answer, line.Said = keep.Clip(r.Q.Text, logWords), keep.Clip(last.Text, logWords), keep.Clip(last.Said, 500)
+	} else if r.Q.Title == "" {
+		line.Title = ""
+	}
+	if line.Code == ai.Locked {
+		line.Said = last.Said // What it reached for is what the person needs to see.
+	}
+	d.k.Note(line)
+	r.cancel()
+	r.add(last)
+	d.Changed()
+}
+
+func (d *Desk) run(r *Run) Event {
+	no := func(code, said string) Event { return Say(code, said, r.Q.Lang) }
+	q := r.Q
+	folder, code, said := d.allowed(r.App, q)
+	if code != "" {
+		return no(code, said)
+	}
+	var talk *keep.Talk
+	if q.After != "" {
+		t, ok := d.k.Talk(r.App.ID, q.After)
+		if !ok {
+			return no(Unknown, "conversation "+q.After)
+		}
+		if t.Folder != folder {
+			return no(BadRequest, "a conversation goes on in the folder it began in")
+		}
+		talk = &t
+	}
+	if !d.enter(r) {
+		return no(ai.Stopped, "")
+	}
+	defer d.leave(r)
+	// The person may have changed their mind while it waited.
+	now, ok := d.k.App(r.App.ID)
+	switch {
+	case !ok:
+		return no(NotLinked, "")
+	case now.Paused || d.k.Settings().Paused:
+		return no(Paused, "")
+	case r.ctx.Err() != nil:
+		return no(ai.Stopped, "")
+	}
+	if folder, code, said = d.allowed(now, q); code != "" {
+		return no(code, said)
+	}
+	ids, code, said := d.choose(r.ctx, now, q, talk)
+	if code != "" {
+		return no(code, said)
+	}
+	if !d.k.Count(now.ID) {
+		return no(DailyLimit, fmt.Sprint(now.Rights.Most))
+	}
+	minutes := q.Minutes
+	if minutes == 0 {
+		minutes = usualTime
+	}
+	late := false
+	clock := time.NewTicker(500 * time.Millisecond)
+	defer clock.Stop()
+	over := make(chan struct{})
+	defer close(over)
+	go func() {
+		for {
+			select {
+			case <-clock.C:
+				if r.took() > time.Duration(minutes)*time.Minute {
+					r.mu.Lock()
+					late = true
+					r.mu.Unlock()
+					r.cancel()
+					return
+				}
+			case <-over:
+				return
+			}
+		}
+	}()
+	var bad *ai.Trouble
+	var got ai.Result
+	for i, id := range ids {
+		r.mu.Lock()
+		r.ai = id
+		r.mu.Unlock()
+		got, bad = d.ask(r, now, id, folder, talk)
+		if bad != nil && bad.Code == ai.SignedOut {
+			d.Shelf.noteOut(id)
+		}
+		// On to the next only for a limit, only before anything was said or done, and only because the person wants it so.
+		r.mu.Lock()
+		began := len(r.did) > 0 || slices.ContainsFunc(r.events, func(e Event) bool { return e.Type == "text" })
+		r.mu.Unlock()
+		if bad == nil || bad.Code != ai.Limit || began || i == len(ids)-1 {
+			break
+		}
+		r.add(Event{Type: "moving", AI: ids[i+1], Name: d.Shelf.spec(ids[i+1]).Name, Said: bad.Words})
+	}
+	r.mu.Lock()
+	id, isLate := r.ai, late
+	r.mu.Unlock()
+	if bad != nil {
+		if isLate {
+			return no(TookLong, "")
+		}
+		return no(bad.Code, bad.Words)
+	}
+	e := Event{Type: "done", AI: id, Model: got.Model, Name: d.Shelf.spec(id).Name, Text: got.Text}
+	if len(q.Schema) > 0 {
+		j, ok := object(got.Text)
+		if !ok {
+			return no(ai.Down, "the answer was not JSON: "+keep.Clip(got.Text, 200))
+		}
+		e.JSON, e.Text = j, string(j)
+	}
+	// Only a turn that was finished can be gone on from.
+	if q.Remember || talk != nil {
+		e.Conversation = d.remember(r, id, folder, got, talk)
+	}
+	return e
+}
+
+func (d *Desk) remember(r *Run, id, folder string, got ai.Result, talk *keep.Talk) string {
+	t := keep.Talk{AI: id, App: r.App.ID, Folder: folder, Real: got.Session, System: r.Q.System}
+	if talk != nil {
+		t.System, t.Turns = talk.System, talk.Turns
+	}
+	if d.Shelf.spec(id).Speaks != "cli" {
+		t.Turns = append(t.Turns, keep.Turn{Answer: got.Text, Text: r.Q.Text})
+		size := 0
+		for i := len(t.Turns) - 1; i >= 0; i-- {
+			if size += len(t.Turns[i].Text) + len(t.Turns[i].Answer); size > historyMax {
+				t.Turns = t.Turns[i+1:]
+				break
+			}
+		}
+	}
+	c, err := d.k.KeepTalk(r.Q.After, t)
+	if err != nil {
+		return ""
+	}
+	return c
+}
+
+func (d *Desk) ask(r *Run, a keep.App, id, folder string, talk *keep.Talk) (ai.Result, *ai.Trouble) {
+	q, spec := r.Q, d.Shelf.spec(id)
+	model := q.Model
+	if a.Model != "" && (a.AI == "" || a.AI == id) {
+		model = a.Model
+	} else if q.AI != "" && q.AI != id {
+		model = "" // It was meant for another AI.
+	}
+	room, err := os.MkdirTemp(d.scratch(), "q-")
+	if err != nil {
+		return ai.Result{}, &ai.Trouble{Code: ai.Down, Words: err.Error()}
+	}
+	defer os.RemoveAll(room)
+	empty, scratch := filepath.Join(room, "empty"), filepath.Join(room, "files")
+	if err := errors.Join(os.Mkdir(empty, 0o700), os.Mkdir(scratch, 0o700)); err != nil {
+		return ai.Result{}, &ai.Trouble{Code: ai.Down, Words: err.Error()}
+	}
+	job := ai.Job{
+		Commands: keep.CommandsNo, Effort: q.Effort, Folder: folder, Images: q.Images, Keep: q.Remember || talk != nil, Model: model,
+		Room: empty, Schema: string(q.Schema), Scratch: scratch, System: q.System, Text: q.Text, Web: q.Web, Write: q.Write,
+	}
+	if q.Text == "" {
+		job.Text = "Look at the image."
+	}
+	if job.Keep && folder == "" {
+		// A conversation is found again only from the folder it was held in.
+		job.Room = filepath.Join(d.k.Dir, "room")
+		_ = os.MkdirAll(job.Room, 0o700)
+	}
+	if q.Commands {
+		job.Commands = a.Rights.Commands
+	}
+	if home, err := os.UserHomeDir(); err == nil {
+		job.Shut = []string{home, d.k.Dir}
+	}
+	if talk != nil {
+		job.Resume, job.Past = talk.Real, talk.Turns
+		if job.System == "" {
+			job.System = talk.System
+		}
+	}
+	began := false
+	begin := func(model string) {
+		if began {
+			return
+		}
+		began = true
+		r.mu.Lock()
+		r.model = model
+		r.mu.Unlock()
+		r.add(Event{Type: "start", AI: id, Model: model, Name: spec.Name})
+		d.Changed()
+	}
+	got, bad := d.Shelf.drivers[spec.Speaks].Run(r.ctx, d.Shelf.Specs(id), d.Shelf.set(id), job, ai.Hooks{
+		Began: begin,
+		Said: func(w string) {
+			begin(model)
+			r.add(Event{Type: "text", Text: w})
+		},
+		Did: func(tool, what string, ok bool) {
+			r.mu.Lock()
+			if len(r.did) < 1000 {
+				r.did = append(r.did, keep.Did{OK: ok, Tool: tool, What: what})
+			}
+			r.mu.Unlock()
+			r.add(Event{Type: "doing", OK: &ok, What: strings.TrimSuffix(tool+": "+what, ": ")})
+			d.Changed()
+		},
+		May:  func(ctx context.Context, tool, what string) bool { return d.wish(ctx, r, tool, what) },
+		Plan: func(p ai.Plan) { d.Shelf.notePlan(id, p) },
+	})
+	if bad == nil {
+		begin(got.Model)
+		if got.Model == "" {
+			got.Model = model
+		}
+	}
+	return got, bad
+}
+
+// Try asks one AI a small thing, for the person who wants to see that it works.
+func (d *Desk) Try(ctx context.Context, id string) Event {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
+	defer cancel()
+	r := &Run{App: keep.App{Name: keep.Name}, At: time.Now(), Q: Question{ID: "try", Text: "Say hello in one short sentence."}, cancel: cancel, ctx: ctx, more: make(chan struct{})}
+	if d.Shelf.spec(id).AI == "" {
+		return Say(ai.NoAI, id, "")
+	}
+	got, bad := d.ask(r, r.App, id, "", nil)
+	if bad != nil {
+		if bad.Code == ai.SignedOut {
+			d.Shelf.noteOut(id)
+		}
+		return Say(bad.Code, bad.Words, "")
+	}
+	return Event{Type: "done", Model: got.Model, Text: got.Text}
+}
+
+func (d *Desk) scratch() string {
+	at := filepath.Join(d.k.Dir, "scratch")
+	_ = os.MkdirAll(at, 0o700)
+	return at
+}
+
+// Clean empties what a sudden end left behind.
+func (d *Desk) Clean() {
+	left, _ := filepath.Glob(filepath.Join(d.scratch(), "q-*"))
+	for _, l := range left {
+		_ = os.RemoveAll(l)
+	}
+}
+
+// object finds the one JSON object in an answer. Some put a fence or a sentence around it.
+func object(text string) (json.RawMessage, bool) {
+	for i := 0; i < len(text); i++ {
+		if text[i] != '{' && text[i] != '[' {
+			continue
+		}
+		var v json.RawMessage
+		if json.NewDecoder(strings.NewReader(text[i:])).Decode(&v) == nil {
+			if len(v) > 2 || strings.TrimSpace(text) == string(v) {
+				return v, true
+			}
+		}
+	}
+	return nil, false
+}

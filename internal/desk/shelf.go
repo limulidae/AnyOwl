@@ -1,0 +1,216 @@
+package desk
+
+import (
+	"context"
+	"slices"
+	"sort"
+	"sync"
+	"time"
+
+	"github.com/limulidae/ai-porter/internal/ai"
+	"github.com/limulidae/ai-porter/internal/keep"
+)
+
+// Shelf holds the AIs: their adapters, how each is spoken to, and what is known of them on this computer.
+type Shelf struct {
+	k       *keep.Keeper
+	drivers map[string]ai.Driver
+	finder  ai.Finder
+	mu      sync.Mutex
+	plans   map[string]ai.Plan
+	specs   map[string][]ai.Spec
+	states  map[string]ai.State
+	looking map[string]chan struct{}
+	changed func()
+}
+
+func NewShelf(k *keep.Keeper, specs map[string][]ai.Spec, changed func()) *Shelf {
+	f := ai.Finder{Paths: k.Paths}
+	return &Shelf{
+		finder:  f,
+		changed: changed,
+		drivers: map[string]ai.Driver{"anthropic": ai.Anthropic(), "cli": &ai.CLI{Finder: f}, "openai": ai.OpenAI()},
+		k:       k,
+		looking: map[string]chan struct{}{},
+		plans:   map[string]ai.Plan{},
+		specs:   specs,
+		states:  map[string]ai.State{},
+	}
+}
+
+// ways orders AIs that the person has not ordered: what they already pay for, what is free on their computer, what each question costs.
+var ways = map[string]int{"subscription": 0, "local": 1, "key": 2}
+
+// IDs lists every AI there is an adapter for, in the order they are taken.
+func (s *Shelf) IDs() []string {
+	order := s.k.Settings().Order
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []string
+	for id := range s.specs {
+		out = append(out, id)
+	}
+	place := func(id string) int {
+		if i := slices.Index(order, id); i >= 0 {
+			return i
+		}
+		return len(order) + ways[s.specs[id][0].Way]
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if a, b := place(out[i]), place(out[j]); a != b {
+			return a < b
+		}
+		return out[i] < out[j]
+	})
+	return out
+}
+
+// Specs gives an AI's adapters, the newest first.
+func (s *Shelf) Specs(id string) []ai.Spec {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.specs[id]
+}
+
+// Replace puts other adapters in place of those there are, when they were updated.
+func (s *Shelf) Replace(specs map[string][]ai.Spec) {
+	s.mu.Lock()
+	s.specs, s.states = specs, map[string]ai.State{}
+	s.mu.Unlock()
+	s.changed()
+}
+
+func (s *Shelf) set(id string) ai.Set {
+	a := s.k.AI(id)
+	return ai.Set{Address: a.Address, Env: a.Env, Extra: a.Extra, Key: s.k.Key(id), Path: a.Path}
+}
+
+// Look finds out about one AI now, unless somebody is at it already: then it waits for them.
+func (s *Shelf) Look(ctx context.Context, id string) ai.State {
+	specs := s.Specs(id)
+	if len(specs) == 0 {
+		return ai.State{}
+	}
+	s.mu.Lock()
+	if wait, busy := s.looking[id]; busy {
+		s.mu.Unlock()
+		<-wait
+		return s.State(id)
+	}
+	done := make(chan struct{})
+	s.looking[id] = done
+	s.mu.Unlock()
+	st := s.drivers[specs[0].Speaks].Look(ctx, specs, s.set(id))
+	s.mu.Lock()
+	s.states[id] = st
+	delete(s.looking, id)
+	s.mu.Unlock()
+	close(done)
+	s.changed()
+	return st
+}
+
+// LookAll finds out about all of them.
+func (s *Shelf) LookAll(ctx context.Context) {
+	var all sync.WaitGroup
+	for _, id := range s.IDs() {
+		all.Add(1)
+		go func() { defer all.Done(); s.Look(ctx, id) }()
+	}
+	all.Wait()
+}
+
+// State is what was last found out.
+func (s *Shelf) State(id string) ai.State {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.states[id]
+}
+
+// Looked tells whether it was looked at since the start.
+func (s *Shelf) Looked(id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, ok := s.states[id]
+	return ok
+}
+
+// Ready tells whether an AI can be asked, as far as is known.
+func (s *Shelf) Ready(id string) bool {
+	st := s.State(id)
+	return st.Found && st.SignedIn && st.Trouble == nil && !s.k.AI(id).Off
+}
+
+// Plan is what an AI last said of the person's allowance.
+func (s *Shelf) Plan(id string) (ai.Plan, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, ok := s.plans[id]
+	return p, ok
+}
+
+func (s *Shelf) notePlan(id string, p ai.Plan) {
+	s.mu.Lock()
+	s.plans[id] = p
+	s.mu.Unlock()
+	s.changed()
+}
+
+// noteOut remembers that an AI said nobody is signed in, so that the page shows it.
+func (s *Shelf) noteOut(id string) {
+	s.mu.Lock()
+	st := s.states[id]
+	st.SignedIn, st.At = false, time.Now()
+	s.states[id] = st
+	s.mu.Unlock()
+	s.changed()
+}
+
+// About is an AI as an app sees it: what it can do, never where it is or whose it is.
+type About struct {
+	Can    ai.Can     `json:"can"`
+	ID     string     `json:"id"`
+	Models []ai.Model `json:"models"`
+	Name   string     `json:"name"`
+	Ready  bool       `json:"ready"`
+	Way    string     `json:"way"`
+}
+
+// For lists the AIs an app may be answered by, the one it would get first.
+func (s *Shelf) For(a keep.App) []About {
+	out := []About{}
+	for _, id := range s.IDs() {
+		if a.AI != "" && a.AI != id {
+			continue
+		}
+		spec, st := s.spec(id), s.State(id)
+		if !st.Found && a.AI == "" {
+			continue
+		}
+		can := spec.Can
+		can.Web = can.Web && a.Rights.Web
+		can.Folders = can.Folders && len(a.Rights.Folders) > 0
+		if !can.Folders {
+			can.Commands = nil
+		}
+		out = append(out, About{Can: can, ID: id, Models: st.Models, Name: spec.Name, Ready: s.Ready(id), Way: spec.Way})
+	}
+	return out
+}
+
+// spec gives the adapter in use.
+func (s *Shelf) spec(id string) ai.Spec {
+	specs, st := s.Specs(id), s.State(id)
+	for _, one := range specs {
+		if one.Adapter == st.Adapter {
+			return one
+		}
+	}
+	if len(specs) > 0 {
+		return specs[0]
+	}
+	return ai.Spec{}
+}
+
+// Folders are where programs are looked for.
+func (s *Shelf) Folders() []string { return s.finder.Folders() }
