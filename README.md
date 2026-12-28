@@ -19,7 +19,8 @@ The first version is not out yet. [How to install, step by step](INSTALL.md)
 
 ## Works with 39 AIs
 
-- **Tested:** Claude, ChatGPT, OpenCode, Ollama
+- **Tested:** Claude, Ollama
+- **Tested with a simulated AI:** ChatGPT, OpenCode
 - **Not tested yet:** Gemini, Grok, DeepSeek, Mistral, Kimi, LM Studio and more
 
 [All of them, and what each company allows](docs/ways.md)
