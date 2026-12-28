@@ -5,7 +5,7 @@
 //	<<say hello>>                                       then answer this
 //	<<wait 5>>                                          think for this many seconds first
 //
-// Without <<say>> it answers with what the tools gave back.
+// Without <<say>> it answers with what the tools gave back. Known holds such instructions for questions that must read well in a picture.
 package standin
 
 import (
@@ -34,6 +34,8 @@ type Server struct {
 	asked []Asked
 	// Limit makes every answer "you have used up your plan".
 	Limit bool
+	// Known gives, for a question that holds the first text, the instruction in the second.
+	Known map[string]string
 }
 
 type step struct {
@@ -85,7 +87,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // script reads the hidden instruction out of the text; quotes in it may have been escaped by whoever wrapped it.
-func script(text string) (steps []step, say string, wait int) {
+func (s *Server) script(text string) (steps []step, say string, wait int) {
+	for q, do := range s.Known {
+		if strings.Contains(text, q) {
+			text += do
+		}
+	}
 	try := func(t string) bool {
 		if m := doPart.FindStringSubmatch(t); m != nil {
 			if json.Unmarshal([]byte(m[1]), &steps) != nil {
@@ -166,7 +173,7 @@ func (s *Server) anthropic(w http.ResponseWriter, r *http.Request, body []byte) 
 		_, _ = io.WriteString(w, `{"type":"error","error":{"type":"rate_limit_error","message":"You have hit your usage limit"}}`)
 		return
 	}
-	steps, say, wait := script(a.Text)
+	steps, say, wait := s.script(a.Text)
 	if wait > 0 && done == 0 {
 		select {
 		case <-r.Context().Done():
@@ -262,7 +269,7 @@ func (s *Server) openai(w http.ResponseWriter, r *http.Request, body []byte) {
 		_, _ = io.WriteString(w, `{"error":{"type":"usage_limit_reached","message":"You have hit your usage limit"}}`)
 		return
 	}
-	steps, say, wait := script(a.Text)
+	steps, say, wait := s.script(a.Text)
 	if wait > 0 && done == 0 {
 		select {
 		case <-r.Context().Done():
@@ -333,7 +340,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request, body []byte) {
 		_, _ = io.WriteString(w, `{"error":{"message":"You exceeded your current quota"}}`)
 		return
 	}
-	_, say, wait := script(a.Text)
+	_, say, wait := s.script(a.Text)
 	if say == "" {
 		say = "Hello from the stand-in."
 	}

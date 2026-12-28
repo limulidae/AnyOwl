@@ -192,6 +192,9 @@ jobs:
       - name: Letters for Chinese
         if: runner.os == 'Linux'
         run: sudo apt-get install -y -q fonts-noto-cjk
+      - name: A folder with a plain name, for the pictures
+        if: runner.os == 'Linux'
+        run: sudo install -d -o "$USER" /home/sam/garden && echo GARDEN=/home/sam/garden >> "$GITHUB_ENV"
       - run: npm install --no-save --no-fund --no-audit playwright-core@1.63.0
       - run: node test/page.mjs
         env:

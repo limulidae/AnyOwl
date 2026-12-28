@@ -11,13 +11,16 @@ import { chromium } from 'playwright-core'
 const root = mkdtempSync(join(tmpdir(), 'AnyOwl-')), pictures = resolve('test/pictures')
 const exe = join(root, process.platform === 'win32' ? 'anyowl.exe' : 'anyowl')
 const env = { ...process.env, ANYOWL_HOME: join(root, 'home'), ANYOWL_NO_BROWSER: '1' }
-const project = join(process.env.CI ? homedir() : root, 'garden')
+const project = process.env.GARDEN || join(process.env.CI ? homedir() : root, 'garden')
 mkdirSync(project, { recursive: true })
 rmSync(pictures, { recursive: true, force: true })
 mkdirSync(pictures, { recursive: true })
 execFileSync('go', ['build', '-o', exe, '.'], { stdio: 'inherit' })
 execFileSync('go', ['build', '-o', join(root, 'standin.exe'), './cmd/standin'], { stdio: 'inherit' })
-const run = [spawn(join(root, 'standin.exe'), ['127.0.0.1:9797'], { stdio: 'inherit' })]
+const run = [spawn(join(root, 'standin.exe'), ['127.0.0.1:9797',
+  'What changed today?', '<<say Two files, both about the login.>>',
+  'tea in the afternoon?', '<<say It is warm, it is a reason to stop, and it asks nothing of you. A cup at four is a small wall between the first half of the day and the second.>>',
+  'Which seeds', '<<wait 30>> <<say never>>'], { stdio: 'inherit' })]
 const owl = (...args) => execFileSync(exe, args, { env, encoding: 'utf8' })
 const [english, chinese] = ['en', 'zh-TW'].map(l => JSON.parse(readFileSync(`internal/web/page/words/${l}.json`, 'utf8')))
 const say = (key, put = {}) => english.page[key].replace(/\{(\w+)\}/g, (_, k) => put[k])
@@ -86,7 +89,7 @@ try {
   const { token } = await (await fetch(`${base}/v1/connect/${link.id}?wait=5`)).json()
   assert.ok(token)
   assert.equal((await post('/v1/ask', { text: 'x', web: true }, token)).code, 'not_allowed')
-  assert.equal((await post('/v1/ask', { text: 'What changed today? <<say Two files, both about the login.>>' }, token)).text, 'Two files, both about the login.')
+  assert.equal((await post('/v1/ask', { text: 'What changed today?' }, token)).text, 'Two files, both about the login.')
 
   // The demo site, from its own button.
   const demo = spawn(exe, ['demo'], { env })
@@ -108,11 +111,11 @@ try {
   await asks.getByText(say('link.done', { app: 'Small talk' })).waitFor()
   await asks.close()
   await chat.locator('#who.on').waitFor()
-  await chat.locator('#text').fill('What is good about tea in the afternoon? <<say It is warm, it is a reason to stop, and it asks nothing of you. A cup at four is a small wall between the first half of the day and the second.>>')
+  await chat.locator('#text').fill('What is good about tea in the afternoon?')
   await chat.locator('#send').click()
   await chat.locator('.answer').getByText('and the second.').waitFor()
   await chat.getByText('Ollama · stand-in-small').waitFor()
-  await chat.locator('#text').fill('Which seeds go into the ground in March, how deep, how far apart, and what should stand beside them? My garden is small and faces west. <<wait 30>> <<say never>>')
+  await chat.locator('#text').fill('Which seeds go into the ground in March, how deep, how far apart, and what should stand beside them? My garden is small and faces west.')
   await chat.keyboard.press('Enter')
   await chat.locator('.answer.wait').waitFor()
   await tab('Apps')

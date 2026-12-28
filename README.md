@@ -45,7 +45,7 @@ irm https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.ps1 | iex   
 curl -fsSL https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.sh | sh    # Mac and Linux
 ```
 
-AnyOwl is one file of about 10 MB. You do not need administrator rights, and you do not need to install anything else. To remove it, run `anyowl uninstall`. [More](docs/use.md)
+AnyOwl is one file of about 13 MB. You do not need administrator rights, and you do not need to install anything else. To remove it, run `anyowl uninstall`. [More](docs/use.md)
 
 ## Connect your app
 
