@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/limulidae/ai-porter/blob/main/spec/messages.schema.json",
+  "title": "The porter protocol, version 1: everything that is said",
+  "description": "Fields and events that are not listed here may come at any time. Pass over them.",
+  "$defs": {
+    "question": {
+      "type": "object",
+      "required": ["text"],
+      "properties": {
+        "text": { "type": "string", "description": "What is asked." },
+        "id": { "type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,80}$", "description": "Your own name for the question. The same id is the same question. Needed over a WebSocket." },
+        "system": { "type": "string", "description": "Who the AI is and what it is to do." },
+        "schema": { "type": "object", "description": "A JSON Schema. The answer is one JSON value, in `json`." },
+        "images": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "required": ["type", "data"],
+            "properties": { "type": { "enum": ["image/png", "image/jpeg", "image/gif", "image/webp"] }, "data": { "type": "string", "description": "base64" } }
+          }
+        },
+        "web": { "type": "boolean", "description": "It may search the web." },
+        "remember": { "type": "boolean", "description": "Keep this as a conversation." },
+        "after": { "type": "string", "description": "Go on with that conversation." },
+        "folder": { "type": "string", "description": "Work in this folder, by its whole path. Never open to websites." },
+        "write": { "type": "boolean" },
+        "commands": { "type": "boolean" },
+        "effort": { "enum": ["low", "medium", "high"] },
+        "ai": { "type": "string", "description": "A wish for one AI. The person's own choice comes first." },
+        "model": { "type": "string" },
+        "minutes": { "type": "integer", "minimum": 1, "maximum": 240 },
+        "title": { "type": "string", "description": "What the person sees in their list." },
+        "private": { "type": "boolean", "description": "Keep the words out of the person's log." },
+        "lang": { "type": "string", "description": "The language of error messages: en or zh-TW." },
+        "seen": { "type": "integer", "minimum": 0, "description": "When asking again after a broken line: the n of the last event that arrived." }
+      }
+    },
+    "event": {
+      "type": "object",
+      "required": ["type", "id"],
+      "properties": {
+        "type": { "enum": ["start", "text", "doing", "waiting", "moving", "done", "error"] },
+        "id": { "type": "string" },
+        "n": { "type": "integer", "minimum": 1, "description": "Goes up by one with every event of a question." },
+        "ai": { "type": "string" },
+        "name": { "type": "string" },
+        "model": { "type": "string" },
+        "text": { "type": "string" },
+        "json": { "description": "The value, where a schema was given." },
+        "what": { "type": "string" },
+        "ok": { "type": "boolean" },
+        "ms": { "type": "integer" },
+        "conversation": { "type": "string" },
+        "did": { "type": "array", "items": { "type": "object", "properties": { "tool": { "type": "string" }, "what": { "type": "string" }, "ok": { "type": "boolean" } } } },
+        "used": { "type": "object", "properties": { "in": { "type": "integer" }, "out": { "type": "integer" } }, "description": "Tokens, where the AI says so." },
+        "code": { "type": "string", "description": "One of errors.json." },
+        "message": { "type": "string", "description": "What happened, fit to be shown." },
+        "fix": { "type": "string", "description": "What to do next, fit to be shown." },
+        "said": { "type": "string", "description": "The AI's own words, or the field that is wrong." }
+      }
+    },
+    "about": {
+      "type": "object",
+      "required": ["id", "name", "way", "ready", "can", "models"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "way": { "enum": ["subscription", "key", "local"] },
+        "ready": { "type": "boolean" },
+        "can": {
+          "type": "object",
+          "properties": {
+            "stream": { "type": "boolean" },
+            "images": { "type": "boolean" },
+            "web": { "type": "boolean" },
+            "continue": { "type": "boolean" },
+            "folders": { "type": "boolean" },
+            "commands": { "type": "array", "items": { "enum": ["ask", "box", "yes"] } }
+          }
+        },
+        "models": { "type": "array", "items": { "type": "object", "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } } }
+      }
+    },
+    "needs": {
+      "type": "object",
+      "properties": {
+        "web": { "type": "boolean" },
+        "daily": { "type": "integer", "minimum": 1 },
+        "folders": { "type": "array", "items": { "type": "object", "required": ["path"], "properties": { "path": { "type": "string" }, "write": { "type": "boolean" } } } },
+        "commands": { "enum": ["no", "ask", "box", "yes"] }
+      }
+    },
+    "porter says": {
+      "description": "Over a website's WebSocket.",
+      "oneOf": [
+        { "type": "object", "required": ["type", "protocol"], "properties": { "type": { "const": "hello" }, "protocol": { "const": 1 }, "version": { "type": "string" }, "code": { "type": "string" }, "token": { "type": "string" } } },
+        { "type": "object", "required": ["type"], "properties": { "type": { "const": "agree" }, "computer": { "type": "string" } } },
+        { "type": "object", "required": ["type", "ready", "paused", "left"], "properties": { "type": { "const": "status" }, "ready": { "type": "boolean" }, "paused": { "type": "boolean" }, "left": { "type": "integer" }, "ai": { "type": "array", "items": { "$ref": "#/$defs/about" } } } },
+        { "$ref": "#/$defs/event" },
+        { "type": "object", "required": ["type"], "properties": { "type": { "enum": ["pong", "bye"] } } }
+      ]
+    },
+    "site says": {
+      "description": "Over a website's WebSocket.",
+      "oneOf": [
+        { "type": "object", "required": ["type", "app", "account"], "properties": { "type": { "const": "who" }, "app": { "type": "string", "maxLength": 60 }, "account": { "type": "string", "maxLength": 200 }, "about": { "type": "string", "maxLength": 200 }, "needs": { "$ref": "#/$defs/needs" } } },
+        { "type": "object", "required": ["type", "token"], "properties": { "type": { "const": "linked" }, "token": { "type": "string", "minLength": 16, "maxLength": 500 } } },
+        { "type": "object", "required": ["type"], "properties": { "type": { "enum": ["refused", "welcome", "ping", "bye"] } } },
+        { "allOf": [{ "$ref": "#/$defs/question" }, { "type": "object", "required": ["type", "id"], "properties": { "type": { "const": "ask" } } }] },
+        { "type": "object", "required": ["type", "id"], "properties": { "type": { "enum": ["stop", "forget"] }, "id": { "type": "string" } } }
+      ]
+    }
+  },
+  "oneOf": [{ "$ref": "#/$defs/porter says" }, { "$ref": "#/$defs/site says" }]
+}

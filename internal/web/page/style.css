@@ -232,6 +232,9 @@ dialog::backdrop { background: rgb(10 20 17 / .5) }
   dd { margin-bottom: 9px }
   .tag { float: none; margin: 0 0 16px !important; width: max-content }
   .limits { grid-template-columns: 1fr }
+  .folder { flex-wrap: wrap }
+  .folder code { flex-basis: calc(100% - 40px) }
+  .folder select { flex: 1 }
   .tiles { grid-template-columns: 1fr 1fr }
   .first li { grid-template-columns: 34px 1fr }
   .first li > button { grid-column: 2; grid-row: auto; margin-top: 8px; justify-self: start }

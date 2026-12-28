@@ -126,7 +126,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request, a keep.App) {
 		give(w, 200, map[string]any{
 			"id": id, "object": "chat.completion", "created": now, "model": e.AI + "/" + e.Model,
 			"choices": []any{map[string]any{"index": 0, "finish_reason": "stop", "logprobs": nil, "message": map[string]any{"role": "assistant", "content": e.Text, "refusal": nil}}},
-			"usage":   usage(q, e.Text),
+			"usage":   usage(e),
 		})
 		return
 	}
@@ -178,7 +178,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request, a keep.App) {
 				}
 				send(chunk(map[string]any{}, "stop"))
 				if in.StreamOptions != nil && in.StreamOptions.IncludeUsage {
-					send(map[string]any{"id": id, "object": "chat.completion.chunk", "created": now, "model": model, "choices": []any{}, "usage": usage(q, e.Text)})
+					send(map[string]any{"id": id, "object": "chat.completion.chunk", "created": now, "model": model, "choices": []any{}, "usage": usage(e)})
 				}
 				_, _ = fmt.Fprint(w, "data: [DONE]\n\n")
 				_ = out.Flush()
@@ -189,9 +189,12 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request, a keep.App) {
 }
 
 // usage is a guess by length: a plan counts no tokens for us, and the format has a place for them.
-func usage(q desk.Question, answer string) map[string]any {
-	in, out := (len(q.Text)+len(q.System))/4+1, len(answer)/4+1
-	return map[string]any{"prompt_tokens": in, "completion_tokens": out, "total_tokens": in + out}
+// usage is what the AI said it took; most programs do without when it is not known.
+func usage(e desk.Event) any {
+	if e.Used == nil {
+		return nil
+	}
+	return map[string]any{"prompt_tokens": e.Used.In, "completion_tokens": e.Used.Out, "total_tokens": e.Used.In + e.Used.Out}
 }
 
 // fold makes one question of a list of messages. What was said before goes along as a record: the AI behind may be a program that

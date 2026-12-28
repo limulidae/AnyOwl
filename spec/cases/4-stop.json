@@ -1,0 +1,13 @@
+[
+  { "line": "opens" },
+  { "porter": { "type": "hello", "protocol": 1, "version": "0", "token": "$token" } },
+  { "site": { "type": "welcome" } },
+  { "porter": { "type": "status", "ready": true, "paused": false, "left": 98, "ai": [] } },
+  { "do": "ask" },
+  { "site": { "type": "ask", "id": "$id", "text": "*" } },
+  { "porter": { "type": "start", "id": "$id", "n": 1, "ai": "test", "name": "Test" } },
+  { "do": "stop" },
+  { "site": { "type": "stop", "id": "$id" } },
+  { "porter": { "type": "error", "id": "$id", "n": 2, "code": "stopped", "message": "The question was stopped.", "fix": "Nothing to do: the app or the person stopped it." } },
+  { "shows": "The question was stopped." }
+]

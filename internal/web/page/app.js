@@ -107,7 +107,7 @@ const icons = {
   up: 'M6 15l6-6 6 6',
   site: 'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
   local: 'M4 5h16v11H4zM9 20h6',
-  key: 'M15 9a4 4 0 11-8 0 4 4 0 018 0zM11 13v8M11 17h4',
+  key: 'M11 15a4 4 0 11-8 0 4 4 0 018 0zM10 12l9-9M15 7l3 3',
   folder: 'M3 6h6l2 2h10v11H3z',
   x: 'M6 6l12 12M18 6L6 18',
   check: 'M5 12.5l4.5 4.5L19 7.5',
@@ -309,7 +309,8 @@ function apps() {
   return h('div', {},
     h('div', { class: 'top' }, h('h1', {}, t('Apps', 'Apps')), button(t('Link an app', '連結 app'), linkApp, 'main')),
     none ? h('section', { class: 'card first' },
-      h('h2', {}, t('Two things, and your apps can use your AI', '兩件事，你的 app 就能用你的 AI')),
+      h('h2', {}, t('Lend your AI to your apps, and nothing else', '把你的 AI 借給 app 用，其他什麼都不給')),
+      h('p', { class: 'note' }, t('An app gets answers in words. It sees no file, no key and no sign-in of yours, unless you give it a folder yourself.', 'app 拿到的只有文字回答。你的檔案、key 和登入它都看不到，除非你自己給它某個資料夾。')),
       h('ol', {},
         h('li', { class: can.length ? 'done' : '' }, h('b', {}, t('An AI that is ready', '一個準備好的 AI')), h('span', {}, can.length ? can.map(a => a.name).join(t(', ', '、')) : S.ai.every(a => a.looked) ? t('None yet.', '還沒有。') : t('Looking…', '正在找…')), !can.length && button(t('Set one up', '去設定'), () => go('ai'), 'main')),
         h('li', {}, h('b', {}, t('An app that asks', '一個會來問的 app')), h('span', {}, t('Press “ai-porter” on a site, or start a program that knows it.', '在網站上按「ai-porter」，或打開支援它的程式。')), button(t('Link an app', '連結 app'), linkApp)),
@@ -357,7 +358,7 @@ const rules = a => h('p', { class: 'quote' + (a.terms.clear ? '' : ' unclear') }
 function keyFor(a) {
   dialog = () => {
     const now = S.ai.find(x => x.id === a.id), s = now.state
-    return h('div', {}, h('h2', {}, a.hasKey ? t(`Another key for ${a.name}`, `換一把 ${a.name} 的 key`) : t(`Add ${a.name}`, `加上 ${a.name}`)),
+    return h('div', {}, h('h2', {}, a.hasKey ? t(`Another key for ${a.name}`, `換一把 ${a.name} 的 key`) : a.place && a.id === 'own' ? t('Add a service by its address', '用網址加上一家服務') : t(`Add ${a.name}`, `加上 ${a.name}`)),
       h('p', {}, a.keyPage ? [t('You make the key at ', '到 '), away_(host(a.keyPage), a.keyPage), t('. ', ' 產生。')] : null, t('It is kept on this computer and sent to this service alone, which charges you for each question.', 'key 只存在這台電腦，只會送給這家服務，由它向你收每個問題的費用。')),
       rules(a),
       h('form', { class: 'stack', onsubmit: e => {
@@ -431,7 +432,7 @@ function aiMore(a) {
       h('dt', {}, t('Can do', '能做的')), h('dd', {}, cans.join(t(', ', '、'))),
       s.models.length > 0 && a.way !== 'subscription' ? [h('dt', {}, t('Model', '模型')), h('dd', {}, pick(a.model, [['', s.usual ? t(`${s.usual} (chosen by ai-porter)`, `${s.usual}（ai-porter 選的）`) : t('Its own choice', '由它自己決定')], ...s.models.map(m => [m.id, m.name])], v => act('model', () => call('PATCH', '/ui/ai/' + a.id, { model: v })), t('The model that is used when an app asks for none', 'app 沒指定時用的模型')))] : s.models.length > 0 && [h('dt', {}, t('Models', '模型')), h('dd', {}, s.models.slice(0, 12).map(m => m.name).join(t(', ', '、')), s.models.length > 12 && t(` and ${s.models.length - 12} more`, `，還有 ${s.models.length - 12} 個`))],
       h('dt', {}, t('Rules', '規定')), h('dd', { class: a.terms.clear ? '' : 'unclear' }, lang === 'zh-TW' && a.terms.saysZh || a.terms.says, ' ', away_(t('Read them', '看原文'), a.terms.url)),
-      h('dt', {}, t('Reached by', '管道')), h('dd', {}, a.way === 'subscription' ? t(`${a.company}’s own program, unchanged`, `${a.company} 官方的程式，原封不動`) : a.way === 'key' ? t(`${a.company}’s official API`, `${a.company} 官方 API`) : t('The program’s own address on this computer', '這個程式在本機開的網址'), ' ', away_(t('Documentation', '官方文件'), a.official)),
+      h('dt', {}, t('Reached by', '管道')), h('dd', {}, a.way === 'subscription' ? t(`${a.company}’s own program, unchanged`, `${a.company} 官方的程式，原封不動`) : a.id === 'own' ? t('The address you gave', '你填的網址') : a.way === 'key' ? t(`${a.company}’s official API`, `${a.company} 官方 API`) : t('The program’s own address on this computer', '這個程式在本機開的網址'), ' ', away_(t('Documentation', '官方文件'), a.official)),
       a.tried !== 'real' && [h('dt', {}, t('Tried', '測試')), h('dd', {}, a.tried === 'stand-in' ? t('With the real program and a stand-in for the AI; not yet with a real account.', '用真的程式加上假的 AI 測過，還沒用真帳號試過。') : t('Not yet with a real account.', '還沒用真帳號試過。'))]),
     (a.way === 'local' || a.place) && h('form', { class: 'two', onsubmit: e => { e.preventDefault(); const v = e.target.elements.at.value; act('at', () => call('PATCH', '/ui/ai/' + a.id, { address: v })) } }, h('label', {}, h('span', {}, t('Address', '網址')), h('input', { name: 'at', type: 'text', class: 'mono', spellcheck: 'false', value: a.address })), h('button', { class: 'small' }, t('Save', '儲存'))),
     last && h('p', { class: last.code ? 'careful' : 'well' }, last.code ? [failed(last.code), last.said && h('small', {}, last.said)] : [icon('check'), h('span', {}, `“${last.text}”`, h('small', {}, [last.model, took(last.ms)].filter(Boolean).join(' · ')))]),
@@ -451,7 +452,7 @@ function ais() {
     mine.length > 0 && h('ul', { class: 'rows' }, mine.map(aiRow)),
     mine.length > 1 && h('div', { class: 'card slim' }, sw(t('When one is used up, go on with the next', '一個用完了，就換下一個'), S.settings.moveOn, v => act('moveOn', () => call('PATCH', '/ui/settings', { moveOn: v })), t('Off: the app is told that the limit is reached. The next one may be an API key that costs money.', '關著的時候，app 會收到「用量到上限」。下一個可能是要付費的 API key。'))),
     ['subscription', 'local', 'key'].map(w => {
-      const some = rest.filter(a => a.way === w)
+      const some = rest.filter(a => a.way === w).sort((a, b) => (a.id === 'own') - (b.id === 'own'))
       return some.length > 0 && h('div', { key: w }, h('h2', { class: 'group' }, w === 'subscription' ? t('With a plan you pay for already', '用你已經付費的方案') : w === 'local' ? t('Open models on your own computer', '在自己電腦上跑的開源模型') : t('With an API key', '用 API key')),
         w === 'subscription' ? h('ul', { class: 'rows' }, some.map(a => aiRow(a, 0, [a]))) : h('div', { class: 'tiles' }, some.map(a => button(a.name, () => w === 'key' ? keyFor(a) : localFor(a), 'tile', { key: a.id }))))
     }))

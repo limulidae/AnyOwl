@@ -1,0 +1,7 @@
+{
+  "name": "chat-site",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "ai-porter": "file:../../clients/js" }
+}

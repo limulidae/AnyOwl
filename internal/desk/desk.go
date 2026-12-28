@@ -917,20 +917,95 @@ func (d *Desk) ask(r *Run, a keep.App, id, folder string, talk *keep.Talk) (ai.R
 
 // Try asks one AI a small thing, for the person who wants to see that it works.
 func (d *Desk) Try(ctx context.Context, id string) Event {
+	e, _ := d.small(ctx, id, Question{Text: "Say hello in one short sentence."}, nil)
+	return e
+}
+
+// small asks one AI a question of the person's own, that no app asked and that is in no log. It gives the time to the first word too.
+func (d *Desk) small(ctx context.Context, id string, q Question, talk *keep.Talk) (Event, time.Duration) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
-	r := &Run{App: keep.App{Name: keep.Name}, At: time.Now(), Q: Question{ID: "try", Text: "Say hello in one short sentence."}, cancel: cancel, ctx: ctx, more: make(chan struct{})}
+	q.ID = "try"
+	r := &Run{App: keep.App{Name: keep.Name}, At: time.Now(), Q: q, cancel: cancel, ctx: ctx, more: make(chan struct{})}
 	if d.Shelf.spec(id).AI == "" {
-		return Say(ai.NoAI, id, "")
+		return Say(ai.NoAI, id, ""), 0
 	}
-	got, bad := d.ask(r, r.App, id, "", nil)
+	first := make(chan time.Duration, 1)
+	go func() {
+		n := 0
+		for {
+			for _, e := range r.After(ctx, n) {
+				if n = e.N; e.Type == "text" {
+					first <- time.Since(r.At)
+					return
+				}
+			}
+			if ctx.Err() != nil {
+				first <- 0
+				return
+			}
+		}
+	}()
+	got, bad := d.ask(r, r.App, id, "", talk)
+	cancel()
 	if bad != nil {
 		if bad.Code == ai.SignedOut {
 			d.Shelf.noteOut(id)
 		}
-		return Say(bad.Code, bad.Words, "")
+		return Say(bad.Code, bad.Words, ""), 0
 	}
-	return Event{Type: "done", Model: got.Model, Text: got.Text}
+	e := Event{Type: "done", Model: got.Model, Text: got.Text, Conversation: got.Session, Ms: time.Since(r.At).Milliseconds()}
+	if got.Used != (ai.Tokens{}) {
+		e.Used = &got.Used
+	}
+	return e, <-first
+}
+
+// Checked is one thing that was tried on an AI. Nothing in it is private: it is made to be sent to those who look after the adapter.
+type Checked struct {
+	Name string `json:"name"`
+	Note string `json:"note,omitempty"`
+	OK   bool   `json:"ok"`
+}
+
+// Check tries on one AI, with the person's own account, what a stand-in cannot show. It asks three short questions.
+func (d *Desk) Check(ctx context.Context, id string) []Checked {
+	var out []Checked
+	add := func(name string, ok bool, note string) { out = append(out, Checked{name, note, ok}) }
+	spec := d.Shelf.spec(id)
+	secs := func(t time.Duration) string { return fmt.Sprintf("%.1f s", t.Seconds()) }
+	e, first := d.small(ctx, id, Question{Text: "My number is 4711. Answer with the one word: noted", Remember: true}, nil)
+	if e.Type != "done" {
+		// The AI's own words may name an account. Only the code is told.
+		add("answers", false, e.Code)
+		return out
+	}
+	note := "whole answer after " + secs(time.Duration(e.Ms)*time.Millisecond)
+	if first > 0 {
+		note = "first word after " + secs(first) + ", " + note
+	}
+	add("answers", strings.Contains(strings.ToLower(e.Text), "noted"), note)
+	if spec.Can.Continue && spec.Speaks == "cli" {
+		e, _ := d.small(ctx, id, Question{Text: "Which number did I say? Answer with the number alone."}, &keep.Talk{AI: id, Real: e.Conversation})
+		add("goes on with a conversation", strings.Contains(e.Text, "4711"), e.Code)
+	}
+	j, _ := d.small(ctx, id, Question{Text: "The capital of France", Schema: json.RawMessage(`{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]}`)}, nil)
+	v, ok := object(j.Text)
+	add("answers in JSON", ok && strings.Contains(string(v), "Paris"), j.Code)
+	plan, tokens := spec.Tells()
+	if tokens {
+		add("says how many tokens it took", e.Used != nil, "")
+	}
+	if plan {
+		kinds := []string{}
+		known := false
+		for _, p := range d.Shelf.Plans(id) {
+			kinds = append(kinds, p.Kind)
+			known = known || p.Used >= 0
+		}
+		add("says how much of the plan is used", known, strings.Join(kinds, ", "))
+	}
+	return out
 }
 
 func (d *Desk) scratch() string {

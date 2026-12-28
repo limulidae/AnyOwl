@@ -1,0 +1,184 @@
+// Package spec holds the protocol's machine-readable parts and plays its cases. The protocol itself is README.md beside it: nothing
+// here is needed to implement it.
+package spec
+
+import (
+	"context"
+	"embed"
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/limulidae/ai-porter/internal/ws"
+)
+
+//go:embed cases/*.json errors.json messages.schema.json http.openapi.json
+var Files embed.FS
+
+type step struct {
+	Porter map[string]any
+	Site   map[string]any
+	Line   string
+	Do     string
+	Shows  string
+}
+
+// Person does at the site what a case asks for.
+type Person struct {
+	Ask   func()
+	Stop  func()
+	Shows func(words string) error
+}
+
+// Play plays every case against a site's door, in the porter's part. It tells of each case as it ends.
+func Play(ctx context.Context, door, code string, person Person, tell func(name string, err error)) {
+	names, _ := fs.Glob(Files, "cases/*.json")
+	known := map[string]string{"code": code}
+	for _, n := range names {
+		b, _ := Files.ReadFile(n)
+		var steps []step
+		err := json.Unmarshal(b, &steps)
+		if err == nil {
+			err = play(ctx, door, steps, known, person)
+		}
+		tell(strings.TrimSuffix(strings.TrimPrefix(n, "cases/"), ".json"), err)
+		if err != nil && n == names[0] {
+			return // Nothing goes on without a link.
+		}
+	}
+}
+
+func play(ctx context.Context, door string, steps []step, known map[string]string, person Person) (err error) {
+	delete(known, "id") // Each case has its own question.
+	var c *ws.Conn
+	heard := make(chan map[string]any, 100)
+	defer func() {
+		if c != nil {
+			c.Close(1000, "")
+		}
+	}()
+	for i, s := range steps {
+		at := func(f string, a ...any) error { return fmt.Errorf("step %d: %s", i+1, fmt.Sprintf(f, a...)) }
+		switch {
+		case s.Line == "opens":
+			if c != nil {
+				c.Close(1000, "")
+			}
+			dial, end := context.WithTimeout(ctx, 10*time.Second)
+			c, err = ws.Dial(dial, door, http.Header{})
+			end()
+			if err != nil {
+				return at("the line does not open: %v", err)
+			}
+			heard = make(chan map[string]any, 100)
+			go func(c *ws.Conn, heard chan map[string]any) {
+				defer close(heard)
+				for {
+					b, err := c.Read()
+					if err != nil {
+						return
+					}
+					var m map[string]any
+					if json.Unmarshal(b, &m) == nil {
+						heard <- m
+					}
+				}
+			}(c, heard)
+		case s.Line == "breaks":
+			c.Break()
+		case s.Line == "closed":
+			select {
+			case m, open := <-heard:
+				if open {
+					return at("the line should have been closed; the site said %v", m)
+				}
+			case <-time.After(15 * time.Second):
+				return at("the site did not close the line")
+			}
+		case s.Porter != nil:
+			b, _ := json.Marshal(fill(s.Porter, known))
+			if err := c.Send(b); err != nil {
+				return at("the site has closed the line")
+			}
+		case s.Site != nil:
+			late := time.After(2 * time.Minute)
+			if s.Site["type"] != "ask" {
+				late = time.After(10 * time.Second)
+			}
+			for {
+				var m map[string]any
+				var open bool
+				select {
+				case m, open = <-heard:
+				case <-late:
+					return at("waited for %s and heard nothing", short(s.Site))
+				}
+				if !open {
+					return at("waited for %s, and the site closed the line", short(s.Site))
+				}
+				if m["type"] == "ping" {
+					continue
+				}
+				if why := fits(m, s.Site, known); why != "" {
+					return at("waited for %s and heard %s: %s", short(s.Site), short(m), why)
+				}
+				break
+			}
+		case s.Do == "ask" && person.Ask != nil:
+			person.Ask()
+		case s.Do == "stop" && person.Stop != nil:
+			person.Stop()
+		case s.Shows != "" && person.Shows != nil:
+			if err := person.Shows(s.Shows); err != nil {
+				return at("%v", err)
+			}
+		}
+	}
+	return nil
+}
+
+func short(m map[string]any) string { b, _ := json.Marshal(m); return string(b) }
+
+func fill(v any, known map[string]string) any {
+	switch x := v.(type) {
+	case map[string]any:
+		out := map[string]any{}
+		for k, e := range x {
+			out[k] = fill(e, known)
+		}
+		return out
+	case string:
+		if n, ok := strings.CutPrefix(x, "$"); ok {
+			return known[n]
+		}
+	}
+	return v
+}
+
+func fits(got, want map[string]any, known map[string]string) string {
+	for k, w := range want {
+		g, there := got[k]
+		s, _ := w.(string)
+		name, bind := strings.CutPrefix(s, "$")
+		switch {
+		case !there || g == nil || g == "":
+			return k + " is missing"
+		case s == "*":
+		case bind:
+			v, ok := g.(string)
+			if !ok {
+				return k + " should be a text"
+			}
+			if was, ok := known[name]; ok && was != v {
+				return k + " is another than before"
+			}
+			known[name] = v
+		case fmt.Sprint(g) != fmt.Sprint(w):
+			return fmt.Sprintf("%s should be %v", k, w)
+		}
+	}
+	return ""
+}

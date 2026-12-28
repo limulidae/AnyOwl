@@ -54,7 +54,7 @@ try {
   const tab = name => page.locator('nav').getByRole('button', { name }).click()
 
   await page.goto(at)
-  await page.getByText('Two things, and your apps can use your AI').waitFor()
+  await page.getByText('Lend your AI to your apps, and nothing else').waitFor()
   assert.equal(new URL(page.url()).hash, '')
   await shot('1-start')
 
@@ -105,7 +105,7 @@ try {
   await chat.locator('#who.on').waitFor()
   await chat.locator('#text').fill('What is good about tea in the afternoon? <<say It is warm, it is a reason to stop, and it asks nothing of you. A cup at four is a small wall between the first half of the day and the second.>>')
   await chat.locator('#send').click()
-  await chat.getByText('and the second.').waitFor()
+  await chat.locator('.answer').getByText('and the second.').waitFor()
   await chat.getByText('Ollama · stand-in-small').waitFor()
   await chat.locator('#text').fill('Take your time <<wait 30>> <<say never>>')
   await chat.keyboard.press('Enter')
@@ -139,12 +139,12 @@ try {
   assert.equal((await post('/openai/v1/chat/completions', { model: 'default', messages: [{ role: 'user', content: 'x' }] }, key)).choices[0].message.content, 'Hello from the stand-in.')
   await tab('AI')
   // A service with an address and a key of the person's own.
-  await page.getByRole('button', { name: 'Another service' }).click()
+  await page.getByRole('button', { name: 'Any other service' }).click()
   await page.getByLabel('Address of your own').fill('http://127.0.0.1:9797/v1')
   await page.getByLabel('Key', { exact: true }).fill('secret-key')
   await shot('10-key')
   await page.getByRole('button', { name: 'Save and check' }).click()
-  await page.locator('li.ai', { hasText: 'Another service' }).getByText('Ready').waitFor()
+  await page.locator('li.ai', { hasText: 'Any other service' }).getByText('Ready').waitFor()
   const install = page.getByRole('button', { name: /^(Install|Sign in)$/ }).first()
   await install.click()
   await shot('11-install')

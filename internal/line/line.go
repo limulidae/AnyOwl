@@ -146,7 +146,7 @@ func hear(c *ws.Conn) (Message, json.RawMessage, error) {
 	}
 	var m Message
 	if err := json.Unmarshal(b, &m); err != nil {
-		return Message{}, nil, errors.New("site_odd")
+		return Message{}, nil, errOdd
 	}
 	return m, b, nil
 }
@@ -275,7 +275,10 @@ func (l *Lines) set(ctx context.Context, id string, s State) {
 	l.d.Changed()
 }
 
-var errGone = errors.New("site_cut")
+var (
+	errGone = errors.New("site_cut")
+	errOdd  = errors.New("site_odd")
+)
 
 func (l *Lines) keep(ctx context.Context, id string) {
 	wait := first
@@ -357,6 +360,9 @@ func (l *Lines) talk(ctx context.Context, id string) error {
 	go l.tell(over, c, id)
 	for {
 		m, raw, err := hear(c)
+		if errors.Is(err, errOdd) {
+			continue // Not a word of the protocol. The site may be newer, or broken; its other questions go on.
+		}
 		if err != nil {
 			return err
 		}

@@ -43,6 +43,20 @@ func (s *Server) page(m *http.ServeMux) {
 		}
 		give(w, 200, s.everything())
 	})
+	m.HandleFunc("POST /command/check/{ai}", func(w http.ResponseWriter, r *http.Request) {
+		if !s.command(r) {
+			http.Error(w, "no", http.StatusForbidden)
+			return
+		}
+		id := r.PathValue("ai")
+		if len(s.d.Shelf.Specs(id)) == 0 {
+			give(w, 404, map[string]any{"code": "ai_unknown"})
+			return
+		}
+		s.d.Shelf.Look(r.Context(), id)
+		st := s.d.Shelf.State(id)
+		give(w, 200, map[string]any{"adapter": st.Adapter, "fit": st.Fit, "version": st.Version, "checked": s.d.Check(r.Context(), id)})
+	})
 	m.HandleFunc("POST /command/stop", func(w http.ResponseWriter, r *http.Request) {
 		if !s.command(r) {
 			http.Error(w, "no", http.StatusForbidden)

@@ -276,3 +276,17 @@ func (s *Site) Break() {
 		l.c.Close(1012, "restarting")
 	}
 }
+
+// ID is the question's name.
+func (a *Asked) ID() string { return a.ask["id"].(string) }
+
+// Say sends words as they are; the tests send odd ones.
+func (s *Site) Say(user, text string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, l := range s.lines {
+		if l.user == user {
+			_ = l.c.Send([]byte(text))
+		}
+	}
+}

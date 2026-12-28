@@ -1,7 +1,7 @@
 {
   "ai": "own",
   "adapter": 1,
-  "name": "Another service",
+  "name": "Any other service",
   "company": "its owner",
   "way": "key",
   "speaks": "openai",

@@ -1,0 +1,9 @@
+[
+  { "line": "opens" },
+  { "porter": { "type": "hello", "protocol": 1, "version": "0", "token": "$token" } },
+  { "site": { "type": "welcome" } },
+  { "porter": { "type": "bye" } },
+  { "line": "opens" },
+  { "porter": { "type": "hello", "protocol": 1, "version": "0", "token": "$token" } },
+  { "site": { "type": "refused" } }
+]

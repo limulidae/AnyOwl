@@ -57,6 +57,7 @@ func (s *Site) Chat(porter, door string) http.Handler {
 					return
 				}
 			case <-r.Context().Done():
+				s.Stop(me, a.ID()) // Nobody reads it any more.
 				return
 			}
 		}

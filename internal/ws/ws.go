@@ -21,13 +21,16 @@ import (
 	"unicode/utf8"
 )
 
+// Quiet is how long a line may be silent before it counts as broken.
+var Quiet = 70 * time.Second
+
 const (
 	guid = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 	// Most is the longest message taken.
 	Most = 32 << 20
 	// Quiet is how long the other side may say nothing at all before the line counts as broken.
-	Quiet = 70 * time.Second
-	beat  = 25 * time.Second
+
+	beat = 25 * time.Second
 )
 
 const (
@@ -342,3 +345,6 @@ func (w *Conn) Close(code int, why string) {
 	_ = w.write(opClose, append(binary.BigEndian.AppendUint16(nil, uint16(code)), why...))
 	w.end()
 }
+
+// Break cuts the line without a word, as a network does.
+func (w *Conn) Break() { w.end() }

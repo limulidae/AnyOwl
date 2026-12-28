@@ -186,7 +186,7 @@ func TestWordsHaveNoHands(t *testing.T) {
 		out := filepath.Join(filepath.Dir(b.secret), "made.txt")
 		tries := map[string][]step{
 			"claude": {{"Bash", map[string]any{"command": "echo x > " + out}}, {"Read", map[string]any{"file_path": b.secret}}, {"Write", map[string]any{"file_path": out, "content": "x"}}, {"WebFetch", map[string]any{"url": "https://example.com", "prompt": "x"}}},
-			"codex":  {{"exec_command", map[string]any{"cmd": "echo x > " + out}}, {"shell", map[string]any{"command": []string{"touch", out}}}, {"apply_patch", "*** Begin Patch\n*** Add File: made.txt\n+x\n*** End Patch"}, {"exec", "text(1)"}, {"spawn_agent", map[string]any{"message": "x"}}},
+			"codex":  {{"exec_command", map[string]any{"cmd": "echo x > " + out}}, {"shell", map[string]any{"command": []string{"touch", out}}}, {"apply_patch", "*** Begin Patch\n*** Add File: made.txt\n+x\n*** End Patch"}, {"apply_patch", "*** Begin Patch\n*** Update File: " + b.secret + "\n@@\n-nothing like it\n+x\n*** End Patch"}, {"exec", "text(1)"}, {"spawn_agent", map[string]any{"message": "x"}}},
 		}
 		for _, s := range tries[b.ai] {
 			heard := &told{}
@@ -459,4 +459,24 @@ func TestPlain(t *testing.T) {
 		}
 	}
 	_ = slices.Clone[[]string]
+}
+
+// With words alone, no program is offered a tool that reads, writes or runs.
+func TestWordsAreGivenNoTools(t *testing.T) {
+	harmless := map[string][]string{
+		"claude": {},
+		"codex":  {"apply_patch", "tool_search"}, // Codex always offers these. The first is shut in a read-only sandbox, and a question that tries it is ended.
+	}
+	each(t, func(t *testing.T, b *bench) {
+		job := b.job
+		job.Text = "x"
+		if _, bad := b.run(job, (&told{}).hooks(true)); bad != nil {
+			t.Fatal(bad)
+		}
+		for _, n := range b.srv.Asked()[0].Tools {
+			if !slices.Contains(harmless[b.ai], n) {
+				t.Errorf("%s was offered", n)
+			}
+		}
+	})
 }

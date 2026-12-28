@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -458,6 +459,130 @@ func TestSite(t *testing.T) {
 	time.Sleep(200 * time.Millisecond)
 	if site.Status("mei@example.com") != nil || len(h.k.Apps()) != 0 {
 		t.Error("it is still linked")
+	}
+}
+
+// There is one gate. Whichever door a question comes through, it meets the same rights and the same limits.
+func TestEveryDoorHasTheSameGate(t *testing.T) {
+	h := newHouse(t)
+	dir := t.TempDir()
+	token := h.app(`{}`, `{"most":5}`)
+	site := demo.NewSite("Tea house")
+	web := httptest.NewServer(site)
+	defer web.Close()
+	_, v := h.json("POST", "/ui/knock", `{"site":"`+web.URL+`/porter","code":"`+site.Code("mei")+`"}`, "")
+	h.json("POST", "/ui/links/"+v["id"].(string), `{"yes":true,"rights":{"most":4}}`, "")
+	ctx, end := context.WithTimeout(context.Background(), 20*time.Second)
+	defer end()
+	program := func(q map[string]any) string {
+		b, _ := json.Marshal(q)
+		_, v := h.json("POST", "/v1/ask", string(b), token)
+		c, _ := v["code"].(string)
+		return c
+	}
+	old := func(q map[string]any) string {
+		body := map[string]any{"messages": []any{map[string]any{"role": "user", "content": q["text"]}}}
+		for k, v := range q {
+			body[k] = v
+		}
+		b, _ := json.Marshal(body)
+		_, v := h.json("POST", "/openai/v1/chat/completions", string(b), token)
+		e, _ := v["error"].(map[string]any)
+		c, _ := e["code"].(string)
+		return c
+	}
+	far := func(q map[string]any) string {
+		a, err := site.Ask(ctx, "mei", q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for e := range a.Events {
+			if e["type"] == "done" {
+				return ""
+			}
+			if e["type"] == "error" {
+				return e["code"].(string)
+			}
+		}
+		return ""
+	}
+	for _, q := range []map[string]any{
+		{"text": "x", "folder": dir}, {"text": "x", "folder": dir, "write": true, "commands": true}, {"text": "x", "web": true},
+		{"text": "x", "model": "--dangerously-skip-permissions"}, {"text": "x", "after": "../../keys"}, {"text": "x", "effort": "--help"}, {"text": "x", "id": "--help x"},
+	} {
+		if program(q) == "" || far(maps.Clone(q)) == "" {
+			t.Errorf("%v was let through", q)
+		}
+	}
+	// The old format knows no folders. A model nobody knows is no wish, and goes no further than the door.
+	h.ai.Forget()
+	if c := old(map[string]any{"text": "x", "model": "--help", "folder": dir}); c != "" || h.ai.Asked()[0].Model != "stand-in-small" {
+		t.Error("a model that is none was let through", c)
+	}
+	// One count for both doors of a program, and one for the site. A question that was stopped counts: it used the plan.
+	h.do("POST", "/v1/ask", `{"id":"s","text":"<<wait 20>> x","stream":true}`, map[string]string{"Authorization": "Bearer " + token})
+	h.json("DELETE", "/v1/ask/s", "", token)
+	if c := program(map[string]any{"text": "x"}) + old(map[string]any{"text": "x"}) + program(map[string]any{"text": "x"}); c != "" {
+		t.Error(c)
+	}
+	if program(map[string]any{"text": "x"}) != "daily_limit" || old(map[string]any{"text": "x"}) != "daily_limit" {
+		t.Error("a door has a limit of its own")
+	}
+	for range 4 {
+		if c := far(map[string]any{"text": "x"}); c != "" {
+			t.Error(c)
+		}
+	}
+	if far(map[string]any{"text": "x"}) != "daily_limit" {
+		t.Error("the site is not counted")
+	}
+	h.json("PATCH", "/ui/settings", `{"paused":true}`, "")
+	if program(map[string]any{"text": "x"}) != "paused" || old(map[string]any{"text": "x"}) != "paused" {
+		t.Error("a door is open while everything is paused")
+	}
+}
+
+// Another app with the same name is another app.
+func TestANameIsNoKey(t *testing.T) {
+	h := newHouse(t)
+	one, two := h.app(`{}`, `{"most":9}`), h.app(`{}`, `{"most":9}`)
+	_, v := h.json("POST", "/v1/ask", `{"id":"mine","text":"<<say Secret.>>","remember":true}`, one)
+	for _, try := range [][3]string{{"GET", "/v1/ask/mine", ""}, {"DELETE", "/v1/conversations/" + v["conversation"].(string), ""}, {"POST", "/v1/ask", `{"text":"x","after":"` + v["conversation"].(string) + `"}`}} {
+		if _, got := h.json(try[0], try[1], try[2], two); got["code"] != "not_found" {
+			t.Errorf("%v: %v", try, got)
+		}
+	}
+	if _, got := h.json("DELETE", "/v1/ask/mine", "", two); got["stopped"] != false {
+		t.Error(got)
+	}
+}
+
+func TestOddWordsFromASite(t *testing.T) {
+	h := newHouse(t)
+	site := demo.NewSite("Tea house")
+	web := httptest.NewServer(site)
+	defer web.Close()
+	_, v := h.json("POST", "/ui/knock", `{"site":"`+web.URL+`/porter","code":"`+site.Code("mei")+`"}`, "")
+	h.json("POST", "/ui/links/"+v["id"].(string), `{"yes":true,"rights":{"most":40}}`, "")
+	ctx, end := context.WithTimeout(context.Background(), 10*time.Second)
+	defer end()
+	good, err := site.Ask(ctx, "mei", map[string]any{"text": "<<wait 1>> <<say Still here.>>"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, odd := range []string{`no json`, `[]`, `null`, `7`, `{}`, `{"type":7}`, `{"type":"ask"}`, `{"type":"ask","id":"a","text":{"x":1}}`, `{"type":"ask","id":"b"}`, `{"type":"stop"}`, `{"type":"forget","id":"../../state"}`, `{"type":"new thing"}`} {
+		site.Say("mei", odd)
+	}
+	for e := range good.Events {
+		if e["type"] == "done" {
+			if e["text"] != "Still here." {
+				t.Error(e)
+			}
+			return
+		}
+		if e["type"] == "error" {
+			t.Fatal(e)
+		}
 	}
 }
 

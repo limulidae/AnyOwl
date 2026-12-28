@@ -1,0 +1,146 @@
+[
+  {
+    "code": "ai_failed",
+    "status": 502,
+    "en": "The AI did not manage to answer.",
+    "fixEn": "Try again. `said` holds the AI's own words.",
+    "zh": "AI 這次沒有答成。",
+    "fixZh": "再試一次。`said` 是 AI 自己說的原因。"
+  },
+  {
+    "code": "limit_used_up",
+    "status": 429,
+    "en": "This AI's own allowance is used up for now.",
+    "fixEn": "Wait until it comes back, or have the person choose another AI for this app.",
+    "zh": "這個 AI 的用量到上限了。",
+    "fixZh": "等它恢復，或請使用者替這個 app 換一個 AI。"
+  },
+  {
+    "code": "ai_too_new",
+    "status": 503,
+    "en": "The AI's program is newer than any adapter here, so it is not run.",
+    "fixEn": "The person can update the adapters, or go back to a version that is known.",
+    "zh": "這個 AI 的程式版本太新，還沒有對應的 adapter，所以沒有執行。",
+    "fixZh": "請使用者更新 adapter，或換回已支援的版本。"
+  },
+  {
+    "code": "ai_too_old",
+    "status": 503,
+    "en": "The AI's program is too old to be held safely.",
+    "fixEn": "The person updates it.",
+    "zh": "這個 AI 的程式版本太舊，沒辦法安全地限制它。",
+    "fixZh": "請使用者更新它。"
+  },
+  {
+    "code": "bad_request",
+    "status": 400,
+    "en": "The question is not written the way it has to be.",
+    "fixEn": "`said` names the field.",
+    "zh": "這個問題的格式不對。",
+    "fixZh": "`said` 會指出是哪個欄位。"
+  },
+  {
+    "code": "blocked",
+    "status": 422,
+    "en": "Something in the text told the AI to use this computer. It was held back, and the answer was thrown away.",
+    "fixEn": "Look at where the text comes from. Asking the same again gives the same.",
+    "zh": "文字裡有東西叫 AI 去動這台電腦，已經擋下，這次的回答也丟掉了。",
+    "fixZh": "看看這段文字是哪裡來的。照原樣再問，結果一樣。"
+  },
+  {
+    "code": "busy",
+    "status": 429,
+    "en": "Too many questions are waiting.",
+    "fixEn": "Ask again when some are answered.",
+    "zh": "排隊的問題太多了。",
+    "fixZh": "等前面的答完再問。"
+  },
+  {
+    "code": "cannot",
+    "status": 422,
+    "en": "The AI that answers this app cannot do that.",
+    "fixEn": "Look at what each AI can do (`can` in the status), or ask for less.",
+    "zh": "回答這個 app 的 AI 做不到這件事。",
+    "fixZh": "先看每個 AI 能做什麼（狀態裡的 `can`），或少要一點。"
+  },
+  {
+    "code": "daily_limit",
+    "status": 429,
+    "en": "This app has asked as often as the person lets it in a day.",
+    "fixEn": "It starts again at midnight. The person can raise the number.",
+    "zh": "這個 app 今天的次數用完了。",
+    "fixZh": "半夜歸零。使用者可以調高次數。"
+  },
+  {
+    "code": "no_ai",
+    "status": 503,
+    "en": "There is no AI on this computer that can answer.",
+    "fixEn": "The person sets one up on the management page.",
+    "zh": "這台電腦上沒有能回答的 AI。",
+    "fixZh": "請使用者在管理頁裝好一個。"
+  },
+  {
+    "code": "not_allowed",
+    "status": 403,
+    "en": "The person has not given this app that right.",
+    "fixEn": "Ask for it: connect again with `needs`.",
+    "zh": "使用者沒有給這個 app 這項權限。",
+    "fixZh": "再連一次，在 `needs` 裡要這項權限。"
+  },
+  {
+    "code": "not_found",
+    "status": 404,
+    "en": "There is nothing by that name here.",
+    "fixEn": "A question is kept for 20 minutes after it is answered, a conversation for 60 days.",
+    "zh": "找不到這個東西。",
+    "fixZh": "問題答完後留 20 分鐘，對話留 60 天。"
+  },
+  {
+    "code": "not_linked",
+    "status": 401,
+    "en": "This app is not linked here, or was unlinked.",
+    "fixEn": "Connect again.",
+    "zh": "這個 app 還沒連上，或已經被斷開。",
+    "fixZh": "再連一次。"
+  },
+  {
+    "code": "not_signed_in",
+    "status": 503,
+    "en": "The person is not signed in to this AI.",
+    "fixEn": "They sign in on the management page.",
+    "zh": "使用者還沒登入這個 AI。",
+    "fixZh": "請使用者在管理頁登入。"
+  },
+  {
+    "code": "paused",
+    "status": 503,
+    "en": "The person has paused this.",
+    "fixEn": "They can go on from the management page.",
+    "zh": "使用者按了暫停。",
+    "fixZh": "使用者可以在管理頁恢復。"
+  },
+  {
+    "code": "share_used_up",
+    "status": 429,
+    "en": "This app may use the plan only up to a point, and that is reached.",
+    "fixEn": "It goes on when the plan starts anew. The person can raise the share.",
+    "zh": "使用者只讓這個 app 用到方案的一部分，現在到了。",
+    "fixZh": "方案重新計算後就能繼續。使用者可以調高比例。"
+  },
+  {
+    "code": "stopped",
+    "status": 409,
+    "en": "The question was stopped.",
+    "fixEn": "Nothing to do: the app or the person stopped it.",
+    "zh": "這個問題被停掉了。",
+    "fixZh": "不用處理：是 app 或使用者停的。"
+  },
+  {
+    "code": "took_too_long",
+    "status": 504,
+    "en": "The answer took longer than allowed.",
+    "fixEn": "Ask for less at once, or give `minutes`.",
+    "zh": "回答超過了時間上限。",
+    "fixZh": "一次問少一點，或設定 `minutes`。"
+  }
+]

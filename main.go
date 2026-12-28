@@ -12,9 +12,12 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -26,6 +29,7 @@ import (
 	"github.com/limulidae/ai-porter/internal/keep"
 	"github.com/limulidae/ai-porter/internal/line"
 	"github.com/limulidae/ai-porter/internal/web"
+	"github.com/limulidae/ai-porter/spec"
 )
 
 const help = `ai-porter lets your apps use the AI you already have, as far as you allow.
@@ -34,6 +38,9 @@ const help = `ai-porter lets your apps use the AI you already have, as far as yo
   ai-porter link <site> <code> link a site with the code it showed you
   ai-porter demo               a small chat site on this computer, to try the whole way
   ai-porter status             what runs, which AIs were found, what is linked
+  ai-porter check <ai>         try an AI with three short questions; the report holds nothing private
+  ai-porter check-site <address> <code>
+                               for those who build a site: play the protocol's cases against its door
   ai-porter page               print an address that opens your page, for another browser or an SSH tunnel
   ai-porter start | restart | stop
   ai-porter install            start with this computer, for you alone
@@ -87,6 +94,13 @@ func command(args []string) error {
 		return nil
 	case "demo":
 		return demonstrate()
+	case "check":
+		if len(args) != 1 {
+			return errors.New("use: ai-porter check <ai>, as in: ai-porter check claude")
+		}
+		return check(args[0])
+	case "check-site":
+		return checkSite(args)
 	case "status":
 		return status()
 	case "stop":
@@ -136,7 +150,7 @@ func port() string {
 	return strconv.Itoa(h.Port)
 }
 
-var near = &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{Proxy: nil}}
+var near = &http.Client{Timeout: 10 * time.Minute, Transport: &http.Transport{Proxy: nil}}
 
 // alive asks the daemon itself: a file left behind, or another program on its port, is not it.
 func alive() bool {
@@ -144,7 +158,10 @@ func alive() bool {
 	if !ok {
 		return false
 	}
-	r, err := near.Get(fmt.Sprintf("http://127.0.0.1:%d/v1", h.Port))
+	ctx, end := context.WithTimeout(context.Background(), 5*time.Second)
+	defer end()
+	q, _ := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("http://127.0.0.1:%d/v1", h.Port), nil)
+	r, err := near.Do(q)
 	if err != nil {
 		return false
 	}
@@ -312,6 +329,90 @@ func status() error {
 			how += ", paused"
 		}
 		fmt.Printf("  %-24s %s, %d of %d today\n", a.Name, how, a.Today, a.Rights.Most)
+	}
+	return nil
+}
+
+// check prints what an AI does with a real account, fit to be pasted where everyone can read it.
+func check(id string) error {
+	if err := ensure(); err != nil {
+		return err
+	}
+	var v struct {
+		Adapter int
+		Checked []desk.Checked
+		Fit     string
+		Version string
+	}
+	fmt.Fprintln(os.Stderr, "Asking three short questions…")
+	if err := call("POST", "/command/check/"+url.PathEscape(id), &v); err != nil {
+		return err
+	}
+	fmt.Printf("ai-porter check %s\nadapter v%d (%s), program %s, ai-porter %s, %s %s\n", id, v.Adapter, v.Fit, v.Version, keep.Version, runtime.GOOS, runtime.GOARCH)
+	bad := false
+	for _, c := range v.Checked {
+		mark := "ok  "
+		if !c.OK {
+			mark, bad = "NOT ", true
+		}
+		fmt.Println(strings.TrimRight(mark+" "+c.Name+"  "+c.Note, " "))
+	}
+	if bad {
+		return errors.New("not all of it works")
+	}
+	return nil
+}
+
+// checkSite plays the cases of the protocol against a site. What a person does there is left to whoever runs it, or to a command
+// that asks and prints the answer.
+func checkSite(args []string) error {
+	const use = "use: ai-porter check-site <address> <code> [--ask <a command that asks and prints the answer>]"
+	if len(args) != 2 && (len(args) != 4 || args[2] != "--ask") {
+		return errors.New(use)
+	}
+	door, err := line.Door(args[0])
+	if err != nil {
+		return errors.New("that is not the address of a site's door; " + use)
+	}
+	person := spec.Person{
+		Ask:   func() { fmt.Println("     Now ask something on your site.") },
+		Stop:  func() { fmt.Println("     Now stop it.") },
+		Shows: func(words string) error { fmt.Printf("     It should show: %s\n", words); return nil },
+	}
+	if len(args) == 4 {
+		var c *exec.Cmd
+		var said *bytes.Buffer
+		person.Ask = func() {
+			said = &bytes.Buffer{}
+			c = exec.Command("sh", "-c", args[3])
+			c.Stdout, c.Stderr = said, os.Stderr
+			if err := c.Start(); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+			}
+		}
+		person.Stop = func() { time.Sleep(300 * time.Millisecond); _ = c.Process.Kill() }
+		person.Shows = func(words string) error {
+			_ = c.Wait()
+			if strings.Contains(words, "stopped") {
+				return nil // It was ended to stop it, and shows nothing any more.
+			}
+			if strings.Contains(said.String(), "NOT THIS") || !strings.Contains(strings.Join(strings.Fields(said.String()), " "), words) {
+				return fmt.Errorf("it should have shown %q and showed %q", words, said.String())
+			}
+			return nil
+		}
+	}
+	bad := 0
+	spec.Play(context.Background(), door, args[1], person, func(name string, err error) {
+		if err != nil {
+			bad++
+			fmt.Printf("NOT  %s: %v\n", name, err)
+			return
+		}
+		fmt.Println("ok   " + name)
+	})
+	if bad > 0 {
+		return errors.New("see spec/cases for what each case says")
 	}
 	return nil
 }
