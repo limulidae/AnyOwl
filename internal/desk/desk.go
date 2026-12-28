@@ -55,6 +55,7 @@ type Event struct {
 	JSON         json.RawMessage `json:"json,omitempty"`
 	Message      string          `json:"message,omitempty"`
 	Model        string          `json:"model,omitempty"`
+	ModelName    string          `json:"modelName,omitempty"` // What people call it.
 	Ms           int64           `json:"ms,omitempty"`
 	Name         string          `json:"name,omitempty"`
 	OK           *bool           `json:"ok,omitempty"`
@@ -561,7 +562,7 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 			break
 		}
 	}
-	name := func(id string) string { return d.Shelf.spec(id).Name }
+	name := func(id string) string { return d.Shelf.told(id) }
 	one := ""
 	switch {
 	case talk != nil:
@@ -790,7 +791,7 @@ func (d *Desk) run(r *Run) Event {
 			return Say(ShareDark, "")
 		}
 		if len(left) == 0 {
-			return Say(ShareUsed, fmt.Sprintf("%d%% of %s", share, d.Shelf.spec(ids[0]).Name))
+			return Say(ShareUsed, fmt.Sprintf("%d%% of %s", share, d.Shelf.told(ids[0])))
 		}
 		ids = left
 	}
@@ -842,7 +843,7 @@ func (d *Desk) run(r *Run) Event {
 		if bad == nil || bad.Code != ai.Limit || began || i == len(ids)-1 {
 			break
 		}
-		r.add(Event{Type: "moving", AI: ids[i+1], Name: d.Shelf.spec(ids[i+1]).Name, Said: bad.Words})
+		r.add(Event{Type: "moving", AI: ids[i+1], Name: d.Shelf.told(ids[i+1]), Said: bad.Words})
 	}
 	if got.Used == (ai.Tokens{}) {
 		// It did not say: it was stopped before its end, or it never does. What went back and forth is counted by its length.
@@ -864,9 +865,9 @@ func (d *Desk) run(r *Run) Event {
 		if isLate {
 			return Say(TookLong, "")
 		}
-		return Say(bad.Code, bad.Words).of(d.Shelf.spec(id).Name)
+		return Say(bad.Code, bad.Words).of(d.Shelf.told(id))
 	}
-	e := Event{Type: "done", AI: id, Model: got.Model, Name: d.Shelf.spec(id).Name, Text: got.Text}
+	e := Event{Type: "done", AI: id, Model: got.Model, ModelName: d.Shelf.State(id).CalledBy(d.Shelf.spec(id), got.Model), Name: d.Shelf.told(id), Text: got.Text}
 	if got.Used != (ai.Tokens{}) {
 		e.Used = &got.Used
 	}
@@ -969,7 +970,7 @@ func (d *Desk) ask(r *Run, a keep.App, id, folder string, talk *keep.Talk) (ai.R
 		r.mu.Lock()
 		r.model = model
 		r.mu.Unlock()
-		r.add(Event{Type: "start", AI: id, Model: model, Name: spec.Name})
+		r.add(Event{Type: "start", AI: id, Model: model, ModelName: d.Shelf.State(id).CalledBy(spec, model), Name: d.Shelf.told(id)})
 		d.Changed()
 	}
 	got, bad := d.Shelf.drivers[spec.Speaks].Run(r.ctx, d.Shelf.Specs(id), d.Shelf.set(id), job, ai.Hooks{

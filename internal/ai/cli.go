@@ -238,8 +238,21 @@ func (c *CLI) Look(ctx context.Context, specs []Spec, set Set) State {
 	return s
 }
 
+// CalledBy is what people call a model, as far as it is known.
+func (s State) CalledBy(spec Spec, id string) string {
+	for _, m := range s.Models {
+		if m.ID == id && m.Name != "" {
+			return m.Name
+		}
+	}
+	if spec.Models != nil {
+		return spec.Models.called(id)
+	}
+	return id
+}
+
 func (m *Models) called(id string) string {
-	if m.Called[0] == "" {
+	if m.Called[0] == "" || id == "" {
 		return id
 	}
 	if p, err := regexp.Compile(m.Called[0]); err == nil && p.MatchString(id) {

@@ -32,6 +32,7 @@ const w = {
   stop: 'Stop',
   lost: 'The connection to this site was lost. Try again.',
 }
+Object.assign(w, self.words) // A site in more languages puts its own words here, before this file.
 let me = null, code = null, after = '', going = null, off = 0, dropped = false
 
 const api = async (path, body) => {
@@ -107,7 +108,7 @@ async function ask(text) {
         if (e.type === 'done') {
           words.data = e.text
           after = e.conversation || after
-          el.append(Object.assign(document.createElement('small'), { textContent: [e.name, e.model].filter(Boolean).join(' · ') }))
+          el.append(Object.assign(document.createElement('small'), { textContent: [e.name, e.modelName || e.model].filter(Boolean).join(' · ') }))
         }
         if (low) $('talk').scrollTop = 1e9
       }

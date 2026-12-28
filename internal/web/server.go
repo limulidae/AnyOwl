@@ -569,6 +569,31 @@ func languages() []map[string]string {
 	return out
 }
 
+// chatWords is what the small chat says in a language of words/ that is not English, which it speaks by itself. "zh" and "zh-HK" get what
+// there is for "zh-TW".
+func chatWords(lang string) map[string]string {
+	short := func(l string) string { l, _, _ = strings.Cut(strings.ToLower(l), "-"); return l }
+	for _, one := range languages() {
+		if short(one["code"]) != short(lang) || short(lang) == "en" {
+			continue
+		}
+		var w struct{ Page map[string]string }
+		if b, err := fs.ReadFile(files, "page/words/"+one["code"]+".json"); err != nil || json.Unmarshal(b, &w) != nil {
+			return nil
+		}
+		out := map[string]string{"app": w.Page["demo.name"]}
+		for key, text := range w.Page {
+			if part, is := strings.CutPrefix(key, "chat."); is {
+				out[part] = text
+			} else if strings.HasPrefix(key, "failed.") {
+				out[key] = text
+			}
+		}
+		return out
+	}
+	return nil
+}
+
 func (s *Server) static(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimPrefix(r.URL.Path, "/")
 	if name == "" || name == "connect" {

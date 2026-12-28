@@ -74,7 +74,6 @@ const addFolder = (r, p) => { if (p && !r.folders.some(f => f.path === p)) { r.f
 function rightsForm(key, r, kind) {
   const tells = (r.ai ? S.ai.filter(a => a.id === r.ai) : S.ai.filter(ready)).some(a => a.tells.plan)
   const first = S.ai.find(ready), who = r.ai ? S.ai.find(a => a.id === r.ai) : first
-  const more = r.tokens > 0 || unfolded.has('limits ' + key)
   const typed = (k, more) => h('input', { type: 'number', value: r[k] || '', oninput: e => { r[k] = e.target.value; r.changed = true; draw() }, ...more })
   return h('div', { class: 'rights', key: 'rights' },
     sw(t('right.web'), r.web, v => set(r, 'web', v)),
@@ -91,10 +90,11 @@ function rightsForm(key, r, kind) {
       h('label', {}, h('span', {}, t('limit.answers')),
         pick(r.ai || '', [['', first ? t('limit.answers_first', { ai: first.name }) : t('limit.answers_none')], ...S.ai.filter(a => yours(a) || a.id === r.ai).map(a => [a.id, a.name])], v => { r.ai = v; r.model = ''; r.changed = true; draw() })),
       who && h('label', {}, h('span', {}, t('model')), pick(r.ai ? r.model || '' : '', models(who, who.model), v => { r.ai = who.id; r.model = v; r.changed = true; draw() })),
-      h('label', {}, h('span', {}, t('limit.questions')), typed('most', { min: 1, max: 100000 })),
-      (tells || r.share > 0) && h('label', {}, h('span', {}, t('limit.share')), pick(String(r.share || 0), [['0', t('limit.none')], ...[90, 75, 50, 25, 10].map(n => [String(n), n + '%'])], v => set(r, 'share', Number(v)))),
-      more ? h('label', {}, h('span', {}, t('limit.tokens')), typed('tokens', { min: 0, step: 10000, placeholder: t('limit.none') }))
-        : button(t('limit.more'), () => { unfolded.add('limits ' + key); draw() }, 'quiet small finer')),
+      h('label', { class: 'whole' }, h('span', {}, t('limit.questions')), typed('most', { min: 1, max: 100000 }))),
+    h('details', { open: r.share > 0 || r.tokens > 0 }, h('summary', {}, t('limit.more')),
+      h('div', { class: 'limits' },
+        (tells || r.share > 0) && h('label', {}, h('span', {}, t('limit.share')), pick(String(r.share || 0), [['0', t('limit.none')], ...[90, 75, 50, 25, 10].map(n => [String(n), n + '%'])], v => set(r, 'share', Number(v)))),
+        h('label', {}, h('span', {}, t('limit.tokens')), typed('tokens', { min: 0, step: 10000, placeholder: t('limit.none') })))),
     Number(r.share) > 0 && !tells && h('p', { class: 'careful' }, t('share.untold')))
 }
 
@@ -112,7 +112,7 @@ function linkCard(l) {
     draft.delete(l.id)
     if (!yes || more) return
     const old = new Set(S.apps.map(a => a.id))
-    S = known(await call('GET', '/ui/state?rev=-1'))
+    S = await call('GET', '/ui/state?rev=-1')
     won = (S.apps.find(a => !old.has(a.id)) || {}).id || null
     view = 'home'
   }

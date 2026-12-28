@@ -35,22 +35,46 @@ function owl(mood) {
     h('path', { class: 'beak', d: 'M13.8 19.5h4.4L16 24Z' }))
 }
 
+// needed is what waits for the person: an AI that should answer and cannot, or an app that lost its connection. One that they have beside
+// the AI that answers, and that no app was given to, is not worth a headline.
+function needed(mine, good) {
+  for (const a of mine) {
+    if (good.length && S.ai.indexOf(a) > S.ai.indexOf(good[0]) && !S.apps.some(x => x.ai === a.id)) continue
+    if (ready(a) || a.off || doing(a) || !a.looked || !a.state.found) continue
+    const code = a.state.trouble && a.state.trouble.code, stuck = a.setup && a.setup.code === 'same'
+    const what = stuck || code === 'ai_too_new' ? 'wait' : code === 'ai_too_old' ? 'update' : code === 'not_signed_in' && a.way === 'key' ? 'key' : code ? 'look' : a.way === 'local' ? 'model' : 'signin'
+    return [t('need.' + what, { name: a.name }), good.length ? t('home.others', { ai: good[0].name }) : t(S.apps.length ? 'home.not_now' : 'home.almost_how')]
+  }
+  const lost = S.apps.find(a => a.kind === 'site' && !a.paused && a.line && !a.line.on && a.line.trouble)
+  if (lost) return lost.line.trouble === 'site_cut' ? [t('home.cut', { app: lost.name }), t('home.cut_how')] : [t('home.lost', { app: lost.name }), t('home.lost_how')]
+  return null
+}
+
+// headline is the one sentence that matters now, and one more on it.
+function headline(mine, good, news, asked, looking) {
+  const n = S.apps.reduce((all, a) => all + a.today, 0), today = n ? many('home.today', n) : t('home.today_none'), then = S.apps.length ? today : t('home.no_apps')
+  if (away) return [t('home.away')]
+  if (S.settings.paused) return [t('home.paused'), t('home.paused_how')]
+  if (news) return [t(S.apps.includes(news) ? 'link.done' : 'home.found', { app: news.name, name: news.name }), then]
+  const need = needed(mine, good)
+  if (need) return need
+  if (asked) return [t('home.asked', { ai: asked.ai ? nameOf(asked.ai) : 'AnyOwl', app: (S.apps.find(a => a.id === asked.app) || {}).name || '' }), asked.title || t('log.private')]
+  if (!good.length) return looking ? [t('home.looking'), t('home.looking_how')] : mine.length ? [t('home.almost'), t('home.almost_how')] : [t('home.none'), t('home.none_how')]
+  return [S.apps.length ? t('home.good') : many('home.ready', good.length), then]
+}
+
 function home() {
   const mine = S.ai.filter(yours), searched = S.ai.filter(a => a.looking && !yours(a) && a.way !== 'key')
   const good = mine.filter(ready), asked = S.going[0], trying = Object.keys(began), asleep = away || S.settings.paused
   const looking = S.ai.some(a => a.way !== 'key' && (a.looking || !a.looked))
   const news = S.apps.find(a => isFresh('app ' + a.id)) || S.ai.find(a => isFresh('ai ' + a.id))
   const mood = asleep ? 'asleep' : news ? 'happy' : asked || trying.length || mine.some(doing) ? 'busy' : looking ? 'looks' : 'awake'
-  const head = away ? t('home.away') : S.settings.paused ? t('home.paused')
-    : news ? t(S.apps.includes(news) ? 'link.done' : 'home.found', { app: news.name, name: news.name })
-      : asked ? t('home.asked', { ai: asked.ai ? nameOf(asked.ai) : 'AnyOwl', app: (S.apps.find(a => a.id === asked.app) || {}).name || '' })
-        : looking && !good.length ? t('home.looking') : !good.length ? t(mine.length ? 'home.almost' : 'home.none') : many('home.ready', good.length)
-  const lead = away ? null : S.settings.paused ? t('home.paused_how') : !good.length ? (looking ? '' : t(mine.length ? 'home.almost_how' : 'home.none_how')) : !S.apps.length ? t('home.no_apps') : ''
+  const [head, lead] = headline(mine, good, news, asked, looking)
   return h('div', { class: 'home' },
     won && S.apps.some(a => a.id === won) ? wonCard() : h('div', { class: 'say', role: 'status', key: 'say' }, h('h1', {}, head), away ? wake() : lead && h('p', { class: 'lead' }, lead)),
     !mine.length && !searched.length && !S.apps.length && !asleep ? h('section', { class: 'hub start', key: 'start' },
       h('div', { class: 'nest ' + mood }, owl(mood)), looking ? null : addWays())
-    : h('section', { class: 'hub' + (asleep ? ' asleep' : ''), key: 'hub' },
+    : h('section', { class: 'hub' + (asleep ? ' asleep' : ''), key: 'hub', inert: away },
       h('svg', { class: 'wires', 'aria-hidden': 'true' }, [...mine, ...searched].map(aiWire), S.apps.map(appWire)),
       h('div', { class: 'side ais' }, h('h2', {}, t('home.ais')),
         mine.map(aiCard),
@@ -114,6 +138,7 @@ const light = (kind, words) => h('span', { class: 'light ' + kind }, h('i', { 'a
 
 function appState(a) {
   const l = a.line || {}
+  if (away) return ['off', t('state.stopped')]
   if (a.paused || S.settings.paused) return ['off', t('state.paused')]
   if (S.going.some(g => g.app === a.id)) return ['busy', t('state.asking')]
   if (a.kind !== 'site' || l.on) return ['good', t('state.connected')]
@@ -121,10 +146,15 @@ function appState(a) {
 }
 const whereOf = a => a.kind !== 'site' || a.open ? t('app.local') : [host(a.site), h('span', { class: 'account' }, a.account)]
 
-function appCard(a) {
+// chatAt opens the small chat in the language of this page.
+const chatAt = open => open + '&lang=' + lang
+
+function appCard(a, i) {
   const id = 'app ' + a.id, now = S.going.filter(g => g.app === a.id), l = a.line || {}
   const down = a.kind === 'site' && !l.on && l.trouble && !a.paused && !S.settings.paused, cut = l.trouble === 'site_cut'
-  return h('article', { class: 'thing app' + (isFresh(id) ? ' fresh' : '') + (linked(a) && !a.paused ? '' : ' none'), key: a.id, 'data-at': id },
+  // Where there is little room, those of which there is nothing to say get one line each.
+  const still = i > 2 && linked(a) && !a.paused && !now.length && !isFresh(id)
+  return h('article', { class: 'thing app' + (still ? ' still' : '') + (isFresh(id) ? ' fresh' : '') + (linked(a) && !a.paused ? '' : ' none'), key: a.id, 'data-at': id },
     h('button', { class: 'open', onclick: () => sheet(() => appSheet(a.id)) },
       h('span', { class: 'face' }, [...a.name][0]?.toUpperCase()),
       h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, whereOf(a))),
@@ -133,12 +163,12 @@ function appCard(a) {
     down && h('div', { class: 'next' }, h('p', {}, cut ? t('app.cut') : wrong(l.trouble)), h('div', {}, cut ? button(t('remove'), () => removeApp(a), 'small') : button(t('state.again'), () => act('again ' + a.id, () => call('POST', `/ui/apps/${a.id}/again`)), 'small'))),
     a.paused && h('div', { class: 'next' }, h('div', {}, button(t('go_on'), () => pauseApp(a), 'main small'))),
     !down && !a.paused && !now.length && h('div', { class: 'does' },
-      a.open && l.on && h('a', { class: 'button small plain', href: a.open, target: 'small-talk' }, t('demo.open')),
+      a.open && l.on && h('a', { class: 'button small plain', href: chatAt(a.open), target: 'small-talk' }, t('demo.open')),
       h('small', {}, new Date(a.last).getFullYear() > 2000 ? t('app.last', { ago: ago(a.last) }) : t('app.never'))))
 }
 
 const pauseApp = a => act('pause ' + a.id, () => call('PATCH', '/ui/apps/' + a.id, { paused: !a.paused }))
-const removeApp = a => ask({ title: t('app.remove_title', { name: a.name }), words: t('app.remove_words'), yes: t('remove'), kind: 'danger', act: () => call('DELETE', '/ui/apps/' + a.id) })
+const removeApp = a => ask(() => ({ title: t('app.remove_title', { name: a.name }), words: t('app.remove_words'), yes: t('remove'), kind: 'danger', act: () => call('DELETE', '/ui/apps/' + a.id) }))
 
 const sheet = f => { dialog = f; draw() }
 
@@ -173,7 +203,7 @@ async function keepRights(id, r) {
 const tryDemo = async () => {
   const v = await call('POST', '/ui/demo')
   dialog = null
-  if (!v.id) return window.open(v.open, 'small-talk')
+  if (!v.id) return window.open(chatAt(v.open), 'small-talk')
   view = 'home'
   scrollTo(0, 0)
 }
@@ -188,7 +218,7 @@ function wonCard() {
     h('div', {}, h('h1', {}, on ? t('link.done', { app: a.name }) : t('won.wait', { app: a.name })),
       h('p', {}, a.open ? t('won.demo') : a.kind === 'site' ? t('won.site', { site: host(a.site) }) : t('won.local')),
       h('p', { class: 'note' }, answers({ ...a.rights, ai: a.ai, model: a.model }))),
-    h('div', { class: 'actions' }, a.open && on && h('a', { class: 'button main', href: a.open, target: 'small-talk', onclick: () => { won = null; setTimeout(draw) } }, t('demo.open')), button(t('done'), () => { won = null; draw() }, a.open && on ? 'quiet' : 'main')))
+    h('div', { class: 'actions' }, a.open && on && h('a', { class: 'button main', href: chatAt(a.open), target: 'small-talk', onclick: () => { won = null; setTimeout(draw) } }, t('demo.open')), button(t('done'), () => { won = null; draw() }, a.open && on ? 'quiet' : 'main')))
 }
 
 // addApp waits for an app to ask. The other ways are for what cannot.

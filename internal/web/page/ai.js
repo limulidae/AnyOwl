@@ -15,16 +15,18 @@ const kindOf = k => text('plan.' + k) || String(k).replaceAll('_', ' ')
 
 function aiState(a) {
   const s = a.state, code = s.trouble && s.trouble.code
+  if (away) return ['off', t('state.stopped')]
   if (doing(a)) return ['look', t('setup.' + a.setup.what)]
   if (!a.looked || a.looking && !s.found) return ['look', t('ai.looking')]
   if (a.off) return ['off', t('ai.off')]
+  if (a.setup && a.setup.code === 'same' && !ready(a)) return ['wait', t('ai.unusable')]
   if (code === 'ai_too_old') return ['wait', t('ai.old')]
   if (code === 'ai_too_new') return ['wait', t('ai.new')]
   if (code === 'not_signed_in' && a.way === 'key') return ['bad', t('ai.key_refused')]
   if (code) return ['bad', t('ai.broken')]
   if (!s.found) return ['off', a.way === 'local' ? t('ai.not_running') : t('ai.not_here')]
   if (!s.signedIn) return ['wait', a.way === 'local' ? t('ai.no_model') : t('ai.signed_out')]
-  return ['good', t('ai.ready')]
+  return S.settings.paused ? ['off', t('state.paused')] : ['good', t('ai.ready')]
 }
 
 const setUp = (a, what) => act('setup ' + a.id, async () => {
@@ -37,7 +39,6 @@ const setButton = (a, what, words, kind) => button(words || t('ai.' + what), () 
 // next is what an AI that cannot answer needs: a sentence, and the button that does it.
 function next(a) {
   const s = a.state, code = s.trouble && s.trouble.code, now = a.setup, name = a.program
-  const others = S.ai.some(x => x.id !== a.id && ready(x))
   const drop = !s.found && button(t('cancel'), () => act('end ' + a.id, () => call('DELETE', `/ui/ai/${a.id}/setup`)), 'quiet small')
   const row = (words, ...buttons) => h('div', { class: 'next', key: 'next' }, words && h('p', {}, words), h('div', {}, buttons))
   if (doing(a)) {
@@ -49,12 +50,12 @@ function next(a) {
     const again = setButton(a, now.what, t('setup.again')), window_ = S.screen && button(t('setup.in_window'), () => inWindow(a, now.what), 'small')
     if (now.code === 'admin') return row(t('setup.admin'), S.screen ? button(t('setup.in_window'), () => inWindow(a, now.what), 'main small') : again, drop)
     if (now.code === 'in_use') return row(t('setup.in_use', { name }), again)
-    if (now.code === 'same') return row(t('setup.same', { name }) + (others ? gap() + t('ai.leave') : ''), setButton(a, now.what, t('setup.again'), 'small'))
+    if (now.code === 'same') return row(t('setup.same', { name }), setButton(a, now.what, t('setup.again'), 'small'))
     if (now.code === 'broken') return row(t('setup.broken', { name }), a.install && setButton(a, 'install'))
     return row(t('setup.failed'), again, window_, drop)
   }
   if (!a.looked || a.off || ready(a)) return null
-  if (code === 'ai_too_old') return row(t('ai.old_words') + (others ? gap() + t('ai.leave') : ''), a.update && setButton(a, 'update'))
+  if (code === 'ai_too_old') return row(t('ai.old_words'), a.update && setButton(a, 'update'))
   if (code === 'ai_too_new') return row(t('ai.new_words'), pressing('newer', t('ai.look'), () => call('POST', '/ui/adapters', {}), 'small'))
   if (code === 'not_signed_in' && a.way === 'key') return row('', button(t('ai.other_key'), () => keyFor(a.id), 'main small'))
   if (code) return row(a.way === 'subscription' ? t('ai.broken_words', { name }) : s.trouble.words, pressing('look ' + a.id, t('setup.again'), () => call('POST', `/ui/ai/${a.id}/look`), 'small'))
@@ -112,7 +113,7 @@ function aiSheet(id) {
         a.setup && a.setup.said && [h('dt', {}, t('ai.last_said')), h('dd', {}, h('code', {}, a.setup.said))],
         s.trouble && s.trouble.words && [h('dt', {}, t('ai.trouble')), h('dd', {}, s.trouble.words)],
         last && last.said && [h('dt', {}, t('ai.trouble')), h('dd', {}, last.said)]),
-      (a.way === 'local' || a.place) && h('form', { class: 'two', onsubmit: e => { e.preventDefault(); change('at', { address: e.target.elements.at.value }) } }, h('label', {}, h('span', {}, t('ai.address')), h('input', { name: 'at', type: 'text', class: 'mono', spellcheck: 'false', value: a.address })), h('button', { class: 'small' }, t('save'))),
+      (a.way === 'local' || a.place) && h('form', { class: 'two', onsubmit: e => { e.preventDefault(); const f = e.target.elements; change('at', { address: f.at.value, ...(a.place && { name: f.called.value }) }) } }, a.place && h('label', {}, h('span', {}, t('ai.name')), h('input', { name: 'called', type: 'text', maxlength: 40, value: a.name })), h('label', {}, h('span', {}, t('ai.address')), h('input', { name: 'at', type: 'text', class: 'mono', spellcheck: 'false', value: a.address })), h('button', { class: 'small' }, t('save'))),
       h('div', { class: 'actions' },
         pressing('look ' + id, t('ai.look'), () => call('POST', `/ui/ai/${id}/look`), 'small'),
         s.found && a.update && setButton(a, 'update', '', 'small'),
@@ -120,7 +121,7 @@ function aiSheet(id) {
     h('div', { class: 'actions' },
       a.way === 'key' && a.hasKey && button(t('ai.other_key'), () => keyFor(id)),
       yours(a) && !doing(a) && button(a.off ? t('ai.switch_on') : t('ai.switch_off'), () => change('off', { off: !a.off }), a.off ? 'main' : 'plain'),
-      a.way === 'key' && a.hasKey && button(t('remove'), () => ask({ title: t('ai.remove_title', { name: a.name }), words: t('ai.remove_words'), yes: t('remove'), kind: 'danger', act: () => call('PATCH', '/ui/ai/' + id, { key: '' }) }), 'quiet danger')))
+      a.way === 'key' && a.hasKey && button(t('remove'), () => ask(() => ({ title: t('ai.remove_title', { name: a.name }), words: t('ai.remove_words'), yes: t('remove'), kind: 'danger', act: () => call('PATCH', '/ui/ai/' + id, { key: '' }) })), 'quiet danger')))
 }
 
 // Adding one: what does the person have already?
@@ -164,8 +165,8 @@ function keyForm(fixed) {
     e.preventDefault()
     const f = e.target.elements
     act('key', async () => {
-      await call('PATCH', '/ui/ai/' + a.id, { key: f.key.value, ...(a.place && { address: f.address.value }) })
-      S = known(await call('GET', '/ui/state?rev=-1'))
+      await call('PATCH', '/ui/ai/' + a.id, { key: f.key.value, ...(a.place && { address: f.address.value, name: f.name.value }) })
+      S = await call('GET', '/ui/state?rev=-1')
       if (S.ai.find(x => x.id === a.id).state.trouble) { fixed || keyFor(a.id); return }
       dialog = adding = null
       chosen = ''
@@ -176,6 +177,7 @@ function keyForm(fixed) {
   return h('div', { key: 'key' }, fixed ? h('h2', {}, t('add.key_again', { name: a.name })) : back(t('add.key'), 'ai'),
     !fixed && h('label', {}, h('span', {}, t('add.company')), pick(chosen, [['', t('add.choose')], ...all.map(x => [x.id, x.name])], v => { chosen = v; draw() }, t('add.company'))),
     a && h('form', { class: 'stack', key: a.id, onsubmit: save },
+      a.place && h('label', {}, h('span', {}, t('add.name')), h('input', { name: 'name', type: 'text', maxlength: 40, placeholder: t('add.name_like'), value: a.hasKey ? a.name : '' })),
       a.place && h('label', {}, h('span', {}, t('ai.address')), h('input', { name: 'address', type: 'url', required: true, spellcheck: 'false', class: 'mono', placeholder: a.place, value: a.address || '' })),
       h('label', {}, h('span', {}, t('key')), h('input', { name: 'key', type: 'password', required: true, autocomplete: 'off', class: 'mono' })),
       refused && h('p', { class: 'careful' }, a.state.trouble.code === 'not_signed_in' ? t('add.refused', { name: a.company || a.name }) : a.state.trouble.words),
@@ -188,7 +190,7 @@ function keyForm(fixed) {
 function localFor(id) {
   const there = async () => {
     await call('PATCH', '/ui/ai/' + id, { address: document.querySelector('dialog [name=at]').value })
-    S = known(await call('GET', '/ui/state?rev=-1'))
+    S = await call('GET', '/ui/state?rev=-1')
     const a = S.ai.find(x => x.id === id)
     if (!a.state.found) say(t('local.silent', { name: a.name }), true)
   }

@@ -2,10 +2,12 @@ package demo
 
 import (
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"net"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/limulidae/AnyOwl/examples"
 )
@@ -21,10 +23,19 @@ func (s *Site) Chat(owl, door string) http.Handler {
 	}
 	files, _ := fs.Sub(examples.Files, "chat-site/public")
 	m.Handle("GET /", http.FileServerFS(files))
+	m.HandleFunc("GET /chat.js", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		if words := s.words(r); words != nil {
+			b, _ := json.Marshal(words)
+			fmt.Fprintf(w, "self.words = %s\n", b)
+		}
+		b, _ := fs.ReadFile(files, "chat.js")
+		_, _ = w.Write(b)
+	})
 	m.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }) // Asked for before the page is read.
 	m.Handle("GET /owl", s)
-	m.HandleFunc("GET /api/me", func(w http.ResponseWriter, _ *http.Request) {
-		give(w, map[string]any{"linked": s.Linked(me), "status": s.Status(me)})
+	m.HandleFunc("GET /api/me", func(w http.ResponseWriter, r *http.Request) {
+		give(w, map[string]any{"app": s.words(r)["app"], "linked": s.Linked(me), "status": s.Status(me)})
 	})
 	m.HandleFunc("POST /api/link", func(w http.ResponseWriter, _ *http.Request) {
 		code := s.Code(me)
@@ -46,10 +57,13 @@ func (s *Site) Chat(owl, door string) http.Handler {
 			return
 		}
 		w.Header().Set("Content-Type", "application/x-ndjson")
-		out := json.NewEncoder(w)
+		out, said := json.NewEncoder(w), s.words(r)
 		for {
 			select {
 			case e := <-a.Events:
+				if code, _ := e["code"].(string); e["type"] == "error" && said["failed."+code] != "" {
+					e["message"], e["fix"] = said["failed."+code], ""
+				}
 				if out.Encode(e) != nil {
 					return
 				}
@@ -77,4 +91,21 @@ func (s *Site) Chat(owl, door string) http.Handler {
 		}
 		m.ServeHTTP(w, r)
 	})
+}
+
+// words is what the page says in the language of whoever reads it: the one the AnyOwl page is in, or else the browser's.
+func (s *Site) words(r *http.Request) map[string]string {
+	if s.Words == nil {
+		return nil
+	}
+	if c, err := r.Cookie("small-talk-lang"); err == nil && c.Value != "" {
+		return s.Words(c.Value)
+	}
+	for _, l := range strings.Split(r.Header.Get("Accept-Language"), ",") {
+		l, _, _ = strings.Cut(strings.TrimSpace(l), ";")
+		if words := s.Words(l); words != nil || strings.HasPrefix(l, "en") {
+			return words
+		}
+	}
+	return nil
 }

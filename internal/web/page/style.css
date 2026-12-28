@@ -120,7 +120,6 @@ pre { background: var(--sunk); border-radius: 9px; padding: 11px 13px; white-spa
 .quote { color: var(--soft); border-left: 3px solid var(--line); padding-left: 11px }
 
 /* Home: what is connected to what */
-.home .say { min-height: 62px }
 .home .say h1 { font-size: 30px; letter-spacing: -.022em; text-wrap: balance }
 .home .say .lead { margin: 6px 0 0; font-size: 16px }
 .hub { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 210px minmax(0, 1fr); align-items: start; margin-top: 18px; padding: 26px; border-radius: 24px; border: 1px solid var(--line);
@@ -204,7 +203,7 @@ small.no { color: var(--bad) }
 .owl.looks .eye { animation: seek 1.9s ease-in-out infinite }
 .owl.busy .eye { animation: seek 1.1s ease-in-out infinite }
 .hub.asleep .owl .head { fill: color-mix(in srgb, #ffc83d 45%, var(--line)) }
-.hub.asleep .thing { opacity: .72 } .hub.asleep .light.good { color: var(--soft); font-weight: 400 } .hub.asleep .light.good i { background: var(--soft); box-shadow: none } .hub.asleep .wire .base { stroke: var(--line) }
+.hub.asleep .thing { opacity: .72 } .hub[inert] :is(.does, .next, .first, .add) { opacity: .45 } .hub.asleep .light.good { color: var(--soft); font-weight: 400 } .hub.asleep .light.good i { background: var(--soft); box-shadow: none } .hub.asleep .wire .base { stroke: var(--line) }
 @keyframes blink { 0%, 95.5%, 100% { transform: scaleY(1) } 97.5% { transform: scaleY(.12) } }
 @keyframes seek { 0%, 100% { transform: translateX(-2.1px) } 50% { transform: translateX(2.1px) } }
 @keyframes hop { 40% { transform: translateY(-7px) } }
@@ -279,7 +278,7 @@ label.commands { display: block; margin-top: 16px }
 .folders .add button { min-height: 40px }
 .folders > select { margin-top: 9px }
 .limits { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: end } .limits label { min-width: 0 }
-.limits .finer { justify-self: start; margin-left: -11px; min-height: 40px; color: var(--soft) }
+.limits .whole { grid-column: 1 / -1 } .rights details summary { margin: 0 } .rights details[open] summary { margin-bottom: 12px }
 
 /* In front */
 dialog { border: 0; padding: 0; margin: auto; border-radius: 16px; background: var(--paper); color: inherit; width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); box-shadow: 0 30px 80px -20px rgb(0 0 0 / .5) }
@@ -314,7 +313,7 @@ dialog::backdrop { background: rgb(10 20 17 / .5) }
   dl { grid-template-columns: 1fr; gap: 2px } dd { margin-bottom: 9px }
   .limits { grid-template-columns: 1fr }
   .folder { flex-wrap: wrap } .folder code { flex-basis: 100% } .folder select { flex: 1 }
-  .home .say h1 { font-size: 25px } .home .say { min-height: 0 }
+  .home .say h1 { font-size: 25px }
   .won { grid-template-columns: auto 1fr } .won .actions { grid-column: 1 / -1; margin-top: 8px }
   .toast { bottom: calc(74px + env(safe-area-inset-bottom)) }
   input:not([type=checkbox]), select { font-size: 16px } .globe select, .first select { font-size: 13px }
@@ -329,5 +328,6 @@ dialog::backdrop { background: rgb(10 20 17 / .5) }
   .middle .nest { grid-row: span 2; width: 72px; height: 72px } .middle .nest::before { inset: -6px } .owl { width: 47px; height: 47px }
   .middle b { align-self: end; margin: 0 } .middle small { align-self: start }
   .app .does, .app .asking, .app .next { padding-left: 9px }
+  .still { padding: 2px 5px } .still .open { min-height: 40px; padding: 4px 9px } .still .face { width: 26px; height: 26px; border-radius: 7px; font-size: 13px } .still .who small, .still .does { display: none }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0s !important; transition: none !important } }

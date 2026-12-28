@@ -23,7 +23,8 @@ import (
 type Site struct {
 	App, About string
 	Web        bool
-	File       string // Where the links are kept; empty to forget them at the end.
+	Words      func(lang string) map[string]string // What the page says in a language, for those that are not English.
+	File       string                              // Where the links are kept; empty to forget them at the end.
 	mu         sync.Mutex
 	codes      map[string]pass
 	tokens     map[string]string // Digest of the token, and whose it is.

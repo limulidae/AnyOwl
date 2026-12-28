@@ -25,6 +25,8 @@ export interface Whole {
   ai: string
   name: string
   model?: string
+  /** What people call the model, for example "Opus 5.6". */
+  modelName?: string
   ms: number
   conversation?: string
   did?: { ok: boolean; tool: string; what: string }[]
@@ -32,7 +34,7 @@ export interface Whole {
 }
 
 export type OwlEvent =
-  | { type: 'start'; ai: string; name: string; model?: string }
+  | { type: 'start'; ai: string; name: string; model?: string; modelName?: string }
   | { type: 'text'; text: string }
   | { type: 'doing'; what: string; ok: boolean }
   | { type: 'waiting'; what: string }

@@ -46,6 +46,7 @@
         "ai": { "type": "string" },
         "name": { "type": "string" },
         "model": { "type": "string" },
+        "modelName": { "type": "string", "description": "What people call the model" },
         "text": { "type": "string" },
         "json": { "description": "The JSON value, if the question had a schema." },
         "what": { "type": "string" },

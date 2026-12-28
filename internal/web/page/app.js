@@ -102,7 +102,7 @@ function logRow(d) {
   const id = d.app + d.id + d.at, on = unfolded.has(id)
   return h('li', { class: 'row' + (on ? ' on' : ''), key: id },
     h('button', { class: 'head', 'aria-expanded': String(on), onclick: () => { on ? unfolded.delete(id) : unfolded.add(id); draw() } },
-      h('span', { class: 'who' }, h('b', {}, d.title || t('log.private')), h('small', { class: d.code && d.code !== 'stopped' ? 'no' : '' }, [d.name, d.code ? failed(d.code) : d.ai && nameOf(d.ai), d.times > 1 && t('log.times', { n: d.times })].filter(Boolean).join(' · '))),
+      h('span', { class: 'who' }, h('b', {}, d.title || t('log.private')), h('small', { class: d.code && d.code !== 'stopped' ? 'no' : '' }, [(S.apps.find(a => a.id === d.app) || d).name, d.code ? failed(d.code) : d.ai && nameOf(d.ai), d.times > 1 && t('log.times', { n: d.times })].filter(Boolean).join(' · '))),
       h('small', { class: 'count' }, when(d.at))),
     on && h('div', { class: 'more' },
       d.folder && h('p', { class: 'from' }, path(d.folder)),
@@ -115,7 +115,7 @@ function logRow(d) {
 }
 
 const log = () => h('div', {},
-  h('div', { class: 'top' }, h('h1', {}, t('log')), past && past.length > 0 && button(t('log.clear'), () => ask({ title: t('log.clear_title'), words: t('log.clear_words'), yes: t('log.clear'), kind: 'danger', act: async () => { await call('DELETE', '/ui/log'); past = [] } }), 'quiet')),
+  h('div', { class: 'top' }, h('h1', {}, t('log')), past && past.length > 0 && button(t('log.clear'), () => ask(() => ({ title: t('log.clear_title'), words: t('log.clear_words'), yes: t('log.clear'), kind: 'danger', act: async () => { await call('DELETE', '/ui/log'); past = [] } })), 'quiet')),
   past === null ? null : past.length ? h('ul', { class: 'rows' }, past.map(logRow)) : h('section', { class: 'card empty' }, t('log.empty')))
 
 // Settings
@@ -149,8 +149,9 @@ function leaving() {
 // The whole
 
 const shut = () => { for (const [id, r] of draft) if (r.timer) keepRights(id, r); else if (S.apps.some(a => a.id === id)) draft.delete(id); dialog = null; secret = null; adding = null; chosen = ''; draw() }
-function ask(q) {
-  dialog = () => h('div', {}, h('h2', {}, q.title), h('p', {}, q.words), h('div', { class: 'actions' }, button(q.yes, () => act('ask', async () => { await q.act(); dialog = null }), q.kind || 'main'), button(t('cancel'), shut)))
+// ask is one question with a yes and a no. It is made anew whenever the page is drawn, so that it speaks the language of the page.
+function ask(make) {
+  dialog = () => { const q = make(); return h('div', {}, h('h2', {}, q.title), h('p', {}, q.words), h('div', { class: 'actions' }, button(q.yes, () => act('ask', async () => { await q.act(); dialog = null }), q.kind || 'main'), button(t('cancel'), shut))) }
   draw()
 }
 
@@ -163,6 +164,8 @@ function go(to) {
 
 function draw() {
   document.documentElement.lang = lang
+  // The small chat that comes with AnyOwl is the only app whose name is ours to say.
+  if (S) { for (const a of S.apps) if (a.open) a.name = t('demo.name'); for (const l of S.links) if (l.own) l.app = t('demo.name') }
   put(document.getElementById('page'), [whole()])
   const d = document.querySelector('dialog')
   if (d && dialog && !d.open) d.showModal()
@@ -196,18 +199,12 @@ function whole() {
     h('div', { class: 'toast' + (toast ? ' up' : '') + (toast && toast.bad ? ' bad' : ''), role: 'status' }, toast ? toast.text : ''))
 }
 
-// known gives everything the name that the person knows it by: what they pay for, not the program that it goes through.
-function known(v) {
-  for (const a of v.ai) { a.program = a.name; a.name = a.id === 'own' && a.address && a.hasKey ? host(a.address) : a.plan || a.name }
-  return v
-}
-
 async function follow() {
   let rev = -1, count = -1
   for (;;) {
     try {
       const v = await call('GET', '/ui/state?rev=' + rev), waits = S ? S.links.length : 0
-      S = known(v)
+      S = v
       notice()
       if (v.links.length > waits && adding) { dialog = adding = null; view = 'home'; scrollTo(0, 0) } // What the open sheet waited for is here.
       rev = v.rev

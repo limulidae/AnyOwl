@@ -20,11 +20,12 @@ from .errors import OwlError
 
 
 class Answer(str):
-    """The answer's text, and what is known about it: ai, name, model, ms, conversation, did, used."""
+    """The answer's text, and what is known about it: ai, name, model, model_name, ms, conversation, did, used."""
 
     ai: str
     name: str
     model: str | None
+    model_name: str | None
     ms: int
     conversation: str | None
     did: list
@@ -34,6 +35,7 @@ class Answer(str):
         self = super().__new__(cls, event.get("text", ""))
         for k in ("ai", "name", "model", "ms", "conversation", "used"):
             setattr(self, k, event.get(k))
+        self.model_name = event.get("modelName")
         self.did = event.get("did", [])
         return self
 

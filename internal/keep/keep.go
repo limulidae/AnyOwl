@@ -99,6 +99,7 @@ type AI struct {
 	Env     map[string]string `json:"env,omitempty"`
 	Extra   []string          `json:"extra,omitempty"`
 	Model   string            `json:"model,omitempty"` // The one it uses when neither the app nor the person chose one for it.
+	Name    string            `json:"name,omitempty"`  // What the person calls it, where it is a service of their own.
 	Off     bool              `json:"off,omitempty"`
 	Path    string            `json:"path,omitempty"`
 }

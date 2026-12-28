@@ -2,6 +2,7 @@ package desk
 
 import (
 	"context"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -388,12 +389,35 @@ func (s *Shelf) For(a keep.App) []About {
 		if !can.Folders {
 			can.Commands = nil
 		}
-		out = append(out, About{Can: can, ID: id, Models: st.Models, Name: spec.Name, Ready: s.Ready(id), Way: spec.Way})
+		out = append(out, About{Can: can, ID: id, Models: st.Models, Name: s.told(id), Ready: s.Ready(id), Way: spec.Way})
 	}
 	return out
 }
 
 // spec gives the adapter in use.
+// Name is what the person calls an AI. A service of their own has the name they gave it, or else that of its address.
+func (s *Shelf) Name(id string) string {
+	if set := s.k.AI(id); s.spec(id).Place != "" {
+		if set.Name != "" {
+			return set.Name
+		}
+		if u, err := url.Parse(set.Address); err == nil && u.Host != "" {
+			return u.Host
+		}
+	}
+	return s.told(id)
+}
+
+// told is what apps hear: the same name, by what the person pays for and not by the program that it goes through, but never where a
+// service of their own is.
+func (s *Shelf) told(id string) string {
+	spec := s.spec(id)
+	if spec.Plan != "" {
+		return spec.Plan
+	}
+	return spec.Name
+}
+
 func (s *Shelf) spec(id string) ai.Spec {
 	specs, st := s.Specs(id), s.State(id)
 	for _, one := range specs {

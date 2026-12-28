@@ -23,7 +23,7 @@ type Running struct {
 
 // Start runs the chat until AnyOwl ends. page is where AnyOwl's own page is, and file is where the links are kept: for the usual address
 // alone, since at another it is another site.
-func Start(page, file string) (*Running, error) {
+func Start(page, file string, words func(lang string) map[string]string) (*Running, error) {
 	l, err := net.Listen("tcp", "127.0.0.1:7788")
 	if err != nil {
 		file = ""
@@ -32,6 +32,7 @@ func Start(page, file string) (*Running, error) {
 		}
 	}
 	r := &Running{Site: NewSite("Small talk"), At: "http://" + l.Addr().String(), key: keep.Random(24)}
+	r.Words = words
 	r.About, r.File = "A small chat that comes with AnyOwl. It runs on this computer.", file
 	r.Read()
 	chat := r.Chat(page, r.Door())
@@ -42,6 +43,8 @@ func Start(page, file string) (*Running, error) {
 		}
 		same := func(s string) bool { return subtle.ConstantTimeCompare([]byte(s), []byte(r.key)) == 1 }
 		if same(q.URL.Query().Get("key")) {
+			// The page that opened it says in which language it is read.
+			http.SetCookie(w, &http.Cookie{Name: "small-talk-lang", Value: url.QueryEscape(q.URL.Query().Get("lang")), Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
 			http.SetCookie(w, &http.Cookie{Name: "small-talk", Value: r.key, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			// Not a redirect: a cookie that is this strict does not go along with one that began at another site.

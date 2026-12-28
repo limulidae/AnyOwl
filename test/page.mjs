@@ -52,6 +52,13 @@ try {
   }
 
   let chat_ = null, site_ = null
+  // foreign is what a page in Chinese says in English though there is Chinese for it. Names, and what apps and AIs say, are not among the words.
+  const foreign = ([en, zh]) => {
+    const own = Object.keys(en).filter(k => zh[k] !== en[k] && /[a-z]/.test(en[k].replace(/\{\w+\}/g, ''))).map(k => new RegExp('^' + en[k].replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '.+') + '$'))
+    const out = [], walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    while (walk.nextNode()) { const said = walk.currentNode.data.trim(); if (said && own.some(o => o.test(said))) out.push(said) }
+    return out
+  }
   // A picture of the page is taken in both languages, unless what it shows is over by then.
   const shot = async (name, p = page, quick) => {
     if (record) return wait(1400)
@@ -59,7 +66,10 @@ try {
     await p.mouse.move(2, 400)
     await wait(500) // A yes can be pressed only after it could be read.
     for (const l of p === chat_ || p === site_ || quick ? [''] : ['', 'zh-']) {
-    if (l) await p.evaluate(() => speak('zh-TW').then(draw))
+    if (l) {
+      await p.evaluate(() => speak('zh-TW').then(draw))
+      for (const one of await p.evaluate(foreign, [english.page, chinese.page])) wrong.push(`${name} says in Chinese: ${one}`)
+    }
     for (const [kind, size, scheme] of [['desktop', { width: 1180, height: 860 }, 'light'], ['phone', { width: 390, height: 844 }, 'light'], ['dark', { width: 1180, height: 860 }, 'dark']]) {
       await p.setViewportSize(size)
       await p.emulateMedia({ colorScheme: scheme })
@@ -173,6 +183,22 @@ try {
     await chat.getByText('The question was stopped.').waitFor()
   }
   await shot('11-chat-answers', chat)
+  // The chat that comes with AnyOwl speaks the language of the page that opens it.
+  if (!record) {
+    const at = await page.evaluate(() => S.apps.find(a => a.open).open), again = await context.newPage()
+    await again.goto(at + '&lang=zh-TW')
+    await again.getByRole('heading', { name: chinese.page['chat.hello'] }).waitFor()
+    assert.equal(await again.title(), chinese.page['demo.name'])
+    chat_ = again
+    await shot('09-chat-zh', again)
+    await ask(again, 'What is good about tea in the afternoon?')
+    await again.locator('.answer:not(.wait)').getByText(first, { exact: false }).waitFor()
+    await shot('11-chat-answers-zh', again)
+    for (const one of await again.evaluate(foreign, [english.page, chinese.page])) wrong.push('the chat says in Chinese: ' + one)
+    await again.goto(at + '&lang=en')
+    await again.close()
+    chat_ = chat
+  }
 
   // A program on this computer asks, and gets a folder less than it asked for.
   const post = (path, body, token) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) }, body: JSON.stringify(body) }).then(r => r.json())
@@ -340,12 +366,13 @@ try {
   await press(say('add.title'))
   await dialog.locator('.way', { hasText: say('add.key') }).click()
   await dialog.getByLabel(say('add.company')).selectOption({ label: 'Any other service' })
+  await dialog.getByLabel(say('add.name')).fill('Workshop AI')
   await dialog.getByLabel(say('ai.address')).fill('http://127.0.0.1:11434/v1')
   await dialog.getByLabel(say('key'), { exact: true }).fill('secret-key')
   await dialog.getByRole('button', { name: say('add.save'), exact: true }).click()
-  await card('127.0.0.1:11434').getByText(say('ai.ready')).waitFor()
-  await page.getByLabel(say('home.first')).selectOption({ label: '127.0.0.1:11434' })
-  await page.waitForFunction(() => document.querySelector('.ais .thing b').textContent === '127.0.0.1:11434')
+  await card('Workshop AI').getByText(say('ai.ready')).waitFor()
+  await page.getByLabel(say('home.first')).selectOption({ label: 'Workshop AI' })
+  await page.waitForFunction(() => document.querySelector('.ais .thing b').textContent === 'Workshop AI')
   const more = await post('/v1/connect', { app: 'Fix it', about: 'Repairs what the tests find.', needs: { folders: [{ path: project, write: true }], commands: 'yes' } })
   await page.locator('.ask', { hasText: 'Fix it' }).getByText(more.check, { exact: true }).waitFor()
   await shot('25-asks-for-much')

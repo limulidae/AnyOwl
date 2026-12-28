@@ -51,12 +51,12 @@ The owl sends events. Each event has the question's `id` and a number `n` that g
 
 | `type` | |
 | --- | --- |
-| `start` | The `ai`, `name` and `model` that answer the question |
+| `start` | The `ai`, `name`, `model` and `modelName` that answer the question. `name` and `modelName` are what people call them, for example "Claude" and "Opus 5.6". |
 | `text` | The next part of the answer, in `text`. Some AIs only give the whole answer at once: `can.stream` tells you which. |
 | `doing` | The AI did something in the folder or on the web: `what`, `ok` |
 | `waiting` | The person is being asked for permission: `what` |
 | `moving` | The first AI reached its usage limit before it wrote anything, and the person allowed another AI to take over: `ai`, `name` |
-| `done` | `text`, and `json` if you gave a schema; `ai`, `name`, `model`, `ms`; `conversation`; `did`, the list of what the AI did, each with `tool`, `what` and `ok`; `used`, the number of tokens (`in`, `out`), if the AI reports it |
+| `done` | `text`, and `json` if you gave a schema; `ai`, `name`, `model`, `modelName`, `ms`; `conversation`; `did`, the list of what the AI did, each with `tool`, `what` and `ok`; `used`, the number of tokens (`in`, `out`), if the AI reports it |
 | `error` | `code`, `message`, `fix` and sometimes `said`, which says exactly what was wrong. The AI company's own words are sent only to programs on the same computer, because they may name an account. If the question was refused before it started, `n` is 0. |
 
 `message` says what happened, and `fix` says what to do next. Both are written for the person who uses the app. Your code should use `code`. All codes are in `errors.json`.
@@ -70,7 +70,7 @@ An answer is kept for 20 minutes. If an app asks a lot, only its newest answers 
 Check before you ask. `status` lists the AIs that may answer this app, in their order. The first one that is `ready` answers. A website sees only the AIs that are ready. A program on the same computer also sees the others that are there.
 
 ```json
-{ "id": "claude", "name": "Claude Code", "way": "subscription", "ready": true,
+{ "id": "claude", "name": "Claude", "way": "subscription", "ready": true,
   "can": { "stream": true, "images": true, "web": false, "continue": true },
   "models": [ { "id": "opus", "name": "Opus" } ] }
 ```

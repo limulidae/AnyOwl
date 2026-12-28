@@ -230,7 +230,7 @@ func (s *Server) startDemo() (*demo.Running, error) {
 	s.demoing.Lock()
 	defer s.demoing.Unlock()
 	if s.demo == nil {
-		d, err := demo.Start("http://127.0.0.1:"+strconv.Itoa(s.port), s.demoFile())
+		d, err := demo.Start("http://127.0.0.1:"+strconv.Itoa(s.port), s.demoFile(), chatWords)
 		if err != nil {
 			return nil, err
 		}
@@ -301,6 +301,7 @@ type AIView struct {
 	Looking  bool      `json:"looking"`
 	Looked   bool      `json:"looked"`
 	Name     string    `json:"name"`
+	Program  string    `json:"program"` // What does it here, where the person knows it by another name.
 	Off      bool      `json:"off"`
 	Official string    `json:"official"`
 	Plans    []ai.Plan `json:"plans"`
@@ -359,7 +360,7 @@ func (s *Server) everything() map[string]any {
 				spec = one
 			}
 		}
-		v := AIView{Address: set.Address, Can: spec.Can, Company: spec.Company, HasKey: s.k.Key(id) != "", ID: id, Install: spec.Install[ai.System()], KeyPage: spec.KeyPage, Model: set.Model, Place: spec.Place, Looked: s.d.Shelf.Looked(id), Name: spec.Name, Off: set.Off, Official: spec.Official, Ready: s.d.Shelf.Ready(id), State: st, Terms: spec.Terms, Tried: spec.Tried, Way: spec.Way}
+		v := AIView{Address: set.Address, Can: spec.Can, Company: spec.Company, HasKey: s.k.Key(id) != "", ID: id, Install: spec.Install[ai.System()], KeyPage: spec.KeyPage, Model: set.Model, Place: spec.Place, Looked: s.d.Shelf.Looked(id), Name: s.d.Shelf.Name(id), Program: spec.Name, Off: set.Off, Official: spec.Official, Ready: s.d.Shelf.Ready(id), State: st, Terms: spec.Terms, Tried: spec.Tried, Way: spec.Way}
 		if v.Address == "" {
 			v.Address = spec.Address
 		}
@@ -696,6 +697,7 @@ func (s *Server) changeAI(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Address *string `json:"address"`
 		Model   *string `json:"model"`
+		Name    *string `json:"name"`
 		Key     *string `json:"key"`
 		Off     *bool   `json:"off"`
 		Path    *string `json:"path"`
@@ -719,6 +721,9 @@ func (s *Server) changeAI(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Model != nil {
 		set.Model = line.Line(*in.Model, 150)
+	}
+	if in.Name != nil {
+		set.Name = line.Line(*in.Name, 40)
 	}
 	if in.Off != nil {
 		set.Off = *in.Off
