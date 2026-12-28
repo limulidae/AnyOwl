@@ -147,18 +147,26 @@ function appSheet(id) {
   const a = S.apps.find(x => x.id === id)
   if (!a) { setTimeout(shut); return h('div', {}) }
   const r = rightsOf(id, { ...a.rights, folders: a.rights.folders || [], share: a.rights.share || 0, tokens: a.rights.tokens || 0, ai: a.ai || '', model: a.model || '' })
+  if (r.changed && !r.timer) r.timer = setTimeout(keepRights, 800, id, r)
   return h('div', { class: 'about' }, h('h2', {}, a.name), h('p', { class: 'from' }, light(...appState(a)), h('span', {}, whereOf(a))),
     h('h3', {}, t('gives.title')),
     allowed(id, r, a.kind),
     h('p', { class: 'note' }, t('app.today', { n: a.today })),
-    h('div', { class: 'actions' },
-      r.changed ? [pressing('save ' + id, t('save'), async () => {
-        await call('PATCH', '/ui/apps/' + id, { ai: r.ai, model: r.model, rights: plain(r) })
-        draft.delete(id)
-        unfolded.delete('rights ' + id)
-        say(t('saved'))
-      }, 'main'), button(t('undo'), () => { draft.delete(id); draw() })]
-        : [button(a.paused ? t('go_on') : t('pause'), () => pauseApp(a), a.paused ? 'main' : 'plain'), button(t('remove'), () => removeApp(a), 'quiet danger')]))
+    h('div', { class: 'actions' }, button(a.paused ? t('go_on') : t('pause'), () => pauseApp(a), a.paused ? 'main' : 'plain'), button(t('remove'), () => removeApp(a), 'danger')))
+}
+
+// keepRights saves what was changed, as soon as it was: what the page shows is what holds.
+async function keepRights(id, r) {
+  clearTimeout(r.timer)
+  r.timer = null
+  r.changed = false
+  try {
+    await call('PATCH', '/ui/apps/' + id, { ai: r.ai, model: r.model, rights: plain(r) })
+    if (!r.changed) say(t('saved'))
+  } catch (e) {
+    draft.delete(id)
+    say(wrong(e.code), true)
+  }
 }
 
 // The small chat: connected with one press and a yes.
@@ -178,14 +186,15 @@ function wonCard() {
   return h('section', { class: 'card won' + (on ? ' on' : ''), key: 'won' },
     h('span', { class: 'seal' }, on ? icon('check') : h('span', { class: 'spin' })),
     h('div', {}, h('h1', {}, on ? t('link.done', { app: a.name }) : t('won.wait', { app: a.name })),
-      h('p', {}, a.open ? t('won.demo') : a.kind === 'site' ? t('won.site', { site: host(a.site) }) : t('won.local'))),
+      h('p', {}, a.open ? t('won.demo') : a.kind === 'site' ? t('won.site', { site: host(a.site) }) : t('won.local')),
+      h('p', { class: 'note' }, answers({ ...a.rights, ai: a.ai, model: a.model }))),
     h('div', { class: 'actions' }, a.open && on && h('a', { class: 'button main', href: a.open, target: 'small-talk', onclick: () => { won = null; setTimeout(draw) } }, t('demo.open')), button(t('done'), () => { won = null; draw() }, a.open && on ? 'quiet' : 'main')))
 }
 
 // addApp waits for an app to ask. The other ways are for what cannot.
 function addApp() { adding = 'app'; sheet(addAppSheet) }
 function addAppSheet() {
-  if (adding === 'key') return h('div', { key: 'key' }, back(t('new.key'), 'app'), h('p', {}, t('new.key_words')),
+  if (adding === 'program-key') return h('div', { key: 'key' }, back(t('new.key'), 'app', addAppSheet), h('p', {}, t('new.key_words')),
     h('form', { class: 'two', onsubmit: e => { e.preventDefault(); newKey(e.target.elements.name.value) } },
       h('label', {}, h('span', {}, t('new.key_name')), h('input', { name: 'name', type: 'text', required: true, placeholder: t('new.key_like'), ready: el => setTimeout(() => el.focus(), 30) })),
       h('button', { class: 'main', disabled: busy.has('newkey') }, t('new.key_make'))))
@@ -198,7 +207,7 @@ function addAppSheet() {
         h('label', {}, h('span', {}, t('new.site_address')), h('input', { name: 'site', type: 'text', required: true, spellcheck: 'false', autocapitalize: 'off', placeholder: 'your.site' })),
         h('label', {}, h('span', {}, t('new.site_code')), h('input', { name: 'code', type: 'text', required: true, spellcheck: 'false', autocomplete: 'off', class: 'mono' })),
         h('button', { disabled: busy.has('knock') }, t('next'))),
-      h('div', { class: 'ways' }, way('key', t('new.key'), t('new.key_how'), () => { adding = 'key'; draw() }))))
+      h('div', { class: 'ways' }, way('key', t('new.key'), t('new.key_how'), () => { adding = 'program-key'; draw() }))))
 }
 
 const newKey = name => act('newkey', async () => {

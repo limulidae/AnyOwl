@@ -296,3 +296,18 @@ func asLine(command []string) string {
 	}
 	return strings.Join(out, " ")
 }
+
+// chooseFolder opens the system's own window for it, one at a time.
+func (s *Server) chooseFolder(w http.ResponseWriter, r *http.Request) {
+	if !s.choosing.TryLock() {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	defer s.choosing.Unlock()
+	at, err := boot.ChooseFolder()
+	if err != nil {
+		bad(w, "folder")
+		return
+	}
+	give(w, 200, map[string]any{"path": at})
+}

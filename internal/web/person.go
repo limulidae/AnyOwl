@@ -202,6 +202,7 @@ func (s *Server) page(m *http.ServeMux) {
 		s.d.Shelf.Look(r.Context(), r.PathValue("id"))
 		w.WriteHeader(http.StatusNoContent)
 	}))
+	m.HandleFunc("POST /ui/folder", mine(s.chooseFolder))
 	m.HandleFunc("POST /ui/ai/{id}/setup", mine(s.setUp))
 	m.HandleFunc("DELETE /ui/ai/{id}/setup", mine(s.setUpEnd))
 	m.HandleFunc("POST /ui/ai/{id}/terminal", mine(s.window))

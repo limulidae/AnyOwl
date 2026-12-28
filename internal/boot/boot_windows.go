@@ -279,6 +279,13 @@ func Quiet(command ...string) *exec.Cmd {
 	return c
 }
 
+// ChooseFolder lets the person pick a folder in the system's own window. It is empty when they picked none.
+func ChooseFolder() (string, error) {
+	// A window of its own that nobody sees holds it in front of the browser.
+	out, err := Quiet("[Console]::OutputEncoding = [Text.Encoding]::UTF8; Add-Type -AssemblyName System.Windows.Forms; $front = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true; ShowInTaskbar = $false; Opacity = 0 }; $front.Show(); $front.Activate(); $d = New-Object System.Windows.Forms.FolderBrowserDialog; if ($d.ShowDialog($front) -eq 'OK') { $d.SelectedPath }").Output()
+	return strings.TrimSpace(strings.TrimPrefix(string(out), "\ufeff")), err
+}
+
 // Interrupt ends all that a Shell started. There is no gentle way here.
 func Interrupt(c *exec.Cmd) {
 	_ = exec.Command(filepath.Join(os.Getenv("SYSTEMROOT"), "System32", "taskkill.exe"), "/t", "/f", "/pid", strconv.Itoa(c.Process.Pid)).Run()

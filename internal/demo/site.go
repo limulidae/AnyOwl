@@ -131,7 +131,7 @@ func (s *Site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			_ = say(map[string]any{"type": "refused"})
 			return
 		}
-		_ = say(map[string]any{"type": "who", "app": s.App, "about": s.About, "account": p.user, "needs": map[string]any{"web": s.Web}})
+		_ = say(map[string]any{"type": "who", "app": s.App, "about": s.About, "account": p.user, "needs": map[string]any{"daily": 50, "web": s.Web}})
 		if hear().Type != "agree" {
 			return
 		}

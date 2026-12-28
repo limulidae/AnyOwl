@@ -95,6 +95,9 @@ function mend(d) {
   return null
 }
 
+// desired is what an app was refused, as far as it is one of the few things that can be allowed.
+const desired = said => { const w = Object.entries({ web: 'web', commands: 'commands', 'changing files': 'write', folder: 'read' }).find(([k]) => String(said).startsWith(k)); return w ? ': ' + t('desired.' + w[1]) : '' }
+
 function logRow(d) {
   const id = d.app + d.id + d.at, on = unfolded.has(id)
   return h('li', { class: 'row' + (on ? ' on' : ''), key: id },
@@ -106,9 +109,9 @@ function logRow(d) {
       d.text && [h('h3', {}, t('log.asked')), h('pre', {}, d.text)],
       (d.did || []).length > 0 && [h('h3', {}, t('log.did')), h('ul', { class: 'did' }, d.did.map(x => h('li', { class: x.ok ? '' : 'no' }, h('b', {}, x.tool), ' ', h('code', {}, x.what))))],
       d.answer && [h('h3', {}, t('log.answered')), h('pre', {}, d.answer)],
-      d.code && d.code !== 'stopped' && h('div', { class: 'careful' }, failed(d.code), mend(d)),
+      d.code && d.code !== 'stopped' && h('div', { class: 'careful' }, h('span', {}, failed(d.code), d.code === 'not_allowed' && desired(d.said)), mend(d)),
       !d.text && !d.answer && !d.code && h('p', { class: 'note' }, t('log.no_words')),
-      h('p', { class: 'note' }, [d.ai && nameOf(d.ai), d.ms > 99 && took(d.ms), (d.in || d.out) && t('log.tokens', { n: (d.in || 0) + (d.out || 0) }), d.said].filter(Boolean).join(' · '))))
+      h('p', { class: 'note' }, [d.ai && nameOf(d.ai), d.ms > 99 && took(d.ms), (d.in || d.out) && t('log.tokens', { n: (d.in || 0) + (d.out || 0) }), d.code !== 'not_allowed' && d.said].filter(Boolean).join(' · '))))
 }
 
 const log = () => h('div', {},
@@ -122,7 +125,7 @@ function settings() {
   return h('div', {},
     h('div', { class: 'top' }, h('h1', {}, t('settings'))),
     h('ul', { class: 'rows' },
-      turn('moveOn', t('settings.move_on'), S.settings.moveOn, v => ({ moveOn: v }), S.ai.some(a => a.way === 'key' && ready(a)) && t('settings.move_on_note')),
+      turn('moveOn', t('settings.move_on'), S.settings.moveOn, v => ({ moveOn: v }), t('settings.move_on_note')),
       turn('noWords', t('settings.words'), !S.settings.noWords, v => ({ noWords: !v }), t('settings.words_note')),
       S.adapters.can && turn('noFetch', t('settings.fetch'), !S.settings.noFetch, v => ({ noFetch: !v }), t('settings.fetch_note'))),
     h('details', { class: 'deep' }, h('summary', {}, t('settings.advanced')),
@@ -135,7 +138,7 @@ function settings() {
 
 // The whole
 
-const shut = () => { dialog = null; secret = null; adding = null; chosen = ''; draw() }
+const shut = () => { for (const [id, r] of draft) if (r.timer) keepRights(id, r); else if (S.apps.some(a => a.id === id)) draft.delete(id); dialog = null; secret = null; adding = null; chosen = ''; draw() }
 function ask(q) {
   dialog = () => h('div', {}, h('h2', {}, q.title), h('p', {}, q.words), h('div', { class: 'actions' }, button(q.yes, () => act('ask', async () => { await q.act(); dialog = null }), q.kind || 'main'), button(t('cancel'), shut)))
   draw()
@@ -182,13 +185,18 @@ function whole() {
     h('div', { class: 'toast' + (toast ? ' up' : '') + (toast && toast.bad ? ' bad' : ''), role: 'status' }, toast ? toast.text : ''))
 }
 
+// known gives everything the name that the person knows it by: what they pay for, not the program that it goes through.
+function known(v) {
+  for (const a of v.ai) { a.program = a.name; a.name = a.id === 'own' && a.address && a.hasKey ? host(a.address) : a.plan || a.name }
+  return v
+}
+
 async function follow() {
   let rev = -1, count = -1
   for (;;) {
     try {
       const v = await call('GET', '/ui/state?rev=' + rev), waits = S ? S.links.length : 0
-      S = v
-      for (const a of S.ai) if (a.id === 'own' && a.address && a.hasKey) a.name = host(a.address)
+      S = known(v)
       notice()
       if (v.links.length > waits && adding) { dialog = adding = null; view = 'home'; scrollTo(0, 0) } // What the open sheet waited for is here.
       rev = v.rev

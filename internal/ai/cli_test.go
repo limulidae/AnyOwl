@@ -576,7 +576,8 @@ func TestNothingOfItStays(t *testing.T) {
 	if _, bad := b.run(job, (&told{}).hooks(true)); bad != nil {
 		t.Fatal(bad)
 	}
-	ctx, stop := context.WithTimeout(context.Background(), 2*time.Second)
+	job.Text = "Nothing of this stays either. <<wait 9>>"
+	ctx, stop := context.WithTimeout(context.Background(), 3*time.Second)
 	defer stop()
 	if _, bad := b.c.Run(ctx, b.specs, b.set, job, (&told{}).hooks(true)); bad == nil || bad.Code != Stopped {
 		t.Errorf("not stopped: %v", bad)

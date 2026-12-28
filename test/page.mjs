@@ -83,7 +83,7 @@ try {
   await page.goto(at)
   if (!win) {
     await page.getByRole('heading', { name: say('home.looking') }).waitFor()
-    if (record) await page.getByRole('heading', { name: say('home.found', { name: 'Claude Code' }) }).waitFor()
+    if (record) await page.getByRole('heading', { name: say('home.found', { name: 'Claude' }) }).waitFor()
     else {
       await page.screenshot({ path: join(pictures, '00-looking-desktop.jpg'), type: 'jpeg', quality: 62 })
       pretend('claude')
@@ -105,12 +105,12 @@ try {
   await shot('02-found')
   if (!win) {
     if (!record) install()
-    await card('Claude Code').getByText('18%').waitFor()
+    await card('Claude').getByText(say('plan.used', { n: 18 })).waitFor()
     await page.getByRole('heading', { name: say('home.ready', { n: 2 }) }).waitFor()
   }
   await beat()
   await shot('03-ready')
-  const first = win ? 'Ollama' : 'Claude Code'
+  const first = win ? 'Ollama' : 'Claude'
   await card(first).getByRole('button', { name: say('ai.try') }).click()
   await card(first).getByText(say('ai.trying')).waitFor()
   await card(first).getByText(/^Answered in \d/).waitFor()
@@ -285,31 +285,31 @@ try {
       pretend(name, words)
       install() // What is known of a program is asked again when its file is another.
       await page.reload()
-      await card('Claude Code').getByText(say(state)).waitFor()
+      await card('Claude').getByText(say(state)).waitFor()
       await shot('22-' + name)
-      await card('Claude Code').getByRole('button', { name: say(button), exact: true }).click()
-      await card('Claude Code').getByText(say(doing)).waitFor()
+      await card('Claude').getByRole('button', { name: say(button), exact: true }).click()
+      await card('Claude').getByText(say(doing)).waitFor()
       await shot(`22-${name}-doing`, page, true)
       if (name === 'version') install() // As a new version is another file.
-      await card('Claude Code').getByText(say('ai.ready')).waitFor()
+      await card('Claude').getByText(say('ai.ready')).waitFor()
     }
     // One that has no newer version says that, and one that fails too. Nothing goes round and round.
     pretend('version', '1.0.9')
     pretend('stuck', '1')
     install()
     await page.reload()
-    await card('Claude Code').getByRole('button', { name: say('ai.update'), exact: true }).click()
-    await card('Claude Code').getByText(say('setup.same', { name: 'Claude Code' }), { exact: false }).waitFor()
+    await card('Claude').getByRole('button', { name: say('ai.update'), exact: true }).click()
+    await card('Claude').getByText(say('setup.same', { name: 'Claude Code' }), { exact: false }).waitFor()
     await shot('22-no-newer')
     pretend('stuck', 'EACCES: permission denied')
-    await card('Claude Code').getByRole('button', { name: say('setup.again'), exact: true }).click()
-    await card('Claude Code').getByText(say('setup.admin')).waitFor()
+    await card('Claude').getByRole('button', { name: say('setup.again'), exact: true }).click()
+    await card('Claude').getByText(say('setup.admin')).waitFor()
     await shot('22-permission')
     pretend('stuck')
     pretend('version')
     install()
     await page.reload()
-    await card('Claude Code').getByText(say('ai.ready')).waitFor()
+    await card('Claude').getByText(say('ai.ready')).waitFor()
   }
 
   // Everything pauses, and the site is told.

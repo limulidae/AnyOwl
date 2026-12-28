@@ -67,22 +67,23 @@ type Link struct {
 }
 
 type Server struct {
-	quit    func()
-	shown   time.Time // When it last opened the page by itself.
-	showed  bool      // Whether that worked.
-	d       *desk.Desk
-	demo    *demo.Running
-	demoing sync.Mutex
-	k       *keep.Keeper
-	l       *line.Lines
-	mu      sync.Mutex
-	seen    time.Time // When the page last asked for something.
-	links   map[string]*Link
-	port    int
-	tickets map[string]ticket
-	setups  setups
-	Newer   update.Adapters
-	Proof   string // By this a program knows that it is this daemon that answers, and not something else on its port.
+	quit     func()
+	shown    time.Time // When it last opened the page by itself.
+	showed   bool      // Whether that worked.
+	d        *desk.Desk
+	demo     *demo.Running
+	demoing  sync.Mutex
+	k        *keep.Keeper
+	l        *line.Lines
+	mu       sync.Mutex
+	seen     time.Time // When the page last asked for something.
+	links    map[string]*Link
+	port     int
+	tickets  map[string]ticket
+	setups   setups
+	choosing sync.Mutex // One window for choosing a folder is enough.
+	Newer    update.Adapters
+	Proof    string // By this a program knows that it is this daemon that answers, and not something else on its port.
 }
 
 // ticket lets one browser in, once.

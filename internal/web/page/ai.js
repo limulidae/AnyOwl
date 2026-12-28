@@ -8,7 +8,7 @@ const doing = a => a.setup && !a.setup.over
 const yours = a => a.way === 'key' ? a.hasKey : a.state.found || !!a.setup
 
 // uses says what pays for the answers.
-const uses = a => a.way === 'subscription' ? a.plan ? t('uses.plan', { plan: a.plan }) : t('uses.own', { name: a.name }) : t('uses.' + a.way)
+const uses = a => a.way === 'subscription' ? a.plan ? t('uses.plan') : t('uses.own', { name: a.name }) : t('uses.' + a.way)
 
 const planOf = p => kindOf(p.kind) + (p.model ? ' · ' + p.model : '')
 const kindOf = k => text('plan.' + k) || String(k).replaceAll('_', ' ')
@@ -36,7 +36,7 @@ const setButton = (a, what, words, kind) => button(words || t('ai.' + what), () 
 
 // next is what an AI that cannot answer needs: a sentence, and the button that does it.
 function next(a) {
-  const s = a.state, code = s.trouble && s.trouble.code, now = a.setup, name = a.name
+  const s = a.state, code = s.trouble && s.trouble.code, now = a.setup, name = a.program
   const others = S.ai.some(x => x.id !== a.id && ready(x))
   const drop = !s.found && button(t('cancel'), () => act('end ' + a.id, () => call('DELETE', `/ui/ai/${a.id}/setup`)), 'quiet small')
   const row = (words, ...buttons) => h('div', { class: 'next', key: 'next' }, words && h('p', {}, words), h('div', {}, buttons))
@@ -73,7 +73,7 @@ function aiCard(a) {
     ready(a) ? h('div', { class: 'does' }, testButton(a), testSaid(a)) : next(a))
 }
 
-const meter = (p, whole) => h('span', { class: 'meter' + (whole ? ' whole' : '') }, h('small', {}, planOf(p)), h('span', { class: 'bar' + (p.used >= .9 ? ' full' : ''), fill: Math.min(100, p.used * 100) + '%' }), h('small', {}, Math.round(p.used * 100) + '%'),
+const meter = (p, whole) => h('span', { class: 'meter' + (whole ? ' whole' : '') }, h('small', {}, planOf(p)), h('span', { class: 'bar' + (p.used >= .9 ? ' full' : ''), fill: Math.min(100, p.used * 100) + '%' }), h('small', {}, t('plan.used', { n: Math.round(p.used * 100) })),
   whole && new Date(p.resets) > new Date() && h('small', { class: 'resets' }, t('plan.anew', { when: when(p.resets) })))
 
 const testButton = a => button(began[a.id] ? [h('span', { class: 'spin', 'aria-hidden': 'true' }), h('span', { class: 'clock' }, seconds(Date.now() - began[a.id]))] : t('ai.try'), () => test(a), 'small', { disabled: !!began[a.id] || S.settings.paused })
@@ -106,6 +106,7 @@ function aiSheet(id) {
     last && last.text && h('p', { class: 'quote' }, last.text),
     h('details', {}, h('summary', {}, t('details')),
       h('dl', {},
+        a.plan && [h('dt', {}, t('ai.program')), h('dd', {}, a.program)],
         s.version && [h('dt', {}, t('ai.version')), h('dd', {}, s.version, s.fit === 'checked' && h('small', {}, ' · ' + t('ai.newer')))],
         s.path && [h('dt', {}, t('ai.where')), h('dd', {}, (s.copies || []).length > 1 ? pick(s.path, s.copies.map(c => [c.path, `${c.path}  ${c.version}`]), p => change('path', { path: p }), t('ai.which')) : h('code', {}, s.path))],
         a.setup && a.setup.said && [h('dt', {}, t('ai.last_said')), h('dd', {}, h('code', {}, a.setup.said))],
@@ -124,14 +125,19 @@ function aiSheet(id) {
 
 // Adding one: what does the person have already?
 const addAI = () => { adding = 'ai'; sheet(addAISheet) }
-const back = (title, to, ai) => h('div', { class: 'back' }, button(icon('left'), () => { adding = to; ai ? sheet(addAISheet) : draw() }, 'icon-button', { 'aria-label': t('back') }), h('h2', {}, title))
+const back = (title, to, which = addAISheet) => h('div', { class: 'back' }, button(icon('left'), () => { adding = to; sheet(which) }, 'icon-button', { 'aria-label': t('back') }), h('h2', {}, title))
 const way = (ic, title, words, onclick, more) => h('button', { class: 'way', onclick, ...more }, icon(ic), h('span', {}, h('b', {}, title), h('small', {}, words)), icon('right'))
 
 function addAISheet() {
-  if (adding === 'plan') return h('div', { key: 'plan' }, back(t('add.plan'), 'ai'),
-    h('ul', { class: 'choices' }, S.ai.filter(a => a.way === 'subscription').map(a => h('li', { key: a.id },
-      h('span', { class: 'who' }, h('b', {}, a.plan || a.name), h('small', {}, !a.plan ? t('add.other_plans') : a.state.found ? a.name : t('add.through', { name: a.name, company: a.company }))),
-      ready(a) ? light('good', t('ai.ready')) : a.state.found ? button(t('add.see'), () => { adding = dialog = null; view = 'home'; draw() }, 'small') : a.install && setButton(a, 'install')))))
+  if (adding === 'plan') {
+    const all = S.ai.filter(a => a.way === 'subscription')
+    const row = a => h('li', { key: a.id },
+      h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, a.plan ? t('add.through', { name: a.program, company: a.company }) : t('add.other_plans'))),
+      ready(a) ? light('good', t('ai.ready')) : a.state.found ? button(t('add.see'), () => { adding = dialog = null; view = 'home'; draw() }, 'small')
+        : a.install ? setButton(a, 'install') : h('a', { class: 'button small plain', href: a.official, target: '_blank', rel: 'noreferrer' }, t('add.get', { name: '' }).trim()))
+    return h('div', { key: 'plan' }, back(t('add.plan'), 'ai'), h('ul', { class: 'choices' }, all.filter(a => a.plan).map(row)),
+      h('details', {}, h('summary', {}, t('add.others')), h('ul', { class: 'choices' }, all.filter(a => !a.plan).map(row))))
+  }
   if (adding === 'free') {
     const all = S.ai.filter(a => a.way === 'local'), known = ['ollama', 'lmstudio'], row = a => way('local', a.name, a.state.found ? t('add.found') : t('uses.local'), () => localFor(a.id), { key: a.id })
     return h('div', { key: 'free' }, back(t('add.free'), 'ai'),
@@ -159,7 +165,7 @@ function keyForm(fixed) {
     const f = e.target.elements
     act('key', async () => {
       await call('PATCH', '/ui/ai/' + a.id, { key: f.key.value, ...(a.place && { address: f.address.value }) })
-      S = await call('GET', '/ui/state?rev=-1')
+      S = known(await call('GET', '/ui/state?rev=-1'))
       if (S.ai.find(x => x.id === a.id).state.trouble) { fixed || keyFor(a.id); return }
       dialog = adding = null
       chosen = ''
@@ -168,6 +174,7 @@ function keyForm(fixed) {
     })
   }
   return h('div', { key: 'key' }, fixed ? h('h2', {}, t('add.key_again', { name: a.name })) : back(t('add.key'), 'ai'),
+    !fixed && S.ai.some(x => ready(x) && x.way !== 'key') && h('p', { class: 'note' }, t('add.key_instead'), ' ', button(t('new.title'), () => { adding = 'program-key'; sheet(addAppSheet) }, 'link')),
     !fixed && h('label', {}, h('span', {}, t('add.company')), pick(chosen, [['', t('add.choose')], ...all.map(x => [x.id, x.name])], v => { chosen = v; draw() }, t('add.company'))),
     a && h('form', { class: 'stack', key: a.id, onsubmit: save },
       a.place && h('label', {}, h('span', {}, t('ai.address')), h('input', { name: 'address', type: 'url', required: true, spellcheck: 'false', class: 'mono', placeholder: a.place, value: a.address || '' })),
@@ -181,14 +188,14 @@ function keyForm(fixed) {
 function localFor(id) {
   const there = async () => {
     await call('PATCH', '/ui/ai/' + id, { address: document.querySelector('dialog [name=at]').value })
-    S = await call('GET', '/ui/state?rev=-1')
+    S = known(await call('GET', '/ui/state?rev=-1'))
     const a = S.ai.find(x => x.id === id)
     if (!a.state.found) say(t('local.silent', { name: a.name }), true)
   }
   sheet(() => {
     const a = S.ai.find(x => x.id === id), name = a.name
     if (a.state.found) return h('div', { key: 'here' }, h('h2', {}, name), h('p', { class: 'well' }, icon('check'), a.state.models.length ? t('home.found', { name }) : t('ai.no_model_words', { name })), h('div', { class: 'actions' }, button(t('done'), shut, 'main')))
-    return h('div', { key: 'local' }, back(name, 'free', true),
+    return h('div', { key: 'local' }, back(name, 'free'),
       h('p', {}, t('local.start', { name })),
       doing(a) || a.setup && a.setup.code ? next(a) : [h('p', { class: 'waiting', role: 'status' }, light('look', t('local.wait', { name }))),
         h('div', { class: 'actions' }, a.install ? setButton(a, 'install') : h('a', { class: 'button', href: a.official, target: '_blank', rel: 'noreferrer' }, t('add.get', { name })))],

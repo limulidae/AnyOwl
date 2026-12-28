@@ -95,6 +95,27 @@ func Terminal(command string, path []string) error {
 	return errors.New("no terminal program was found")
 }
 
+// ChooseFolder lets the person pick a folder in the system's own window. It is empty when they picked none.
+func ChooseFolder() (string, error) {
+	if !HasScreen() {
+		return "", errors.New("no screen")
+	}
+	ways := [][]string{{"zenity", "--file-selection", "--directory"}, {"kdialog", "--getexistingdirectory"}}
+	if runtime.GOOS == "darwin" {
+		ways = [][]string{{"/usr/bin/osascript", "-e", "activate", "-e", "POSIX path of (choose folder)"}}
+	}
+	for _, w := range ways {
+		if p, err := exec.LookPath(w[0]); err == nil {
+			out, err := exec.Command(p, w[1:]...).Output()
+			if e := (*exec.ExitError)(nil); errors.As(err, &e) {
+				return "", nil
+			}
+			return strings.TrimRight(string(out), "\n"), err
+		}
+	}
+	return "", errors.New("no program for it was found")
+}
+
 func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
 // Detach starts the daemon so that it stays when the terminal is closed.

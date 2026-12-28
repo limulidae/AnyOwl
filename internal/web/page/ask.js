@@ -34,7 +34,7 @@ function wanted(l) {
   }
   // One that is paid for by the question gets a limit from the start.
   const paid = S.ai.find(ready)?.way === 'key'
-  return { ai: '', commands: (n.folders || []).length ? n.commands || 'no' : 'no', folders: (n.folders || []).map(f => ({ path: f.path, write: !!f.write })), most: Math.min(n.daily || usual, usual), model: '', share: 0, tokens: paid ? 200000 : 0, web: !!n.web }
+  return { ai: '', commands: (n.folders || []).length ? n.commands || 'no' : 'no', folders: (n.folders || []).map(f => ({ path: f.path, write: !!f.write })), most: Math.min(n.daily || 100, usual), model: '', share: 0, tokens: paid ? 200000 : 0, web: !!n.web }
 }
 
 const plain = r => ({ commands: r.commands, folders: r.folders, most: Number(r.most) || 1, share: Number(r.share) || 0, tokens: Number(r.tokens) || 0, web: r.web })
@@ -69,6 +69,8 @@ function allowed(key, r, kind, before) {
   return [gives(r, before), h('p', { class: 'answers' + (who && who.way === 'key' ? ' paid' : '') }, answers(r), !on && [' ', button(t('change'), () => { unfolded.add(open); draw() }, 'link')]), on && rightsForm(key, r, kind)]
 }
 
+const addFolder = (r, p) => { if (p && !r.folders.some(f => f.path === p)) { r.folders.push({ path: p, write: false }); r.changed = true } draw() }
+
 function rightsForm(key, r, kind) {
   const tells = (r.ai ? S.ai.filter(a => a.id === r.ai) : S.ai.filter(ready)).some(a => a.tells.plan)
   const first = S.ai.find(ready), who = r.ai ? S.ai.find(a => a.id === r.ai) : first
@@ -81,9 +83,10 @@ function rightsForm(key, r, kind) {
       r.folders.map((f, i) => h('div', { class: 'folder', key: f.path }, h('code', { title: f.path }, '\u200e' + f.path),
         pick(f.write ? 'w' : 'r', [['r', t('folder.read')], ['w', t('folder.write')]], v => { f.write = v === 'w'; r.changed = true; draw() }, t('folder.may')),
         button(icon('x'), () => { r.folders.splice(i, 1); if (!r.folders.length) r.commands = 'no'; r.changed = true; draw() }, 'icon-button', { 'aria-label': t('folder.remove') }))),
-      h('form', { class: 'add', onsubmit: e => { e.preventDefault(); const i = e.target.elements[0]; const p = i.value.trim(); if (p && !r.folders.some(f => f.path === p)) { r.folders.push({ path: p, write: false }); r.changed = true } i.value = ''; draw() } },
-        h('input', { type: 'text', spellcheck: 'false', autocapitalize: 'off', placeholder: S.system === 'windows' ? 'C:\\Users\\…\\project' : '/home/…/project', 'aria-label': t('folder.path') }), h('button', { class: 'small' }, t('folder.add'))),
-      r.folders.length > 0 && pick(r.commands, strength.map(c => [c, t('commands.' + c)]), v => set(r, 'commands', v), t('commands'))),
+      S.screen && pressing('folder', [icon('plus'), t('folder.add')], async () => { const v = await call('POST', '/ui/folder'); if (v.path) addFolder(r, v.path) }, 'small'),
+      !S.screen && h('form', { class: 'add', onsubmit: e => { e.preventDefault(); const i = e.target.elements[0]; addFolder(r, i.value.trim()); i.value = '' } },
+        h('input', { type: 'text', spellcheck: 'false', autocapitalize: 'off', placeholder: '/home/…/project', 'aria-label': t('folder.path') }), h('button', { class: 'small' }, t('folder.add'))),
+      r.folders.length > 0 && h('label', { class: 'commands' }, h('span', {}, t('commands')), pick(r.commands, strength.map(c => [c, t('commands.' + c)]), v => set(r, 'commands', v)))),
     h('div', { class: 'limits' },
       h('label', {}, h('span', {}, t('limit.answers')),
         pick(r.ai || '', [['', first ? t('limit.answers_first', { ai: first.name }) : t('limit.answers_none')], ...S.ai.filter(a => yours(a) || a.id === r.ai).map(a => [a.id, a.name])], v => { r.ai = v; r.model = ''; r.changed = true; draw() })),
@@ -109,7 +112,7 @@ function linkCard(l) {
     draft.delete(l.id)
     if (!yes || more) return
     const old = new Set(S.apps.map(a => a.id))
-    S = await call('GET', '/ui/state?rev=-1')
+    S = known(await call('GET', '/ui/state?rev=-1'))
     won = (S.apps.find(a => !old.has(a.id)) || {}).id || null
     view = 'home'
   }
