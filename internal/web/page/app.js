@@ -2,7 +2,7 @@
 
 let S = null            // What AnyOwl says there is.
 let lang = 'en'
-let view = 'apps'
+let view = 'home'
 let away = false        // AnyOwl does not answer.
 let barred = false      // This browser was not let in.
 let elsewhere = null    // Whether the page could be opened in a browser that has.
@@ -66,7 +66,7 @@ const failed = code => text('failed.' + code) || code
 // Small parts
 
 const icons = {
-  apps: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  home: 'M12 9a3 3 0 100 6 3 3 0 000-6zM4 4.5a1.7 1.7 0 100 3.4 1.7 1.7 0 000-3.4zM20 4.5a1.7 1.7 0 100 3.4 1.7 1.7 0 000-3.4zM4 16a1.7 1.7 0 100 3.4A1.7 1.7 0 004 16zM20 16a1.7 1.7 0 100 3.4 1.7 1.7 0 000-3.4zM5.5 7.2l4 3M18.5 7.2l-4 3M5.5 16.8l4-3M18.5 16.8l-4-3',
   ai: 'M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z',
   log: 'M5 5h14M5 12h14M5 19h9',
   down: 'M6 9l6 6 6-6',
@@ -76,11 +76,16 @@ const icons = {
   key: 'M11 15a4 4 0 11-8 0 4 4 0 018 0zM10 12l9-9M15 7l3 3',
   folder: 'M3 6h6l2 2h10v11H3z',
   x: 'M6 6l12 12M18 6L6 18',
+  left: 'M15 6l-6 6 6 6',
+  right: 'M9 6l6 6-6 6',
+  plus: 'M12 5v14M5 12h14',
+  chat: 'M4 5h16v11H11l-5 4v-4H4z',
+  shield: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z',
   check: 'M5 12.5l4.5 4.5L19 7.5',
 }
 const icon = (name, solid) => h('svg', { viewBox: '0 0 24 24', class: 'icon' + (solid ? ' solid' : ''), 'aria-hidden': 'true' }, h('path', { d: icons[name] }))
 const button = (label, onclick, kind, more) => h('button', { type: 'button', class: kind || 'plain', onclick, ...more }, label)
-const pressing = (name, label, f, kind) => button(busy.has(name) ? [h('span', { class: 'spin', 'aria-hidden': 'true' }), label] : label, () => act(name, f), kind, { disabled: busy.has(name) })
+const pressing = (name, label, f, kind, off) => button(busy.has(name) ? [h('span', { class: 'spin', 'aria-hidden': 'true' }), label] : label, () => act(name, f), kind, { disabled: off || busy.has(name) })
 const away_ = (text, url) => h('a', { href: url, target: '_blank', rel: 'noreferrer' }, text)
 const dot = kind => h('span', { class: 'dot ' + kind, 'aria-hidden': 'true' })
 const sw = (label, on, onchange, note) => h('label', { class: 'switch' }, h('input', { type: 'checkbox', role: 'switch', checked: !!on, onchange: e => onchange(e.target.checked) }), h('span', { class: 'track', 'aria-hidden': 'true' }), h('span', { class: 'words' }, label, note && h('small', {}, note)))
@@ -92,7 +97,7 @@ function when(at) {
   const d = new Date(at), today = new Date().toDateString() === d.toDateString()
   return new Intl.DateTimeFormat(lang, today ? { hour: 'numeric', minute: '2-digit' } : { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(d)
 }
-const took = ms => ms < 950 ? t('time.instant') : ms < 59500 ? t('time.seconds', { n: Math.round(ms / 1000) }) : t('time.minutes', { n: Math.round(ms / 60000) })
+const took = ms => ms < 59500 ? seconds(ms) : t('time.minutes', { n: Math.round(ms / 60000) })
 
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); say(t('copied')) } catch { say(t('copy.failed'), true) }
@@ -126,7 +131,7 @@ const usual = 300
 function wanted(l) {
   const n = l.needs || {}, has = l.more && S.apps.find(a => a.id === l.more)
   if (has) {
-    const r = { ...structuredClone(has.rights), ai: has.ai || '', share: has.rights.share || 0, tokens: has.rights.tokens || 0, folders: structuredClone(has.rights.folders || []) }
+    const r = { ...structuredClone(has.rights), ai: has.ai || '', model: has.model || '', share: has.rights.share || 0, tokens: has.rights.tokens || 0, folders: structuredClone(has.rights.folders || []) }
     r.web ||= !!n.web
     for (const f of n.folders || []) {
       const old = r.folders.find(x => x.path === f.path)
@@ -137,7 +142,7 @@ function wanted(l) {
   }
   // One that is paid for by the question gets a limit from the start.
   const paid = S.ai.find(ready)?.way === 'key'
-  return { ai: '', commands: (n.folders || []).length ? n.commands || 'no' : 'no', folders: (n.folders || []).map(f => ({ path: f.path, write: !!f.write })), most: Math.min(n.daily || usual, usual), share: 0, tokens: paid ? 200000 : 0, web: !!n.web }
+  return { ai: '', commands: (n.folders || []).length ? n.commands || 'no' : 'no', folders: (n.folders || []).map(f => ({ path: f.path, write: !!f.write })), most: Math.min(n.daily || usual, usual), model: '', share: 0, tokens: paid ? 200000 : 0, web: !!n.web }
 }
 
 const plain = r => ({ commands: r.commands, folders: r.folders, most: Number(r.most) || 1, share: Number(r.share) || 0, tokens: Number(r.tokens) || 0, web: r.web })
@@ -147,6 +152,7 @@ function rightsForm(key, r, kind) {
   const local = kind === 'local'
   const answers = r.ai ? S.ai.filter(a => a.id === r.ai) : S.ai.filter(ready)
   const tells = answers.some(a => a.tells.plan)
+  const first = S.ai.find(ready), who = r.ai ? S.ai.find(a => a.id === r.ai) : first
   const apart = S.ai.filter(a => a.can.folders && a.reads).map(a => a.name)
   const finer = r.share > 0 || r.tokens > 0 || unfolded.has('limits ' + key)
   const commands = [
@@ -171,30 +177,36 @@ function rightsForm(key, r, kind) {
     h('div', { class: 'right limits' },
       h('label', {}, h('span', {}, t('limit.questions')), h('input', { type: 'number', min: 1, max: 100000, value: r.most, oninput: e => { r.most = e.target.value; r.changed = true; draw() } })),
       h('label', { class: 'answers' }, h('span', {}, t('limit.answers')),
-        pick(r.ai || '', [['', t('limit.answers_first')], ...S.ai.filter(a => yours(a) || a.id === r.ai).map(a => [a.id, a.name])], v => { r.ai = v; r.model = ''; r.changed = true; draw() })),
-      !finer && button([icon('down'), t('limit.more')], () => { unfolded.add('limits ' + key); draw() }, 'quiet small finer')),
+        pick(r.ai || '', [['', first ? t('limit.answers_first', { ai: first.name }) : t('limit.answers_none')], ...S.ai.filter(a => yours(a) || a.id === r.ai).map(a => [a.id, a.name])], v => { r.ai = v; r.model = ''; r.changed = true; draw() })),
+      who && h('label', { class: 'answers' }, h('span', {}, t('model')), pick(r.ai ? r.model || '' : '', models(who, who.model || who.state.usual), v => { r.ai = who.id; r.model = v; r.changed = true; draw() }))),
+    !finer && button([icon('down'), t('limit.more')], () => { unfolded.add('limits ' + key); draw() }, 'quiet small finer'),
     finer && h('div', { class: 'right limits' },
-      h('label', {}, h('span', {}, t('limit.share')), pick(String(r.share || 0), [['0', t('limit.none')], ...[90, 75, 50, 25, 10].map(n => [String(n), n + '%'])], v => set(r, 'share', Number(v)))),
+      (tells || r.share > 0) && h('label', {}, h('span', {}, t('limit.share')), pick(String(r.share || 0), [['0', t('limit.none')], ...[90, 75, 50, 25, 10].map(n => [String(n), n + '%'])], v => set(r, 'share', Number(v)))),
       h('label', {}, h('span', {}, t('limit.tokens')), h('input', { type: 'number', min: 0, step: 10000, placeholder: t('limit.none'), value: r.tokens || '', oninput: e => { r.tokens = e.target.value; r.changed = true; draw() } })),
-      Number(r.share) > 0 && !tells && h('p', { class: 'note wide' }, t(answers.length ? 'share.untold' : 'share.untold_all', { ais: list(answers.map(a => a.name)) }))),
-    r.ai && r.model !== undefined && (S.ai.find(a => a.id === r.ai)?.state.models || []).length > 0 && h('div', { class: 'right' }, h('label', { class: 'answers' }, h('span', {}, t('model')),
-      pick(r.model || '', [['', t('model.as_asked')], ...S.ai.find(a => a.id === r.ai).state.models.map(m => [m.id, m.name])], v => set(r, 'model', v)))))
+      Number(r.share) > 0 && !tells && h('p', { class: 'note wide' }, t('share.untold'))))
 }
+
+// models is what can be chosen at one AI. Without a choice it is the one the AI takes by itself, and that one is named where it is known.
+const models = (a, usual) => [['', usual ? t('model.usual', { model: usual }) : t('model.own', { ai: a.name })], ...a.state.models.map(m => [m.id, m.name])]
 
 const tag = check => h('div', { class: 'tag' }, h('span', { class: 'hole', 'aria-hidden': 'true' }), h('small', {}, t('link.code')), h('b', {}, check))
 
 function linkCard(l) {
   const r = rightsOf(l.id, wanted(l)), site = l.kind === 'site', more = l.more
   const answer = async yes => {
-    await call('POST', '/ui/links/' + l.id, yes ? { yes: true, ai: r.ai, rights: plain(r), replace: l.same && r.beside ? '' : l.same || '' } : { yes: false })
+    await call('POST', '/ui/links/' + l.id, yes ? { yes: true, ai: r.ai, model: r.model, rights: plain(r), replace: l.same && r.beside ? '' : l.same || '' } : { yes: false })
     draft.delete(l.id)
-    if (yes) say(t('link.done', { app: l.app }))
+    if (!yes || more) return
+    const old = new Set(S.apps.map(a => a.id))
+    S = await call('GET', '/ui/state?rev=-1')
+    won = (S.apps.find(a => !old.has(a.id)) || {}).id || null
+    view = 'home'
   }
   return h('section', { class: 'card ask', key: l.id, 'aria-label': l.app },
     l.check && tag(l.check),
     h('div', { class: 'body' },
       h('h2', {}, more ? t('link.more_title', { app: l.app }) : t('link.title', { app: l.app })),
-      h('p', { class: 'from' }, icon(site ? 'site' : 'local'), site ? parts('link.from_site', { site: h('b', {}, host(l.site)), account: h('b', {}, l.account) }) : t('new.local')),
+      h('p', { class: 'from' }, icon(l.own ? 'chat' : site ? 'site' : 'local'), l.own ? t('demo.where') : site ? parts('link.from_site', { site: h('b', {}, host(l.site)), account: h('b', {}, l.account) }) : t('new.local')),
       l.about && h('p', { class: 'quote' }, l.about),
       l.check && h('p', { class: 'same' }, t('link.same_code', { app: l.app })),
       h('h3', {}, t('link.may')),
@@ -221,24 +233,6 @@ function wishCard(w) {
 
 // Apps
 
-function appRow(a) {
-  const now = S.going.filter(g => g.app === a.id), on = unfolded.has(a.id), site = a.kind === 'site', cut = a.line && a.line.trouble === 'site_cut'
-  let state, kind
-  if (a.paused || S.settings.paused) state = t('state.paused'), kind = 'off'
-  else if (now.length) state = t('state.asking'), kind = 'busy'
-  else if (site && !a.line.on) state = a.line.trouble ? wrong(a.line.trouble) : t('state.connecting'), kind = cut ? 'bad' : 'wait'
-  else state = site ? t('state.connected') : t('state.linked'), kind = 'good'
-  return h('li', { class: 'row' + (on ? ' on' : ''), key: a.id },
-    h('button', { class: 'head', 'aria-expanded': String(on), onclick: () => { on ? (unfolded.delete(a.id), draft.delete(a.id)) : unfolded.add(a.id); draw() } },
-      h('span', { class: 'face' }, [...a.name][0]?.toUpperCase()),
-      h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, site ? `${host(a.site)} · ${a.account}` : t('app.local'))),
-      h('span', { class: 'state' }, dot(kind), state),
-      h('span', { class: 'count' }, h('small', {}, parts('app.today', { n: h('b', {}, number(a.today)), most: number(a.rights.most) }))),
-      icon(on ? 'up' : 'down')),
-    now.map(g => h('div', { class: 'now', key: g.id }, h('span', { class: 'spin', 'aria-hidden': 'true' }), h('span', { class: 'title' }, g.title || t('log.private')), g.ai && h('small', {}, nameOf(g.ai)), button(t('stop'), () => act(g.id, () => call('POST', '/ui/stop', { app: a.id, id: g.id })), 'small'))),
-    on && appMore(a, now))
-}
-
 function appMore(a) {
   const r = rightsOf(a.id, { ...a.rights, folders: a.rights.folders || [], share: a.rights.share || 0, tokens: a.rights.tokens || 0, ai: a.ai || '', model: a.model || '' })
   return h('div', { class: 'more' },
@@ -259,45 +253,12 @@ function appMore(a) {
       }), 'quiet danger')))
 }
 
-function linkApp() {
-  let site = '', key = ''
-  dialog = () => h('div', {},
-    h('h2', {}, t('new.title')),
-    h('h3', {}, icon('site'), t('new.site')),
-    h('p', {}, t('new.site_how')),
-    h('form', { class: 'two', onsubmit: e => { e.preventDefault(); const f = e.target.elements; knock(f.site.value, f.code.value) } },
-      h('label', {}, h('span', {}, t('new.site_address')), h('input', { name: 'site', type: 'text', required: true, spellcheck: 'false', autocapitalize: 'off', placeholder: 'your.site', ready: el => setTimeout(() => el.focus(), 30) })),
-      h('label', {}, h('span', {}, t('new.site_code')), h('input', { name: 'code', type: 'text', required: true, spellcheck: 'false', autocomplete: 'off', class: 'mono' })),
-      h('button', { class: 'main', disabled: busy.has('knock') }, t('next'))),
-    h('h3', {}, icon('local'), t('new.local')),
-    h('p', {}, t('new.local_how')),
-    h('h3', {}, icon('key'), t('new.key')),
-    h('p', {}, t('new.key_how')),
-    h('form', { class: 'two', onsubmit: e => { e.preventDefault(); newKey(e.target.elements.name.value) } },
-      h('label', {}, h('span', {}, t('new.key_name')), h('input', { name: 'name', type: 'text', required: true })),
-      h('button', { disabled: busy.has('newkey') }, t('new.key_make'))))
-  draw()
-}
-
 const knock = (site, code) => act('knock', async () => {
   came = null
   await call('POST', '/ui/knock', { site: site.trim(), code: code.trim() })
   dialog = null
-  view = 'apps'
+  view = 'home'
   scrollTo(0, 0)
-})
-
-const newKey = name => act('newkey', async () => {
-  const v = await call('POST', '/ui/apps', { name })
-  secret = { name, token: v.token }
-  dialog = () => h('div', {},
-    h('h2', {}, t('key.title', { name: secret.name })),
-    h('p', {}, t('key.once')),
-    h('h3', {}, t('key.address')), code(`http://127.0.0.1:${S.port}/openai/v1`),
-    h('h3', {}, 'Key'), code(secret.token),
-    h('h3', {}, t('model')), code('default'),
-    h('p', { class: 'note' }, t('key.default')),
-    h('div', { class: 'actions' }, button(t('done'), shut, 'main')))
 })
 
 // cameCard is for a link that any page could have opened: nothing is called before the person has seen where to.
@@ -305,21 +266,6 @@ const cameCard = () => h('section', { class: 'card ask', key: 'came' }, tag(came
   h('div', { class: 'body' }, h('h2', {}, t('came.title', { site: host(came.site) })),
     h('p', { class: 'same' }, t('came.words')),
     h('div', { class: 'actions' }, button(t('next'), () => knock(came.site, came.code), 'main', { disabled: busy.has('knock') }), button(t('link.no'), () => { came = null; draw() }))))
-
-function apps() {
-  const none = !S.apps.length, can = S.ai.filter(ready)
-  return h('div', {},
-    h('div', { class: 'top' }, h('h1', {}, t('apps')), button(t('apps.link'), linkApp, 'main')),
-    none ? h('section', { class: 'card first' },
-      h('h2', {}, t('first.title')),
-      h('p', { class: 'note' }, t('first.words')),
-      h('ol', {},
-        h('li', { class: can.length ? 'done' : '' }, h('b', {}, t('first.ai')), h('span', {}, can.length ? can.map(a => a.name).join(t('comma')) : S.ai.every(a => a.looked) ? t('first.ai_none') : t('first.ai_looking')), !can.length && button(t('first.ai_setup'), () => go('ai'), 'main')),
-        h('li', {}, h('b', {}, t('first.app')), h('span', {}, t('first.app_how')), button(t('apps.link'), linkApp)),
-        h('li', {}, h('b', {}, t('first.demo')), h('span', {}, t('first.demo_how')), code('anyowl demo')))) :
-      h('ul', { class: 'rows' }, S.apps.map(appRow)),
-    !none && h('p', { class: 'foot' }, t('apps.note')))
-}
 
 // AI
 
@@ -440,14 +386,14 @@ function aiMore(a) {
       s.version && [h('dt', {}, t('ai.version')), h('dd', {}, s.version, s.fit !== 'none' && h('small', {}, ' ', s.fit === 'tested' ? t('ai.tested', { n: s.adapter }) : t('ai.newer', { n: s.adapter })))],
       s.path && a.way !== 'key' && [h('dt', {}, t('ai.where')), h('dd', {}, (s.copies || []).length > 1 ? pick(s.path, s.copies.map(c => [c.path, `${c.path}  ${c.version}`]), path => act('path', () => call('PATCH', '/ui/ai/' + a.id, { path })), t('ai.which')) : h('code', {}, s.path))],
       h('dt', {}, t('ai.can')), h('dd', {}, cans.join(t('comma'))),
-      s.models.length > 0 && a.way !== 'subscription' ? [h('dt', {}, t('model')), h('dd', {}, pick(a.model, [['', s.usual ? t('model.usual', { model: s.usual }) : t('model.own')], ...s.models.map(m => [m.id, m.name])], v => act('model', () => call('PATCH', '/ui/ai/' + a.id, { model: v })), t('model.note')))] : s.models.length > 0 && [h('dt', {}, t('models')), h('dd', {}, s.models.slice(0, 12).map(m => m.name).join(t('comma')), s.models.length > 12 && ' ', s.models.length > 12 && t('models.more', { n: s.models.length - 12 }))],
+      s.models.length > 0 && [h('dt', {}, t('model')), h('dd', {}, pick(a.model, models(a, s.usual), v => act('model', () => call('PATCH', '/ui/ai/' + a.id, { model: v })), t('model.note')), h('small', {}, t('model.note')))],
       h('dt', {}, t('rules')), h('dd', { class: a.terms.clear ? '' : 'unclear' }, says(a), ' ', away_(t('rules.open'), a.terms.url)),
       h('dt', {}, t('way')), h('dd', {}, a.way === 'subscription' ? t('way.program', { company: a.company }) : a.id === 'own' ? t('way.own_address') : a.way === 'key' ? t('way.api', { company: a.company }) : t('way.local_address'), ' ', away_(t('way.docs'), a.official)),
       a.tried !== 'real' && [h('dt', {}, t('tried')), h('dd', {}, a.tried === 'stand-in' ? t('tried.stand_in') : t('tried.no'))]),
     (a.way === 'local' || a.place) && h('form', { class: 'two', onsubmit: e => { e.preventDefault(); const v = e.target.elements.at.value; act('at', () => call('PATCH', '/ui/ai/' + a.id, { address: v })) } }, h('label', {}, h('span', {}, t('ai.address')), h('input', { name: 'at', type: 'text', class: 'mono', spellcheck: 'false', value: a.address })), h('button', { class: 'small' }, t('save'))),
-    last && h('p', { class: last.code ? 'careful' : 'well' }, last.code ? [failed(last.code), last.said && h('small', {}, last.said)] : [icon('check'), h('span', {}, `“${last.text}”`, h('small', {}, [last.model, took(last.ms)].filter(Boolean).join(' · ')))]),
+    last && h('p', { class: last.code ? 'careful' : 'well' }, last.code ? [failed(last.code), last.said && h('small', {}, last.said)] : [icon('check'), h('span', {}, `“${last.text}”`, h('small', {}, [t('ai.answered', { time: seconds(last.ms) }), last.model].filter(Boolean).join(' · ')))]),
     h('div', { class: 'actions' },
-      ready(a) && pressing('try ' + a.id, busy.has('try ' + a.id) ? t('ai.trying') : t('ai.try'), async () => { tried.delete(a.id); tried.set(a.id, await call('POST', `/ui/ai/${a.id}/try`)) }),
+      ready(a) && h('span', { class: 'test' }, testButton(a), h('small', {}, t('uses.' + a.way))),
       pressing('look ' + a.id, t('ai.look'), () => call('POST', `/ui/ai/${a.id}/look`)),
       a.way === 'key' && a.hasKey && button(t('ai.other_key'), () => keyFor(a)),
       a.way === 'key' && a.hasKey && button(t('ai.remove_key'), () => act('nokey', () => call('PATCH', '/ui/ai/' + a.id, { key: '' })), 'quiet danger'),
@@ -505,7 +451,7 @@ function log() {
 
 // The whole
 
-const shut = () => { dialog = null; secret = null; draw() }
+const shut = () => { dialog = null; secret = null; adding = null; draw() }
 function ask(q) {
   dialog = () => h('div', {}, h('h2', {}, q.title), h('p', {}, q.words), h('div', { class: 'actions' }, button(q.yes, () => act('ask', async () => { await q.act(); dialog = null }), q.kind || 'main'), button(t('cancel'), shut)))
   draw()
@@ -524,6 +470,8 @@ function draw() {
   const d = document.querySelector('dialog')
   if (d && dialog && !d.open) d.showModal()
   if (d && !dialog && d.open) d.close()
+  place()
+  tick()
 }
 
 function whole() {
@@ -535,15 +483,15 @@ function whole() {
   const tab = (id, words) => h('button', { class: view === id ? 'here' : '', 'aria-current': view === id ? 'page' : undefined, onclick: () => go(id) }, icon(id, id !== 'log'), h('span', {}, words))
   return h('div', { class: 'whole' },
     h('header', {}, h('div', { class: 'in' },
-      h('a', { class: 'mark', href: '#', onclick: e => { e.preventDefault(); go('apps') } }, h('span', { class: 'logo', 'aria-hidden': 'true' }), 'AnyOwl'),
-      h('nav', {}, tab('apps', 'Apps'), tab('ai', 'AI'), tab('log', t('log'))),
+      h('a', { class: 'mark', href: '#', onclick: e => { e.preventDefault(); go('home') } }, h('span', { class: 'logo', 'aria-hidden': 'true' }), 'AnyOwl'),
+      h('nav', {}, tab('home', t('home')), tab('ai', 'AI'), tab('log', t('log'))),
       h('div', { class: 'end' }, languages(), pressing('all', S.settings.paused ? t('go_on') : t('pause_all'), () => call('PATCH', '/ui/settings', { paused: !S.settings.paused }), S.settings.paused ? 'main small' : 'small')))),
     h('main', {},
-      away && h('p', { class: 'strip bad' }, t('away')),
-      S.settings.paused && h('p', { class: 'strip' }, t('all_paused')),
+      away && view !== 'home' && h('p', { class: 'strip bad' }, t('home.away_how')),
+      S.settings.paused && view !== 'home' && h('p', { class: 'strip' }, t('all_paused')),
       S.mended && h('p', { class: 'strip' }, parts('mended', { file: h('code', {}, S.mended) })),
       h('div', { class: 'waits', 'aria-live': 'polite' }, S.wishes.map(wishCard), came && cameCard(), S.links.map(linkCard)),
-      view === 'ai' ? ais() : view === 'log' ? log() : apps(),
+      view === 'ai' ? ais() : view === 'log' ? log() : home(),
       h('footer', {}, `AnyOwl ${S.version}`, button(t('others'), () => act('others', async () => { await call('DELETE', '/ui/browsers'); say(t('others.done')) }), 'quiet small'))),
     h('dialog', { onclose: () => { if (dialog) shut() }, onclick: e => { if (e.target.tagName === 'DIALOG') shut() } }, dialog && h('div', { class: 'sheet' }, button(icon('x'), shut, 'icon-button shut', { 'aria-label': t('close') }), dialog())),
     h('div', { class: 'toast' + (toast ? ' up' : '') + (toast && toast.bad ? ' bad' : ''), role: 'status' }, toast ? toast.text : ''))
@@ -556,8 +504,10 @@ async function follow() {
   let rev = -1, count = -1
   for (;;) {
     try {
-      const v = await call('GET', '/ui/state?rev=' + rev)
+      const v = await call('GET', '/ui/state?rev=' + rev), waits = S ? S.links.length : 0
       S = v
+      notice()
+      if (v.links.length > waits && adding) { dialog = adding = null; view = 'home'; scrollTo(0, 0) } // What the open sheet waited for is here.
       rev = v.rev
       away = false
       if (view === 'log' && count !== v.going.length) loadHistory()
@@ -589,6 +539,7 @@ async function begin() {
   }
   if (from.get('site') && from.get('code')) came = { site: from.get('site'), code: from.get('code') }
   follow()
+  call('POST', '/ui/look').catch(() => {}) // What was found earlier may have changed since.
   // The person's own command, or their yes to the browser's question, brought this one.
   if (own && own.site && own.code) knock(own.site, own.code)
 }

@@ -5,10 +5,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"maps"
 	"net"
 	"net/http"
+	"net/http/cookiejar"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -713,5 +715,52 @@ func TestWhatIsWrongIsNamed(t *testing.T) {
 	}
 	if status, v := h.json("POST", "/openai/v1/embeddings", `{}`, token); status != 404 || v["error"] == nil {
 		t.Error(status, v)
+	}
+}
+
+// The small chat is connected with one press and a yes, answers only who came from the page, and is there again after a restart.
+func TestDemo(t *testing.T) {
+	h := newHouse(t)
+	_, v := h.json("POST", "/ui/demo", "", "")
+	open, id := fmt.Sprint(v["open"]), fmt.Sprint(v["id"])
+	if code, v := h.json("POST", "/ui/links/"+id, `{"yes":true,"rights":{"most":9}}`, ""); code != 204 {
+		t.Fatal(code, v)
+	}
+	for i := 0; !h.s.l.State(h.k.Apps()[0].ID).On; i++ {
+		if i > 100 {
+			t.Fatal("it is not connected")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if _, v := h.json("POST", "/ui/demo", "", ""); v["open"] != open || v["id"] != nil {
+		t.Error("connected already, it asks again:", v)
+	}
+	_, state := h.json("GET", "/ui/state?rev=-1", "", "")
+	if a := state["apps"].([]any)[0].(map[string]any); a["open"] != open || a["secret"] != nil {
+		t.Error(a)
+	}
+	at := strings.SplitN(open, "/?", 2)[0]
+	jar, _ := cookiejar.New(nil)
+	person := &http.Client{Jar: jar}
+	get := func(c *http.Client, path string) int {
+		r, err := c.Get(at + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer r.Body.Close()
+		return r.StatusCode
+	}
+	if c := get(person, "/api/me"); c != 403 {
+		t.Error("the chat answers anybody", c)
+	}
+	if c := get(person, "/?key=wrong"); c != 403 {
+		t.Error(c)
+	}
+	get(person, strings.TrimPrefix(open, at))
+	if c := get(person, "/api/me"); c != 200 {
+		t.Error("the person is not let in", c)
+	}
+	if !demo.Knows(h.s.demoFile(), h.k.Apps()[0].Secret) && strings.HasSuffix(at, ":7788") {
+		t.Error("after a restart it would be lost")
 	}
 }

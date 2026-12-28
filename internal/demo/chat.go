@@ -13,7 +13,7 @@ import (
 // Chat is a whole small site around the door: one page, one person, everything on this computer. owl is where the person's own
 // AnyOwl is; door is where it finds this site.
 func (s *Site) Chat(owl, door string) http.Handler {
-	const me = "you@demo"
+	const me = Me
 	m := http.NewServeMux()
 	give := func(w http.ResponseWriter, v any) {
 		w.Header().Set("Content-Type", "application/json")

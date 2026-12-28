@@ -26,7 +26,6 @@ import (
 	"github.com/limulidae/AnyOwl/adapters"
 	"github.com/limulidae/AnyOwl/internal/ai"
 	"github.com/limulidae/AnyOwl/internal/boot"
-	"github.com/limulidae/AnyOwl/internal/demo"
 	"github.com/limulidae/AnyOwl/internal/desk"
 	"github.com/limulidae/AnyOwl/internal/keep"
 	"github.com/limulidae/AnyOwl/internal/line"
@@ -39,7 +38,7 @@ const help = `AnyOwl lets your apps use the AI you already have. You decide what
 
   anyowl                    open the AnyOwl page (and start AnyOwl if it is not running)
   anyowl link <site> <code> connect a website with the code it shows you
-  anyowl demo               run a small chat site on this computer, to try AnyOwl
+  anyowl demo               open the small chat, to try AnyOwl
   anyowl status             show if AnyOwl runs, which AIs it found and which apps are connected
   anyowl check <ai>         test an AI with three short questions; the report contains nothing private
   anyowl check-site <address> <code>
@@ -328,28 +327,18 @@ func show(site, code string) error {
 	return nil
 }
 
-// demonstrate runs a site that uses AnyOwl, here and for this computer alone, until it is ended.
+// demonstrate opens the small chat that comes with AnyOwl.
 func demonstrate() error {
 	if err := ensure(); err != nil {
 		return err
 	}
-	// Links are kept for the usual address alone: at another it is another site.
-	file := filepath.Join(home(), "demo.json")
-	l, err := net.Listen("tcp", "127.0.0.1:7788")
-	if err != nil {
-		file = ""
-		if l, err = net.Listen("tcp", "127.0.0.1:0"); err != nil {
-			return err
-		}
+	var v struct{ Open string }
+	if err := call("POST", "/command/demo", nil, &v); err != nil {
+		return err
 	}
-	at := fmt.Sprintf("127.0.0.1:%d", l.Addr().(*net.TCPAddr).Port)
-	site := demo.NewSite("Small talk")
-	site.About, site.File = "A small chat that comes with AnyOwl, on this computer only.", file
-	site.Read()
-	fmt.Printf("A small chat site is running at http://%s\nPress Ctrl+C to stop it.\n", at)
-	_ = boot.Open("http://" + at)
-	server := &http.Server{Handler: site.Chat("http://127.0.0.1:"+port(), "http://"+at+"/owl"), ReadHeaderTimeout: 10 * time.Second}
-	return server.Serve(l)
+	fmt.Println("The small chat is at " + v.Open + "\nIt ends when AnyOwl stops.")
+	_ = boot.Open(v.Open)
+	return nil
 }
 
 func status() error {
@@ -694,6 +683,7 @@ func run() error {
 		return err
 	}
 	s.Proof = keep.Random(32)
+	s.DemoAgain()
 	b, _ := json.Marshal(here{PID: os.Getpid(), Port: at, Secret: s.Proof, Version: keep.Version})
 	if err := keep.WriteFile(filepath.Join(dir, "daemon.json"), b); err != nil {
 		return err
@@ -701,6 +691,7 @@ func run() error {
 	defer os.Remove(filepath.Join(dir, "daemon.json"))
 	server := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	go d.Shelf.LookAll(ctx)
+	go d.Shelf.Watch(ctx, s.Seen)
 	lines.OpenAll()
 	fmt.Printf("AnyOwl %s at http://127.0.0.1:%d\n", keep.Version, at)
 	failed := make(chan error, 1)

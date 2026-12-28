@@ -12,6 +12,7 @@ import (
 
 	"github.com/limulidae/AnyOwl/internal/ai"
 	"github.com/limulidae/AnyOwl/internal/boot"
+	"github.com/limulidae/AnyOwl/internal/demo"
 	"github.com/limulidae/AnyOwl/internal/keep"
 	"github.com/limulidae/AnyOwl/internal/line"
 )
@@ -24,6 +25,9 @@ func (s *Server) page(m *http.ServeMux) {
 				give(w, http.StatusUnauthorized, map[string]any{"code": "person"})
 				return
 			}
+			s.mu.Lock()
+			s.seen = time.Now()
+			s.mu.Unlock()
 			f(w, r)
 		}
 	}
@@ -58,6 +62,18 @@ func (s *Server) page(m *http.ServeMux) {
 			time.Sleep(100 * time.Millisecond)
 		}
 		give(w, 200, s.everything())
+	})
+	m.HandleFunc("POST /command/demo", func(w http.ResponseWriter, r *http.Request) {
+		if !s.command(r) {
+			http.Error(w, "no", http.StatusForbidden)
+			return
+		}
+		d, err := s.startDemo()
+		if err != nil {
+			bad(w, "demo")
+			return
+		}
+		give(w, 200, map[string]any{"open": d.Open()})
 	})
 	m.HandleFunc("POST /command/check/{ai}", func(w http.ResponseWriter, r *http.Request) {
 		if !s.command(r) {
@@ -106,6 +122,15 @@ func (s *Server) page(m *http.ServeMux) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	m.HandleFunc("POST /ui/knock", mine(s.knock))
+	m.HandleFunc("POST /ui/demo", mine(s.tryDemo))
+	m.HandleFunc("POST /ui/look", mine(func(w http.ResponseWriter, _ *http.Request) {
+		go s.d.Shelf.LookAll(context.Background())
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	m.HandleFunc("POST /ui/apps/{id}/again", mine(func(w http.ResponseWriter, r *http.Request) {
+		s.l.Again(r.PathValue("id"))
+		w.WriteHeader(http.StatusNoContent)
+	}))
 	m.HandleFunc("POST /ui/links/{id}", mine(s.answerLink))
 	m.HandleFunc("POST /ui/apps", mine(s.newKey))
 	m.HandleFunc("PATCH /ui/apps/{id}", mine(s.changeApp))
@@ -181,6 +206,57 @@ func (s *Server) page(m *http.ServeMux) {
 	m.HandleFunc("POST /ui/ai/{id}/try", mine(s.try))
 }
 
+// Seen tells whether the person has the page open: it asks for news at least twice a minute.
+func (s *Server) Seen() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return time.Since(s.seen) < 30*time.Second
+}
+
+func (s *Server) demoFile() string { return filepath.Join(s.k.Dir, "demo.json") }
+
+func (s *Server) startDemo() (*demo.Running, error) {
+	s.demoing.Lock()
+	defer s.demoing.Unlock()
+	if s.demo == nil {
+		d, err := demo.Start("http://127.0.0.1:"+strconv.Itoa(s.port), s.demoFile())
+		if err != nil {
+			return nil, err
+		}
+		s.demo = d
+	}
+	return s.demo, nil
+}
+
+// DemoAgain runs the small chat again when the person had it connected before AnyOwl stopped.
+func (s *Server) DemoAgain() {
+	for _, a := range s.k.Apps() {
+		if a.Kind == keep.Site && a.Secret != "" && demo.Knows(s.demoFile(), a.Secret) {
+			_, _ = s.startDemo()
+		}
+	}
+}
+
+// tryDemo starts the small chat and has it ask to be connected, the way any website does. When it is connected already, it only says
+// where it is.
+func (s *Server) tryDemo(w http.ResponseWriter, r *http.Request) {
+	d, err := s.startDemo()
+	if err != nil {
+		bad(w, "demo")
+		return
+	}
+	if d.Linked(demo.Me) {
+		give(w, 200, map[string]any{"open": d.Open()})
+		return
+	}
+	id, code := s.arrive(r.Context(), d.Door(), d.Code(demo.Me), true)
+	if code != "" {
+		bad(w, code)
+		return
+	}
+	give(w, 200, map[string]any{"id": id, "open": d.Open()})
+}
+
 // UseAdapters puts those in use that are there now.
 func (s *Server) UseAdapters(ctx context.Context) {
 	specs, _ := s.Newer.Now()
@@ -193,7 +269,9 @@ func bad(w http.ResponseWriter, code string) { give(w, 400, map[string]any{"code
 // AppView is an app as the page shows it.
 type AppView struct {
 	keep.App
+	Last   time.Time   `json:"last"`
 	Line   *line.State `json:"line,omitempty"`
+	Open   string      `json:"open,omitempty"` // Where the small chat is, for that one alone.
 	Today  int         `json:"today"`
 	Tokens int64       `json:"tokensToday"`
 }
@@ -209,6 +287,7 @@ type AIView struct {
 	KeyPage  string    `json:"keyPage,omitempty"`
 	Model    string    `json:"model"`
 	Place    string    `json:"place,omitempty"`
+	Looking  bool      `json:"looking"`
 	Looked   bool      `json:"looked"`
 	Name     string    `json:"name"`
 	Off      bool      `json:"off"`
@@ -232,8 +311,15 @@ type Tells struct {
 
 func (s *Server) everything() map[string]any {
 	apps := []AppView{}
+	s.demoing.Lock()
+	running := s.demo
+	s.demoing.Unlock()
 	for _, a := range s.k.Apps() {
 		v := AppView{App: a, Today: a.UsedToday(), Tokens: a.TokensToday()}
+		v.Last = s.k.Last(a.ID)
+		if running != nil && a.Kind == keep.Site && a.Site == strings.Replace(running.Door(), "http://", "ws://", 1) {
+			v.Open = running.Open()
+		}
 		v.Token, v.Secret = "", ""
 		if v.Rights.Commands == "" {
 			v.Rights.Commands = keep.CommandsNo
@@ -265,7 +351,8 @@ func (s *Server) everything() map[string]any {
 		}
 		v.SignIn, _ = s.d.Shelf.SignIn(id)
 		v.Plans = s.d.Shelf.Plans(id)
-		v.Tells.Plan, v.Tells.Tokens = spec.Tells()
+		_, v.Tells.Tokens = spec.Tells()
+		v.Tells.Plan, v.Looking = s.d.Shelf.Tells(id), s.d.Shelf.Looking(id)
 		ais = append(ais, v)
 	}
 	links := []Link{}
@@ -317,18 +404,29 @@ func (s *Server) knock(w http.ResponseWriter, r *http.Request) {
 		bad(w, "request")
 		return
 	}
-	wait, err := s.l.Knock(r.Context(), in.Site, in.Code)
-	if err != nil {
-		bad(w, err.Error())
+	id, code := s.arrive(r.Context(), in.Site, in.Code, false)
+	if code != "" {
+		bad(w, code)
 		return
 	}
-	k := &Link{About: wait.About, Account: wait.Account, App: wait.App, Check: strings.ToUpper(string([]rune(in.Code + "    ")[:4])), Kind: keep.Site, Needs: wait.Needs, Site: wait.Site, wait: wait}
+	give(w, 200, map[string]any{"id": id})
+}
+
+// arrive takes a code to a website, and puts what it asks for before the person.
+func (s *Server) arrive(ctx context.Context, site, code string, own bool) (id, wrong string) {
+	wait, err := s.l.Knock(ctx, site, code)
+	if err != nil {
+		return "", err.Error()
+	}
+	k := &Link{About: wait.About, Account: wait.Account, App: wait.App, Kind: keep.Site, Needs: wait.Needs, Own: own, Site: wait.Site, wait: wait}
+	if !own {
+		k.Check = strings.ToUpper(string([]rune(code + "    ")[:4]))
+	}
 	if !s.addLink(k) {
 		wait.No()
-		bad(w, "links_many")
-		return
+		return "", "links_many"
 	}
-	give(w, 200, map[string]any{"id": k.ID})
+	return k.ID, ""
 }
 
 // rightsFrom holds what the page sends to what there is.
@@ -361,6 +459,7 @@ func (s *Server) rightsFrom(in keep.Rights, kind string) (keep.Rights, string) {
 func (s *Server) answerLink(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		AI      string      `json:"ai"`
+		Model   string      `json:"model"`
 		Replace string      `json:"replace"` // An app of the same name that goes, since this one takes its place.
 		Rights  keep.Rights `json:"rights"`
 		Yes     bool        `json:"yes"`
@@ -385,6 +484,9 @@ func (s *Server) answerLink(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
+	if in.Model = line.Line(in.Model, 150); len(s.d.Shelf.Specs(in.AI)) == 0 {
+		in.AI, in.Model = "", "" // A model belongs to an AI.
+	}
 	given, wrong := s.rightsFrom(in.Rights, k.Kind)
 	if wrong != "" {
 		bad(w, wrong)
@@ -393,7 +495,7 @@ func (s *Server) answerLink(w http.ResponseWriter, r *http.Request) {
 	token := ""
 	switch {
 	case k.More != "":
-		if s.k.Change(k.More, func(a *keep.App) { a.Rights = given }) != nil {
+		if s.k.Change(k.More, func(a *keep.App) { a.Rights = given; a.AI, a.Model = in.AI, in.Model }) != nil {
 			give(w, 404, map[string]any{"code": "link_over"})
 			return
 		}
@@ -406,12 +508,12 @@ func (s *Server) answerLink(w http.ResponseWriter, r *http.Request) {
 			bad(w, err.Error())
 			return
 		}
-		_ = s.k.Change(a.ID, func(a *keep.App) { a.AI = in.AI })
+		_ = s.k.Change(a.ID, func(a *keep.App) { a.AI, a.Model = in.AI, in.Model })
 		if old, ok := s.k.App(in.Replace); ok && old.Kind == keep.Site && old.Site == a.Site && old.Account == a.Account {
 			_ = s.cut(old.ID)
 		}
 	default:
-		a, t, err := s.k.Add(keep.App{About: k.About, AI: in.AI, Kind: keep.Local, Name: k.App, Rights: given})
+		a, t, err := s.k.Add(keep.App{About: k.About, AI: in.AI, Kind: keep.Local, Model: in.Model, Name: k.App, Rights: given})
 		if err != nil {
 			bad(w, "disk")
 			return

@@ -41,6 +41,8 @@ func words(t *testing.T, lang string) (w wordsFile) {
 func TestWords(t *testing.T) {
 	en, zh := words(t, "en"), words(t, "zh-TW")
 	page, _ := files.ReadFile("page/app.js")
+	more, _ := files.ReadFile("page/home.js")
+	page = append(page, more...)
 	used := map[string]bool{}
 	for _, m := range regexp.MustCompile(`'([a-z0-9]+(?:[._][a-z0-9]+)*)'`).FindAllStringSubmatch(string(page), -1) {
 		used[m[1]] = true
@@ -51,7 +53,7 @@ func TestWords(t *testing.T) {
 		}
 	}
 	for key := range en.Page {
-		if first, _, _ := strings.Cut(key, "."); !used[key] && !strings.Contains(string(page), "'"+first+".'") {
+		if first, _, _ := strings.Cut(key, "."); !used[strings.TrimSuffix(key, "_one")] && !strings.Contains(string(page), "'"+first+".'") {
 			t.Errorf("nothing uses %s", key)
 		}
 	}
