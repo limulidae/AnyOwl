@@ -1,0 +1,84 @@
+{
+  "ai": "codex",
+  "adapter": 1,
+  "name": "Codex",
+  "company": "OpenAI",
+  "way": "subscription",
+  "speaks": "cli",
+  "official": "https://learn.chatgpt.com/docs/non-interactive-mode.md",
+  "terms": {
+    "says": "codex exec runs with the sign-in you already have. OpenAI recommends API keys for automation, and asks remotely hosted apps to apply for Sign in with ChatGPT.",
+    "url": "https://learn.chatgpt.com/docs/auth.md",
+    "clear": false,
+    "read": "2026-12-28"
+  },
+  "tried": "stand-in",
+  "can": { "web": true, "continue": true, "folders": true, "commands": ["box", "yes"] },
+  "program": {
+    "names": ["codex"],
+    "scripts": ["@openai/codex/bin/codex.js"],
+    "version": ["--version"],
+    "from": "0.180.0",
+    "before": "1.0",
+    "tested": ["0.180.0"],
+    "check": [
+      { "run": ["exec", "--help"], "has": ["--json", "--ignore-user-config", "--ignore-rules", "--no-subagents", "--web-search", "--ephemeral", "--sandbox", "--skip-git-repo-check", "resume"] },
+      { "run": ["features", "list"], "has": ["shell_tool", "unified_exec"] }
+    ],
+    "box": { "mac": "", "linux": "", "windows": "" }
+  },
+  "signIn": "codex login",
+  "signedIn": { "run": ["login", "status"], "has": ["Logged in"] },
+  "install": {
+    "windows": "powershell -ExecutionPolicy ByPass -c \"irm https://chatgpt.com/codex/install.ps1 | iex\"",
+    "mac": "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
+    "linux": "curl -fsSL https://chatgpt.com/codex/install.sh | sh"
+  },
+  "switches": {
+    "list": ["features", "list"],
+    "skip": "removed",
+    "must": ["shell_tool"],
+    "flag": "--disable",
+    "off": [
+      { "add": ["apps", "auth_elicitation", "browser_use", "browser_use_external", "browser_use_full_cdp_access", "computer_use", "enable_fanout", "hooks", "in_app_browser", "memories", "multi_agent", "multi_agent_v2", "plugins", "remote_plugin", "request_permissions_tool", "skill_mcp_dependency_install", "tool_suggest"] },
+      { "if": "!folder", "add": ["code_mode", "code_mode_host", "goals", "image_generation", "js_repl", "model_catalog_in_context", "model_catalog_lookup", "shell_snapshot", "shell_tool", "sleep_tool", "unified_exec", "view_image", "workspace_dependencies"] }
+    ]
+  },
+  "files": {
+    "instruction.txt": { "if": "long", "text": "{{instruction}}" }
+  },
+  "args": [
+    { "add": ["exec", "--json", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check", "-c", "approval_policy=\"never\"", "{{switches}}"] },
+    { "if": "!continue", "add": ["--no-subagents"] },
+    { "if": "continue", "add": ["-c", "agents.enabled=false"] },
+    { "if": "web", "add": ["--web-search", "live"] },
+    { "if": "!web", "add": ["--web-search", "disabled"] },
+    { "if": "!write", "add": ["--sandbox", "read-only"] },
+    { "if": "folder write", "add": ["--sandbox", "workspace-write", "-c", "sandbox_workspace_write.exclude_slash_tmp=true", "-c", "sandbox_workspace_write.exclude_tmpdir_env_var=true"] },
+    { "if": "folder write yes", "add": ["-c", "sandbox_workspace_write.network_access=true"] },
+    { "if": "!keep", "add": ["--ephemeral"] },
+    { "if": "model", "add": ["--model", "{{model}}"] },
+    { "if": "effort", "add": ["--effort", "{{effort}}"] },
+    { "if": "instruction !long", "add": ["-c", "developer_instructions={{instructionToml}}"] },
+    { "if": "long", "add": ["-c", "model_instructions_file=\"{{file_instruction}}\""] },
+    { "add": ["{{extra}}"] },
+    { "if": "continue", "add": ["resume", "{{session}}"] },
+    { "add": ["-"] }
+  ],
+  "input": { "text": "{{text}}" },
+  "read": [
+    { "when": { "type": "thread.started" }, "is": "session", "get": { "id": "thread_id" } },
+    { "when": { "type": "item.completed", "item.type": "agent_message" }, "is": "text", "get": { "text": "item.text" } },
+    { "when": { "type": "item.started", "item.type": "command_execution" }, "is": "tool", "name": "Shell", "get": { "id": "item.id" }, "what": ["item.command"] },
+    { "when": { "type": "item.started", "item.type": "file_change" }, "is": "tool", "name": "Edit", "get": { "id": "item.id" }, "what": ["item.changes.0.path"] },
+    { "when": { "type": "item.started", "item.type": "web_search" }, "is": "tool", "name": "WebSearch", "get": { "id": "item.id" }, "what": ["item.query"] },
+    { "when": { "type": "item.started", "item.type": ["tool_call", "mcp_tool_call", "collab_tool_call", "image_generation"] }, "is": "tool", "name": "Tool", "get": { "id": "item.id", "name": "item.tool" } },
+    { "when": { "type": "item.completed", "item.type": "command_execution" }, "is": "result", "name": "Shell", "get": { "id": "item.id", "failed": "item.status", "code": "item.exit_code" }, "what": ["item.command"] },
+    { "when": { "type": "item.completed", "item.type": "file_change" }, "is": "result", "name": "Edit", "get": { "id": "item.id", "failed": "item.status" }, "what": ["item.changes.0.path"] },
+    { "when": { "type": "item.completed", "item.type": "web_search" }, "is": "result", "name": "WebSearch", "get": { "id": "item.id" }, "what": ["item.query"] },
+    { "when": { "type": "item.completed", "item.type": ["tool_call", "mcp_tool_call", "collab_tool_call", "image_generation"] }, "is": "result", "name": "Tool", "get": { "id": "item.id", "name": "item.tool", "failed": "item.status" } },
+    { "when": { "type": "turn.failed" }, "is": "fail", "get": { "words": "error.message" } },
+    { "when": { "type": "turn.completed" }, "is": "done" }
+  ],
+  "kinds": { "Shell": "command", "Edit": "file", "WebSearch": "web" }
+}

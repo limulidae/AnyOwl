@@ -1,0 +1,24 @@
+{
+  "ai": "anthropic",
+  "adapter": 1,
+  "name": "Claude API",
+  "company": "Anthropic",
+  "way": "key",
+  "speaks": "anthropic",
+  "official": "https://platform.claude.com/docs/en/api/messages",
+  "terms": {
+    "says": "API keys are made for use from other programs. These terms are for business use, not for consumers. You pay Anthropic for each question.",
+    "url": "https://www.anthropic.com/legal/commercial-terms",
+    "clear": true,
+    "read": "2026-12-28"
+  },
+  "tried": "stand-in",
+  "can": {
+    "images": true,
+    "stream": true,
+    "continue": true
+  },
+  "address": "https://api.anthropic.com/v1",
+  "keyPage": "https://platform.claude.com/settings/keys",
+  "most": 16000
+}

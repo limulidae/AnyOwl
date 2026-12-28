@@ -1,0 +1,22 @@
+{
+  "ai": "lmstudio",
+  "adapter": 1,
+  "name": "LM Studio",
+  "company": "LM Studio",
+  "way": "local",
+  "speaks": "openai",
+  "official": "https://lmstudio.ai/docs/developer/openai-compat",
+  "terms": {
+    "says": "Free for your own and your company's internal use, through the server it offers for that. Each model has its own licence.",
+    "url": "https://lmstudio.ai/app-terms",
+    "clear": true,
+    "read": "2026-12-28"
+  },
+  "tried": "",
+  "can": {
+    "images": true,
+    "stream": true,
+    "continue": true
+  },
+  "address": "http://127.0.0.1:1234/v1"
+}

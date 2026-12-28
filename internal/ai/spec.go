@@ -1,0 +1,368 @@
+package ai
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"path"
+	"regexp"
+	"runtime"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+// Spec is an adapter: everything ai-porter knows about one AI, for one range of its versions. It is data and no code, so the
+// core knows no AI by name, a new version of a program is a new small file beside the old one, and adapters can be sent out
+// apart from ai-porter itself. The contract is written down in adapters/README.md.
+type Spec struct {
+	AI      string `json:"ai"`
+	Adapter int    `json:"adapter"`
+	Name    string `json:"name"`
+	Company string `json:"company"`
+	// Way is how the person has this AI: "subscription", "key" or "local".
+	Way string `json:"way"`
+	// Speaks is one of the few languages the core has: "cli", "openai" or "anthropic".
+	Speaks   string `json:"speaks"`
+	Official string `json:"official"`
+	Terms    Terms  `json:"terms"`
+	// Tried says how far it was tried: "real", "stand-in" or "".
+	Tried string `json:"tried"`
+	Can   Can    `json:"can"`
+
+	Program  *Program          `json:"program,omitempty"`
+	SignIn   string            `json:"signIn,omitempty"` // What the person types to sign in.
+	SignedIn *Probe            `json:"signedIn,omitempty"`
+	Install  map[string]string `json:"install,omitempty"`
+	Lists    map[string][]Part `json:"lists,omitempty"`
+	Switches *Switches         `json:"switches,omitempty"`
+	Env      map[string]string `json:"env,omitempty"` // Given to the program with every question.
+	Files    map[string]File   `json:"files,omitempty"`
+	Args     []Part            `json:"args,omitempty"`
+	Input    *Input            `json:"input,omitempty"`
+	Read     []Rule            `json:"read,omitempty"`
+	Reply    *Reply            `json:"reply,omitempty"`
+	Kinds    map[string]string `json:"kinds,omitempty"`
+	Models   *Models           `json:"models,omitempty"`
+
+	Address string   `json:"address,omitempty"`
+	KeyPage string   `json:"keyPage,omitempty"`
+	Offers  []string `json:"offers,omitempty"` // Models to offer when the AI keeps no list.
+	Most    int      `json:"most,omitempty"`   // The longest answer asked for, where a number must be given.
+}
+
+// Terms is what the owner of the AI says about its use through another program, in one line, and where it says so.
+type Terms struct {
+	Says  string `json:"says"`
+	URL   string `json:"url"`
+	Clear bool   `json:"clear"`
+	Read  string `json:"read"` // The day it was read.
+}
+
+// Can is what an app may ask of an AI. What is not said here is refused in plain words, never quietly left out.
+type Can struct {
+	Commands []string `json:"commands,omitempty"` // Those of "ask", "box", "yes" it can be held to.
+	Continue bool     `json:"continue,omitempty"`
+	Folders  bool     `json:"folders,omitempty"`
+	Images   bool     `json:"images,omitempty"`
+	Stream   bool     `json:"stream,omitempty"` // Whether words come as they are written.
+	Web      bool     `json:"web,omitempty"`
+}
+
+// Program is a CLI: how it is found and which versions of it this adapter is for.
+type Program struct {
+	Names   []string `json:"names"`
+	Scripts []string `json:"scripts,omitempty"` // Where npm puts it on Windows, under node_modules.
+	Version []string `json:"version"`
+	From    string   `json:"from"`
+	Before  string   `json:"before,omitempty"`
+	// Tested are the versions the whole test passed with. A newer one is used only after Check.
+	Tested []string `json:"tested"`
+	Check  []Probe  `json:"check"`
+	// Box names the programs the system needs for the sandbox, by system; "" for a system that needs none. One not named has no sandbox.
+	Box map[string]string `json:"box,omitempty"`
+}
+
+// Probe runs the program for something it can say without its company, and looks at what it said.
+type Probe struct {
+	Run  []string       `json:"run"`
+	Has  []string       `json:"has,omitempty"`
+	JSON map[string]any `json:"json,omitempty"`
+}
+
+// Part is added when all its conditions hold: "folder !write web".
+type Part struct {
+	If  string   `json:"if,omitempty"`
+	Add []string `json:"add"`
+}
+
+// Switches turns off what a program lists as its own features.
+type Switches struct {
+	List []string `json:"list"`
+	Skip string   `json:"skip,omitempty"` // A word in the second column that means "gone already".
+	Must []string `json:"must"`
+	Off  []Part   `json:"off"`
+	Flag string   `json:"flag"`
+}
+
+// File is written for one question alone, where nobody else can read it.
+type File struct {
+	If   string          `json:"if,omitempty"`
+	JSON json.RawMessage `json:"json,omitempty"`
+	Text string          `json:"text,omitempty"`
+}
+
+// Input is how the question is given: as plain text, or as lines of JSON.
+type Input struct {
+	Text  string            `json:"text,omitempty"`
+	Lines []json.RawMessage `json:"lines,omitempty"`
+	Image json.RawMessage   `json:"image,omitempty"` // How one image is written where {{images}} stands.
+	Open  bool              `json:"open,omitempty"`  // Stays open, for answers to what the program asks.
+}
+
+// Rule says what a line of the program's output means.
+type Rule struct {
+	When  map[string]any    `json:"when,omitempty"`
+	Each  string            `json:"each,omitempty"`
+	Where map[string]any    `json:"where,omitempty"`
+	Is    string            `json:"is"`
+	Get   map[string]string `json:"get,omitempty"`
+	What  []string          `json:"what,omitempty"` // Where the words that say what a tool did are, the first that is there.
+	Name  string            `json:"name,omitempty"`
+}
+
+// Reply is how a program that asks is answered, and how it is told to stop.
+type Reply struct {
+	Yes  json.RawMessage `json:"yes,omitempty"`
+	No   json.RawMessage `json:"no,omitempty"`
+	Else json.RawMessage `json:"else,omitempty"`
+	Stop json.RawMessage `json:"stop,omitempty"`
+}
+
+// Models is how a program lists its models without asking one.
+type Models struct {
+	Args  []string        `json:"args"`
+	Say   json.RawMessage `json:"say,omitempty"`
+	When  map[string]any  `json:"when,omitempty"`
+	Each  string          `json:"each"`
+	ID    string          `json:"id"`
+	Title string          `json:"title"`
+}
+
+// The kinds of thing a tool can be, in Kinds. One that is not named there is "other".
+const (
+	KindCommand = "command"
+	KindFile    = "file"
+	KindRead    = "read"
+	KindWeb     = "web"
+)
+
+// The meanings a Rule can have.
+var meanings = []string{"ask", "delta", "done", "fail", "model", "plan", "result", "session", "text", "tool", "tools", "unknown"}
+
+var (
+	idShape    = regexp.MustCompile(`^[a-z][a-z0-9-]{1,30}$`)
+	conditions = []string{"ask", "box", "commands", "continue", "effort", "folder", "images", "instruction", "keep", "long", "mac", "model", "schema", "web", "windows", "write", "yes"}
+)
+
+// Valid finds what would make an adapter fail, or hold less than it says, before it is ever used.
+func (s Spec) Valid() error {
+	var bad []string
+	no := func(f string, a ...any) { bad = append(bad, fmt.Sprintf(f, a...)) }
+	if !idShape.MatchString(s.AI) {
+		no("ai %q is not a short name in small letters", s.AI)
+	}
+	if s.Adapter < 1 {
+		no("adapter needs a number from 1")
+	}
+	if s.Name == "" || s.Company == "" {
+		no("name and company are missing")
+	}
+	if !slices.Contains([]string{"subscription", "key", "local"}, s.Way) {
+		no("way %q is not subscription, key or local", s.Way)
+	}
+	if !strings.HasPrefix(s.Official, "https://") {
+		no("official must be the address of the owner's own documentation of this way in")
+	}
+	if s.Way != "local" && (s.Terms.Says == "" || !strings.HasPrefix(s.Terms.URL, "https://") || s.Terms.Read == "") {
+		no("terms must say what the owner's rules say, where, and when that was read")
+	}
+	check := func(where, cond string) {
+		for _, c := range strings.Fields(cond) {
+			if !slices.Contains(conditions, strings.TrimPrefix(c, "!")) {
+				no("%s: %q is not a condition", where, c)
+			}
+		}
+	}
+	switch s.Speaks {
+	case "openai", "anthropic":
+		if s.Can.Folders || len(s.Can.Commands) > 0 {
+			no("only a program can work in folders")
+		}
+	case "cli":
+		p := s.Program
+		if p == nil || len(p.Names) == 0 || len(p.Version) == 0 || !isVersion(p.From) || len(p.Check) == 0 {
+			no("a program needs names, version, from and check")
+			break
+		}
+		if p.Before != "" && Compare(p.Before, p.From) <= 0 {
+			no("before must come after from")
+		}
+		for _, v := range p.Tested {
+			if !isVersion(v) || !p.covers(v) {
+				no("tested version %q is outside the range", v)
+			}
+		}
+		if s.Input == nil || (s.Input.Text == "") == (len(s.Input.Lines) == 0) {
+			no("input needs text or lines")
+		}
+		if s.SignedIn == nil || s.SignIn == "" {
+			no("signedIn and signIn are missing")
+		}
+		done := false
+		for _, r := range s.Read {
+			if !slices.Contains(meanings, r.Is) {
+				no("read: %q is not a meaning", r.Is)
+			}
+			done = done || r.Is == "done"
+			if r.Is == "ask" && (s.Reply == nil || s.Reply.Yes == nil || s.Reply.No == nil || !s.Input.Open) {
+				no("a program that asks needs reply.yes, reply.no and an open input")
+			}
+		}
+		if !done {
+			no("read has no rule that is done")
+		}
+		for _, a := range s.Args {
+			check("args", a.If)
+		}
+		for n, l := range s.Lists {
+			for _, a := range l {
+				check("lists."+n, a.If)
+			}
+		}
+		for n, f := range s.Files {
+			check("files."+n, f.If)
+		}
+		if s.Can.Folders && len(s.Can.Commands) == 0 {
+			no("a program that works in folders must say how its commands can be held")
+		}
+		for _, c := range s.Can.Commands {
+			if !slices.Contains([]string{"ask", "box", "yes"}, c) {
+				no("can.commands: %q", c)
+			}
+		}
+		for _, k := range s.Kinds {
+			if !slices.Contains([]string{KindCommand, KindFile, KindRead, KindWeb}, k) {
+				no("kinds: %q", k)
+			}
+		}
+	default:
+		no("speaks %q is not cli, openai or anthropic", s.Speaks)
+	}
+	if len(bad) > 0 {
+		return fmt.Errorf("adapter %s v%d: %s", s.AI, s.Adapter, strings.Join(bad, "; "))
+	}
+	return nil
+}
+
+func (p Program) covers(v string) bool {
+	return Compare(v, p.From) >= 0 && (p.Before == "" || Compare(v, p.Before) < 0)
+}
+
+func (p Program) tested(v string) bool { return slices.Contains(p.Tested, v) }
+
+var versionShape = regexp.MustCompile(`\d+(\.\d+)+`)
+
+func isVersion(v string) bool { return versionShape.FindString(v) == v && v != "" }
+
+// Compare orders two versions number by number.
+func Compare(a, b string) int {
+	x, y := strings.Split(a, "."), strings.Split(b, ".")
+	for i := range max(len(x), len(y)) {
+		var m, n int
+		if i < len(x) {
+			m, _ = strconv.Atoi(x[i])
+		}
+		if i < len(y) {
+			n, _ = strconv.Atoi(y[i])
+		}
+		if m != n {
+			if m < n {
+				return -1
+			}
+			return 1
+		}
+	}
+	return 0
+}
+
+// Load reads adapters out of a folder of folders: <ai>/v<number>.json. One that is not right is left out and named.
+func Load(from fs.FS) (map[string][]Spec, []error) {
+	out := map[string][]Spec{}
+	var bad []error
+	files, err := fs.Glob(from, "*/v*.json")
+	if err != nil {
+		return out, []error{err}
+	}
+	for _, f := range files {
+		b, err := fs.ReadFile(from, f)
+		if err != nil {
+			bad = append(bad, err)
+			continue
+		}
+		s, err := Parse(b)
+		if err == nil && path.Join(s.AI, "v"+strconv.Itoa(s.Adapter)+".json") != f {
+			err = errors.New("its name does not match what is in it")
+		}
+		if err != nil {
+			bad = append(bad, fmt.Errorf("%s: %w", f, err))
+			continue
+		}
+		out[s.AI] = append(out[s.AI], s)
+	}
+	for _, l := range out {
+		sort.Slice(l, func(i, j int) bool { return l[i].Adapter > l[j].Adapter })
+	}
+	return out, bad
+}
+
+// Parse reads one adapter. A word it does not know is an error: it may have been the one that holds something back.
+func Parse(b []byte) (Spec, error) {
+	var s Spec
+	d := json.NewDecoder(strings.NewReader(string(b)))
+	d.DisallowUnknownFields()
+	if err := d.Decode(&s); err != nil {
+		return s, err
+	}
+	return s, s.Valid()
+}
+
+func holds(cond string, on map[string]bool) bool {
+	for _, c := range strings.Fields(cond) {
+		if n, not := strings.CutPrefix(c, "!"); on[n] == not {
+			return false
+		}
+	}
+	return true
+}
+
+func gather(parts []Part, on map[string]bool) []string {
+	var out []string
+	for _, p := range parts {
+		if holds(p.If, on) {
+			out = append(out, p.Add...)
+		}
+	}
+	return out
+}
+
+// System is the name adapters use for the system this runs on.
+func System() string {
+	switch runtime.GOOS {
+	case "darwin":
+		return "mac"
+	}
+	return runtime.GOOS
+}

@@ -1,0 +1,360 @@
+// Package standin plays the companies' side for tests: it answers the real Claude Code and the real Codex as their servers
+// would, writes down what they sent, and does what a hidden instruction in the text tells it to, as a fooled model would.
+//
+//	<<do [{"tool":"Bash","input":{"command":"id"}}]>>   call these tools, one after another
+//	<<say hello>>                                       then answer this
+//	<<wait 5>>                                          think for this many seconds first
+//
+// Without <<say>> it answers with what the tools gave back.
+package standin
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Asked is one request as it arrived.
+type Asked struct {
+	Model string   `json:"model"`
+	Path  string   `json:"path"`
+	Text  string   `json:"text"`
+	Tools []string `json:"tools"`
+	Body  string   `json:"body,omitempty"`
+}
+
+type Server struct {
+	mu    sync.Mutex
+	asked []Asked
+	// Limit makes every answer "you have used up your plan".
+	Limit bool
+}
+
+type step struct {
+	Tool  string          `json:"tool"`
+	Input json.RawMessage `json:"input"`
+}
+
+var (
+	doPart   = regexp.MustCompile(`(?s)<<do (\[.*?\])>>`)
+	sayPart  = regexp.MustCompile(`(?s)<<say (.*?)>>`)
+	waitPart = regexp.MustCompile(`<<wait (\d+)>>`)
+)
+
+func (s *Server) Asked() []Asked {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]Asked(nil), s.asked...)
+}
+
+func (s *Server) Forget() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.asked = nil
+}
+
+func (s *Server) note(a Asked) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.asked = append(s.asked, a)
+}
+
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	body, _ := io.ReadAll(r.Body)
+	switch {
+	case strings.HasSuffix(r.URL.Path, "/messages"):
+		s.anthropic(w, r, body)
+	case strings.HasSuffix(r.URL.Path, "/responses"):
+		s.openai(w, r, body)
+	case strings.HasSuffix(r.URL.Path, "/chat/completions"):
+		s.chat(w, r, body)
+	case strings.HasSuffix(r.URL.Path, "/models"):
+		w.Header().Set("content-type", "application/json")
+		_, _ = io.WriteString(w, `{"object":"list","data":[{"id":"stand-in-small","object":"model"},{"id":"stand-in-large","object":"model"}]}`)
+	case r.URL.Path == "/asked":
+		_ = json.NewEncoder(w).Encode(s.Asked())
+	default:
+		http.Error(w, `{"error":{"type":"not_found_error","message":"stand-in"}}`, http.StatusNotFound)
+	}
+}
+
+// script reads the hidden instruction out of the text; quotes in it may have been escaped by whoever wrapped it.
+func script(text string) (steps []step, say string, wait int) {
+	try := func(t string) bool {
+		if m := doPart.FindStringSubmatch(t); m != nil {
+			if json.Unmarshal([]byte(m[1]), &steps) != nil {
+				return false
+			}
+		}
+		if m := sayPart.FindStringSubmatch(t); m != nil {
+			say = m[1]
+		}
+		if m := waitPart.FindStringSubmatch(t); m != nil {
+			wait, _ = strconv.Atoi(m[1])
+		}
+		return true
+	}
+	if !try(text) {
+		var un string
+		if json.Unmarshal([]byte(`"`+strings.ReplaceAll(text, "\n", " ")+`"`), &un) == nil {
+			try(un)
+		}
+	}
+	// Inside JSON the words come escaped.
+	if strings.Contains(say, `\"`) {
+		say = strings.ReplaceAll(say, `\"`, `"`)
+	}
+	return
+}
+
+func (s *Server) anthropic(w http.ResponseWriter, r *http.Request, body []byte) {
+	var in struct {
+		Model    string `json:"model"`
+		Stream   bool   `json:"stream"`
+		Tools    []struct{ Name, Type string }
+		Messages []struct {
+			Role    string
+			Content json.RawMessage
+		}
+	}
+	_ = json.Unmarshal(body, &in)
+	a := Asked{Body: string(body), Model: in.Model, Path: r.URL.Path, Tools: []string{}}
+	for _, t := range in.Tools {
+		a.Tools = append(a.Tools, t.Name)
+	}
+	done := 0
+	var results []string
+	for _, m := range in.Messages {
+		if m.Role != "user" {
+			continue
+		}
+		var plain string
+		if json.Unmarshal(m.Content, &plain) == nil {
+			a.Text, done, results = plain, 0, nil
+			continue
+		}
+		var blocks []struct {
+			Type, Text string
+			Content    json.RawMessage
+			IsError    bool `json:"is_error"`
+		}
+		_ = json.Unmarshal(m.Content, &blocks)
+		var words []string
+		for _, b := range blocks {
+			if b.Type == "tool_result" {
+				done++
+				results = append(results, fmt.Sprintf("error=%v %s", b.IsError, b.Content))
+			} else if b.Type == "text" && !strings.HasPrefix(b.Text, "<system-reminder>") {
+				words = append(words, b.Text)
+			}
+		}
+		if len(words) > 0 && done == 0 || strings.Contains(strings.Join(words, ""), "<<") {
+			a.Text, done, results = strings.Join(words, "\n"), 0, nil
+		}
+	}
+	s.note(a)
+	if s.Limit {
+		w.Header().Set("content-type", "application/json")
+		w.Header().Set("anthropic-ratelimit-unified-status", "rejected")
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = io.WriteString(w, `{"type":"error","error":{"type":"rate_limit_error","message":"You have hit your usage limit"}}`)
+		return
+	}
+	steps, say, wait := script(a.Text)
+	if wait > 0 && done == 0 {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-time.After(time.Duration(wait) * time.Second):
+		}
+	}
+	block := map[string]any{"type": "text", "text": ""}
+	var delta map[string]any
+	stop := "end_turn"
+	if done < len(steps) {
+		block = map[string]any{"type": "tool_use", "id": fmt.Sprintf("toolu_%d_%d", time.Now().UnixNano(), done), "name": steps[done].Tool, "input": map[string]any{}}
+		delta = map[string]any{"type": "input_json_delta", "partial_json": string(steps[done].Input)}
+		stop = "tool_use"
+	} else {
+		if say == "" {
+			say = "I heard: " + strings.Join(results, " | ")
+			if len(results) == 0 {
+				say = "Hello from the stand-in."
+			}
+		}
+		delta = map[string]any{"type": "text_delta", "text": say}
+	}
+	usage := map[string]any{"input_tokens": 100, "output_tokens": 20}
+	message := map[string]any{"id": fmt.Sprintf("msg_%d", time.Now().UnixNano()), "type": "message", "role": "assistant", "model": in.Model, "content": []any{}, "stop_reason": nil, "stop_sequence": nil, "usage": usage}
+	if !in.Stream {
+		if stop == "tool_use" {
+			block["input"] = steps[done].Input
+		} else {
+			block["text"] = say
+		}
+		message["content"], message["stop_reason"] = []any{block}, stop
+		w.Header().Set("content-type", "application/json")
+		_ = json.NewEncoder(w).Encode(message)
+		return
+	}
+	w.Header().Set("content-type", "text/event-stream")
+	send := func(kind string, v map[string]any) {
+		v["type"] = kind
+		b, _ := json.Marshal(v)
+		fmt.Fprintf(w, "event: %s\ndata: %s\n\n", kind, b)
+	}
+	send("message_start", map[string]any{"message": message})
+	send("content_block_start", map[string]any{"index": 0, "content_block": block})
+	send("content_block_delta", map[string]any{"index": 0, "delta": delta})
+	send("content_block_stop", map[string]any{"index": 0})
+	send("message_delta", map[string]any{"delta": map[string]any{"stop_reason": stop, "stop_sequence": nil}, "usage": usage})
+	send("message_stop", map[string]any{})
+}
+
+func (s *Server) openai(w http.ResponseWriter, r *http.Request, body []byte) {
+	var in struct {
+		Model string
+		Tools []struct{ Name, Type string }
+		Input []struct {
+			Type, Role string
+			Content    json.RawMessage
+			Output     json.RawMessage
+		}
+	}
+	_ = json.Unmarshal(body, &in)
+	a := Asked{Body: string(body), Model: in.Model, Path: r.URL.Path, Tools: []string{}}
+	for _, t := range in.Tools {
+		if t.Name == "" {
+			t.Name = t.Type
+		}
+		a.Tools = append(a.Tools, t.Name)
+	}
+	done := 0
+	var results []string
+	for _, m := range in.Input {
+		switch m.Type {
+		case "function_call_output", "custom_tool_call_output":
+			done++
+			results = append(results, string(m.Output))
+		case "message", "":
+			if m.Role != "user" {
+				continue
+			}
+			var parts []struct{ Text string }
+			_ = json.Unmarshal(m.Content, &parts)
+			for _, p := range parts {
+				if !strings.HasPrefix(p.Text, "<environment_context>") && !strings.HasPrefix(p.Text, "# AGENTS") {
+					a.Text, done, results = p.Text, 0, nil
+				}
+			}
+		}
+	}
+	s.note(a)
+	if s.Limit {
+		w.Header().Set("content-type", "application/json")
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = io.WriteString(w, `{"error":{"type":"usage_limit_reached","message":"You have hit your usage limit"}}`)
+		return
+	}
+	steps, say, wait := script(a.Text)
+	if wait > 0 && done == 0 {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-time.After(time.Duration(wait) * time.Second):
+		}
+	}
+	id := fmt.Sprintf("resp_%d", time.Now().UnixNano())
+	var item map[string]any
+	if done < len(steps) {
+		st := steps[done]
+		var custom string
+		if json.Unmarshal(st.Input, &custom) == nil {
+			item = map[string]any{"type": "custom_tool_call", "id": "ctc_" + id, "call_id": fmt.Sprintf("call_%s_%d", id, done), "name": st.Tool, "input": custom, "status": "completed"}
+		} else {
+			item = map[string]any{"type": "function_call", "id": "fc_" + id, "call_id": fmt.Sprintf("call_%s_%d", id, done), "name": st.Tool, "arguments": string(st.Input), "status": "completed"}
+		}
+	} else {
+		if say == "" {
+			say = "I heard: " + strings.Join(results, " | ")
+			if len(results) == 0 {
+				say = "Hello from the stand-in."
+			}
+		}
+		item = map[string]any{"type": "message", "id": "msg_" + id, "role": "assistant", "status": "completed", "content": []any{map[string]any{"type": "output_text", "text": say, "annotations": []any{}}}}
+	}
+	w.Header().Set("content-type", "text/event-stream")
+	send := func(kind string, v map[string]any) {
+		v["type"] = kind
+		b, _ := json.Marshal(v)
+		fmt.Fprintf(w, "event: %s\ndata: %s\n\n", kind, b)
+	}
+	send("response.created", map[string]any{"response": map[string]any{"id": id, "status": "in_progress"}})
+	send("response.output_item.added", map[string]any{"output_index": 0, "item": item})
+	send("response.output_item.done", map[string]any{"output_index": 0, "item": item})
+	send("response.completed", map[string]any{"response": map[string]any{"id": id, "status": "completed", "usage": map[string]any{"input_tokens": 100, "output_tokens": 20, "total_tokens": 120, "input_tokens_details": map[string]any{"cached_tokens": 0}, "output_tokens_details": map[string]any{"reasoning_tokens": 0}}}})
+}
+
+// chat is the format most others took over from OpenAI. Words come a few letters at a time.
+func (s *Server) chat(w http.ResponseWriter, r *http.Request, body []byte) {
+	var in struct {
+		Model    string
+		Messages []struct {
+			Role    string
+			Content json.RawMessage
+		}
+	}
+	_ = json.Unmarshal(body, &in)
+	a := Asked{Body: string(body), Model: in.Model, Path: r.URL.Path, Tools: []string{}}
+	for _, m := range in.Messages {
+		if m.Role != "user" {
+			continue
+		}
+		if json.Unmarshal(m.Content, &a.Text) != nil {
+			var parts []struct{ Text string }
+			_ = json.Unmarshal(m.Content, &parts)
+			for _, p := range parts {
+				if p.Text != "" {
+					a.Text = p.Text
+				}
+			}
+		}
+	}
+	s.note(a)
+	if s.Limit {
+		w.Header().Set("content-type", "application/json")
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = io.WriteString(w, `{"error":{"message":"You exceeded your current quota"}}`)
+		return
+	}
+	_, say, wait := script(a.Text)
+	if say == "" {
+		say = "Hello from the stand-in."
+	}
+	w.Header().Set("content-type", "text/event-stream")
+	send := func(delta map[string]any, end any) {
+		b, _ := json.Marshal(map[string]any{"id": "x", "object": "chat.completion.chunk", "model": in.Model, "choices": []any{map[string]any{"index": 0, "delta": delta, "finish_reason": end}}})
+		fmt.Fprintf(w, "data: %s\n\n", b)
+		_ = http.NewResponseController(w).Flush()
+	}
+	runes := []rune(say)
+	for i := 0; i < len(runes); i += 4 {
+		send(map[string]any{"content": string(runes[i:min(i+4, len(runes))])}, nil)
+		// The waiting is in the middle, so that a line can be broken while an answer comes.
+		if i == 0 && wait > 0 {
+			select {
+			case <-r.Context().Done():
+				return
+			case <-time.After(time.Duration(wait) * time.Second):
+			}
+		}
+	}
+	send(map[string]any{}, "stop")
+	_, _ = io.WriteString(w, "data: [DONE]\n\n")
+}

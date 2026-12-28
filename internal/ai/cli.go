@@ -1,0 +1,707 @@
+package ai
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/limulidae/ai-porter/internal/keep"
+)
+
+// CLI drives a company's own program, one process to a question, as that program's adapter says.
+type CLI struct {
+	Finder
+	mu    sync.Mutex
+	known map[string]*held
+}
+
+// held is a program on this computer and the adapter that fits it.
+type held struct {
+	command []string
+	fit     string
+	spec    Spec
+	trouble *Trouble
+	version string
+}
+
+// copies finds the program in all the places it is.
+func (c *CLI) copies(specs []Spec, set Set) [][]string {
+	p := specs[0].Program
+	all := c.find(p.Names, p.Scripts...)
+	if set.Path != "" {
+		for i, one := range all {
+			if one[len(one)-1] == set.Path {
+				return append([][]string{one}, slices.Delete(slices.Clone(all), i, i+1)...)
+			}
+		}
+	}
+	return all
+}
+
+// stamp changes when a program is replaced, as it is when it updates itself.
+func stamp(command []string) string {
+	last := command[len(command)-1]
+	if real, err := filepath.EvalSymlinks(last); err == nil {
+		last = real
+	}
+	i, err := os.Stat(last)
+	if err != nil {
+		return last
+	}
+	return fmt.Sprintf("%s|%d|%d", last, i.Size(), i.ModTime().UnixNano())
+}
+
+// hold finds out which version a program is and which adapter fits it. It is asked before every question, and costs nothing
+// while the program is the same.
+func (c *CLI) hold(ctx context.Context, specs []Spec, set Set, command []string) *held {
+	key := stamp(command)
+	for _, s := range specs {
+		key += fmt.Sprintf("|%d:%d", s.Adapter, len(s.Program.Tested))
+	}
+	c.mu.Lock()
+	h := c.known[key]
+	c.mu.Unlock()
+	if h != nil {
+		return h
+	}
+	h = &held{command: command, fit: FitNone}
+	env := c.environment(set, "")
+	said, err := short(ctx, command, env, specs[0].Program.Version...)
+	if err != nil {
+		h.trouble = &Trouble{Down, "it did not say its version: " + err.Error()}
+		return h // Not kept: it may be in the middle of an update.
+	}
+	h.version = versionShape.FindString(said)
+	if h.version == "" {
+		h.trouble = &Trouble{Down, "it said no version: " + keep.Clip(said, 100)}
+		return h
+	}
+	oldest := ""
+	for _, s := range specs {
+		if s.Program.covers(h.version) {
+			h.spec = s
+			break
+		}
+		if oldest == "" || Compare(s.Program.From, oldest) < 0 {
+			oldest = s.Program.From
+		}
+	}
+	switch {
+	case h.spec.AI == "" && Compare(h.version, oldest) < 0:
+		h.trouble = &Trouble{OldProgram, fmt.Sprintf("%s is here; %s or newer is needed", h.version, oldest)}
+	case h.spec.AI == "":
+		h.trouble = &Trouble{NewProgram, h.version + " is newer than any adapter knows"}
+	case h.spec.Program.tested(h.version):
+		h.fit = FitTested
+	default:
+		if err := c.check(ctx, h, env); err != nil {
+			h.trouble = &Trouble{NewProgram, fmt.Sprintf("%s did not pass the check of adapter v%d: %v", h.version, h.spec.Adapter, err)}
+		} else {
+			h.fit = FitChecked
+		}
+	}
+	if ctx.Err() == nil {
+		c.mu.Lock()
+		if c.known == nil {
+			c.known = map[string]*held{}
+		}
+		c.known[key] = h
+		c.mu.Unlock()
+	}
+	return h
+}
+
+func (c *CLI) check(ctx context.Context, h *held, env []string) error {
+	for _, p := range h.spec.Program.Check {
+		if ok, why := c.probe(ctx, h.command, env, p); !ok {
+			return errors.New(why)
+		}
+	}
+	return nil
+}
+
+func (c *CLI) probe(ctx context.Context, command, env []string, p Probe) (bool, string) {
+	said, err := short(ctx, command, env, p.Run...)
+	if err != nil {
+		return false, err.Error()
+	}
+	for _, w := range p.Has {
+		if !strings.Contains(said, w) {
+			return false, fmt.Sprintf("%q is gone from %q", w, strings.Join(p.Run, " "))
+		}
+	}
+	if p.JSON != nil {
+		var v any
+		if json.Unmarshal([]byte(said), &v) != nil || !fits(v, p.JSON) {
+			return false, "it says no"
+		}
+	}
+	return true, ""
+}
+
+func (c *CLI) box(s Spec) bool {
+	need, ok := s.Program.Box[System()]
+	if !ok {
+		return false
+	}
+	for _, n := range strings.Fields(need) {
+		if c.find([]string{n}) == nil {
+			return false
+		}
+	}
+	return true
+}
+
+// Look asks a program what it is and whether someone is signed in. It is asked in its own words and always left to end by
+// itself: ended while it renews a sign-in, it would lose it.
+func (c *CLI) Look(ctx context.Context, specs []Spec, set Set) State {
+	s := State{Adapter: specs[0].Adapter, At: time.Now(), Fit: FitNone, Models: []Model{}}
+	all := c.copies(specs, set)
+	if len(all) == 0 {
+		return s
+	}
+	s.Found = true
+	var first *held
+	for _, command := range all {
+		h := c.hold(ctx, specs, set, command)
+		if first == nil {
+			first = h
+		}
+		s.Copies = append(s.Copies, Copy{Path: command[len(command)-1], Version: h.version})
+	}
+	s.Path, s.Version, s.Fit, s.Trouble = s.Copies[0].Path, first.version, first.fit, first.trouble
+	if first.trouble != nil {
+		return s
+	}
+	s.Adapter, s.Box = first.spec.Adapter, c.box(first.spec)
+	env := c.environment(set, "")
+	s.SignedIn, _ = c.probe(ctx, first.command, env, *first.spec.SignedIn)
+	if m := first.spec.Models; m != nil {
+		s.Models = c.models(ctx, first.command, env, m)
+	}
+	return s
+}
+
+func (c *CLI) models(ctx context.Context, command, env []string, m *Models) []Model {
+	out := []Model{}
+	p, in, from, err := begin(command, m.Args, env, os.TempDir(), "", nil)
+	if err != nil {
+		return out
+	}
+	if m.Say != nil {
+		var b bytes.Buffer
+		_ = json.Compact(&b, m.Say)
+		b.WriteByte('\n')
+		_, _ = in.Write(b.Bytes())
+	} else {
+		_ = in.Close()
+	}
+	lines := bufio.NewReaderSize(from, 1<<16)
+	for {
+		line, err := lines.ReadBytes('\n')
+		var v any
+		if json.Unmarshal(line, &v) == nil && fits(v, m.When) {
+			list, _ := at(v, m.Each).([]any)
+			for _, e := range list {
+				if id := words(at(e, m.ID)); id != "" {
+					out = append(out, Model{ID: id, Name: words(at(e, m.Title))})
+				}
+			}
+			_ = in.Close()
+		}
+		if err != nil {
+			break
+		}
+	}
+	_ = p.wait()
+	return out
+}
+
+// run is one question on its way through a program.
+type run struct {
+	c       *CLI
+	h       *held
+	hooks   Hooks
+	in      io.WriteCloser
+	inner   context.Context
+	job     Job
+	may     []string // The tools it was given.
+	mu      sync.Mutex
+	on      map[string]bool
+	p       *proc
+	got     Result
+	bad     *Trouble
+	done    bool
+	tried   map[string][2]string
+	written strings.Builder
+}
+
+func (c *CLI) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks Hooks) (Result, *Trouble) {
+	all := c.copies(specs, set)
+	if len(all) == 0 {
+		return Result{}, &Trouble{NoAI, specs[0].Name + " is not on this computer"}
+	}
+	h := c.hold(ctx, specs, set, all[0])
+	if h.trouble != nil {
+		return Result{}, h.trouble
+	}
+	r := &run{c: c, h: h, hooks: hooks, job: job, tried: map[string][2]string{}}
+	if t := r.able(); t != nil {
+		return Result{}, t
+	}
+	mark := keep.Random(12)
+	env := c.environment(set, mark)
+	for n, v := range h.spec.Env {
+		env = append(env, n+"="+v)
+	}
+	args, values, t := r.prepare(ctx, env, set)
+	if t != nil {
+		if ctx.Err() != nil {
+			t = &Trouble{Stopped, ""}
+		}
+		return Result{}, t
+	}
+	dir := job.Folder
+	if dir == "" {
+		dir = job.Room
+	}
+	var whole io.Reader
+	if h.spec.Input.Text != "" {
+		whole = strings.NewReader(words(filled(h.spec.Input.Text, values)))
+	}
+	p, in, out, err := begin(h.command, args, env, dir, mark, whole)
+	if err != nil {
+		return Result{}, &Trouble{Down, err.Error()}
+	}
+	r.p, r.in = p, in
+	inner, end := context.WithCancel(ctx)
+	defer end()
+	r.inner = inner
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		select {
+		case <-inner.Done():
+			r.quit()
+		case <-p.done:
+		}
+	}()
+	for _, l := range h.spec.Input.Lines {
+		r.say(l, values)
+	}
+	if in != nil && !h.spec.Input.Open {
+		_ = in.Close()
+	}
+	lines := bufio.NewReaderSize(out, 1<<16)
+	for {
+		line, err := lines.ReadBytes('\n')
+		var v any
+		if !r.done && r.bad == nil && len(line) > 1 && json.Unmarshal(line, &v) == nil {
+			for _, rule := range h.spec.Read {
+				if fits(v, rule.When) {
+					r.hear(rule, v)
+				}
+			}
+		}
+		if err != nil {
+			break
+		}
+	}
+	failed := p.wait()
+	if ctx.Err() != nil {
+		<-stopped
+		return r.got, &Trouble{Stopped, ""}
+	}
+	if r.bad != nil {
+		return r.got, r.bad
+	}
+	if !r.done {
+		said := strings.TrimSpace(p.stderr.String())
+		if said == "" && failed != nil {
+			said = failed.Error()
+		}
+		return r.got, why(said)
+	}
+	if r.got.Text == "" {
+		r.got.Text = strings.TrimSpace(r.written.String())
+	}
+	if r.got.Text == "" {
+		return r.got, &Trouble{Down, "an empty answer"}
+	}
+	return r.got, nil
+}
+
+// able refuses in plain words what this AI cannot do, or cannot be held to.
+func (r *run) able() *Trouble {
+	can, job := r.h.spec.Can, r.job
+	name := r.h.spec.Name
+	switch {
+	case job.Web && !can.Web:
+		return &Trouble{Cannot, name + " cannot search the web here"}
+	case len(job.Images) > 0 && !can.Images:
+		return &Trouble{Cannot, name + " cannot be given images here"}
+	case job.Resume != "" && !can.Continue:
+		return &Trouble{Cannot, name + " cannot go on with a conversation here"}
+	case job.Folder == "":
+		return nil
+	case !can.Folders:
+		return &Trouble{Cannot, name + " cannot work in folders here"}
+	case job.Commands == keep.CommandsNo && !slices.Contains(can.Commands, "") && r.h.spec.needsCommands():
+		return &Trouble{Cannot, name + " reads files by running commands, and this app may not run any"}
+	case job.Commands != keep.CommandsNo && !slices.Contains(can.Commands, job.Commands):
+		return &Trouble{Cannot, fmt.Sprintf("%s cannot be held to commands %q; it can be held to: %s", name, job.Commands, strings.Join(can.Commands, ", "))}
+	case job.Commands == keep.CommandsBox && !r.c.box(r.h.spec):
+		return &Trouble{Cannot, name + " has no sandbox on this computer"}
+	}
+	return nil
+}
+
+// needsCommands tells whether a program has no file tools of its own.
+func (s Spec) needsCommands() bool { return !slices.Contains(mapValues(s.Kinds), KindRead) }
+
+func mapValues(m map[string]string) (out []string) {
+	for _, v := range m {
+		out = append(out, v)
+	}
+	return
+}
+
+// prepare writes the files a question needs and puts its arguments together.
+func (r *run) prepare(ctx context.Context, env []string, set Set) ([]string, map[string]any, *Trouble) {
+	job, spec := r.job, r.h.spec
+	told := instruction(job)
+	r.on = map[string]bool{
+		"ask": job.Commands == keep.CommandsAsk, "box": job.Commands == keep.CommandsBox, "commands": job.Folder != "" && job.Commands != keep.CommandsNo,
+		"continue": job.Resume != "", "effort": job.Effort != "", "folder": job.Folder != "", "images": len(job.Images) > 0, "instruction": told != "",
+		"keep": job.Keep, "long": len(told) > 12_000, "mac": runtime.GOOS == "darwin", "model": job.Model != "", "schema": job.Schema != "",
+		"web": job.Web, "windows": runtime.GOOS == "windows", "write": job.Write, "yes": job.Commands == keep.CommandsYes,
+	}
+	images := []any{}
+	for _, i := range job.Images {
+		if spec.Input.Image != nil {
+			b, err := fill(spec.Input.Image, map[string]any{"data": i.Data, "type": i.Type})
+			if err != nil {
+				return nil, nil, &Trouble{Down, err.Error()}
+			}
+			var v any
+			_ = json.Unmarshal(b, &v)
+			images = append(images, v)
+		}
+	}
+	shut := []any{}
+	for _, s := range job.Shut {
+		shut = append(shut, s)
+	}
+	values := map[string]any{
+		"closing": closing, "effort": job.Effort, "folder": job.Folder, "images": images, "instruction": told, "instructionToml": toml(told),
+		"model": job.Model, "name": keep.Name, "session": job.Resume, "shut": shut, "text": plain(job.Text),
+	}
+	for n, l := range spec.Lists {
+		list := gather(l, r.on)
+		values[n] = strings.Join(list, ",")
+		if n == "tools" {
+			r.may = list
+		}
+	}
+	for n, f := range spec.Files {
+		if !holds(f.If, r.on) {
+			continue
+		}
+		b := []byte(words(filled(f.Text, values)))
+		if f.JSON != nil {
+			var err error
+			if b, err = fill(f.JSON, values); err != nil {
+				return nil, nil, &Trouble{Down, err.Error()}
+			}
+		}
+		at := filepath.Join(job.Scratch, filepath.Base(n))
+		if err := os.WriteFile(at, b, 0o600); err != nil {
+			return nil, nil, &Trouble{Down, err.Error()}
+		}
+		values["file_"+strings.TrimSuffix(n, filepath.Ext(n))] = at
+	}
+	var args []string
+	for _, a := range gather(spec.Args, r.on) {
+		switch a {
+		case "{{extra}}":
+			args = append(args, set.Extra...)
+		case "{{switches}}":
+			off, t := r.switches(ctx, env)
+			if t != nil {
+				return nil, nil, t
+			}
+			args = append(args, off...)
+		default:
+			args = append(args, words(filled(a, values)))
+		}
+	}
+	return args, values, nil
+}
+
+// switches asks the program for its own list of features and turns off those the adapter names. One that must be there to be
+// turned off and is not means that the program is not what the adapter thinks.
+func (r *run) switches(ctx context.Context, env []string) ([]string, *Trouble) {
+	s := r.h.spec.Switches
+	said, err := short(ctx, r.h.command, env, s.List...)
+	if err != nil {
+		return nil, &Trouble{Down, err.Error()}
+	}
+	off := gather(s.Off, r.on)
+	var out, has []string
+	for _, l := range strings.Split(said, "\n") {
+		f := strings.Fields(l)
+		if len(f) == 0 || len(f) > 1 && s.Skip != "" && f[1] == s.Skip {
+			continue
+		}
+		has = append(has, f[0])
+		if slices.Contains(off, f[0]) {
+			out = append(out, s.Flag, f[0])
+		}
+	}
+	for _, m := range s.Must {
+		if !slices.Contains(has, m) {
+			return nil, &Trouble{NewProgram, "it has no switch named " + m + " any more"}
+		}
+	}
+	return out, nil
+}
+
+// say writes one line to the program.
+func (r *run) say(line json.RawMessage, values map[string]any) {
+	b, err := fill(line, values)
+	if err != nil || r.in == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_, _ = r.in.Write(append(b, '\n'))
+}
+
+func (r *run) quit() {
+	r.p.stop(func() {
+		if r.h.spec.Reply != nil && r.h.spec.Reply.Stop != nil {
+			r.say(r.h.spec.Reply.Stop, nil)
+		}
+	})
+}
+
+// block ends a run in which the AI reached for what it was not given. Something in the text told it to, and then what it
+// writes is not to be trusted either.
+func (r *run) block(tool, what string) {
+	r.hooks.Did(tool, what, false)
+	r.bad = &Trouble{Locked, tool}
+	go r.quit()
+}
+
+// hear does what a rule says a line means.
+func (r *run) hear(rule Rule, line any) {
+	each := []any{line}
+	if rule.Each != "" {
+		each, _ = at(line, rule.Each).([]any)
+	}
+	for _, v := range each {
+		if !fits(v, rule.Where) || r.bad != nil {
+			continue
+		}
+		get := func(name string) any {
+			p, ok := rule.Get[name]
+			if !ok {
+				return nil
+			}
+			if root, ok := strings.CutPrefix(p, "/"); ok {
+				return at(line, root)
+			}
+			return at(v, p)
+		}
+		name := words(get("name"))
+		if name == "" {
+			name = rule.Name
+		}
+		what := ""
+		for _, p := range rule.What {
+			if s := words(at(v, p)); s != "" {
+				what = keep.Clip(s, 2000)
+				break
+			}
+		}
+		switch rule.Is {
+		case "session":
+			if s := words(get("id")); s != "" {
+				r.got.Session = s
+			}
+		case "model":
+			if m := words(get("id")); m != "" && r.got.Model == "" {
+				r.got.Model = m
+				r.hooks.Began(m)
+			}
+		case "tools":
+			// It says itself what it was given. More than that, and the lock did not close: it is ended before it has said a word.
+			list, _ := get("list").([]any)
+			for _, t := range list {
+				if n := words(t); !slices.Contains(r.may, n) && r.job.Commands != keep.CommandsYes && !slices.Contains(strings.Fields(rule.Name), n) {
+					r.block(n, "")
+					return
+				}
+			}
+		case "delta":
+			if s := words(get("text")); s != "" {
+				r.written.WriteString(s)
+				r.hooks.Said(s)
+			}
+		case "text":
+			r.got.Text = strings.TrimSpace(words(get("text")))
+		case "tool":
+			if r.job.Folder == "" && !(r.job.Web && r.h.spec.Kinds[name] == KindWeb) {
+				r.block(name, what)
+				return
+			}
+			r.tried[words(get("id"))] = [2]string{name, what}
+		case "result":
+			id := words(get("id"))
+			t, ok := r.tried[id]
+			if !ok {
+				if name == "" {
+					continue
+				}
+				if r.job.Folder == "" && !(r.job.Web && r.h.spec.Kinds[name] == KindWeb) {
+					r.block(name, what)
+					return
+				}
+				t = [2]string{name, what}
+			}
+			delete(r.tried, id)
+			bad, code := get("failed"), get("code")
+			failed := bad == true || bad == "failed" || code != nil && fmt.Sprint(code) != "0"
+			r.hooks.Did(t[0], t[1], !failed)
+		case "ask":
+			input, id := get("input"), get("id")
+			go func() {
+				say := r.h.spec.Reply.No
+				if r.allowed(name, what) {
+					say = r.h.spec.Reply.Yes
+				}
+				r.say(say, map[string]any{"id": id, "input": input})
+			}()
+		case "unknown":
+			if r.h.spec.Reply != nil && r.h.spec.Reply.Else != nil {
+				r.say(r.h.spec.Reply.Else, map[string]any{"id": get("id")})
+			}
+		case "plan":
+			plan := Plan{At: time.Now(), Kind: words(get("kind")), Status: words(get("status")), Used: -1}
+			if u, ok := get("used").(float64); ok {
+				plan.Used = u
+			}
+			if t, ok := get("resets").(float64); ok && t > 0 {
+				plan.Resets = time.Unix(int64(t), 0)
+			}
+			r.hooks.Plan(plan)
+		case "fail":
+			r.done = true
+			r.bad = why(words(get("words")))
+		case "done":
+			r.done = true
+			if s := strings.TrimSpace(words(get("text"))); s != "" {
+				r.got.Text = s
+			}
+			if get("failed") == true || rule.Get["ok"] != "" && get("ok") != "success" {
+				said := r.got.Text
+				if s := words(get("words")); s != "" {
+					said = strings.TrimSpace(said + " " + s)
+				}
+				if said == "" {
+					said = words(get("ok"))
+				}
+				r.bad = why(said)
+			}
+			r.finish()
+		}
+	}
+}
+
+// finish lets the program end by itself: it does once nothing more can be said to it.
+func (r *run) finish() {
+	if r.in == nil {
+		return
+	}
+	r.mu.Lock()
+	_ = r.in.Close()
+	r.mu.Unlock()
+	go func() {
+		select {
+		case <-r.p.done:
+		case <-time.After(20 * time.Second):
+			r.quit()
+		}
+	}()
+}
+
+// allowed decides what the program itself will not: whatever goes beyond the folder and the rights.
+func (r *run) allowed(name, what string) bool {
+	if r.inner.Err() != nil || r.job.Folder == "" {
+		return false
+	}
+	kind := r.h.spec.Kinds[name]
+	if kind == KindWeb {
+		return r.job.Web
+	}
+	if r.job.Commands == keep.CommandsYes {
+		return true
+	}
+	// A file in the folder is asked about only when it starts something: a git hook, a tool's settings.
+	if kind == KindCommand || kind == KindFile && r.job.Write {
+		return r.job.Commands == keep.CommandsAsk && r.hooks.May(r.inner, name, what)
+	}
+	return false
+}
+
+// toml writes a text as TOML takes it; JSON's way is TOML's too, but for one letter.
+func toml(s string) string {
+	b, _ := json.Marshal(s)
+	return strings.ReplaceAll(string(b), "\u007f", `\u007f`)
+}
+
+// short runs a program that answers at once, and gives what it said. It is never cut off: see Look.
+func short(ctx context.Context, command, env []string, args ...string) (string, error) {
+	p, in, out, err := begin(command, args, env, os.TempDir(), "", nil)
+	if err != nil {
+		return "", err
+	}
+	_ = in.Close()
+	type end struct {
+		err  error
+		said string
+	}
+	said := make(chan end, 1)
+	go func() {
+		b, _ := io.ReadAll(out)
+		said <- end{p.wait(), string(b)}
+	}()
+	select {
+	case e := <-said:
+		if e.err != nil && e.said == "" {
+			if w := strings.TrimSpace(p.stderr.String()); w != "" {
+				return "", errors.New(keep.Clip(w, 300))
+			}
+			return "", e.err
+		}
+		// Some say who is signed in where others say what went wrong.
+		if e.said == "" {
+			return p.stderr.String(), nil
+		}
+		return e.said, nil
+	case <-time.After(60 * time.Second):
+	case <-ctx.Done():
+	}
+	return "", errors.New("it did not answer")
+}

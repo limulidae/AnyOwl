@@ -1,0 +1,348 @@
+package ai
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+)
+
+// client is shared by the two ways AIs are spoken to over HTTP. Nothing is sent on to another address than the one that was set: a
+// redirect would take the person's key with it.
+var client = &http.Client{
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	Transport: &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		ForceAttemptHTTP2:     true,
+		IdleConnTimeout:       60 * time.Second,
+		ResponseHeaderTimeout: 10 * time.Minute, // A model on one's own computer may load for long.
+		TLSHandshakeTimeout:   15 * time.Second,
+	},
+}
+
+func address(s Spec, set Set) (string, *Trouble) {
+	at := s.Address
+	if set.Address != "" {
+		at = set.Address
+	}
+	u, err := url.Parse(strings.TrimRight(at, "/"))
+	if err != nil || u.Host == "" || u.Scheme != "https" && u.Scheme != "http" {
+		return "", &Trouble{NoAI, "no address is set for " + s.Name}
+	}
+	if u.Scheme == "http" && set.Key != "" && !ownNetwork(u.Hostname()) {
+		return "", &Trouble{Down, "a key is not sent over plain http to " + u.Host}
+	}
+	return u.String(), nil
+}
+
+func ownNetwork(host string) bool {
+	return host == "localhost" || strings.HasPrefix(host, "127.") || host == "::1" || strings.HasPrefix(host, "10.") || strings.HasPrefix(host, "192.168.") || strings.HasSuffix(host, ".local") || !strings.Contains(host, ".") && !strings.Contains(host, ":")
+}
+
+// refusal reads what an HTTP answer that is not an answer says.
+func refusal(s Spec, r *http.Response) *Trouble {
+	b, _ := io.ReadAll(io.LimitReader(r.Body, 64<<10))
+	var v any
+	said := strings.TrimSpace(string(b))
+	if json.Unmarshal(b, &v) == nil {
+		for _, p := range []string{"error.message", "message", "0.error.message", "error", "detail"} {
+			if m := words(at(v, p)); m != "" {
+				said = m
+				break
+			}
+		}
+	}
+	t := why(fmt.Sprintf("%s (%d)", said, r.StatusCode))
+	switch {
+	case r.StatusCode == 401 || r.StatusCode == 403:
+		t.Code = SignedOut
+	case r.StatusCode == 429 || r.StatusCode == 402:
+		t.Code = Limit
+	default:
+		t.Code = Down
+	}
+	return t
+}
+
+// events reads a stream of server-sent events, one data line at a time.
+func events(r io.Reader, each func([]byte) (bool, *Trouble)) *Trouble {
+	lines := bufio.NewReaderSize(r, 1<<16)
+	for {
+		line, err := lines.ReadBytes('\n')
+		if d, ok := bytes.CutPrefix(bytes.TrimSpace(line), []byte("data:")); ok {
+			d = bytes.TrimSpace(d)
+			if string(d) == "[DONE]" {
+				return nil
+			}
+			if done, t := each(d); done || t != nil {
+				return t
+			}
+		}
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return &Trouble{Down, "the answer broke off"}
+			}
+			return &Trouble{Down, err.Error()}
+		}
+	}
+}
+
+// remote holds what the two have in common.
+type remote struct {
+	// head puts the key where this way of speaking wants it.
+	head func(http.Header, string)
+	// body writes the request; path is where it goes.
+	body func(Spec, Job) any
+	path string
+	// hear reads one event.
+	hear func(v any, got *Result, hooks Hooks) (bool, *Trouble)
+}
+
+func (c remote) Look(ctx context.Context, specs []Spec, set Set) State {
+	spec := specs[0]
+	s := State{Adapter: spec.Adapter, At: time.Now(), Fit: FitTested, Models: []Model{}}
+	at0, t := address(spec, set)
+	if t != nil {
+		s.Trouble = t
+		return s
+	}
+	s.Path = at0
+	if spec.Way == "key" {
+		s.Found = true
+		if set.Key == "" {
+			return s
+		}
+	}
+	ctx, end := context.WithTimeout(ctx, 8*time.Second)
+	defer end()
+	req, err := http.NewRequestWithContext(ctx, "GET", at0+"/models", nil)
+	if err != nil {
+		s.Trouble = &Trouble{Down, err.Error()}
+		return s
+	}
+	c.head(req.Header, set.Key)
+	r, err := client.Do(req)
+	if err != nil {
+		if spec.Way == "key" {
+			s.Trouble = &Trouble{Down, err.Error()}
+		}
+		return s
+	}
+	defer r.Body.Close()
+	s.Found = true
+	if r.StatusCode != 200 {
+		if s.Trouble = refusal(spec, r); s.Trouble.Code != SignedOut && spec.Way == "key" {
+			// It keeps no list; whether the key is good shows with the first question.
+			s.SignedIn, s.Trouble = true, nil
+		}
+	} else {
+		var v struct {
+			Data []struct {
+				ID          string
+				DisplayName string `json:"display_name"`
+			}
+		}
+		_ = json.NewDecoder(io.LimitReader(r.Body, 8<<20)).Decode(&v)
+		for _, m := range v.Data {
+			if m.DisplayName == "" {
+				m.DisplayName = m.ID
+			}
+			s.Models = append(s.Models, Model{ID: m.ID, Name: m.DisplayName})
+		}
+		s.SignedIn = spec.Way == "key" || len(s.Models) > 0
+	}
+	if len(s.Models) == 0 {
+		for _, m := range spec.Offers {
+			s.Models = append(s.Models, Model{ID: m, Name: m})
+		}
+	}
+	return s
+}
+
+func (c remote) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks Hooks) (Result, *Trouble) {
+	spec := specs[0]
+	switch {
+	case job.Folder != "":
+		return Result{}, &Trouble{Cannot, spec.Name + " answers in words; it cannot work in folders"}
+	case job.Web && !spec.Can.Web:
+		return Result{}, &Trouble{Cannot, spec.Name + " cannot search the web here"}
+	case len(job.Images) > 0 && !spec.Can.Images:
+		return Result{}, &Trouble{Cannot, spec.Name + " cannot be given images here"}
+	case spec.Way == "key" && set.Key == "":
+		return Result{}, &Trouble{SignedOut, "no key is set for " + spec.Name}
+	}
+	at0, t := address(spec, set)
+	if t != nil {
+		return Result{}, t
+	}
+	if job.Model == "" {
+		s := c.Look(ctx, specs, set)
+		if !s.Found {
+			return Result{}, &Trouble{NoAI, spec.Name + " is not running at " + at0}
+		}
+		switch {
+		case len(spec.Offers) > 0:
+			job.Model = spec.Offers[0]
+		case len(s.Models) > 0:
+			job.Model = s.Models[0].ID
+		default:
+			return Result{}, &Trouble{NoAI, spec.Name + " has no model yet"}
+		}
+	}
+	b, err := json.Marshal(c.body(spec, job))
+	if err != nil {
+		return Result{}, &Trouble{Down, err.Error()}
+	}
+	req, err := http.NewRequestWithContext(ctx, "POST", at0+c.path, bytes.NewReader(b))
+	if err != nil {
+		return Result{}, &Trouble{Down, err.Error()}
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "text/event-stream")
+	c.head(req.Header, set.Key)
+	stopped := func(t *Trouble) *Trouble {
+		if ctx.Err() != nil {
+			return &Trouble{Stopped, ""}
+		}
+		return t
+	}
+	r, err := client.Do(req)
+	if err != nil {
+		if spec.Way == "local" {
+			return Result{}, stopped(&Trouble{NoAI, spec.Name + " is not running at " + at0})
+		}
+		return Result{}, stopped(&Trouble{Down, err.Error()})
+	}
+	defer r.Body.Close()
+	if r.StatusCode != 200 {
+		return Result{}, stopped(refusal(spec, r))
+	}
+	got := Result{Model: job.Model}
+	hooks.Began(job.Model)
+	t = events(r.Body, func(d []byte) (bool, *Trouble) {
+		var v any
+		if json.Unmarshal(d, &v) != nil {
+			return false, nil
+		}
+		if e := at(v, "error"); e != nil {
+			said := words(at(e, "message"))
+			if said == "" {
+				said = words(e)
+			}
+			return true, why(said)
+		}
+		return c.hear(v, &got, hooks)
+	})
+	got.Text = strings.TrimSpace(got.Text)
+	if t != nil {
+		return got, stopped(t)
+	}
+	if got.Text == "" {
+		return got, &Trouble{Down, "an empty answer"}
+	}
+	return got, nil
+}
+
+// OpenAI speaks the format OpenAI made and most others took over: hosted ones, and models on one's own computer.
+func OpenAI() Driver {
+	return remote{
+		path: "/chat/completions",
+		head: func(h http.Header, key string) {
+			if key != "" {
+				h.Set("Authorization", "Bearer "+key)
+			}
+		},
+		body: func(_ Spec, job Job) any {
+			messages := []any{map[string]any{"role": "system", "content": instruction(job)}}
+			for _, p := range job.Past {
+				messages = append(messages, map[string]any{"role": "user", "content": p.Text}, map[string]any{"role": "assistant", "content": p.Answer})
+			}
+			var content any = job.Text
+			if len(job.Images) > 0 {
+				parts := []any{}
+				for _, i := range job.Images {
+					parts = append(parts, map[string]any{"type": "image_url", "image_url": map[string]any{"url": "data:" + i.Type + ";base64," + i.Data}})
+				}
+				content = append(parts, map[string]any{"type": "text", "text": job.Text})
+			}
+			return map[string]any{"model": job.Model, "stream": true, "messages": append(messages, map[string]any{"role": "user", "content": content})}
+		},
+		hear: func(v any, got *Result, hooks Hooks) (bool, *Trouble) {
+			if m := words(at(v, "model")); m != "" {
+				got.Model = m
+			}
+			if w, ok := at(v, "choices.0.delta.content").(string); ok && w != "" {
+				got.Text += w
+				hooks.Said(w)
+			}
+			switch words(at(v, "choices.0.finish_reason")) {
+			case "":
+				return false, nil
+			case "length":
+				return true, &Trouble{Down, "the answer was cut off: it grew longer than this model can write"}
+			case "content_filter":
+				return true, &Trouble{Down, "the model's owner held the answer back"}
+			}
+			return true, nil
+		},
+	}
+}
+
+// Anthropic speaks the format of Anthropic's own API.
+func Anthropic() Driver {
+	return remote{
+		path: "/messages",
+		head: func(h http.Header, key string) {
+			h.Set("anthropic-version", "2023-06-01")
+			if key != "" {
+				h.Set("x-api-key", key)
+			}
+		},
+		body: func(s Spec, job Job) any {
+			messages := []any{}
+			for _, p := range job.Past {
+				messages = append(messages, map[string]any{"role": "user", "content": p.Text}, map[string]any{"role": "assistant", "content": p.Answer})
+			}
+			parts := []any{}
+			for _, i := range job.Images {
+				parts = append(parts, map[string]any{"type": "image", "source": map[string]any{"type": "base64", "media_type": i.Type, "data": i.Data}})
+			}
+			parts = append(parts, map[string]any{"type": "text", "text": job.Text})
+			most := s.Most
+			if most == 0 {
+				most = 16_000
+			}
+			return map[string]any{"model": job.Model, "stream": true, "max_tokens": most, "system": instruction(job), "messages": append(messages, map[string]any{"role": "user", "content": parts})}
+		},
+		hear: func(v any, got *Result, hooks Hooks) (bool, *Trouble) {
+			switch words(at(v, "type")) {
+			case "message_start":
+				if m := words(at(v, "message.model")); m != "" {
+					got.Model = m
+				}
+			case "content_block_delta":
+				if w, ok := at(v, "delta.text").(string); ok {
+					got.Text += w
+					hooks.Said(w)
+				}
+			case "message_delta":
+				switch words(at(v, "delta.stop_reason")) {
+				case "max_tokens":
+					return true, &Trouble{Down, "the answer was cut off: it grew longer than was asked for"}
+				case "refusal":
+					return true, &Trouble{Down, "the model would not answer this"}
+				}
+			case "message_stop":
+				return true, nil
+			}
+			return false, nil
+		},
+	}
+}

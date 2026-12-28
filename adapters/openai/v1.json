@@ -1,0 +1,23 @@
+{
+  "ai": "openai",
+  "adapter": 1,
+  "name": "OpenAI API",
+  "company": "OpenAI",
+  "way": "key",
+  "speaks": "openai",
+  "official": "https://platform.openai.com/docs/api-reference/chat",
+  "terms": {
+    "says": "API keys are made for use from other programs. The key is yours alone: OpenAI does not allow keys to be sold or handed on. You pay OpenAI for each question.",
+    "url": "https://openai.com/policies/services-agreement/",
+    "clear": true,
+    "read": "2026-12-28"
+  },
+  "tried": "stand-in",
+  "can": {
+    "images": true,
+    "stream": true,
+    "continue": true
+  },
+  "address": "https://api.openai.com/v1",
+  "keyPage": "https://platform.openai.com/api-keys"
+}
