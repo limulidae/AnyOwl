@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ai-porter"
+version = "0.1.0"
+description = "Let your app use the AI its person already has: their subscription, their key, or a model on their own computer."
+license = "MIT"
+requires-python = ">=3.10"
+classifiers = ["Private :: Do Not Upload"]
+
+[project.urls]
+Source = "https://github.com/limulidae/ai-porter"
+
+[tool.setuptools]
+packages = ["ai_porter"]
+
+[tool.setuptools.package-data]
+ai_porter = ["py.typed", "bin/*"]

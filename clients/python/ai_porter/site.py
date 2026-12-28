@@ -1,0 +1,338 @@
+"""For the server of a website: the door that the ai-porters of its people call at. Nobody's computer is called from here.
+
+    from ai_porter.site import PorterSite
+
+    porter = PorterSite(app="Your site", url="https://your.site/porter")
+    app.mount("/porter", porter)                  # FastAPI, Starlette, or any other ASGI server
+
+    link = await porter.link("mei")               # a code and the address of a button, for the person signed in as mei
+    text = await porter.ai("mei").ask("Hello")    # answered by mei's own AI
+
+The protocol is written down in spec/README.md, "The door of a website".
+
+A server may be many processes: the line to a person's computer ends in one, and the question may come up in another. So the two
+never meet but over a `bus`. In one process that is a dict of functions; between several it is Redis or whatever they share.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import hashlib
+import inspect
+import json
+import secrets
+import time
+import uuid
+from typing import Any, AsyncIterator, Awaitable, Callable
+from urllib.parse import quote
+
+from .errors import PorterError
+from .local import Answer
+
+__all__ = ["MemoryBus", "MemoryStore", "PorterError", "PorterSite"]
+
+_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # None that is taken for another.
+
+
+def _digest(s: str) -> str:
+    return hashlib.sha256(s.encode()).hexdigest()
+
+
+async def _settled(v):
+    return await v if inspect.isawaitable(v) else v
+
+
+class MemoryStore:
+    """Keeps codes and links in memory: to try it out, and as the shape of a store of your own. Only digests get here."""
+
+    def __init__(self):
+        self._codes, self._tokens = {}, {}
+
+    async def put_code(self, digest: str, link: dict) -> None:
+        self._codes[digest] = link
+
+    async def take_code(self, digest: str) -> dict | None:
+        """Gives it and forgets it, in one step: a code is good once."""
+        return self._codes.pop(digest, None)
+
+    async def put_token(self, digest: str, link: dict) -> None:
+        self._tokens[digest] = link
+
+    async def get_token(self, digest: str) -> dict | None:
+        return self._tokens.get(digest)
+
+    async def drop_token(self, digest: str) -> None:
+        self._tokens.pop(digest, None)
+
+    async def list_tokens(self, account: str) -> list[dict]:
+        return [{"digest": d, **t} for d, t in self._tokens.items() if t["account"] == account]
+
+
+class MemoryBus:
+    """The bus of a server that is one process."""
+
+    delay = 0.0  # How long, in seconds, the others have to answer.
+
+    def __init__(self):
+        self._all: dict[str, list] = {}
+
+    def publish(self, channel: str, text: str) -> None:
+        for f in list(self._all.get(channel, ())):
+            f(text)
+
+    def subscribe(self, channel: str, f: Callable[[str], None]) -> Callable[[], None]:
+        self._all.setdefault(channel, []).append(f)
+
+        def off():
+            with contextlib.suppress(KeyError, ValueError):
+                self._all[channel].remove(f)
+                if not self._all[channel]:
+                    del self._all[channel]
+
+        return off
+
+
+class PorterSite:
+    def __init__(self, app: str, url: str, about: str | None = None, needs: dict | None = None, store=None, bus=None, patience: float = 75):
+        self.app, self.url, self.about, self.needs, self.patience = app, url, about, needs, patience
+        self.store, self.bus = store or MemoryStore(), bus or MemoryBus()
+        self.delay = getattr(self.bus, "delay", 0.3)
+
+    async def _tell(self, channel: str, v: dict) -> None:
+        await _settled(self.bus.publish("porter:" + channel, json.dumps(v)))
+
+    async def _listen(self, channel: str, f: Callable[[dict], None]) -> Callable[[], Awaitable[None]]:
+        off = await _settled(self.bus.subscribe("porter:" + channel, lambda text: f(json.loads(text))))
+
+        async def end():
+            await _settled(off())
+
+        return end
+
+    async def __call__(self, scope, receive, send) -> None:
+        """An ASGI app of its own: mount it at the path of `url`."""
+        if scope["type"] == "http":
+            await send({"type": "http.response.start", "status": 426, "headers": [(b"content-type", b"text/plain")]})
+            await send({"type": "http.response.body", "body": b"ai-porter calls here, over a WebSocket."})
+            return
+        if scope["type"] != "websocket" or (await receive())["type"] != "websocket.connect":
+            return
+        await send({"type": "websocket.accept"})
+
+        async def hear() -> str | None:
+            m = await receive()
+            return m.get("text") if m["type"] == "websocket.receive" else None
+
+        async def say(text: str) -> None:
+            await send({"type": "websocket.send", "text": text})
+
+        with contextlib.suppress(Exception):
+            await self.serve(say, hear)
+        with contextlib.suppress(Exception):
+            await send({"type": "websocket.close", "code": 1000})
+
+    async def serve(self, send: Callable[[str], Awaitable[None]], receive: Callable[[], Awaitable[str | None]]) -> None:
+        """One line, from hello to its end, for a WebSocket of any library. `receive` gives None when the line is closed."""
+
+        async def hear(within: float) -> dict | None:
+            text = await asyncio.wait_for(receive(), within)
+            return None if text is None else json.loads(text)
+
+        async def say(v: dict) -> None:
+            await send(json.dumps(v))
+
+        m = await hear(10)
+        if not m or m.get("type") != "hello":
+            return
+        if m.get("code"):
+            link = await self.store.take_code(_digest(str(m["code"]).upper()))
+            if not link or link["until"] < time.time():
+                return await say({"type": "refused"})
+            who = {"type": "who", "app": self.app, "account": link.get("name") or link["account"]}
+            await say({**who, **{k: v for k, v in (("about", self.about), ("needs", self.needs)) if v}})
+            m = await hear(15 * 60)
+            if m and m.get("type") == "agree":
+                token = secrets.token_urlsafe(32)
+                await self.store.put_token(_digest(token), {"account": link["account"], "computer": str(m.get("computer", ""))[:100], "since": time.time()})
+                await say({"type": "linked", "token": token})
+            return
+        key = _digest(str(m.get("token", "")))
+        link = await self.store.get_token(key)
+        if not link:
+            return await say({"type": "refused"})
+        account, since, status = link["account"], f"{time.time_ns()}-{secrets.token_hex(4)}", None
+        loop, out = asyncio.get_running_loop(), asyncio.Queue()
+
+        async def here(gone: bool = False):
+            if status or gone:
+                await self._tell("at:" + account, {"key": key, "computer": link.get("computer"), "since": since, "status": None if gone else status})
+
+        def to_me(m):
+            loop.call_soon_threadsafe(out.put_nowait, m)
+
+        def who(_):
+            loop.call_soon_threadsafe(lambda: asyncio.ensure_future(here()))
+
+        offs = [await self._listen("to:" + key, to_me), await self._listen("who:" + account, who)]
+
+        async def write():
+            while True:
+                m = await out.get()
+                await say(m)
+                if m["type"] == "bye":
+                    return
+
+        writer = None
+        try:
+            await say({"type": "welcome"})
+            writer = asyncio.ensure_future(write())
+            while True:
+                text = asyncio.ensure_future(receive())
+                await asyncio.wait({text, writer}, return_when=asyncio.FIRST_COMPLETED)
+                if not text.done():
+                    text.cancel()
+                    return
+                if (t := text.result()) is None:
+                    return
+                m = json.loads(t)
+                if m.get("type") == "status":
+                    status = m
+                    await here()
+                elif m.get("type") == "bye":
+                    return await self.store.drop_token(key)
+                elif isinstance(m.get("id"), str):
+                    await self._tell("from:" + m["id"], {**m, "key": key})
+        finally:
+            if writer:
+                writer.cancel()
+            for off in offs:
+                await off()
+            await here(gone=True)
+
+    async def link(self, account: str, name: str | None = None) -> dict:
+        """A code for the person who is signed in, good once and for ten minutes. `name` is how they know their account."""
+        code = "".join(secrets.choice(_LETTERS) for _ in range(10))
+        await self.store.put_code(_digest(code), {"account": account, "name": name, "until": time.time() + 600})
+        to = f"site={quote(self.url, safe='')}&code={code}"
+        return {"code": code, "check": code[:4], "site": self.url, "open": "ai-porter://link?" + to, "open_running": "http://127.0.0.1:7717/connect#" + to}
+
+    async def status(self, account: str) -> dict:
+        """Whether the person linked a computer, and what the one that would answer says of itself."""
+        async with _Follow(self, account) as f:
+            end = time.monotonic() + self.delay
+            while not (f.now() and f.now()["status"]["ready"]) and (left := end - time.monotonic()) > 0:
+                await f.news(left)
+            await asyncio.sleep(0)
+            here = f.now()
+        s = here["status"] if here else {}
+        return {"linked": bool(here) or bool(await self.store.list_tokens(account)), "on": bool(here), "ready": bool(s.get("ready")), "computer": here and here["computer"], "ai": s.get("ai", []), "left": s.get("left", 0)}
+
+    def ai(self, account: str) -> "SiteAI":
+        """The person's own AI."""
+        return SiteAI(self, account)
+
+    async def unlink(self, account: str) -> None:
+        """Forgets all of a person's computers."""
+        for t in await self.store.list_tokens(account):
+            await self.store.drop_token(t["digest"])
+            await self._tell("to:" + t["digest"], {"type": "bye"})
+
+
+class _Follow:
+    """Follows which of a person's computers are here."""
+
+    def __init__(self, site: PorterSite, account: str):
+        self._site, self._account, self._all, self._news = site, account, {}, asyncio.Event()
+
+    async def __aenter__(self):
+        loop = asyncio.get_running_loop()
+        self._off = await self._site._listen("at:" + self._account, lambda v: loop.call_soon_threadsafe(self._at, v))
+        await self._site._tell("who:" + self._account, {})
+        # What is asked within one process is answered in the turns that follow.
+        for _ in range(4):
+            await asyncio.sleep(0)
+        return self
+
+    async def __aexit__(self, *_):
+        await self._off()
+
+    def _at(self, v):
+        if v["status"]:
+            self._all[v["key"]] = v
+        elif self._all.get(v["key"], {}).get("since") == v["since"]:  # Not a line that came after it.
+            del self._all[v["key"]]
+        self._news.set()
+
+    def now(self, key: str | None = None) -> dict | None:
+        some = [v for v in self._all.values() if key in (None, v["key"])]
+        return max(some, key=lambda v: (bool(v["status"].get("ready")), v["since"]), default=None)
+
+    async def news(self, within: float) -> None:
+        with contextlib.suppress(asyncio.TimeoutError):
+            await asyncio.wait_for(self._news.wait(), within)
+        self._news.clear()
+
+
+class SiteAI:
+    def __init__(self, site: PorterSite, account: str):
+        self._site, self._account = site, account
+
+    async def events(self, text: str, **more) -> AsyncIterator[dict]:
+        """Everything that happens on the way to an answer. Leaving the loop early stops the question."""
+        site, q = self._site, {"id": str(uuid.uuid4()), **more, "text": text}
+        loop, got, to, seen, over = asyncio.get_running_loop(), asyncio.Queue(), None, 0, False
+
+        def come(e):
+            nonlocal seen
+            if to and e.pop("key") == to["key"] and e.get("n", seen + 1) > seen:
+                seen = e.get("n", seen)
+                got.put_nowait(e)
+
+        off = await site._listen("from:" + q["id"], lambda e: loop.call_soon_threadsafe(come, e))
+        try:
+            async with _Follow(site, self._account) as f:
+                began = lost = time.monotonic()
+                while True:
+                    # Asked of one computer, it stays with that one; when its line comes back, it goes on from what was seen.
+                    here = f.now(to and to["key"])
+                    if here and here["since"] != (to and to["since"]) and (to or here["status"].get("ready") or time.monotonic() - began >= site.delay):
+                        to = here
+                        await site._tell("to:" + here["key"], {**q, "type": "ask", "seen": seen})
+                    if here:
+                        lost = time.monotonic()
+                    elif time.monotonic() - lost > site.patience:
+                        raise PorterError("computer_off", "Your computer is not connected.", "Turn it on and see that ai-porter runs there.")
+                    try:
+                        e = await asyncio.wait_for(got.get(), 0.25)
+                    except asyncio.TimeoutError:
+                        continue
+                    if e["type"] in ("done", "error"):
+                        over = True
+                    if e["type"] == "error":
+                        raise PorterError(**e)
+                    yield e
+                    if over:
+                        return
+        finally:
+            if to and not over:
+                await site._tell("to:" + to["key"], {"type": "stop", "id": q["id"]})
+            await off()
+
+    async def ask(self, text: str, **more) -> Any:
+        """The whole answer: its text, or the value itself where a `schema` was given."""
+        e: dict = {}
+        async for e in self.events(text, **more):
+            pass
+        return e["json"] if "json" in e else Answer(e)
+
+    async def stream(self, text: str, **more) -> AsyncIterator[str]:
+        """The words as they are written."""
+        some = False
+        async with contextlib.aclosing(self.events(text, **more)) as events:
+            async for e in events:
+                if e["type"] == "text":
+                    some = True
+                    yield e["text"]
+                elif e["type"] == "done" and not some and e.get("text"):
+                    yield e["text"]

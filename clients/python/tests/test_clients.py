@@ -1,0 +1,208 @@
+"""Both halves of the package against a real ai-porter, with a stand-in for the AI. Needs Go, and pip install uvicorn websockets.
+
+    python -m unittest discover -s tests
+"""
+
+import asyncio
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parents[1]))
+import ai_porter  # noqa: E402
+from ai_porter import PorterError  # noqa: E402
+from ai_porter.site import MemoryBus, MemoryStore, PorterSite  # noqa: E402
+
+ROOT, REPO = Path(tempfile.mkdtemp(prefix="porter-py-")), Path(__file__).parents[3]
+EXE = str(ROOT / ("ai-porter.exe" if os.name == "nt" else "ai-porter"))
+os.environ.update(AI_PORTER_HOME=str(ROOT / "home"), AI_PORTER_NO_BROWSER="1", XDG_CONFIG_HOME=str(ROOT / "config"), APPDATA=str(ROOT / "config"))
+
+
+class Person:
+    """The person's half: what the page does when they press the button."""
+
+    def __init__(self):
+        port = json.loads((ROOT / "home" / "daemon.json").read_text())["port"]
+        self.base, self.cookie = f"http://127.0.0.1:{port}", ""
+        ticket = re.search(r"ticket=([^&\s]+)", subprocess.run([EXE, "page"], capture_output=True, text=True, check=True).stdout)[1]
+        with urllib.request.urlopen(urllib.request.Request(self.base + "/ui/enter", json.dumps({"ticket": ticket}).encode())) as r:
+            self.cookie = r.headers["Set-Cookie"].split(";")[0]
+
+    def call(self, method, path, body=None):
+        q = urllib.request.Request(self.base + path, None if body is None else json.dumps(body).encode(), {"Cookie": self.cookie}, method=method)
+        with urllib.request.urlopen(q) as r:
+            raw = r.read()
+            return json.loads(raw) if raw else None
+
+    def answer(self, yes=True):
+        while not (links := self.call("GET", "/ui/state?rev=-1")["links"]):
+            time.sleep(0.05)
+        self.call("POST", "/ui/links/" + links[0]["id"], {"yes": yes, "rights": {"most": 100}} if yes else {"yes": False})
+        return links[0]
+
+
+def setUpModule():
+    global standin
+    subprocess.run(["go", "build", "-o", EXE, "."], cwd=REPO, check=True)
+    subprocess.run(["go", "build", "-o", str(ROOT / "standin.exe"), "./cmd/standin"], cwd=REPO, check=True)
+    standin = subprocess.Popen([str(ROOT / "standin.exe"), "127.0.0.1:9795"])
+    (ROOT / "home").mkdir()
+    (ROOT / "home" / "state.json").write_text(json.dumps({"ais": {"ollama": {"address": "http://127.0.0.1:9795/v1"}}, "apps": [], "paths": []}))
+
+
+def tearDownModule():
+    subprocess.run([EXE, "stop"])
+    standin.kill()
+
+
+def linked(app, yes=True, **more):
+    """Connects while the person answers on the side."""
+    asked, out = [], []
+
+    def go():
+        try:
+            out.append(ai_porter.connect(app, exe=EXE, on_ask=asked.append, **more))
+        except PorterError as e:
+            out.append(e)
+
+    t = threading.Thread(target=go)
+    t.start()
+    while not asked and t.is_alive():
+        time.sleep(0.05)
+    seen = Person().answer(yes)
+    t.join()
+    assert seen["check"] == asked[0]["check"]
+    return out[0]
+
+
+class Program(unittest.TestCase):
+    def test_all(self):
+        with self.assertRaises(PorterError) as e:
+            ai_porter.connect("Notes")
+        self.assertEqual(e.exception.code, "not_running")
+        ai = linked("Notes", needs={"web": True})
+        said = ai.ask("Hi <<say Hello, Mei.>>")
+        self.assertEqual((said, said.ai, said.used), ("Hello, Mei.", "ollama", {"in": 90, "out": 10}))
+        words = list(ai.stream("<<say one two three four>>"))
+        self.assertGreater(len(words), 2)
+        self.assertEqual("".join(words), "one two three four")
+        self.assertEqual(ai.ask('<<say {"a": [1, 2]} >>', schema={"type": "object"}), {"a": [1, 2]})
+        talk = ai.talk(system="Be kind")
+        talk.ask("I am Mei <<say Hi.>>")
+        self.assertEqual("".join(talk.stream("Who am I? <<say Mei.>>")), "Mei.")
+        self.assertTrue(talk.id.startswith("c_"))
+        with self.assertRaises(PorterError) as e:
+            ai.ask("x", web=True)
+        self.assertEqual(e.exception.code, "not_allowed")
+        self.assertTrue(e.exception.fix)
+        # Leaving the loop stops the question.
+        began = time.monotonic()
+        for _ in ai.stream("<<wait 20>> <<say abcdefgh>>"):
+            break
+        self.assertLess(time.monotonic() - began, 5)
+        # Known the second time: nobody is asked.
+        self.assertEqual(ai_porter.connect("Notes", on_ask=lambda _: self.fail("asked twice")).status()["app"], "Notes")
+        if os.name != "nt":
+            self.assertEqual((ROOT / "config" / "notes" / "ai-porter.token").stat().st_mode & 0o777, 0o600)
+        ai.unlink()
+        with self.assertRaises(PorterError) as e:
+            ai.ask("x")
+        self.assertEqual(e.exception.code, "not_linked")
+        self.assertEqual(linked("Nosy", yes=False).code, "refused")
+
+
+class FarBus:
+    """What several servers share, with the time that takes."""
+
+    delay = 0.1
+
+    def __init__(self, shared):
+        self.shared = shared
+
+    async def publish(self, channel, text):
+        asyncio.get_running_loop().call_later(0.005, self.shared.publish, channel, text)
+
+    async def subscribe(self, channel, f):
+        await asyncio.sleep(0.001)
+        return self.shared.subscribe(channel, f)
+
+
+class Site(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        await asyncio.to_thread(subprocess.run, [EXE, "start"], check=True)
+        self.person = await asyncio.to_thread(Person)
+
+    async def serve(self, sites, port):
+        import uvicorn
+
+        self.at = 0
+
+        async def app(scope, receive, send):
+            await sites[self.at](scope, receive, send)
+
+        self.server = uvicorn.Server(uvicorn.Config(app, port=port, log_level="error", lifespan="off"))
+        self.running = asyncio.create_task(self.server.serve())
+        while not self.server.started:
+            await asyncio.sleep(0.02)
+
+    def drop(self):
+        for c in list(self.server.server_state.connections):
+            c.transport.close()
+
+    async def link(self, site, account):
+        code = await site.link(account, name=account + "@example.com")
+        await asyncio.to_thread(self.person.call, "POST", "/ui/knock", {"site": code["site"], "code": code["code"]})
+        seen = await asyncio.to_thread(self.person.answer)
+        self.assertEqual((seen["account"], seen["check"]), (account + "@example.com", code["check"]))
+        while not (await site.status(account))["ready"]:
+            await asyncio.sleep(0.05)
+
+    async def test_one(self):
+        site = PorterSite("Tea house", "http://localhost:9880/porter")
+        await self.serve([site], 9880)
+        self.assertFalse((await site.status("mei"))["linked"])
+        await self.link(site, "mei")
+        ai = site.ai("mei")
+        self.assertEqual(await ai.ask("<<say Green or black?>>"), "Green or black?")
+        with self.assertRaises(PorterError) as e:
+            await ai.ask("x", folder="/tmp")
+        self.assertEqual(e.exception.code, "not_allowed")
+        # The line breaks in the middle; every word comes once.
+        asyncio.get_running_loop().call_later(0.7, self.drop)
+        self.assertEqual("".join([w async for w in ai.stream("<<wait 2>><<say 0123456789abcdefghij>>")]), "0123456789abcdefghij")
+        with self.assertRaises(PorterError) as e:
+            await PorterSite("x", site.url, patience=0.2).ai("tom").ask("x")
+        self.assertEqual(e.exception.code, "computer_off")
+        await site.unlink("mei")
+        await asyncio.sleep(0.3)
+        self.assertFalse((await site.status("mei"))["linked"])
+        self.server.should_exit = True
+        await self.running
+
+    async def test_several_servers(self):
+        store, shared = MemoryStore(), MemoryBus()
+        a, b = (PorterSite("Tea house", "http://localhost:9881/porter", store=store, bus=FarBus(shared)) for _ in "ab")
+        await self.serve([a, b], 9881)
+        await self.link(a, "tom")
+        self.assertEqual(await b.ai("tom").ask("<<say From the other one.>>"), "From the other one.")
+
+        def move():
+            self.at = 1
+            self.drop()
+
+        asyncio.get_running_loop().call_later(0.7, move)
+        self.assertEqual("".join([w async for w in b.ai("tom").stream("<<wait 2>><<say 0123456789abcdefghij>>")]), "0123456789abcdefghij")
+        self.server.should_exit = True
+        await self.running
+
+
+if __name__ == "__main__":
+    unittest.main()
