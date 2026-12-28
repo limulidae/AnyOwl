@@ -339,9 +339,9 @@ try {
   await dialog.getByLabel(say('ai.address')).fill('http://127.0.0.1:11434/v1')
   await dialog.getByLabel(say('key'), { exact: true }).fill('secret-key')
   await dialog.getByRole('button', { name: say('add.save') }).click()
-  await card('Any other service').getByText(say('ai.ready')).waitFor()
-  await page.getByLabel(say('home.first')).selectOption({ label: 'Any other service' })
-  await page.waitForFunction(() => document.querySelector('.ais .thing b').textContent === 'Any other service')
+  await card('127.0.0.1:11434').getByText(say('ai.ready')).waitFor()
+  await page.getByLabel(say('home.first')).selectOption({ label: '127.0.0.1:11434' })
+  await page.waitForFunction(() => document.querySelector('.ais .thing b').textContent === '127.0.0.1:11434')
   const more = await post('/v1/connect', { app: 'Fix it', about: 'Repairs what the tests find.', needs: { folders: [{ path: project, write: true }], commands: 'yes' } })
   await page.locator('.ask', { hasText: 'Fix it' }).getByText(more.check, { exact: true }).waitFor()
   await shot('25-asks-for-much')
@@ -372,7 +372,7 @@ try {
       await read.getByRole('tab', { name: 'Python' }).first().click()
       assert.equal(await read.locator('[role=tabpanel]:not([hidden])', { hasText: 'import anyowl' }).count(), 1)
     }
-    if (['index', 'program', 'ways'].includes(name)) await shot(`30-docs-${name}`, read)
+    if (['index', 'program', 'ways'].includes(name)) await shot(`30-docs-${name}`, read, true)
     else for (const width of [1180, 390]) {
       await read.setViewportSize({ width, height: 800 })
       const wide = await read.evaluate(() => document.documentElement.scrollWidth - innerWidth)

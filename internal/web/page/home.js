@@ -127,7 +127,7 @@ function appCard(a) {
   return h('article', { class: 'thing app' + (isFresh(id) ? ' fresh' : '') + (linked(a) && !a.paused ? '' : ' none'), key: a.id, 'data-at': id },
     h('button', { class: 'open', onclick: () => sheet(() => appSheet(a.id)) },
       h('span', { class: 'face' }, [...a.name][0]?.toUpperCase()),
-      h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, whereOf(a))),
+      h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, whereOf(a).split(' · ').map((x, i) => h('span', { class: 'whole-word' }, i ? '\u00a0· ' + x : x)))),
       light(...appState(a))),
     now.map(g => h('div', { class: 'asking', key: g.id }, h('span', { class: 'title' }, g.title || t('log.private')), button(t('stop'), () => act(g.id, () => call('POST', '/ui/stop', { app: a.id, id: g.id })), 'small'))),
     down && h('div', { class: 'next' }, h('p', {}, cut ? t('app.cut') : wrong(l.trouble)), h('div', {}, cut ? button(t('remove'), () => removeApp(a), 'small') : button(t('state.again'), () => act('again ' + a.id, () => call('POST', `/ui/apps/${a.id}/again`)), 'small'))),

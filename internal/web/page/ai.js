@@ -49,7 +49,7 @@ function next(a) {
     const again = setButton(a, now.what, t('setup.again')), window_ = S.screen && button(t('setup.in_window'), () => inWindow(a, now.what), 'small')
     if (now.code === 'admin') return row(t('setup.admin'), S.screen ? button(t('setup.in_window'), () => inWindow(a, now.what), 'main small') : again, drop)
     if (now.code === 'in_use') return row(t('setup.in_use', { name }), again)
-    if (now.code === 'same') return row(t('setup.same', { name }) + (others ? ' ' + t('ai.leave') : ''), again)
+    if (now.code === 'same') return row(t('setup.same', { name }) + (others ? ' ' + t('ai.leave') : ''), setButton(a, now.what, t('setup.again'), 'small'))
     if (now.code === 'broken') return row(t('setup.broken', { name }), a.install && setButton(a, 'install'))
     return row(t('setup.failed'), again, window_, drop)
   }
@@ -67,7 +67,7 @@ function aiCard(a) {
   const [kind, words] = aiState(a), id = 'ai ' + a.id
   return h('article', { class: 'thing' + (isFresh(id) ? ' fresh' : '') + (ready(a) ? '' : ' none'), key: a.id, 'data-at': id },
     h('button', { class: 'open', onclick: () => sheet(() => aiSheet(a.id)) },
-      h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, [uses(a), ready(a) && modelName(a, a.model)].filter(Boolean).join(' · '))),
+      h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, uses(a), ready(a) && modelName(a, a.model) && h('span', { class: 'whole-word' }, '\u00a0· ' + modelName(a, a.model)))),
       light(kind, words)),
     ready(a) && a.plans.length > 0 && h('div', { class: 'meters' }, a.plans.map(p => meter(p))),
     ready(a) ? h('div', { class: 'does' }, testButton(a), testSaid(a)) : next(a))

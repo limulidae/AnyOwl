@@ -144,6 +144,7 @@ small.no { color: var(--bad) }
 .asking { display: flex; align-items: center; gap: 10px; padding: 0 9px 8px; font-size: 13px }
 .asking .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft) }
 .thing .who small { white-space: normal; overflow-wrap: anywhere; line-height: 1.4 }
+.whole-word { display: inline-block; max-width: 100% }
 .meters { display: grid; gap: 4px; padding: 0 9px 8px }
 .meter { display: grid; grid-template-columns: minmax(58px, auto) 1fr 34px; align-items: center; gap: 9px }
 .meter small { font-size: 12px } .meter small:nth-child(3) { text-align: right; font-variant-numeric: tabular-nums }
@@ -309,7 +310,7 @@ dialog::backdrop { background: rgb(10 20 17 / .5) }
   dl { grid-template-columns: 1fr; gap: 2px } dd { margin-bottom: 9px }
   .limits { grid-template-columns: 1fr }
   .folder { flex-wrap: wrap } .folder code { flex-basis: 100% } .folder select { flex: 1 }
-  .home .say h1 { font-size: 25px }
+  .home .say h1 { font-size: 25px } .home .say { min-height: 0 }
   .won { grid-template-columns: auto 1fr } .won .actions { grid-column: 1 / -1; margin-top: 8px }
   .toast { bottom: calc(74px + env(safe-area-inset-bottom)) }
   input:not([type=checkbox]), select { font-size: 16px } .globe select, .first select { font-size: 13px }

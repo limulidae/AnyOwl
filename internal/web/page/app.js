@@ -188,6 +188,7 @@ async function follow() {
     try {
       const v = await call('GET', '/ui/state?rev=' + rev), waits = S ? S.links.length : 0
       S = v
+      for (const a of S.ai) if (a.id === 'own' && a.address && a.hasKey) a.name = host(a.address)
       notice()
       if (v.links.length > waits && adding) { dialog = adding = null; view = 'home'; scrollTo(0, 0) } // What the open sheet waited for is here.
       rev = v.rev

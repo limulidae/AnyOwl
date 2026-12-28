@@ -242,7 +242,7 @@
     "settings.others_done": "Only this browser can open this page now.",
     "settings.words": "Keep the questions and answers",
     "settings.words_note": "Only on this computer, for 14 days.",
-    "setup.admin": "This needs your permission on the computer. A window opens and asks for it.",
+    "setup.admin": "This needs an administrator of this computer.",
     "setup.again": "Try again",
     "setup.apart": "AnyOwl needs its own sign-in here, so that apps do not get your personal notes. Your normal one stays.",
     "setup.broken": "The update went wrong, and {name} does not start any more.",
