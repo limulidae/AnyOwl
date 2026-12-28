@@ -5,7 +5,7 @@ Issues and pull requests are welcome. Before you start a large change, open an i
 ## Three rules without exceptions
 
 1. **Use official ways only.** AnyOwl reaches an AI only in a way that its company or maker offers and documents for other programs. This means the unmodified program with the person's own sign-in, the official API with a key, or a model on the person's computer. AnyOwl never reads a login, a token or a cookie. It never imitates another program. It never uses a protocol that its owner has not documented. We do not accept a change that breaks this rule, even if it works well.
-2. **Lend the AI, nothing else.** An app gets only text until the person allows more. Every new way to reach AnyOwl must go through the same code (`internal/desk`), with the same permissions and limits.
+2. **An app gets only the answers.** That means only text, until the person allows more. Every new way to reach AnyOwl must go through the same code (`internal/desk`), with the same permissions and limits.
 3. **Say it clearly.** AnyOwl never drops, replaces or weakens something without telling the person or the app. An error says what happened and what to do.
 
 ## Add an AI

@@ -1,6 +1,6 @@
 # Use AnyOwl
 
-AnyOwl lends your AI to the apps you choose. It runs in the background. It has one page in your browser, and you decide everything there.
+AnyOwl lets the apps you choose use your own AI. It runs in the background. It has one page in your browser, and you decide everything there.
 
 ## Install
 

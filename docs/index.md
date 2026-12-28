@@ -1,6 +1,6 @@
 # Let your app use the AI that people already have
 
-People pay for Claude, ChatGPT and other AIs, or run open models at home. With AnyOwl, these AIs can answer your app. You do not pay for the AI, and you do not store any keys. The person lends you their AI, and nothing else.
+People pay for Claude, ChatGPT and other AIs, or run open models at home. With AnyOwl, these AIs can answer your app. You do not pay for the AI, and you do not store any keys. Each person uses their own AI, and your app gets only the answers.
 
 <!-- cards -->
 [I'm building a website](website.md)

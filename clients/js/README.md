@@ -1,6 +1,6 @@
 # AnyOwl for JavaScript
 
-Let your app use the AI that a person already has: their Claude or ChatGPT plan through the companies' own programs, their API key, or an open model on their own computer. You need no key. The person lends you their AI, and nothing else.
+Let your app use the AI that a person already has: their Claude or ChatGPT plan through the companies' own programs, their API key, or an open model on their own computer. You need no key. Each person uses their own AI, and your app gets only the answers.
 
 Node 20 or newer. No dependencies.
 

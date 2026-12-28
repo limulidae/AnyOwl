@@ -1,6 +1,6 @@
 # What AnyOwl protects, and what it does not
 
-AnyOwl makes one promise: you lend your AI, and nothing else.
+AnyOwl makes one promise: an app gets only the answers, and nothing else.
 
 ## How AnyOwl keeps this promise
 

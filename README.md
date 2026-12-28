@@ -2,7 +2,7 @@
 
 # AnyOwl
 
-**Lend your AI, nothing else.**
+**Use your own AI in any app.**
 
 Do you pay for Claude or ChatGPT? With AnyOwl, your other apps can use that AI too. You do not pay twice, and the apps never see your sign-in.
 
