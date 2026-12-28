@@ -269,9 +269,9 @@ func (s *Server) everything() map[string]any {
 	s.mu.Lock()
 	for _, l := range s.links {
 		l.Same = ""
-		if l.Kind == keep.Local && l.More == "" {
+		if l.More == "" {
 			for _, a := range apps {
-				if a.Kind == keep.Local && a.Name == l.App {
+				if a.Kind == l.Kind && a.Name == l.App && a.Site == l.Site && a.Account == l.Account {
 					l.Same = a.ID
 				}
 			}
@@ -404,6 +404,9 @@ func (s *Server) answerLink(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		_ = s.k.Change(a.ID, func(a *keep.App) { a.AI = in.AI })
+		if old, ok := s.k.App(in.Replace); ok && old.Kind == keep.Site && old.Site == a.Site && old.Account == a.Account {
+			s.cut(old.ID)
+		}
 	default:
 		if old, ok := s.k.App(in.Replace); ok && old.Kind == keep.Local && old.Name == k.App {
 			s.cut(old.ID)

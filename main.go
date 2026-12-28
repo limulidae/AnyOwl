@@ -54,7 +54,7 @@ const help = `AnyOwl lets your apps use the AI you already have. You decide what
 func main() {
 	boot.Console()
 	if err := command(os.Args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, "AnyOwl: "+err.Error())
+		fmt.Fprintln(os.Stderr, "AnyOwl: "+strings.TrimPrefix(err.Error(), "AnyOwl: "))
 		os.Exit(1)
 	}
 }
@@ -596,6 +596,11 @@ func install() error {
 	}
 	fmt.Println("AnyOwl " + note)
 	fmt.Println("Open the AnyOwl page with: " + myself())
+	if _, err := exec.LookPath(keep.Name); err != nil && runtime.GOOS != "windows" {
+		if exe, err := os.Executable(); err == nil {
+			fmt.Printf("To use the command %s everywhere, add this line to the profile of your shell:\n  export PATH=\"%s:$PATH\"\n", keep.Name, filepath.Dir(exe))
+		}
+	}
 	return nil
 }
 

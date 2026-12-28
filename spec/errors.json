@@ -29,7 +29,7 @@
     "status": 400,
     "message": "AnyOwl does not understand what this app sent.",
     "fix": "The developer of the app has to fix this.",
-    "dev": "`said` names the field. One question can have at most 32 MB."
+    "dev": "`said` names the field."
   },
   {
     "code": "blocked",
@@ -59,8 +59,8 @@
   {
     "code": "no_ai",
     "status": 503,
-    "message": "No AI on your computer is ready yet.",
-    "fix": "Set one up on the AnyOwl page, under AI."
+    "message": "No AI on your computer is ready.",
+    "fix": "On the AnyOwl page, under AI, turn one on or set one up."
   },
   {
     "code": "not_allowed",
@@ -109,10 +109,24 @@
     "dev": "The app or the person stopped it."
   },
   {
+    "code": "too_long",
+    "status": 413,
+    "message": "The question is too long.",
+    "fix": "Ask about less text at once.",
+    "dev": "`text` can have 8 MB, `system` 400 KB, and one question 32 MB in all."
+  },
+  {
     "code": "took_too_long",
     "status": 504,
     "message": "The answer took too long.",
     "fix": "Ask for less at once.",
     "dev": "Set `minutes` to allow more time."
+  },
+  {
+    "code": "wrong_format",
+    "status": 502,
+    "message": "The answer of the AI does not have the format that this app needs.",
+    "fix": "Try again, or choose another AI for this app on the AnyOwl page.",
+    "dev": "Only questions with a `schema` get this error. `said` tells programs on the same computer what is wrong."
   }
 ]

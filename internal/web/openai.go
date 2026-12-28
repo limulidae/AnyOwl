@@ -39,13 +39,16 @@ type chatRequest struct {
 	ReasoningEffort string            `json:"reasoning_effort"`
 }
 
-func openaiError(w http.ResponseWriter, code, said string) {
-	e := desk.Say(code, said)
+func openaiSays(code, words string) map[string]any {
+	return map[string]any{"error": map[string]any{"message": words, "type": code, "code": code, "param": nil}}
+}
+
+func openaiError(w http.ResponseWriter, e desk.Event) {
 	words := e.Message
-	if said != "" {
-		words += " (" + said + ")"
+	if e.Said != "" {
+		words += " (" + e.Said + ")"
 	}
-	give(w, desk.Mean(code).Status, map[string]any{"error": map[string]any{"message": words + " " + e.Fix, "type": code, "code": code, "param": nil}})
+	give(w, desk.Mean(e.Code).Status, openaiSays(e.Code, words+" "+e.Fix))
 }
 
 func (s *Server) models(w http.ResponseWriter, _ *http.Request, a keep.App) {
@@ -65,16 +68,16 @@ func (s *Server) models(w http.ResponseWriter, _ *http.Request, a keep.App) {
 func (s *Server) chat(w http.ResponseWriter, r *http.Request, a keep.App) {
 	var in chatRequest
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, bodyMost)).Decode(&in); err != nil {
-		openaiError(w, desk.BadRequest, err.Error())
+		openaiError(w, desk.Say(desk.BadRequest, err.Error()))
 		return
 	}
 	// What cannot be kept is refused, not left out in silence.
 	if len(in.Tools)+len(in.Functions) > 0 {
-		openaiError(w, ai.Cannot, "tools: this address gives only text answers; ask without tools")
+		give(w, desk.Mean(ai.Cannot).Status, openaiSays(ai.Cannot, "This address gives only text answers. Ask without `tools`."))
 		return
 	}
 	if in.N > 1 {
-		openaiError(w, ai.Cannot, "n: only one answer per request is possible")
+		give(w, desk.Mean(ai.Cannot).Status, openaiSays(ai.Cannot, "This address gives one answer to a request. Ask without `n`."))
 		return
 	}
 	q := desk.Question{}
@@ -98,12 +101,12 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request, a keep.App) {
 		}
 	}
 	if bad := fold(in.Messages, &q); bad != "" {
-		openaiError(w, desk.BadRequest, bad)
+		openaiError(w, desk.Say(desk.BadRequest, bad))
 		return
 	}
 	run, bad := s.d.Ask(a, q)
 	if bad != nil {
-		openaiError(w, bad.Code, bad.Said)
+		openaiError(w, *bad)
 		return
 	}
 	id, now := "chatcmpl-"+keep.Random(12), time.Now().Unix()
@@ -119,7 +122,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request, a keep.App) {
 			return
 		}
 		if e.Type == "error" {
-			openaiError(w, e.Code, e.Said)
+			openaiError(w, e)
 			return
 		}
 		give(w, 200, map[string]any{
@@ -150,7 +153,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request, a keep.App) {
 		for _, e := range got {
 			n = e.N
 			if e.Type == "error" && !started {
-				openaiError(w, e.Code, e.Said)
+				openaiError(w, e)
 				return
 			}
 			if e.Type != "text" && e.Type != "done" && e.Type != "error" {

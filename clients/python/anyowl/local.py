@@ -105,7 +105,7 @@ def connect(app: str, about: str | None = None, needs: dict | None = None, *, ex
     if port is None and (own := exe or _brought()):
         port = _start(own)
     if port is None:
-        raise OwlError("not_running", "AnyOwl is not running on this computer.", "Start it, or get it at https://github.com/limulidae/AnyOwl")
+        raise OwlError("not_running", "AnyOwl is not running on this computer.", "Start it with: anyowl start. To install it, see https://github.com/limulidae/AnyOwl")
     ai = AI(app, about, port, Path(token_file) if token_file else _token_file(app), on_ask)
     if ai._token:
         try:
@@ -142,7 +142,7 @@ class AI:
             raw = r.read()
         except (OSError, http.client.HTTPException) as e:
             c.close()
-            raise OwlError("not_running", "AnyOwl does not answer any more.", "Start it again.", str(e)) from e
+            raise OwlError("not_running", "AnyOwl does not answer any more.", "Start it again with: anyowl start", str(e)) from e
         c.close()
         v = json.loads(raw) if raw else None
         if r.status >= 400:
@@ -161,7 +161,7 @@ class AI:
                     _keep(self._at, self._token)
                 return
             if v["status"] == "no":
-                raise OwlError("refused", f"The person did not allow {self.app}.", "Ask again only when they want it.")
+                raise OwlError("refused", f"You did not allow {self.app} to use your AI.", f"To change this, start {self.app} again.")
 
     def events(self, text: str, **more) -> Iterator[dict]:
         """Everything that happens on the way to an answer. Leaving the loop early stops the question."""
@@ -193,7 +193,7 @@ class AI:
                         raise
                 tries += 1
                 if tries > 5:
-                    raise OwlError("not_running", "AnyOwl does not answer any more.", "Start it again.")
+                    raise OwlError("not_running", "AnyOwl does not answer any more.", "Start it again with: anyowl start")
                 time.sleep(0.2 * 2**tries)
         finally:
             if not over and self._token:

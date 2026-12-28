@@ -17,20 +17,30 @@ func fits(schema, answer json.RawMessage) string {
 	if json.Unmarshal(schema, &s) != nil || json.Unmarshal(answer, &v) != nil {
 		return ""
 	}
-	return hold(s, s, v, "the answer", 0)
+	h := holder{root: s, left: 2_000_000}
+	return h.hold(s, v, "the answer", 0)
 }
 
-func hold(root, schema, v any, at string, deep int) string {
+// holder compares. An app writes the schema, and one that points at itself twice could keep a processor busy for ever: after so many
+// steps the rest is left alone.
+type holder struct {
+	root any
+	left int
+}
+
+func (h *holder) hold(schema, v any, at string, deep int) string {
 	s, ok := schema.(map[string]any)
-	if !ok || deep > 64 {
+	h.left -= 1 + len(s)
+	if !ok || deep > 64 || h.left < 0 {
 		if schema == false {
 			return at + " is not allowed by the schema"
 		}
 		return ""
 	}
 	if to, ok := s["$ref"].(string); ok {
-		if there, ok := find(root, to); ok {
-			if bad := hold(root, there, v, at, deep+1); bad != "" {
+		h.left -= len(to)
+		if there, ok := find(h.root, to); ok {
+			if bad := h.hold(there, v, at, deep+1); bad != "" {
 				return bad
 			}
 		}
@@ -42,17 +52,19 @@ func hold(root, schema, v any, at string, deep int) string {
 	if one, ok := s["const"]; ok && !reflect.DeepEqual(one, v) {
 		return at + " is not the value that the schema requires"
 	}
-	if some, ok := s["enum"].([]any); ok && !slices.ContainsFunc(some, func(o any) bool { return reflect.DeepEqual(o, v) }) {
+	some, ok := s["enum"].([]any)
+	h.left -= len(some)
+	if ok && !slices.ContainsFunc(some, func(o any) bool { return reflect.DeepEqual(o, v) }) {
 		return at + " is not one of the allowed values"
 	}
 	for _, word := range []string{"anyOf", "oneOf"} {
-		if some, ok := s[word].([]any); ok && len(some) > 0 && !slices.ContainsFunc(some, func(o any) bool { return hold(root, o, v, at, deep+1) == "" }) {
+		if some, ok := s[word].([]any); ok && len(some) > 0 && !slices.ContainsFunc(some, func(o any) bool { return h.hold(o, v, at, deep+1) == "" }) {
 			return at + " does not match any of the allowed forms"
 		}
 	}
 	if all, ok := s["allOf"].([]any); ok {
 		for _, one := range all {
-			if bad := hold(root, one, v, at, deep+1); bad != "" {
+			if bad := h.hold(one, v, at, deep+1); bad != "" {
 				return bad
 			}
 		}
@@ -89,13 +101,14 @@ func hold(root, schema, v any, at string, deep int) string {
 		}
 		if items, ok := s["items"]; ok {
 			for i, one := range v {
-				if bad := hold(root, items, one, fmt.Sprintf("%s[%d]", at, i), deep+1); bad != "" {
+				if bad := h.hold(items, one, fmt.Sprintf("%s[%d]", at, i), deep+1); bad != "" {
 					return bad
 				}
 			}
 		}
 	case map[string]any:
 		must, _ := s["required"].([]any)
+		h.left -= len(must) + len(v)
 		for _, name := range must {
 			if name, ok := name.(string); ok {
 				if _, there := v[name]; !there {
@@ -106,14 +119,14 @@ func hold(root, schema, v any, at string, deep int) string {
 		known, _ := s["properties"].(map[string]any)
 		for _, name := range sorted(v) {
 			if one, ok := known[name]; ok {
-				if bad := hold(root, one, v[name], at+"."+name, deep+1); bad != "" {
+				if bad := h.hold(one, v[name], at+"."+name, deep+1); bad != "" {
 					return bad
 				}
 			} else if rest, ok := s["additionalProperties"]; ok && s["patternProperties"] == nil {
 				if rest == false {
 					return fmt.Sprintf("%s has %q, which the schema does not allow", at, name)
 				}
-				if bad := hold(root, rest, v[name], at+"."+name, deep+1); bad != "" {
+				if bad := h.hold(rest, v[name], at+"."+name, deep+1); bad != "" {
 					return bad
 				}
 			}
@@ -154,7 +167,7 @@ func is(want, v any) bool {
 // find follows a "#/…" inside the schema itself. Others are left alone: nothing is fetched.
 func find(root any, to string) (any, bool) {
 	path, ok := strings.CutPrefix(to, "#")
-	if !ok {
+	if !ok || path != "" && path[0] != '/' {
 		return nil, false
 	}
 	for _, step := range strings.Split(path, "/")[1:] {
@@ -176,4 +189,57 @@ func sorted(m map[string]any) []string {
 	}
 	slices.Sort(out)
 	return out
+}
+
+// sound tells what is wrong with a schema itself, so that a slip in it is heard of before the AI is asked.
+func sound(root any, schema any, at string) string {
+	s, ok := schema.(map[string]any)
+	if !ok {
+		if _, ok := schema.(bool); ok {
+			return ""
+		}
+		return at + " must be a schema"
+	}
+	kinds, ok := s["type"].([]any)
+	if one, there := s["type"]; there && !ok {
+		kinds = []any{one}
+	}
+	for _, k := range kinds {
+		if !slices.Contains([]any{"null", "integer", "number", "string", "boolean", "array", "object"}, k) {
+			b, _ := json.Marshal(k)
+			return fmt.Sprintf("%s: there is no type %s", at, b)
+		}
+	}
+	if to, ok := s["$ref"].(string); ok {
+		if _, there := find(root, to); !there {
+			return fmt.Sprintf("%s: $ref %q is not in this schema", at, to)
+		}
+	}
+	for _, word := range []string{"items", "additionalProperties", "not"} {
+		if one, there := s[word]; there {
+			if _, list := one.([]any); list && word == "items" {
+				continue // The old way to describe a tuple.
+			}
+			if bad := sound(root, one, at+"."+word); bad != "" {
+				return bad
+			}
+		}
+	}
+	for _, word := range []string{"anyOf", "oneOf", "allOf"} {
+		some, _ := s[word].([]any)
+		for i, one := range some {
+			if bad := sound(root, one, fmt.Sprintf("%s.%s[%d]", at, word, i)); bad != "" {
+				return bad
+			}
+		}
+	}
+	for _, word := range []string{"properties", "$defs", "definitions"} {
+		some, _ := s[word].(map[string]any)
+		for _, name := range sorted(some) {
+			if bad := sound(root, some[name], at+"."+word+"."+name); bad != "" {
+				return bad
+			}
+		}
+	}
+	return ""
 }

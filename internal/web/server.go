@@ -122,6 +122,11 @@ func (s *Server) Handler() http.Handler {
 	}))
 	m.HandleFunc("POST /openai/v1/chat/completions", s.app(s.chat))
 	m.HandleFunc("GET /openai/v1/models", s.app(s.models))
+	for _, how := range []string{"GET", "POST"} {
+		m.HandleFunc(how+" /openai/", s.app(func(w http.ResponseWriter, _ *http.Request, _ keep.App) {
+			give(w, 404, openaiSays("not_found", "This address has only /openai/v1/chat/completions and /openai/v1/models."))
+		}))
+	}
 	s.page(m)
 	return s.guard(m)
 }
@@ -201,7 +206,7 @@ func read(w http.ResponseWriter, r *http.Request, most int64, v any) error {
 	if err := d.Decode(v); err != nil {
 		var big *http.MaxBytesError
 		if errors.As(err, &big) {
-			return errors.New("the body is too long")
+			return errLong
 		}
 		return errors.New(strings.TrimPrefix(err.Error(), "json: "))
 	}
@@ -210,12 +215,14 @@ func read(w http.ResponseWriter, r *http.Request, most int64, v any) error {
 
 const bodyMost = 32 << 20
 
+var errLong = errors.New("the question is longer than 32 MB")
+
 func (s *Server) app(f func(http.ResponseWriter, *http.Request, keep.App)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		a, ok := s.who(r)
 		if !ok {
 			if strings.HasPrefix(r.URL.Path, "/openai/") {
-				openaiError(w, desk.NotLinked, "")
+				openaiError(w, desk.Say(desk.NotLinked, ""))
 			} else {
 				refuse(w, r, desk.NotLinked, "")
 			}
@@ -400,7 +407,11 @@ func (s *Server) ask(w http.ResponseWriter, r *http.Request, a keep.App) {
 		Stream bool `json:"stream"`
 	}
 	if err := read(w, r, bodyMost, &in); err != nil {
-		refuse(w, r, desk.BadRequest, err.Error())
+		code := desk.BadRequest
+		if errors.Is(err, errLong) {
+			code = desk.TooLong
+		}
+		refuse(w, r, code, err.Error())
 		return
 	}
 	named := in.ID != ""

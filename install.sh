@@ -44,10 +44,6 @@ main() {
   mv "$tmp/anyowl" "$to/.anyowl.new" && chmod 755 "$to/.anyowl.new" && mv "$to/.anyowl.new" "$to/anyowl"
   "$to/anyowl" install
 
-  case ":$PATH:" in
-    *":$to:"*) ;;
-    *) say "To use the command anyowl, add this line to the profile of your shell:  export PATH=\"$to:\$PATH\"" ;;
-  esac
   [ -n "${ANYOWL_NO_BROWSER:-}" ] || "$to/anyowl" open
 }
 

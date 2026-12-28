@@ -64,7 +64,7 @@ export async function connect({ app, about, needs, exe, keep = file(app), onAsk 
   let at = await find()
   const own = exe ?? brought()
   if (!at && own) at = await start(own)
-  if (!at) throw new OwlError({ code: 'not_running', message: 'AnyOwl is not running on this computer.', fix: 'Start it, or get it at https://github.com/limulidae/AnyOwl' })
+  if (!at) throw new OwlError({ code: 'not_running', message: 'AnyOwl is not running on this computer.', fix: 'Start it with: anyowl start. To install it, see https://github.com/limulidae/AnyOwl' })
 
   const call = async (method, path, body, token) => {
     let r
@@ -72,7 +72,7 @@ export async function connect({ app, about, needs, exe, keep = file(app), onAsk 
       r = await fetch(at + path, { method, headers: { ...(body && { 'Content-Type': 'application/json' }), ...(token && { Authorization: 'Bearer ' + token }) }, body: body && JSON.stringify(body), signal })
     } catch (e) {
       if (signal?.aborted) throw signal.reason
-      throw new OwlError({ code: 'not_running', message: 'AnyOwl does not answer any more.', fix: 'Start it again.', said: String(e.cause ?? e) })
+      throw new OwlError({ code: 'not_running', message: 'AnyOwl does not answer any more.', fix: 'Start it again with: anyowl start', said: String(e.cause ?? e) })
     }
     if (r.status === 204) return null
     if (!r.ok) throw new OwlError(await r.json().catch(() => ({})))
@@ -87,7 +87,7 @@ export async function connect({ app, about, needs, exe, keep = file(app), onAsk 
     for (;;) {
       const v = await json('GET', `/v1/connect/${asked.id}?wait=25`)
       if (v.status === 'yes') return v.token
-      if (v.status === 'no') throw new OwlError({ code: 'refused', message: `The person did not allow ${app}.`, fix: 'Ask again only when they want it.' })
+      if (v.status === 'no') throw new OwlError({ code: 'refused', message: `You did not allow ${app} to use your AI.`, fix: `To change this, start ${app} again.` })
     }
   }
 

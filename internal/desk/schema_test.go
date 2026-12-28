@@ -1,6 +1,10 @@
 package desk
 
-import "testing"
+import (
+	"strings"
+	"testing"
+	"time"
+)
 
 func TestAnswerIsHeldToItsSchema(t *testing.T) {
 	mood := `{"type":"object","properties":{"mood":{"type":"string","enum":["calm","glad"]},"score":{"type":"integer","minimum":0,"maximum":10},"tags":{"type":"array","maxItems":2,"items":{"$ref":"#/$defs/tag"}}},"required":["mood","score"],"additionalProperties":false,"$defs":{"tag":{"type":"string","minLength":2}}}`
@@ -30,5 +34,34 @@ func TestAnswerIsHeldToItsSchema(t *testing.T) {
 	}
 	if fits([]byte(`{"anyOf":[{"type":"string"},{"type":"number"}]}`), []byte(`true`)) == "" {
 		t.Error("true is neither")
+	}
+}
+
+func TestASchemaCannotKeepTheProcessorBusy(t *testing.T) {
+	for _, s := range []string{
+		`{"allOf":[{"$ref":"#"},{"$ref":"#"}]}`,
+		`{"allOf":[{"$ref":"#"},{"$ref":"#"},{"$ref":"#"}],"enum":[` + strings.Repeat("1,", 50_000) + `{"a":1}]}`,
+	} {
+		began := time.Now()
+		fits([]byte(s), []byte(`{"a":1}`))
+		if took := time.Since(began); took > 3*time.Second {
+			t.Errorf("%.40s took %v", s, took)
+		}
+	}
+}
+
+func TestASlipInASchemaIsToldBeforeAsking(t *testing.T) {
+	for schema, want := range map[string]string{
+		`{"type":"objekt"}`:                         `schema: there is no type "objekt"`,
+		`{"properties":{"a":{"$ref":"#/$defs/b"}}}`: `schema.properties.a: $ref "#/$defs/b" is not in this schema`,
+		`{"anyOf":[{"type":["string","nil"]}]}`:     `schema.anyOf[0]: there is no type "nil"`,
+		`{"properties":{"a":"string"}}`:             `schema.properties.a must be a schema`,
+		`{"properties":{"type":{"type":"string"}},"items":[true],"additionalProperties":false}`:   "",
+		`{"$ref":"#/$defs/a","$defs":{"a":{"type":"object","properties":{"next":{"$ref":"#"}}}}}`: "",
+	} {
+		q := Question{Text: "x", Schema: []byte(schema)}
+		if got := q.check(); got != want {
+			t.Errorf("%s: %q, not %q", schema, got, want)
+		}
 	}
 }

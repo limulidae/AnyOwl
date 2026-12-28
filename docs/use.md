@@ -37,7 +37,7 @@ The AnyOwl page shows what you allow. To change it at any time, click the app in
 
 ## What AnyOwl stores
 
-AnyOwl stores its data in one folder, `.anyowl`, in your home folder. Each program that you connect stores its own token. Claude Code, Codex and similar programs may keep their own records, as they do when you use them yourself. The history of questions stays on your computer for 14 days. You can delete it. You can also choose that AnyOwl does not keep the text.
+AnyOwl stores its data in one folder, `.anyowl`, in your home folder. Each program that you connect stores its own token, usually in `~/.config/<name of the program>/`. `anyowl uninstall --all` does not delete these files, but the tokens in them no longer work. Claude Code, Codex and similar programs may keep their own records, as they do when you use them yourself. The history of questions stays on your computer for 14 days. You can delete it. You can also choose that AnyOwl does not keep the text.
 
 AnyOwl does not tell anyone how you use it. It connects to the websites you connected and to the AI companies you set up. Once a day it also checks for newer adapters. You can turn this check off.
 

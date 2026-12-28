@@ -42,7 +42,7 @@ before(async () => {
 after(() => { try { execFileSync(exe, ['stop']) } catch { /* It never began. */ } standin.kill() })
 
 test('a program brings AnyOwl along, asks the person once, and is answered', async () => {
-  await assert.rejects(anyowl.connect({ app: 'Notes', keep: token() }), e => e instanceof OwlError && e.code === 'not_running' && /get it at/.test(e.fix))
+  await assert.rejects(anyowl.connect({ app: 'Notes', keep: token() }), e => e instanceof OwlError && e.code === 'not_running' && /anyowl start/.test(e.fix))
   const asked = []
   const keep = token()
   const linking = anyowl.connect({ app: 'Notes', exe, keep, needs: { web: true }, onAsk: a => asked.push(a) })

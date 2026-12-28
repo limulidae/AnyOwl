@@ -311,7 +311,7 @@ class SiteAI:
                 if not f.now():
                     await f.news(max(0.05, site.delay))
                     if not f.now() and not await site.store.list_tokens(self._account):
-                        raise OwlError("not_linked", "No computer of yours is linked here.", "Link one first.")
+                        raise OwlError("not_linked", "Your AnyOwl is not connected to this website.", "Connect it first.")
                 while True:
                     # Asked of one computer, it stays with that one; when its line comes back, it goes on from what was seen.
                     here = f.now(to and to["key"])
@@ -321,7 +321,7 @@ class SiteAI:
                     if here:
                         lost = time.monotonic()
                     elif time.monotonic() - lost > site.patience:
-                        raise OwlError("computer_off", "Your computer is not connected.", "Turn it on and see that AnyOwl runs there.")
+                        raise OwlError("computer_off", "Your computer is not connected.", "Turn it on, and check that AnyOwl is running there.")
                     try:
                         e = await asyncio.wait_for(got.get(), 0.25)
                     except asyncio.TimeoutError:

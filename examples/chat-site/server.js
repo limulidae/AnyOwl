@@ -22,7 +22,7 @@ const api = {
     json(res, { linked: s.linked, status: s.on ? s : null })
   },
   async 'POST /api/link'(req, res) {
-    const { code, site, openRunning: open } = await owl.link(me(req))
+    const { code, site, open } = await owl.link(me(req))
     json(res, { code, site, open })
   },
   async 'POST /api/ask'(req, res) {

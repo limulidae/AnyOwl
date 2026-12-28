@@ -8,3 +8,5 @@ __pycache__/
 test/pictures/
 package-lock.json
 /site/
+clients/python/build/
+*.egg-info/

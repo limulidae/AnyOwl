@@ -115,6 +115,9 @@ func (a Adapters) Now() (map[string][]ai.Spec, State) {
 	if err != nil {
 		return out, st
 	}
+	if old(bundle) {
+		return out, st
+	}
 	st.Serial, st.Made = bundle.Serial, bundle.Made
 	for _, s := range specs {
 		l := slices.DeleteFunc(out[s.AI], func(o ai.Spec) bool { return o.Adapter == s.Adapter })
@@ -124,6 +127,9 @@ func (a Adapters) Now() (map[string][]ai.Spec, State) {
 	}
 	return out, st
 }
+
+// old tells whether a bundle was made before this program was: then those that came along are newer.
+func old(b Bundle) bool { return b.Made < keep.Made }
 
 // Fetch looks for newer ones and puts them in use. It says whether there were any.
 func (a Adapters) Fetch(ctx context.Context) (bool, error) {
@@ -163,6 +169,9 @@ func (a Adapters) Fetch(ctx context.Context) (bool, error) {
 				newest = max(newest, o.Serial)
 			}
 		}
+	}
+	if old(bundle) {
+		return false, nil
 	}
 	if bundle.Serial < newest {
 		return false, errors.New("what came is older than what was here")

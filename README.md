@@ -26,7 +26,7 @@ const ai = await anyowl.connect({ app: 'Notes' })
 console.log(await ai.ask('Say hello in Finnish'))
 ```
 
-(The package is not on npm yet. Until then, clone this repository and run `npm install ./clients/js` in it.)
+(The package is not on npm yet. Until then, clone this repository and run `npm install /path/to/AnyOwl/clients/js` in your project.)
 
 You do not pay for the AI, and you do not store any keys. Your code is the same for every AI. You can stream an answer, stop it, continue a conversation, get JSON that follows a schema, send images, and work in a folder if the person allowed it.
 
@@ -36,7 +36,7 @@ You do not pay for the AI, and you do not store any keys. Your code is the same 
 
 ## Install
 
-> There is no release yet. For now, use Go 1.24 and run: `git clone https://github.com/limulidae/AnyOwl && cd AnyOwl && go build -o anyowl . && ./anyowl install`. The commands below will work when there is a release.
+> There is no release yet. For now, use Go 1.24 and run: `git clone https://github.com/limulidae/AnyOwl && cd AnyOwl && go build -o anyowl . && ./anyowl install`. The program stays in that folder: type `./anyowl` there, or add the folder to your `PATH`. The commands below will work when there is a release.
 
 ```powershell
 irm https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.ps1 | iex    # Windows

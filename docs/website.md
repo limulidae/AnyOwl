@@ -50,6 +50,21 @@ async for words in owl.ai("mei").stream("Hello"):
 ```
 <!-- /tabs -->
 
+## 4. Show if the person's computer is ready
+
+`status` tells you what to show: the button, the chat, or "your computer is off". If you ask while the computer is off, the question waits for 75 seconds and then fails with `computer_off`.
+
+<!-- tabs -->
+```js Node
+const s = await owl.status('mei')
+const show = !s.linked ? 'button' : !s.on ? 'your computer is off' : !s.ready ? 'no AI is ready' : 'chat'
+```
+```python Python
+s = await owl.status("mei")
+show = "button" if not s["linked"] else "your computer is off" if not s["on"] else "no AI is ready" if not s["ready"] else "chat"
+```
+<!-- /tabs -->
+
 You can try this before you write any code. `anyowl demo` runs a small chat website that comes with AnyOwl. You can connect it with a few clicks.
 
 ## A complete website to copy

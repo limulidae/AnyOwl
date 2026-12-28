@@ -120,7 +120,7 @@ func play(ctx context.Context, door string, steps []step, known map[string]strin
 				select {
 				case m, open = <-heard:
 				case <-late:
-					return at("expected %s, but nothing came", short(s.Site))
+					return at("%s. Expected %s, but nothing came", lacks(s.Site), short(s.Site))
 				}
 				if !open {
 					return at("expected %s, but the site closed the connection", short(s.Site))
@@ -147,6 +147,25 @@ func play(ctx context.Context, door string, steps []step, known map[string]strin
 		}
 	}
 	return nil
+}
+
+// lacks says in words what a site did not do.
+func lacks(want map[string]any) string {
+	switch {
+	case want["type"] == "ask" && want["seen"] != nil:
+		return "after the connection broke, your site did not send the question again"
+	case want["type"] == "ask":
+		return "your site did not send the question"
+	case want["type"] == "stop":
+		return "your site did not send the stop"
+	case want["type"] == "who":
+		return "your site did not answer the code"
+	case want["type"] == "welcome":
+		return "your site did not accept the token"
+	case want["type"] == "refused":
+		return "your site did not refuse"
+	}
+	return "your site did not answer"
 }
 
 func short(m map[string]any) string { b, _ := json.Marshal(m); return string(b) }

@@ -3,6 +3,7 @@ package desk
 import (
 	"net/http"
 	"slices"
+	"strings"
 
 	"github.com/limulidae/AnyOwl/internal/ai"
 )
@@ -24,9 +25,11 @@ const (
 	DailyLimit = "daily_limit"
 	NotAllowed = "not_allowed"
 	NotLinked  = "not_linked"
+	OddAnswer  = "wrong_format"
 	Paused     = "paused"
 	ShareUsed  = "share_used_up"
 	TookLong   = "took_too_long"
+	TooLong    = "too_long"
 	Unknown    = "not_found"
 )
 
@@ -41,7 +44,7 @@ var Errors = []Meaning{
 	{ai.OldProgram, http.StatusServiceUnavailable,
 		"The AI's program is too old for AnyOwl to limit it safely.", "Update the program. The AnyOwl page shows how, under AI.", ""},
 	{BadRequest, http.StatusBadRequest,
-		"AnyOwl does not understand what this app sent.", "The developer of the app has to fix this.", "`said` names the field. One question can have at most 32 MB."},
+		"AnyOwl does not understand what this app sent.", "The developer of the app has to fix this.", "`said` names the field."},
 	{ai.Locked, http.StatusUnprocessableEntity,
 		"Something in the text told the AI to use this computer. AnyOwl blocked it and deleted the answer.", "Check where the text came from. If you ask the same again, the result will be the same.", ""},
 	{Busy, http.StatusTooManyRequests,
@@ -51,7 +54,7 @@ var Errors = []Meaning{
 	{DailyLimit, http.StatusTooManyRequests,
 		"This app has reached its limit for today.", "The limit resets at midnight. You can raise it on the AnyOwl page.", ""},
 	{ai.NoAI, http.StatusServiceUnavailable,
-		"No AI on your computer is ready yet.", "Set one up on the AnyOwl page, under AI.", ""},
+		"No AI on your computer is ready.", "On the AnyOwl page, under AI, turn one on or set one up.", ""},
 	{NotAllowed, http.StatusForbidden,
 		"You have not allowed this app to do that.", "You can allow it on the AnyOwl page, under this app.", "To ask for it, connect again with `needs`."},
 	{Unknown, http.StatusNotFound,
@@ -66,8 +69,12 @@ var Errors = []Meaning{
 		"This app has reached the part of your plan that you allowed.", "It can go on when the plan resets. You can raise the limit on the AnyOwl page.", ""},
 	{ai.Stopped, http.StatusConflict,
 		"The question was stopped.", "Ask again if you still want an answer.", "The app or the person stopped it."},
+	{TooLong, http.StatusRequestEntityTooLarge,
+		"The question is too long.", "Ask about less text at once.", "`text` can have 8 MB, `system` 400 KB, and one question 32 MB in all."},
 	{TookLong, http.StatusGatewayTimeout,
 		"The answer took too long.", "Ask for less at once.", "Set `minutes` to allow more time."},
+	{OddAnswer, http.StatusBadGateway,
+		"The answer of the AI does not have the format that this app needs.", "Try again, or choose another AI for this app on the AnyOwl page.", "Only questions with a `schema` get this error. `said` tells programs on the same computer what is wrong."},
 }
 
 // Mean finds what a code stands for.
@@ -83,4 +90,12 @@ func Mean(code string) Meaning {
 func Say(code, said string) Event {
 	m := Mean(code)
 	return Event{Type: "error", Code: m.Code, Message: m.Message, Fix: m.Fix, Said: said}
+}
+
+// of puts the name of the AI into the words, where it is known.
+func (e Event) of(name string) Event {
+	if name != "" {
+		e.Message = strings.Replace(e.Message, "this AI", name, 1)
+	}
+	return e
 }

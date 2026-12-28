@@ -3,13 +3,14 @@
 # The same source and the same Go give the same bytes, wherever this runs.
 set -e
 version=${1:-0.0.0-dev}
+made=$(TZ=UTC0 git log -1 --date=format-local:%Y-%m-%d --format=%cd 2>/dev/null || true)
 name=$(sed -n 's/^\tName *= "\(.*\)"$/\1/p' internal/keep/keep.go)
 rm -rf dist && mkdir dist
 for target in ${TARGETS:-linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64}; do
   os=${target%/*} arch=${target#*/} at="dist/$name-$(echo "$target" | tr / -)"
   mkdir "$at"
   cp LICENSE "$at/"
-  flags="-s -w -buildid= -X $(go list -m)/internal/keep.Version=$version"
+  flags="-s -w -buildid= -X $(go list -m)/internal/keep.Version=$version -X $(go list -m)/internal/keep.Made=$made"
   export GOOS=$os GOARCH=$arch CGO_ENABLED=0
   if [ "$os" = windows ]; then
     go build -trimpath -buildvcs=false -ldflags "$flags" -o "$at/$name.exe" .

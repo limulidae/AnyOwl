@@ -36,6 +36,9 @@ const (
 // Version is set when a release is built.
 var Version = "0.1.0-dev"
 
+// Made is the day of the newest change in this program, as 2026-12-31. A build puts it in; without one it is empty.
+var Made string
+
 // Folder is a place an app may have an AI work in.
 type Folder struct {
 	Path  string `json:"path"`

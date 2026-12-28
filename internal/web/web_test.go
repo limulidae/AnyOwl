@@ -679,3 +679,39 @@ func TestDoorAddress(t *testing.T) {
 		}
 	}
 }
+
+// Linked again, a site takes its own old place: the person is not left with rows that nothing uses.
+func TestASiteTakesItsOldPlace(t *testing.T) {
+	h := newHouse(t)
+	site := demo.NewSite("Tea house")
+	web := httptest.NewServer(site)
+	defer web.Close()
+	for _, who := range []string{"mei", "mei", "tom"} {
+		_, v := h.json("POST", "/ui/knock", `{"site":"`+web.URL+`/owl","code":"`+site.Code(who)+`"}`, "")
+		_, state := h.json("GET", "/ui/state?rev=-1", "", "")
+		same, _ := state["links"].([]any)[0].(map[string]any)["same"].(string)
+		h.json("POST", "/ui/links/"+v["id"].(string), `{"yes":true,"rights":{"most":40},"replace":"`+same+`"}`, "")
+	}
+	if _, state := h.json("GET", "/ui/state?rev=-1", "", ""); len(state["apps"].([]any)) != 2 {
+		t.Errorf("%d apps, not one for each account", len(state["apps"].([]any)))
+	}
+}
+
+func TestWhatIsWrongIsNamed(t *testing.T) {
+	h := newHouse(t)
+	token := h.app(`{}`, `{"most":40}`)
+	for body, want := range map[string]string{
+		`{"text":"` + strings.Repeat("x", 9<<20) + `"}`:                            "too_long",
+		`{"text":"` + strings.Repeat("x", 33<<20) + `"}`:                           "too_long",
+		`{"text":"<<say {\"a\":1}>>","schema":{"type":"object","required":["b"]}}`: "wrong_format",
+		`{"text":"<<say no>>","schema":{"type":"object"}}`:                         "wrong_format",
+		`{"text":"x","schema":{"type":"objekt"}}`:                                  "bad_request",
+	} {
+		if _, v := h.json("POST", "/v1/ask", body, token); v["code"] != want {
+			t.Errorf("%.60s: %v, not %s", body, v["code"], want)
+		}
+	}
+	if status, v := h.json("POST", "/openai/v1/embeddings", `{}`, token); status != 404 || v["error"] == nil {
+		t.Error(status, v)
+	}
+}

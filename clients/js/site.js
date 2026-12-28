@@ -194,7 +194,7 @@ export function owlSite({ app, about, needs, url, store = memoryStore(), bus = m
             const began = Date.now()
             if (!f.now()) {
               await f.news(Math.max(20, delay))
-              if (!f.now() && !(await store.listTokens(account)).length) throw new OwlError({ code: 'not_linked', message: 'No computer of yours is linked here.', fix: 'Link one first.' })
+              if (!f.now() && !(await store.listTokens(account)).length) throw new OwlError({ code: 'not_linked', message: 'Your AnyOwl is not connected to this website.', fix: 'Connect it first.' })
             }
             for (let lost = began; ;) {
               while (got.length) {
@@ -210,7 +210,7 @@ export function owlSite({ app, about, needs, url, store = memoryStore(), bus = m
                 tell('to:' + l.key, { ...question, type: 'ask', id, seen })
               }
               if (l) lost = Date.now()
-              else if (Date.now() - lost > patience) throw new OwlError({ code: 'computer_off', message: 'Your computer is not connected.', fix: 'Turn it on and see that AnyOwl runs there.' })
+              else if (Date.now() - lost > patience) throw new OwlError({ code: 'computer_off', message: 'Your computer is not connected.', fix: 'Turn it on, and check that AnyOwl is running there.' })
               if (!got.length) await Promise.race([new Promise(r => { wake = r }), f.news(to ? 1000 : Math.max(20, Math.min(1000, delay)))])
             }
           } finally { off(); f.off(); ended() }

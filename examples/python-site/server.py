@@ -73,7 +73,7 @@ async def about_me(request):
 
 async def link(request):
     made = await owl.link(me(request))
-    return JSONResponse({"code": made["code"], "site": made["site"], "open": made["open_running"]})
+    return JSONResponse({"code": made["code"], "site": made["site"], "open": made["open"]})
 
 
 async def ask(request):

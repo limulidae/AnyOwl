@@ -30,7 +30,7 @@ A question is the same JSON over HTTP and over the WebSocket.
 | `text` | string | The question. This is the only required field. |
 | `id` | string | Your own name for the question: letters, digits and `. : _ -`, up to 80 characters. If you send the same `id` again, it is the same question and is answered once. Required over a WebSocket. Over HTTP, a question without an `id` stops when you close the connection. |
 | `system` | string | Who the AI is and what it must do. Put your instructions here, and other people's words in `text`. |
-| `schema` | object | A JSON Schema. The answer is then one JSON value that matches it, in `json`. If the answer does not match, you get the error `ai_failed`. |
+| `schema` | object | A JSON Schema. The answer is then one JSON value that matches it, in `json`. If the answer does not match, you get the error `wrong_format`. A mistake in the schema itself gives `bad_request` before the AI is asked. |
 | `images` | list | `{"type": "image/png", "data": "<base64>"}` |
 | `web` | bool | The AI may search the web. Needs that permission. |
 | `remember` | bool | Keep this as a conversation. The answer contains its name in `conversation`. Together with `after`, this field changes nothing. |

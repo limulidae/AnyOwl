@@ -13,6 +13,7 @@ import (
 
 	"github.com/limulidae/AnyOwl/adapters"
 	"github.com/limulidae/AnyOwl/internal/ai"
+	"github.com/limulidae/AnyOwl/internal/keep"
 )
 
 func TestAdaptersComeAndGo(t *testing.T) {
@@ -65,6 +66,18 @@ func TestAdaptersComeAndGo(t *testing.T) {
 	}
 	if n, err := fetch(Bundle{Serial: 5, Adapters: []json.RawMessage{next}}, private); !n || err != nil || version() != 2 {
 		t.Error("it does not come again when it is wanted", n, err)
+	}
+	// A program that is newer than the bundle brought newer ones itself.
+	keep.Made = "2026-12-28"
+	defer func() { keep.Made = "" }()
+	if version() != 1 {
+		t.Error("adapters from before the program are used")
+	}
+	if n, _ := fetch(Bundle{Serial: 6, Made: "2026-12-27", Adapters: []json.RawMessage{next}}, private); n {
+		t.Error("adapters from before the program are fetched")
+	}
+	if n, err := fetch(Bundle{Serial: 7, Made: "2026-12-29", Adapters: []json.RawMessage{next}}, private); !n || err != nil || version() != 2 {
+		t.Error("newer ones are not taken", n, err)
 	}
 	// Somebody who writes into the folder changes nothing either.
 	b, _ := os.ReadFile(a.path())

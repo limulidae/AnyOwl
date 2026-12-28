@@ -190,6 +190,9 @@ func (q *Question) check() string {
 		if len(q.Schema) > 200_000 || json.Unmarshal(q.Schema, &v) != nil {
 			return "schema is not a JSON Schema object"
 		}
+		if bad := sound(v, v, "schema"); bad != "" {
+			return keep.Clip(bad, 300)
+		}
 	}
 	return ""
 }
@@ -204,6 +207,9 @@ func (d *Desk) Ask(a keep.App, q Question) (*Run, *Event) {
 		return nil, &e
 	}
 	if bad := q.check(); bad != "" {
+		if strings.Contains(bad, "is longer than") {
+			return no(TooLong, bad)
+		}
 		return no(BadRequest, bad)
 	}
 	if q.ID == "" {
@@ -621,7 +627,12 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 	if refused != "" {
 		return nil, ai.Cannot, refused
 	}
-	// Nothing is ready. Say the nearest reason there is: signing in is less than installing.
+	// Nothing is ready. Say the nearest reason there is: turning one on is less than signing in, and that is less than installing.
+	for _, id := range ids {
+		if st := d.Shelf.State(id); d.k.AI(id).Off && st.Found && st.SignedIn && st.Trouble == nil {
+			return nil, ai.NoAI, name(id) + " is turned off"
+		}
+	}
 	for _, id := range ids {
 		if st := d.Shelf.State(id); st.Found && !st.SignedIn && st.Trouble == nil && d.Shelf.spec(id).Way == "subscription" {
 			return nil, ai.SignedOut, name(id)
@@ -633,6 +644,14 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 		}
 	}
 	return nil, ai.NoAI, ""
+}
+
+// signedOut is the AI that a choice found nobody signed in to.
+func signedOut(code, said string) string {
+	if code == ai.SignedOut {
+		return said
+	}
+	return ""
 }
 
 // enter waits for a place; false when the question was stopped first.
@@ -707,7 +726,7 @@ func (d *Desk) run(r *Run) Event {
 	q := r.Q
 	folder, code, said := d.allowed(r.App, q)
 	if code != "" {
-		return Say(code, said)
+		return Say(code, said).of(signedOut(code, said))
 	}
 	var talk *keep.Talk
 	if q.After != "" {
@@ -735,11 +754,11 @@ func (d *Desk) run(r *Run) Event {
 		return Say(ai.Stopped, "")
 	}
 	if folder, code, said = d.allowed(now, q); code != "" {
-		return Say(code, said)
+		return Say(code, said).of(signedOut(code, said))
 	}
 	ids, code, said := d.choose(r.ctx, now, q, talk)
 	if code != "" {
-		return Say(code, said)
+		return Say(code, said).of(signedOut(code, said))
 	}
 	if most := now.Rights.Tokens; most > 0 && now.TokensToday() >= most {
 		return Say(DailyLimit, fmt.Sprintf("%d tokens", most))
@@ -790,6 +809,9 @@ func (d *Desk) run(r *Run) Event {
 		if bad != nil && bad.Code == ai.SignedOut {
 			d.Shelf.noteOut(id)
 		}
+		if bad != nil && bad.Code == ai.Down && d.Shelf.spec(id).Way != "subscription" {
+			go d.Shelf.Look(context.WithoutCancel(r.ctx), id) // It may be gone. Asking it costs nothing.
+		}
 		// On to the next only for a limit, only before anything was said or done, and only because the person wants it so.
 		r.mu.Lock()
 		began := len(r.did) > 0 || slices.ContainsFunc(r.events, func(e Event) bool { return e.Type == "text" })
@@ -819,7 +841,7 @@ func (d *Desk) run(r *Run) Event {
 		if isLate {
 			return Say(TookLong, "")
 		}
-		return Say(bad.Code, bad.Words)
+		return Say(bad.Code, bad.Words).of(d.Shelf.spec(id).Name)
 	}
 	e := Event{Type: "done", AI: id, Model: got.Model, Name: d.Shelf.spec(id).Name, Text: got.Text}
 	if got.Used != (ai.Tokens{}) {
@@ -828,10 +850,10 @@ func (d *Desk) run(r *Run) Event {
 	if len(q.Schema) > 0 {
 		j, ok := object(got.Text)
 		if !ok {
-			return Say(ai.Down, "the answer was not JSON: "+keep.Clip(got.Text, 200))
+			return Say(OddAnswer, "the answer was not JSON: "+keep.Clip(got.Text, 200))
 		}
 		if where := fits(q.Schema, j); where != "" {
-			return Say(ai.Down, "the answer does not match the schema: "+where)
+			return Say(OddAnswer, "the answer does not match the schema: "+where)
 		}
 		e.JSON, e.Text = j, string(j)
 	}
@@ -985,6 +1007,9 @@ func (d *Desk) small(ctx context.Context, id string, q Question, talk *keep.Talk
 	if bad != nil {
 		if bad.Code == ai.SignedOut {
 			d.Shelf.noteOut(id)
+		}
+		if bad != nil && bad.Code == ai.Down && d.Shelf.spec(id).Way != "subscription" {
+			go d.Shelf.Look(context.WithoutCancel(r.ctx), id) // It may be gone. Asking it costs nothing.
 		}
 		return Say(bad.Code, bad.Words), 0
 	}

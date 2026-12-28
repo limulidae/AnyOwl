@@ -91,7 +91,7 @@ AnyOwl uses plain HTTP and JSON. These are complete programs without a package. 
 Do you use another language? These are all the steps:
 
 1. **Find AnyOwl.** The port is in `~/.anyowl/daemon.json`. If there is no file, or if nothing answers at this port, tell the person to start AnyOwl.
-2. **Connect once.** Send `POST /v1/connect` and show `check`. Then repeat `GET /v1/connect/{id}?wait=25` for up to 15 minutes. To cancel, just stop repeating it. The request disappears from the AnyOwl page.
+2. **Connect once.** Send `POST /v1/connect` and show `check`. Then repeat `GET /v1/connect/{id}?wait=25` for up to 15 minutes. To cancel, just stop repeating it. The request disappears from the AnyOwl page after two minutes.
 3. **Store the token** in a file that only this person can read, for example `~/.config/your-app/anyowl.token` with mode 0600.
 4. **Ask.** Send `POST /v1/ask`. An answer can take several minutes. Set the timeout of your HTTP client to 20 minutes, or use `"stream": true`.
 5. **Ctrl+C.** Without an `id`, the question stops when you close the connection. With an `id`, it continues, and you stop it with `DELETE /v1/ask/{id}`.
