@@ -141,6 +141,7 @@ var (
 	paint     = regexp.MustCompile("\x1b(\\[[0-9;?]*[ -/]*[@-~]|\\][^\x07\x1b]*(\x07|\x1b\\\\)|.)")
 	addresses = regexp.MustCompile(`https://[^\s"'<>]+`)
 	inUse     = regexp.MustCompile(`(?i)being used by another process|EBUSY|ETXTBSY|text file busy|in use|EPERM.*(rename|unlink)`)
+	noNewer   = regexp.MustCompile(`No (available upgrade|newer package|installed package|package found)`) // WinGet ends with an error then.
 	needsMore = regexp.MustCompile(`(?i)sudo|administrator|EACCES|permission denied|elevat|access is denied|password`)
 )
 
@@ -192,6 +193,9 @@ func (s *Server) runSetup(id string, c *exec.Cmd, what string, was ai.State) {
 	s.setups.change(id, func(now *Setup) {
 		now.Over, now.Open = true, ""
 		now.Code = become(what, now.all, err, was, st)
+		if now.Code != "" {
+			now.Said = strings.TrimSpace(last(now.all, 600)) // For whoever is asked for help.
+		}
 		now.all = ""
 		if now.Code == "" {
 			now.Said = ""
@@ -213,7 +217,7 @@ func become(what, said string, err error, was, st ai.State) string {
 		return "" // It is another version, and the page says what is wrong with that one.
 	case runtime.GOOS == "windows" && inUse.MatchString(said):
 		return setupInUse
-	case what == "update" && strings.Contains(said, "No available upgrade"), what == "update" && strings.Contains(said, "No newer package"):
+	case what == "update" && noNewer.MatchString(said):
 		return setupSame
 	case needsMore.MatchString(said):
 		return setupAdmin

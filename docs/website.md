@@ -2,6 +2,8 @@
 
 Your server offers one WebSocket address. AnyOwl on each person's computer connects to it and waits for questions. The person does not have to open a port at home.
 
+> **Is your website for everyone? Decide first which AIs it may use.** Anthropic does not allow developers to route requests through their users' plans, and OpenAI recommends API keys for automation. API keys and open models have no such limit. [What each company says, and when we read it](ways.md)
+
 ## 1. Add the WebSocket address
 
 <!-- tabs -->
@@ -111,6 +113,5 @@ There is no relay. So everything stays between you and the person. The disadvant
 
 - An answer comes from the person's own computer. Treat it like text that the person typed. Show it as text. Never use it to decide grades, permissions or payments.
 - If the person's computer is off, tell them. The packages return the code `computer_off` after 75 seconds. If the person never connected a computer, they return `not_linked` at once.
-- If your website is public, read [what each company writes](ways.md) about its plans.
 
 Next: [the protocol and all messages](../spec/README.md#the-door-of-a-website).

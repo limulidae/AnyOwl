@@ -258,12 +258,12 @@ try {
   await site.locator('.answer:not(.wait)').waitFor()
 
   // Everything about one AI and one app is behind its card.
-  await card(first).locator('button.main').click()
+  await card(first).locator('button.open').click()
   await dialog.getByText(say('details')).click()
   await dialog.getByText(say('ai.terms')).waitFor()
   await shot('19-one-ai')
   await close()
-  await card('Night watch').locator('button.main').click()
+  await card('Night watch').locator('button.open').click()
   await dialog.getByText(project).waitFor()
   await shot('20-one-app')
   await close()
@@ -383,7 +383,7 @@ try {
   docs.close()
 
   // Unlinking holds at once.
-  await card('Night watch').locator('button.main').click()
+  await card('Night watch').locator('button.open').click()
   await dialog.getByRole('button', { name: say('remove') }).click()
   await shot('27-remove')
   await dialog.getByRole('button', { name: say('remove') }).click()

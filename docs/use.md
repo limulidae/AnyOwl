@@ -17,29 +17,28 @@ curl -fsSL https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.sh | 
 
 You do not need administrator rights. The installer puts one program into your own folder. The program starts when you sign in. At the end, the installer opens the AnyOwl page. To get a newer version later, run the same command again. Your apps stay connected.
 
-## Set up an AI
+## Add your AI
 
-Run `anyowl` to open the page, and go to **AI**.
+AnyOwl looks for the AI on your computer and shows it on its page. If nothing is there, the page asks what you have:
 
-- **A plan you pay for.** If Claude Code or Codex is on your computer, AnyOwl finds it. If it is missing, the page shows the company's own install command and runs it in a window that you can watch. You sign in there. AnyOwl never sees your sign-in.
-- **An open model.** Start Ollama, LM Studio, llama.cpp, vLLM or another program for open models. AnyOwl finds it.
+- **A plan you pay for,** for example Claude or ChatGPT. Press **Install**. AnyOwl installs the company's own program and then asks you to sign in. The sign-in opens in your browser. AnyOwl never sees it.
+- **A free AI on your computer.** Install Ollama or LM Studio and download a model in it. AnyOwl finds it by itself.
 - **An API key.** Choose the company and paste your key. The key stays on this computer, and AnyOwl sends it only to that company.
 
-**Test: say hello** sends one short question to the AI, to test the complete connection.
+Press **Test** to see that it answers. If the AI needs an update, press **Update**.
 
-## Connect an app
+## Add an app
 
-- **A website:** press the AnyOwl button on the website. The AnyOwl page shows a code with four characters. The website must show the same code.
-- **A program:** start the program. Its request appears on the AnyOwl page.
-- **A program that needs an OpenAI address and key:** press **Connect an app** and enter a name for the program. Then copy the address and the key into its settings.
+- **A website or a program:** press its AnyOwl button. Its request appears on the AnyOwl page. If the page shows a code with four characters, the app must show the same code. Then press **Allow**.
+- **A program that asks for an OpenAI address and key:** press **Add an app**, then **Other ways**. Copy the address and the key into the program.
 
-The AnyOwl page shows what you allow. To change it at any time, click the app in the list. You set the limits, and an app cannot change them.
+The page says in a few sentences what the app can do. Press **Change** to give it less, or more. Click an app at any time to change this, to pause it, or to remove it.
 
 ## What AnyOwl stores
 
 AnyOwl stores its data in one folder, `.anyowl`, in your home folder. Each program that you connect stores its own token, usually in `~/.config/<name of the program>/`. `anyowl uninstall --all` does not delete these files, but the tokens in them no longer work. Claude Code, Codex and similar programs may keep their own records, as they do when you use them yourself. The history of questions stays on your computer for 14 days. You can delete it. You can also choose that AnyOwl does not keep the text.
 
-AnyOwl does not tell anyone how you use it. It connects to the websites you connected and to the AI companies you set up. Once a day it also checks for newer adapters. You can turn this check off.
+AnyOwl does not tell anyone how you use it. It connects to the websites you connected and to the AI companies you set up. Once a day it also checks whether it can support newer versions of the AIs. You can turn this check off in **Settings**.
 
 ## On a server without a screen
 

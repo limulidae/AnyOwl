@@ -4,18 +4,21 @@
 
 **Lend your AI, nothing else.**
 
-AnyOwl lets any app or website use the AI that a person already has: their Claude or ChatGPT plan, their API keys, or the open models on their computer. It is one small program that runs in the background. It has a page in the browser. On this page, the person decides which app may use what.
+Do you pay for Claude or ChatGPT? With AnyOwl, your other apps can use that AI too. You do not pay twice, and the apps never see your sign-in.
 
-[Documentation](docs/index.md) · [Install](#install) · [Connect your app](#connect-your-app)
+![The AnyOwl page: your AI on the left, your apps on the right, and AnyOwl on your computer between them](docs/images/page.jpg)
 
-![The AnyOwl page: every app, what it may use, and what it asked today](docs/images/page.jpg)
+1. **Install AnyOwl** on your computer. It opens its page in your browser.
+2. **Add your AI.** AnyOwl finds what you have. If something is missing, press the button and AnyOwl installs it.
+3. **Press the AnyOwl button** in an app or on a website, and press **Allow**.
 
-## For the person
+- **An app gets only the answers.** It sees none of your files, unless you allow a folder. A website can never have one.
+- **You set the limits:** how many questions a day, and how much of your plan.
+- **You see what was asked,** and you can pause or remove an app at any time.
 
-- **Your AI answers, on your computer.** AnyOwl runs Claude Code and Codex unchanged, with the sign-in you made in them. AnyOwl never reads that sign-in.
-- **An app gets text only.** You can also allow web search, a folder or commands, separately for each app. A website can never use a folder or run a command.
-- **You set the limits.** You can limit the questions per day, the tokens per day, or how much of your plan is used, so that the rest stays for you.
-- **You see everything.** The history shows each question, what the AI did and how much it used. One button stops a question. One button disconnects an app.
+No plan? A key from an AI company works too, or a free AI that runs on your own computer.
+
+[Install](#install) · [Help](docs/use.md) · [Connect your app](#connect-your-app) (for developers)
 
 ## For the developer
 

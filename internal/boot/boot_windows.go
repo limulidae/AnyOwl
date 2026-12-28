@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -272,6 +273,8 @@ func Quiet(command ...string) *exec.Cmd {
 		command = []string{shell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", "$ProgressPreference='SilentlyContinue'; " + command[0]}
 	}
 	c := exec.Command(command[0], command[1:]...)
+	// The newer PowerShell leaves this to what it starts, and the older one then finds none of its own commands.
+	c.Env = slices.DeleteFunc(os.Environ(), func(e string) bool { return strings.HasPrefix(strings.ToUpper(e), "PSMODULEPATH=") })
 	c.SysProcAttr = &syscall.SysProcAttr{CreationFlags: noWindow, HideWindow: true}
 	return c
 }
