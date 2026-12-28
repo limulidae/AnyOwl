@@ -9,7 +9,9 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -21,6 +23,7 @@ import (
 type Site struct {
 	App, About string
 	Web        bool
+	File       string // Where the links are kept; empty to forget them at the end.
 	mu         sync.Mutex
 	codes      map[string]pass
 	tokens     map[string]string // Digest of the token, and whose it is.
@@ -35,6 +38,7 @@ type pass struct {
 }
 
 type computer struct {
+	key    string // The digest of its token: which computer it is.
 	c      *ws.Conn
 	ready  bool
 	status json.RawMessage
@@ -46,6 +50,7 @@ type Asked struct {
 	Events chan map[string]any
 	ask    map[string]any
 	seen   int
+	to     string // The computer that was asked. Another is not asked the same.
 	user   string
 }
 
@@ -58,11 +63,39 @@ func hash(s string) string {
 	return hex.EncodeToString(d[:])
 }
 
+// Read takes up the links that were kept.
+func (s *Site) Read() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if b, err := os.ReadFile(s.File); err == nil {
+		_ = json.Unmarshal(b, &s.tokens)
+	}
+}
+
+func (s *Site) write() {
+	if s.File != "" {
+		b, _ := json.Marshal(s.tokens)
+		_ = keep.WriteFile(s.File, b)
+	}
+}
+
+// Linked tells whether a person linked a computer, on or off.
+func (s *Site) Linked(user string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, u := range s.tokens {
+		if u == user {
+			return true
+		}
+	}
+	return false
+}
+
 // Code is for the person who is signed in: good once, for ten minutes.
 func (s *Site) Code(user string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	code := keep.Random(12)
+	code := keep.Code(10)
 	s.codes[code] = pass{user, time.Now().Add(10 * time.Minute)}
 	return code
 }
@@ -90,8 +123,9 @@ func (s *Site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if hello.Code != "" {
 		s.mu.Lock()
-		p, ok := s.codes[hello.Code]
-		delete(s.codes, hello.Code)
+		code := strings.ToUpper(hello.Code)
+		p, ok := s.codes[code]
+		delete(s.codes, code)
 		s.mu.Unlock()
 		if !ok || time.Now().After(p.until) {
 			_ = say(map[string]any{"type": "refused"})
@@ -104,6 +138,7 @@ func (s *Site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		token := keep.Random(32)
 		s.mu.Lock()
 		s.tokens[hash(token)] = p.user
+		s.write()
 		s.mu.Unlock()
 		_ = say(map[string]any{"type": "linked", "token": token})
 		return
@@ -118,12 +153,12 @@ func (s *Site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if say(map[string]any{"type": "welcome"}) != nil {
 		return
 	}
-	me := &computer{c: c, user: user}
+	me := &computer{c: c, key: hash(hello.Token), user: user}
 	s.mu.Lock()
 	s.lines = append([]*computer{me}, s.lines...)
 	// What was asked and not answered is asked again; it goes on from the last event that arrived.
 	for _, a := range s.open {
-		if a.user == user {
+		if a.to == me.key {
 			a.ask["seen"] = a.seen
 			_ = say(a.ask)
 		}
@@ -152,14 +187,15 @@ func (s *Site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		if e["type"] == "bye" {
-			delete(s.tokens, hash(hello.Token))
+			delete(s.tokens, me.key)
+			s.write()
 			s.mu.Unlock()
 			return
 		}
 		id, _ := e["id"].(string)
 		a := s.open[id]
 		n, _ := e["n"].(float64)
-		if a == nil || a.user != user || n > 0 && int(n) <= a.seen {
+		if a == nil || a.to != me.key || n > 0 && int(n) <= a.seen {
 			s.mu.Unlock()
 			continue
 		}
@@ -196,7 +232,7 @@ func (s *Site) Ask(ctx context.Context, user string, ask map[string]any) (*Asked
 			}
 		}
 		if to != nil && to.status != nil {
-			a := &Asked{Events: make(chan map[string]any, 100_000), ask: ask, user: user}
+			a := &Asked{Events: make(chan map[string]any, 100_000), ask: ask, to: to.key, user: user}
 			ask["type"] = "ask"
 			if ask["id"] == nil {
 				ask["id"] = keep.Random(9)

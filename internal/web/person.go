@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/limulidae/ai-porter/internal/ai"
@@ -96,36 +97,44 @@ func bad(w http.ResponseWriter, code string) { give(w, 400, map[string]any{"code
 // AppView is an app as the page shows it.
 type AppView struct {
 	keep.App
-	Line  *line.State `json:"line,omitempty"`
-	Today int         `json:"today"`
+	Line   *line.State `json:"line,omitempty"`
+	Today  int         `json:"today"`
+	Tokens int64       `json:"tokensToday"`
 }
 
 // AIView is an AI as the page shows it.
 type AIView struct {
-	Address  string   `json:"address,omitempty"`
-	Can      ai.Can   `json:"can"`
-	Company  string   `json:"company"`
-	HasKey   bool     `json:"hasKey"`
-	ID       string   `json:"id"`
-	Install  string   `json:"install,omitempty"`
-	KeyPage  string   `json:"keyPage,omitempty"`
-	Looked   bool     `json:"looked"`
-	Name     string   `json:"name"`
-	Off      bool     `json:"off"`
-	Official string   `json:"official"`
-	Plan     *ai.Plan `json:"plan,omitempty"`
-	Ready    bool     `json:"ready"`
-	SignIn   string   `json:"signIn,omitempty"`
-	State    ai.State `json:"state"`
-	Terms    ai.Terms `json:"terms"`
-	Tried    string   `json:"tried"`
-	Way      string   `json:"way"`
+	Address  string    `json:"address,omitempty"`
+	Can      ai.Can    `json:"can"`
+	Company  string    `json:"company"`
+	HasKey   bool      `json:"hasKey"`
+	ID       string    `json:"id"`
+	Install  string    `json:"install,omitempty"`
+	KeyPage  string    `json:"keyPage,omitempty"`
+	Looked   bool      `json:"looked"`
+	Name     string    `json:"name"`
+	Off      bool      `json:"off"`
+	Official string    `json:"official"`
+	Plans    []ai.Plan `json:"plans"`
+	Tells    Tells     `json:"tells"`
+	Ready    bool      `json:"ready"`
+	SignIn   string    `json:"signIn,omitempty"`
+	State    ai.State  `json:"state"`
+	Terms    ai.Terms  `json:"terms"`
+	Tried    string    `json:"tried"`
+	Way      string    `json:"way"`
+}
+
+// Tells is which of its own limits an AI speaks of; one that says nothing cannot be held to a share.
+type Tells struct {
+	Plan   bool `json:"plan"`
+	Tokens bool `json:"tokens"`
 }
 
 func (s *Server) everything() map[string]any {
 	apps := []AppView{}
 	for _, a := range s.k.Apps() {
-		v := AppView{App: a, Today: a.UsedToday()}
+		v := AppView{App: a, Today: a.UsedToday(), Tokens: a.TokensToday()}
 		v.Token, v.Secret = "", ""
 		if v.Rights.Commands == "" {
 			v.Rights.Commands = keep.CommandsNo
@@ -152,9 +161,8 @@ func (s *Server) everything() map[string]any {
 		if v.Address == "" {
 			v.Address = spec.Address
 		}
-		if p, ok := s.d.Shelf.Plan(id); ok {
-			v.Plan = &p
-		}
+		v.Plans = s.d.Shelf.Plans(id)
+		v.Tells.Plan, v.Tells.Tokens = spec.Tells()
 		ais = append(ais, v)
 	}
 	links := []Link{}
@@ -202,7 +210,7 @@ func (s *Server) knock(w http.ResponseWriter, r *http.Request) {
 		bad(w, err.Error())
 		return
 	}
-	k := &Link{About: wait.About, Account: wait.Account, App: wait.App, Kind: keep.Site, Needs: wait.Needs, Site: wait.Site, wait: wait}
+	k := &Link{About: wait.About, Account: wait.Account, App: wait.App, Check: strings.ToUpper(string([]rune(in.Code + "    ")[:4])), Kind: keep.Site, Needs: wait.Needs, Site: wait.Site, wait: wait}
 	if !s.addLink(k) {
 		wait.No()
 		bad(w, "links_many")
@@ -216,7 +224,10 @@ func (s *Server) rightsFrom(in keep.Rights, kind string) (keep.Rights, string) {
 	if !slices.Contains([]string{keep.CommandsNo, keep.CommandsAsk, keep.CommandsBox, keep.CommandsYes}, in.Commands) {
 		in.Commands = keep.CommandsNo
 	}
-	in.Most = max(1, min(mostDaily, in.Most))
+	in.Most, in.Share, in.Tokens = max(1, min(mostDaily, in.Most)), max(0, min(100, in.Share)), max(0, in.Tokens)
+	if in.Share == 100 {
+		in.Share = 0
+	}
 	folders := []keep.Folder{}
 	for _, f := range in.Folders {
 		real, err := s.k.CheckFolder(f.Path)

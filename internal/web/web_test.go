@@ -344,6 +344,20 @@ func TestMovingOnOnlyWhenThePersonWantsIt(t *testing.T) {
 	}
 }
 
+func TestTokensAndShare(t *testing.T) {
+	h := newHouse(t)
+	token := h.app(`{}`, `{"most":10,"tokens":150}`)
+	for range 2 {
+		_, v := h.json("POST", "/v1/ask", `{"text":"x"}`, token)
+		if u, _ := v["used"].(map[string]any); u["in"] != 90.0 || u["out"] != 10.0 {
+			t.Fatal(v)
+		}
+	}
+	if _, v := h.json("POST", "/v1/ask", `{"text":"x"}`, token); v["code"] != "daily_limit" {
+		t.Error(v)
+	}
+}
+
 func TestOpenAIFormat(t *testing.T) {
 	h := newHouse(t)
 	_, v := h.json("POST", "/ui/apps", `{"name":"Old program"}`, "")

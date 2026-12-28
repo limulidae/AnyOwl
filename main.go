@@ -21,6 +21,7 @@ import (
 	"github.com/limulidae/ai-porter/adapters"
 	"github.com/limulidae/ai-porter/internal/ai"
 	"github.com/limulidae/ai-porter/internal/boot"
+	"github.com/limulidae/ai-porter/internal/demo"
 	"github.com/limulidae/ai-porter/internal/desk"
 	"github.com/limulidae/ai-porter/internal/keep"
 	"github.com/limulidae/ai-porter/internal/line"
@@ -31,6 +32,7 @@ const help = `ai-porter lets your apps use the AI you already have, as far as yo
 
   ai-porter                    open your page (and start ai-porter when it is not running)
   ai-porter link <site> <code> link a site with the code it showed you
+  ai-porter demo               a small chat site on this computer, to try the whole way
   ai-porter status             what runs, which AIs were found, what is linked
   ai-porter page               print an address that opens your page, for another browser or an SSH tunnel
   ai-porter restart | stop
@@ -73,6 +75,8 @@ func command(args []string) error {
 		fmt.Println(at)
 		fmt.Printf("\nGood once, for five minutes. From another computer, first run there:\n  ssh -L %s:127.0.0.1:%s <this computer>\n", port(), port())
 		return nil
+	case "demo":
+		return demonstrate()
 	case "status":
 		return status()
 	case "stop":
@@ -211,6 +215,27 @@ func show(more string) error {
 	}
 	fmt.Println("Your page is open in the browser: http://127.0.0.1:" + port())
 	return nil
+}
+
+// demonstrate runs a site that uses ai-porter, here and for this computer alone, until it is ended.
+func demonstrate() error {
+	if err := ensure(); err != nil {
+		return err
+	}
+	l, err := net.Listen("tcp", "127.0.0.1:7788")
+	if err != nil {
+		if l, err = net.Listen("tcp", "127.0.0.1:0"); err != nil {
+			return err
+		}
+	}
+	at := fmt.Sprintf("127.0.0.1:%d", l.Addr().(*net.TCPAddr).Port)
+	site := demo.NewSite("Small talk")
+	site.About, site.File = "A small chat that comes with ai-porter, on this computer only.", filepath.Join(home(), "demo.json")
+	site.Read()
+	fmt.Printf("A small chat site runs at http://%s\nCtrl+C ends it.\n", at)
+	_ = boot.Open("http://" + at)
+	server := &http.Server{Handler: site.Chat("http://127.0.0.1:"+port(), "http://"+at+"/porter"), ReadHeaderTimeout: 10 * time.Second}
+	return server.Serve(l)
 }
 
 func status() error {

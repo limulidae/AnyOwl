@@ -211,7 +211,7 @@ func (s *Server) connect(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, desk.BadRequest, "needs: commands is no, ask, box or yes; daily is a number")
 		return
 	}
-	k := &Link{About: in.About, App: in.App, Check: check(), Kind: keep.Local, Needs: in.Needs}
+	k := &Link{About: in.About, App: in.App, Check: keep.Code(4), Kind: keep.Local, Needs: in.Needs}
 	if a, ok := s.who(r); ok {
 		// It asks for more than it has. What it has goes on meanwhile.
 		k.App, k.More = a.Name, a.ID
@@ -221,17 +221,6 @@ func (s *Server) connect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	give(w, http.StatusAccepted, map[string]any{"status": "waiting", "id": k.ID, "check": k.Check, "open": fmt.Sprintf("http://127.0.0.1:%d/#link=%s", s.port, k.ID)})
-}
-
-// check is short enough to compare at a glance.
-func check() string {
-	const letters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
-	h := sha256.Sum256([]byte(keep.Random(16)))
-	out := make([]byte, 4)
-	for i := range out {
-		out[i] = letters[int(h[i])%len(letters)]
-	}
-	return string(out)
 }
 
 func (s *Server) addLink(k *Link) bool {
@@ -329,7 +318,14 @@ func rights(r keep.Rights) map[string]any {
 	if c == "" {
 		c = keep.CommandsNo
 	}
-	return map[string]any{"commands": c, "daily": r.Most, "folders": r.Folders, "web": r.Web}
+	out := map[string]any{"commands": c, "daily": r.Most, "folders": r.Folders, "web": r.Web}
+	if r.Share > 0 {
+		out["share"] = r.Share
+	}
+	if r.Tokens > 0 {
+		out["tokens"] = r.Tokens
+	}
+	return out
 }
 
 func (s *Server) ask(w http.ResponseWriter, r *http.Request, a keep.App) {

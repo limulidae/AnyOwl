@@ -15,6 +15,9 @@ func Open(address string) error {
 	if !strings.HasPrefix(address, "http://127.0.0.1:") {
 		return errors.New("only ai-porter's own page")
 	}
+	if os.Getenv("AI_PORTER_NO_BROWSER") != "" {
+		return errors.New("no browser is wanted")
+	}
 	return open(address)
 }
 
