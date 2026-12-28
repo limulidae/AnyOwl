@@ -148,6 +148,11 @@ if (win || mac) {
     if (!existsSync(app)) throw new Error('it is not among the applications')
   })
   await step('is opened again, and replaces the one that runs', opened)
+  if (win) await step('is installed without a word, as WinGet does it', async () => {
+    const r = spawnSync('dist/AnyOwl-Setup.exe', ['--quiet'], { env, timeout: 60_000 })
+    if (r.status !== 0) throw new Error(`it ended with ${r.status} ${r.error ?? ''}`)
+    await until('it runs', alive)
+  })
   await step('is removed the way the system does it, and keeps what the person chose', async () => {
     if (win) ps(`Start-Process -Wait -FilePath cmd -ArgumentList ('/c ' + (Get-ItemProperty ${uninstall}).QuietUninstallString)`)
     else run('mv', [app, join(homedir(), '.Trash/AnyOwl.app')])

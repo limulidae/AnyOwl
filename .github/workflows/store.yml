@@ -1,0 +1,36 @@
+# The package for the Microsoft Store and the file for WinGet: made and tried on a computer that is thrown away. Nothing is sent anywhere.
+name: store
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [pack/**, internal/boot/**, main.go, build.sh, test/store.ps1, .github/workflows/store.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  store:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    concurrency:
+      group: store-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: sh build.sh 0.1.0
+        shell: bash
+        env:
+          TARGETS: windows/amd64 windows/arm64
+      - run: ./pack/store.ps1 0.1.0
+        shell: pwsh
+      - run: winget validate --manifest pack/winget --disable-interactivity
+        shell: pwsh
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File test/store.ps1
+        shell: pwsh

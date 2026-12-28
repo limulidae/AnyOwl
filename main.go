@@ -53,9 +53,11 @@ const help = `AnyOwl lets your apps use the AI you already have. You decide what
 
 func main() {
 	boot.Console()
-	if len(os.Args) == 1 && boot.Downloaded() {
-		if err := setUp(); err != nil {
-			boot.Tell("AnyOwl could not be installed.\n\n" + err.Error())
+	if quiet := len(os.Args) == 2 && os.Args[1] == "--quiet"; (quiet || len(os.Args) == 1) && boot.Downloaded() {
+		if err := setUp(quiet); err != nil {
+			if fmt.Fprintln(os.Stderr, "AnyOwl:", err); !quiet {
+				boot.Tell("AnyOwl could not be installed.\n\n" + err.Error())
+			}
 			os.Exit(1)
 		}
 		return
@@ -622,7 +624,8 @@ func install() error {
 }
 
 // setUp is what happens when a person opens the file that they downloaded: it puts AnyOwl into its place, starts it and opens the page.
-func setUp() error {
+// Quiet is for WinGet, which shows by itself how far it is.
+func setUp(quiet bool) error {
 	if err := stop(); err != nil {
 		return err
 	}
@@ -631,6 +634,9 @@ func setUp() error {
 		return err
 	}
 	for _, do := range []string{"install", "open"} {
+		if quiet && do == "open" {
+			break
+		}
 		if out, err := boot.Quiet(at, do).CombinedOutput(); err != nil {
 			return errors.New(keep.Clip(strings.TrimSpace(string(out)), 600))
 		}
