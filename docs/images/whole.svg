@@ -15,7 +15,7 @@ text { font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans TC", "PingF
 <text class="soft left" x="228" y="64">WebSocket</text>
 <path class="line" d="M136 206h28"/><path class="tip" d="M172 206l-10-5.5v11z"/>
 <text class="small" x="153" y="196">HTTP</text>
-<path class="line" d="M268 206h26M268 194c18 0 8-50 26-50M268 218c18 0 8 50 26 50"/><path class="tip" d="M302 144l-10-5.5v11z"/><path class="tip" d="M302 206l-10-5.5v11z"/><path class="tip" d="M302 268l-10-5.5v11z"/>
+<path class="line" d="M268 206h20M268 194c18 0 4-50 20-50M268 218c18 0 4 50 20 50"/><path class="tip" d="M296 144l-10-5.5v11z"/><path class="tip" d="M296 206l-10-5.5v11z"/><path class="tip" d="M296 268l-10-5.5v11z"/>
 <rect class="box" x="8" y="6" width="128" height="44" rx="10"/>
 <text class="name" x="72" y="33">Your website</text>
 <rect class="box" x="8" y="184" width="128" height="44" rx="10"/>
@@ -23,13 +23,13 @@ text { font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans TC", "PingF
 <rect class="owl" x="172" y="150" width="96" height="112" rx="10"/>
 <svg x="198" y="164" width="44" height="44" viewBox="0 0 32 32"><path d="M2.5 3.5C7 3.5 12.5 5 16 8.5 19.5 5 25 3.5 29.5 3.5 28.8 6.5 29 9.5 29 13v5c0 7.5-5.5 12.5-13 12.5S3 25.5 3 18v-5c0-3.5.2-6.5-.5-9.5Z" fill="#ffc83d"/><circle cx="10" cy="15.5" r="6" fill="#fff8e1"/><circle cx="22" cy="15.5" r="6" fill="#fff8e1"/><path d="m8.6 12.8 2.9 2.7-2.9 2.7M19.5 17.8h5" fill="none" stroke="#12332b" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.8 19.5h4.4L16 24Z" fill="#12332b" stroke="#12332b" stroke-width="1" stroke-linejoin="round"/></svg>
 <text class="name" x="220" y="238">AnyOwl</text>
-<rect class="box" x="302" y="118" width="130" height="52" rx="10"/>
-<text class="name s" x="367" y="141">Claude Code, Codex</text>
-<text class="small" x="367" y="158">the plan they pay for</text>
-<rect class="box" x="302" y="180" width="130" height="52" rx="10"/>
-<text class="name s" x="367" y="203">API key</text>
-<text class="small" x="367" y="220">each official API</text>
-<rect class="box" x="302" y="242" width="130" height="52" rx="10"/>
-<text class="name s" x="367" y="265">Ollama, LM Studio</text>
-<text class="small" x="367" y="282">open models</text>
+<rect class="box" x="296" y="118" width="140" height="52" rx="10"/>
+<text class="name s" x="366" y="141">Claude Code, Codex</text>
+<text class="small" x="366" y="158">the plan they pay for</text>
+<rect class="box" x="296" y="180" width="140" height="52" rx="10"/>
+<text class="name s" x="366" y="203">API key</text>
+<text class="small" x="366" y="220">each official API</text>
+<rect class="box" x="296" y="242" width="140" height="52" rx="10"/>
+<text class="name s" x="366" y="265">Ollama, LM Studio</text>
+<text class="small" x="366" y="282">open models</text>
 </svg>

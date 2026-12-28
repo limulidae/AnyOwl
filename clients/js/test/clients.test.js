@@ -155,7 +155,7 @@ test('a site is answered by the person\'s own computer, through a broken line to
     await late.events()[Symbol.asyncIterator]().next()
     move()
     how === 'name' ? s.stop('mei', 'late-name') : late.stop()
-    for (let i = 0; (await person('GET', '/ui/state?rev=-1')).going.length; i++) { assert.ok(i < 100, 'it still runs'); await wait(50) }
+    for (let i = 0; (await person('GET', '/ui/state?rev=-1')).going.length; i++) { assert.ok(i < 300, 'it still runs'); await wait(50) }
     await assert.rejects(late, { code: 'stopped' })
   }
   // Nobody else's computer answers.

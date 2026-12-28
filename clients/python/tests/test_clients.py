@@ -184,7 +184,7 @@ class Site(unittest.IsolatedAsyncioTestCase):
             await anext(events)
             self.drop()
             await (site.stop("mei", "late-True") if by_name else events.aclose())
-            for _ in range(100):
+            for _ in range(300):  # After several breaks AnyOwl waits some seconds before it connects again.
                 if not (await asyncio.to_thread(self.person.call, "GET", "/ui/state?rev=-1"))["going"]:
                     break
                 await asyncio.sleep(0.05)

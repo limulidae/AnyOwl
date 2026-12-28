@@ -3,7 +3,7 @@
 import { spawn, execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
@@ -11,8 +11,8 @@ import { chromium } from 'playwright-core'
 const root = mkdtempSync(join(tmpdir(), 'AnyOwl-')), pictures = resolve('test/pictures')
 const exe = join(root, process.platform === 'win32' ? 'anyowl.exe' : 'anyowl')
 const env = { ...process.env, ANYOWL_HOME: join(root, 'home'), ANYOWL_NO_BROWSER: '1' }
-const project = join(root, 'garden')
-mkdirSync(project)
+const project = join(process.env.CI ? homedir() : root, 'garden')
+mkdirSync(project, { recursive: true })
 rmSync(pictures, { recursive: true, force: true })
 mkdirSync(pictures, { recursive: true })
 execFileSync('go', ['build', '-o', exe, '.'], { stdio: 'inherit' })
@@ -27,7 +27,7 @@ const browser = await chromium.launch(process.env.BROWSER ? { executablePath: pr
 const wrong = []
 let failed
 try {
-  const context = await browser.newContext({ viewport: { width: 1180, height: 860 }, locale: 'en-US' })
+  const context = await browser.newContext({ viewport: { width: 1180, height: 860 }, locale: 'en-US', reducedMotion: 'reduce' })
   context.setDefaultTimeout(8000)
   const watch = p => { p.on('pageerror', e => wrong.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/401|403|400/.test(m.text())) wrong.push(m.text()) }) }
   const page = await context.newPage()
