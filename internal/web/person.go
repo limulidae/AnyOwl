@@ -111,6 +111,8 @@ type AIView struct {
 	ID       string    `json:"id"`
 	Install  string    `json:"install,omitempty"`
 	KeyPage  string    `json:"keyPage,omitempty"`
+	Model    string    `json:"model"`
+	Place    string    `json:"place,omitempty"`
 	Looked   bool      `json:"looked"`
 	Name     string    `json:"name"`
 	Off      bool      `json:"off"`
@@ -157,7 +159,7 @@ func (s *Server) everything() map[string]any {
 				spec = one
 			}
 		}
-		v := AIView{Address: set.Address, Can: spec.Can, Company: spec.Company, HasKey: s.k.Key(id) != "", ID: id, Install: spec.Install[ai.System()], KeyPage: spec.KeyPage, Looked: s.d.Shelf.Looked(id), Name: spec.Name, Off: set.Off, Official: spec.Official, Ready: s.d.Shelf.Ready(id), SignIn: spec.SignIn, State: st, Terms: spec.Terms, Tried: spec.Tried, Way: spec.Way}
+		v := AIView{Address: set.Address, Can: spec.Can, Company: spec.Company, HasKey: s.k.Key(id) != "", ID: id, Install: spec.Install[ai.System()], KeyPage: spec.KeyPage, Model: set.Model, Place: spec.Place, Looked: s.d.Shelf.Looked(id), Name: spec.Name, Off: set.Off, Official: spec.Official, Ready: s.d.Shelf.Ready(id), SignIn: spec.SignIn, State: st, Terms: spec.Terms, Tried: spec.Tried, Way: spec.Way}
 		if v.Address == "" {
 			v.Address = spec.Address
 		}
@@ -442,6 +444,7 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 func (s *Server) changeAI(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Address *string `json:"address"`
+		Model   *string `json:"model"`
 		Key     *string `json:"key"`
 		Off     *bool   `json:"off"`
 		Path    *string `json:"path"`
@@ -458,6 +461,9 @@ func (s *Server) changeAI(w http.ResponseWriter, r *http.Request) {
 	set := s.k.AI(id)
 	if in.Address != nil {
 		set.Address = line.Line(*in.Address, 300)
+	}
+	if in.Model != nil {
+		set.Model = line.Line(*in.Model, 150)
 	}
 	if in.Off != nil {
 		set.Off = *in.Off

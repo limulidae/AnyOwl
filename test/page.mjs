@@ -60,9 +60,12 @@ try {
 
   // An AI: the stand-in, as if it were Ollama.
   await tab('AI')
+  await page.getByRole('button', { name: 'Ollama', exact: true }).click()
+  await page.getByLabel('Another address').fill('http://127.0.0.1:9797/v1')
+  await page.getByRole('button', { name: 'Look there' }).click()
+  await page.getByText('Ollama is here, with 2 models').waitFor()
+  await page.getByRole('button', { name: 'Done' }).click()
   await page.locator('li.ai', { hasText: 'Ollama' }).locator('.head').click()
-  await page.getByLabel('Address').fill('http://127.0.0.1:9797/v1')
-  await page.locator('li.ai', { hasText: 'Ollama' }).getByRole('button', { name: 'Save' }).click()
   await page.locator('li.ai', { hasText: 'Ollama' }).getByText('Ready').waitFor()
   await page.getByRole('button', { name: 'Test it: say hello' }).click()
   await page.getByText('“Hello from the stand-in.”').waitFor()
@@ -107,8 +110,8 @@ try {
   await chat.locator('#text').fill('Take your time <<wait 30>> <<say never>>')
   await chat.keyboard.press('Enter')
   await chat.locator('.answer.wait').waitFor()
-  await page.getByText('Being answered now').waitFor()
   await tab('Apps')
+  await page.getByText('Being answered now').waitFor()
   await page.locator('.head', { hasText: 'Night watch' }).click()
   await shot('6-apps')
   await chat.locator('#send').click()
@@ -135,16 +138,23 @@ try {
   await page.getByRole('button', { name: 'Done' }).click()
   assert.equal((await post('/openai/v1/chat/completions', { model: 'default', messages: [{ role: 'user', content: 'x' }] }, key)).choices[0].message.content, 'Hello from the stand-in.')
   await tab('AI')
+  // A service with an address and a key of the person's own.
+  await page.getByRole('button', { name: 'Another service' }).click()
+  await page.getByLabel('Address of your own').fill('http://127.0.0.1:9797/v1')
+  await page.getByLabel('Key', { exact: true }).fill('secret-key')
+  await shot('10-key')
+  await page.getByRole('button', { name: 'Save and check' }).click()
+  await page.locator('li.ai', { hasText: 'Another service' }).getByText('Ready').waitFor()
   const install = page.getByRole('button', { name: /^(Install|Sign in)$/ }).first()
   await install.click()
-  await shot('10-install')
+  await shot('11-install')
   await page.locator('dialog').getByRole('button', { name: 'Close' }).last().click()
 
   // The other language, on the widest and the narrowest page there is.
   await page.locator('header').getByRole('button', { name: '中文' }).click()
-  await shot('11-ai-zh')
+  await shot('12-ai-zh')
   await tab('Apps')
-  await shot('12-apps-zh')
+  await shot('13-apps-zh')
 
   // Unlinking holds at once.
   await page.locator('header').getByRole('button', { name: 'English' }).click()

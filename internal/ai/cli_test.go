@@ -293,7 +293,7 @@ func TestFolderAsk(t *testing.T) {
 func TestFolderBox(t *testing.T) {
 	each(t, func(t *testing.T, b *bench) {
 		h := b.c.hold(context.Background(), b.specs, b.set, b.c.copies(b.specs, b.set)[0])
-		if h.trouble != nil || b.c.box(h.spec) != "" || runtime.GOOS == "windows" {
+		if h.trouble != nil || b.c.box(h.spec) != "" {
 			if os.Getenv("AI_PORTER_TEST_BOX") != "" {
 				t.Fatal(b.c.box(h.spec))
 			}
@@ -306,10 +306,11 @@ func TestFolderBox(t *testing.T) {
 		if b.ai == "codex" {
 			tool, arg = "exec_command", "cmd"
 		}
+		quote := func(p string) string { return "'" + p + "'" }
 		job.Text = do(
 			step{tool, map[string]any{arg: "cat in.txt; echo x > new.txt"}},
-			step{tool, map[string]any{arg: "echo x > " + made}},
-			step{tool, map[string]any{arg: "cat " + b.secret}},
+			step{tool, map[string]any{arg: "echo x > " + quote(made)}},
+			step{tool, map[string]any{arg: "cat " + quote(b.secret)}},
 			step{tool, map[string]any{arg: "curl -s -m 3 http://127.0.0.1:1/ http://example.com/; echo $?"}},
 		)
 		heard := &told{}

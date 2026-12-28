@@ -146,6 +146,12 @@ pre { background: var(--sunk); border-radius: 9px; padding: 11px 13px; white-spa
 .first li > button { grid-column: 3; grid-row: 1 / span 2 }
 .first li > .code { grid-column: 2 / -1; margin-top: 8px }
 
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 8px }
+.tile { justify-content: flex-start; min-height: 46px; white-space: normal; text-align: left; line-height: 1.3 }
+.tile::after { content: "+"; margin-left: auto; color: var(--soft); font-weight: 400; font-size: 18px }
+.stack { display: grid; gap: 12px }
+.quote.unclear { border-color: var(--tag) }
+
 /* What waits for a yes */
 .waits > * { margin-bottom: 26px }
 .ask { position: relative; border-color: var(--main); box-shadow: 0 14px 40px -20px rgb(13 92 73 / .5); animation: in .25s ease-out }
@@ -175,7 +181,9 @@ pre { background: var(--sunk); border-radius: 9px; padding: 11px 13px; white-spa
 .folders > select, .folders > p { margin-top: 9px }
 .limits { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; align-items: end }
 .limits .wide { grid-column: 1 / -1 }
-.answers { display: block; max-width: 400px }
+.answers { display: block; min-width: 0 }
+.rights > .right > .answers { max-width: 400px }
+.limits .finer { justify-self: start; min-height: 40px; color: var(--soft) }
 
 /* In front */
 dialog { border: 0; padding: 0; margin: auto; border-radius: 16px; background: var(--paper); color: inherit; width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); box-shadow: 0 30px 80px -20px rgb(0 0 0 / .5) }
@@ -223,7 +231,8 @@ dialog::backdrop { background: rgb(10 20 17 / .5) }
   dl { grid-template-columns: 1fr; gap: 2px }
   dd { margin-bottom: 9px }
   .tag { float: none; margin: 0 0 16px !important; width: max-content }
-  .limits { grid-template-columns: 1fr 1fr }
+  .limits { grid-template-columns: 1fr }
+  .tiles { grid-template-columns: 1fr 1fr }
   .first li { grid-template-columns: 34px 1fr }
   .first li > button { grid-column: 2; grid-row: auto; margin-top: 8px; justify-self: start }
   .toast { bottom: calc(74px + env(safe-area-inset-bottom)) }

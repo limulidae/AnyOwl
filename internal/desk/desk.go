@@ -840,6 +840,9 @@ func (d *Desk) ask(r *Run, a keep.App, id, folder string, talk *keep.Talk) (ai.R
 	} else if q.AI != "" && q.AI != id {
 		model = "" // It was meant for another AI.
 	}
+	if model == "" {
+		model = d.k.AI(id).Model
+	}
 	room, err := os.MkdirTemp(d.scratch(), "q-")
 	if err != nil {
 		return ai.Result{}, &ai.Trouble{Code: ai.Down, Words: err.Error()}

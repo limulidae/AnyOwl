@@ -131,6 +131,7 @@ type State struct {
 	Path     string    `json:"path,omitempty"`
 	SignedIn bool      `json:"signedIn"`
 	Trouble  *Trouble  `json:"trouble,omitempty"`
+	Usual    string    `json:"usual,omitempty"` // The model that is taken when nobody chose one, where that is known.
 	Version  string    `json:"version,omitempty"`
 }
 
@@ -146,6 +147,7 @@ type Set struct {
 	Env     map[string]string `json:"env,omitempty"`   // Passed on as it stands, for networks that need it.
 	Extra   []string          `json:"extra,omitempty"` // Arguments put where the adapter has {extra}.
 	Key     string            `json:"key,omitempty"`
+	Model   string            `json:"model,omitempty"`
 	Path    string            `json:"path,omitempty"` // The copy of a program to use, where there are several.
 }
 

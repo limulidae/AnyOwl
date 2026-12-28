@@ -3,6 +3,7 @@ package ai
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,6 +11,8 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -136,6 +139,9 @@ func (c remote) Look(ctx context.Context, specs []Spec, set Set) State {
 		return s
 	}
 	defer r.Body.Close()
+	if r.StatusCode != 200 && spec.Way == "local" && r.StatusCode != 401 {
+		return s
+	}
 	s.Found = true
 	if r.StatusCode != 200 {
 		if s.Trouble = refusal(spec, r); s.Trouble.Code != SignedOut && spec.Way == "key" {
@@ -144,12 +150,18 @@ func (c remote) Look(ctx context.Context, specs []Spec, set Set) State {
 		}
 	} else {
 		var v struct {
-			Data []struct {
-				ID          string
-				DisplayName string `json:"display_name"`
-			}
+			Data []listed
 		}
-		_ = json.NewDecoder(io.LimitReader(r.Body, 8<<20)).Decode(&v)
+		if err := json.NewDecoder(io.LimitReader(r.Body, 8<<20)).Decode(&v); (err != nil || v.Data == nil) && spec.Way == "local" {
+			// Another program has that port.
+			s.Found = false
+			return s
+		}
+		// The newest first, where it says when they were made.
+		made := func(raw json.RawMessage) float64 { var n float64; _ = json.Unmarshal(raw, &n); return n }
+		slices.SortStableFunc(v.Data, func(a, b listed) int {
+			return cmp.Compare(made(b.Created), made(a.Created))
+		})
 		for _, m := range v.Data {
 			if m.DisplayName == "" {
 				m.DisplayName = m.ID
@@ -163,7 +175,36 @@ func (c remote) Look(ctx context.Context, specs []Spec, set Set) State {
 			s.Models = append(s.Models, Model{ID: m, Name: m})
 		}
 	}
+	s.Usual = usual(spec, s.Models)
 	return s
+}
+
+// listed is a model as an API lists it.
+type listed struct {
+	ID          string
+	Created     json.RawMessage
+	DisplayName string `json:"display_name"`
+}
+
+// notForWords are models that do something else than answer.
+var notForWords = regexp.MustCompile(`(?i)embed|rerank|moderation|whisper|transcri|speech|audio|realtime|tts|voice|image|dall-e|flux|diffusion|imagen|veo|sora|video|ocr|guard`)
+
+// usual is the model that is taken when nobody chose one: what the adapter offers, or else the first that answers in words.
+func usual(spec Spec, models []Model) string {
+	for _, o := range spec.Offers {
+		if len(models) == 0 || slices.ContainsFunc(models, func(m Model) bool { return m.ID == o }) {
+			return o
+		}
+	}
+	for _, m := range models {
+		if !notForWords.MatchString(m.ID) {
+			return m.ID
+		}
+	}
+	if len(models) > 0 {
+		return models[0].ID
+	}
+	return ""
 }
 
 func (c remote) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks Hooks) (Result, *Trouble) {
@@ -187,12 +228,7 @@ func (c remote) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks H
 		if !s.Found {
 			return Result{}, &Trouble{NoAI, spec.Name + " is not running at " + at0}
 		}
-		switch {
-		case len(spec.Offers) > 0:
-			job.Model = spec.Offers[0]
-		case len(s.Models) > 0:
-			job.Model = s.Models[0].ID
-		default:
+		if job.Model = usual(spec, s.Models); job.Model == "" {
 			return Result{}, &Trouble{NoAI, spec.Name + " has no model yet"}
 		}
 	}

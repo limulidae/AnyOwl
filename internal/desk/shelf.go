@@ -83,7 +83,7 @@ func (s *Shelf) Replace(specs map[string][]ai.Spec) {
 
 func (s *Shelf) set(id string) ai.Set {
 	a := s.k.AI(id)
-	return ai.Set{Address: a.Address, Env: a.Env, Extra: a.Extra, Key: s.k.Key(id), Path: a.Path}
+	return ai.Set{Address: a.Address, Env: a.Env, Extra: a.Extra, Key: s.k.Key(id), Model: a.Model, Path: a.Path}
 }
 
 // Look finds out about one AI now, unless somebody is at it already: then it waits for them.

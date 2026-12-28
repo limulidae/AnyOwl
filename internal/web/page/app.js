@@ -146,6 +146,7 @@ function rightsForm(key, r, kind) {
   const local = kind === 'local'
   const answers = r.ai ? S.ai.filter(a => a.id === r.ai) : S.ai.filter(ready)
   const tells = answers.some(a => a.tells.plan)
+  const finer = r.share > 0 || r.tokens > 0 || unfolded.has('limits ' + key)
   const commands = [
     ['no', t('No commands', '不能執行指令')],
     ['ask', t('Commands, asking me each time', '可以執行指令，每次先問我')],
@@ -157,7 +158,7 @@ function rightsForm(key, r, kind) {
     h('div', { class: 'right' }, sw(t('Search the web', '搜尋網路'), r.web, v => set(r, 'web', v))),
     local && h('div', { class: 'right folders' },
       h('div', { class: 'label' }, t('Folders', '資料夾'), !r.folders.length && h('small', {}, t('None: it sees no file of yours', '沒有給：它看不到你的任何檔案'))),
-      r.folders.map((f, i) => h('div', { class: 'folder', key: f.path }, icon('folder'), h('code', { title: f.path }, f.path),
+      r.folders.map((f, i) => h('div', { class: 'folder', key: f.path }, icon('folder'), h('code', { title: f.path }, '\u200e' + f.path),
         pick(f.write ? 'w' : 'r', [['r', t('Read', '只能讀')], ['w', t('Read and change', '讀和改')]], v => { f.write = v === 'w'; r.changed = true; draw() }, t('What it may do in this folder', '在這個資料夾能做什麼')),
         button(icon('x'), () => { r.folders.splice(i, 1); if (!r.folders.length) r.commands = 'no'; r.changed = true; draw() }, 'icon-button', { 'aria-label': t('Take this folder away', '拿掉這個資料夾') }))),
       h('form', { class: 'add', onsubmit: e => { e.preventDefault(); const i = e.target.elements[0]; const p = i.value.trim(); if (p && !r.folders.some(f => f.path === p)) { r.folders.push({ path: p, write: false }); r.changed = true } i.value = ''; draw() } },
@@ -167,11 +168,13 @@ function rightsForm(key, r, kind) {
       r.folders.length > 0 && r.commands === 'box' && h('p', { class: 'note' }, t('A sandbox keeps commands from changing anything outside the folder. With some AIs they can still read elsewhere.', '沙盒讓指令改不到資料夾以外的東西。有些 AI 的沙盒仍然讀得到別處的檔案。'))),
     h('div', { class: 'right limits' },
       h('label', {}, h('span', {}, t('Questions a day', '一天幾個問題')), h('input', { type: 'number', min: 1, max: 100000, value: r.most, oninput: e => { r.most = e.target.value; r.changed = true; draw() } })),
+      h('label', { class: 'answers' }, h('span', {}, t('Answered by', '由誰回答')),
+        pick(r.ai || '', [['', t('The first of my AIs that can', '我的 AI 裡第一個做得到的')], ...S.ai.filter(a => yours(a) || a.id === r.ai).map(a => [a.id, a.name])], v => { r.ai = v; r.model = ''; r.changed = true; draw() })),
+      !finer && button([icon('down'), t('More limits', '更多上限')], () => { unfolded.add('limits ' + key); draw() }, 'quiet small finer')),
+    finer && h('div', { class: 'right limits' },
       h('label', {}, h('span', {}, t('Stop when my plan is used to', '我的方案用到多少就停')), pick(String(r.share || 0), [['0', t('no limit', '不限制')], ...[90, 75, 50, 25, 10].map(n => [String(n), n + '%'])], v => set(r, 'share', Number(v)))),
       h('label', {}, h('span', {}, t('Tokens a day', '一天幾個 token')), h('input', { type: 'number', min: 0, step: 10000, placeholder: t('no limit', '不限制'), value: r.tokens || '', oninput: e => { r.tokens = e.target.value; r.changed = true; draw() } })),
       Number(r.share) > 0 && !tells && h('p', { class: 'note wide' }, t(`${answers.map(a => a.name).join(', ') || t('No AI here', '')} does not say how much of the plan is used, so this limit cannot hold there.`, `${answers.map(a => a.name).join('、') || '這裡的 AI'} 不會說方案用了多少，所以這個上限在那裡沒有作用。`))),
-    h('div', { class: 'right' }, h('label', { class: 'answers' }, h('span', {}, t('Answered by', '由誰回答')),
-      pick(r.ai || '', [['', t('The first of my AIs that can', '我的 AI 裡第一個做得到的')], ...S.ai.filter(a => yours(a) || a.id === r.ai).map(a => [a.id, a.name])], v => { r.ai = v; r.model = ''; r.changed = true; draw() }))),
     r.ai && r.model !== undefined && (S.ai.find(a => a.id === r.ai)?.state.models || []).length > 0 && h('div', { class: 'right' }, h('label', { class: 'answers' }, h('span', {}, t('Model', '模型')),
       pick(r.model || '', [['', t('As the app or the AI chooses', '由 app 或 AI 決定')], ...S.ai.find(a => a.id === r.ai).state.models.map(m => [m.id, m.name])], v => set(r, 'model', v)))))
 }
@@ -338,11 +341,46 @@ function inWindow(a, what) {
   draw()
 }
 
+const rules = a => h('p', { class: 'quote' + (a.terms.clear ? '' : ' unclear') }, lang === 'zh-TW' && a.terms.saysZh || a.terms.says, ' ', away_(t('Read the rules', '看原文'), a.terms.url))
+
 function keyFor(a) {
-  dialog = () => h('div', {}, h('h2', {}, t(`Key for ${a.name}`, `${a.name} 的 key`)),
-    h('p', {}, t('You make the key at ', '到 '), away_(host(a.keyPage), a.keyPage), t(`. It is kept on this computer only and sent to nobody but ${a.company}. Each question costs what ${a.company} charges.`, ` 產生。它只存在這台電腦，只會送給 ${a.company}。每個問題照 ${a.company} 的價格計費。`)),
-    h('form', { class: 'two', onsubmit: e => { e.preventDefault(); const v = e.target.elements.key.value; act('key', async () => { await call('PATCH', '/ui/ai/' + a.id, { key: v }); const n = S.ai.find(x => x.id === a.id); dialog = null; say(n && n.state.trouble ? failed(n.state.trouble.code) : t('Saved', '已儲存')) }) } },
-      h('label', {}, h('span', {}, 'Key'), h('input', { name: 'key', type: 'password', required: true, autocomplete: 'off', class: 'mono', ready: el => setTimeout(() => el.focus(), 30) })), h('button', { class: 'main', disabled: busy.has('key') }, t('Save', '儲存'))))
+  dialog = () => {
+    const now = S.ai.find(x => x.id === a.id), s = now.state
+    return h('div', {}, h('h2', {}, a.hasKey ? t(`Another key for ${a.name}`, `換一把 ${a.name} 的 key`) : t(`Add ${a.name}`, `加上 ${a.name}`)),
+      h('p', {}, a.keyPage ? [t('You make the key at ', '到 '), away_(host(a.keyPage), a.keyPage), t('. ', ' 產生。')] : null, t('It is kept on this computer and sent to this service alone, which charges you for each question.', 'key 只存在這台電腦，只會送給這家服務，由它向你收每個問題的費用。')),
+      rules(a),
+      h('form', { class: 'stack', onsubmit: e => {
+        e.preventDefault()
+        const f = e.target.elements
+        act('key', async () => {
+          await call('PATCH', '/ui/ai/' + a.id, { key: f.key.value, ...(a.place && { address: f.address.value }) })
+          S = await call('GET', '/ui/state?rev=-1')
+          const n = S.ai.find(x => x.id === a.id)
+          if (n.state.trouble) return say(`${failed(n.state.trouble.code)}: ${n.state.trouble.words}`, true)
+          dialog = null
+          unfolded.add(a.id)
+          say(t(`${a.name} is ready`, `${a.name} 可以用了`))
+        })
+      } },
+        a.place && h('label', {}, h('span', {}, t('Address of your own', '你自己的網址')), h('input', { name: 'address', type: 'url', required: true, spellcheck: 'false', class: 'mono', placeholder: a.place, value: a.address || '' })),
+        h('label', {}, h('span', {}, 'Key'), h('input', { name: 'key', type: 'password', required: true, autocomplete: 'off', class: 'mono', ready: el => setTimeout(() => el.focus(), 30) })),
+        now.hasKey && s.trouble && h('p', { class: 'careful' }, s.trouble.words),
+        h('div', { class: 'actions' }, h('button', { class: 'main', disabled: busy.has('key') }, busy.has('key') && h('span', { class: 'spin' }), t('Save and check', '儲存並檢查')))))
+  }
+  draw()
+}
+
+// localFor is for a program that runs open models here: how it is started is its own matter.
+function localFor(a) {
+  dialog = () => {
+    const now = S.ai.find(x => x.id === a.id)
+    if (now.state.found) return h('div', {}, h('h2', {}, a.name), h('p', { class: 'well' }, icon('check'), now.state.models.length ? t(`${a.name} is here, with ${now.state.models.length} models.`, `找到 ${a.name} 了，有 ${now.state.models.length} 個模型。`) : t(`${a.name} is here, but has no model yet. Get one with it.`, `找到 ${a.name} 了，但還沒有模型，請用它下載一個。`)), h('div', { class: 'actions' }, button(t('Done', '好了'), shut, 'main')))
+    return h('div', {}, h('h2', {}, a.name), rules(a),
+      h('p', {}, t('Start it, with a model loaded. ai-porter looks for it at ', '先啟動它並載入模型。ai-porter 會到這裡找它：'), h('code', {}, now.address), t('. ', '。'), away_(t('How to start it', '怎麼啟動'), a.official)),
+      a.install && button(t('Not installed yet?', '還沒安裝？'), () => inWindow(a, 'install'), 'small'),
+      h('form', { class: 'two', onsubmit: e => { e.preventDefault(); const v = e.target.elements.at.value; act('at', () => call('PATCH', '/ui/ai/' + a.id, { address: v })) } },
+        h('label', {}, h('span', {}, t('Another address', '換一個網址')), h('input', { name: 'at', type: 'text', class: 'mono', spellcheck: 'false', value: now.address })), pressing('at', t('Look there', '去那裡找'), () => call('PATCH', '/ui/ai/' + a.id, { address: document.querySelector('dialog [name=at]').value }), 'main')))
+  }
   draw()
 }
 
@@ -365,7 +403,7 @@ function aiRow(a, i, all) {
       h('span', { class: 'place' }, all.length > 1 && [button(icon('up'), () => move(-1), 'icon-button', { disabled: i === 0, 'aria-label': t('Earlier', '往前') }), button(icon('down'), () => move(1), 'icon-button', { disabled: i === all.length - 1, 'aria-label': t('Later', '往後') })]),
       h('button', { class: 'head', 'aria-expanded': String(on), onclick: () => { on ? unfolded.delete(a.id) : unfolded.add(a.id); draw() } },
         h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, [ways[a.way](t), s.version].filter(Boolean).join(' · '))),
-        h('span', { class: 'state' }, dot(kind), words)),
+        h('span', { class: 'state' }, dot(kind), words), icon(on ? 'up' : 'down')),
       step(a)),
     a.plans.filter(p => p.used >= 0).length > 0 && h('div', { class: 'plans' }, a.plans.filter(p => p.used >= 0).map(p => h('div', { class: 'plan' }, h('span', {}, kindOf(p.kind)), h('span', { class: 'bar' + (p.used >= .9 ? ' full' : ''), fill: Math.min(100, p.used * 100) + '%' }), h('b', {}, Math.round(p.used * 100) + '%'), new Date(p.resets) > new Date() && h('small', {}, t('anew ', '重算：'), when(p.resets))))),
     on && aiMore(a))
@@ -380,11 +418,11 @@ function aiMore(a) {
       s.version && [h('dt', {}, t('Version', '版本')), h('dd', {}, s.version, s.fit !== 'none' && h('small', {}, s.fit === 'tested' ? t(` adapter v${s.adapter}, tested with this version`, ` adapter v${s.adapter}，這個版本測過`) : t(` adapter v${s.adapter}, newer than tested; it passed the check`, ` adapter v${s.adapter}，比測過的新，自我檢查通過`)))],
       s.path && a.way !== 'key' && [h('dt', {}, t('Where', '位置')), h('dd', {}, (s.copies || []).length > 1 ? pick(s.path, s.copies.map(c => [c.path, `${c.path}  ${c.version}`]), path => act('path', () => call('PATCH', '/ui/ai/' + a.id, { path })), t('Which copy', '用哪一份')) : h('code', {}, s.path))],
       h('dt', {}, t('Can do', '能做的')), h('dd', {}, cans.join(t(', ', '、'))),
-      s.models.length > 0 && [h('dt', {}, t('Models', '模型')), h('dd', {}, s.models.slice(0, 12).map(m => m.name).join(t(', ', '、')), s.models.length > 12 && t(` and ${s.models.length - 12} more`, `，還有 ${s.models.length - 12} 個`))],
+      s.models.length > 0 && a.way !== 'subscription' ? [h('dt', {}, t('Model', '模型')), h('dd', {}, pick(a.model, [['', s.usual ? t(`${s.usual} (chosen by ai-porter)`, `${s.usual}（ai-porter 選的）`) : t('Its own choice', '由它自己決定')], ...s.models.map(m => [m.id, m.name])], v => act('model', () => call('PATCH', '/ui/ai/' + a.id, { model: v })), t('The model that is used when an app asks for none', 'app 沒指定時用的模型')))] : s.models.length > 0 && [h('dt', {}, t('Models', '模型')), h('dd', {}, s.models.slice(0, 12).map(m => m.name).join(t(', ', '、')), s.models.length > 12 && t(` and ${s.models.length - 12} more`, `，還有 ${s.models.length - 12} 個`))],
       h('dt', {}, t('Rules', '規定')), h('dd', { class: a.terms.clear ? '' : 'unclear' }, lang === 'zh-TW' && a.terms.saysZh || a.terms.says, ' ', away_(t('Read them', '看原文'), a.terms.url)),
       h('dt', {}, t('Reached by', '管道')), h('dd', {}, a.way === 'subscription' ? t(`${a.company}’s own program, unchanged`, `${a.company} 官方的程式，原封不動`) : a.way === 'key' ? t(`${a.company}’s official API`, `${a.company} 官方 API`) : t('The program’s own address on this computer', '這個程式在本機開的網址'), ' ', away_(t('Documentation', '官方文件'), a.official)),
       a.tried !== 'real' && [h('dt', {}, t('Tried', '測試')), h('dd', {}, a.tried === 'stand-in' ? t('With the real program and a stand-in for the AI; not yet with a real account.', '用真的程式加上假的 AI 測過，還沒用真帳號試過。') : t('Not yet with a real account.', '還沒用真帳號試過。'))]),
-    a.way === 'local' && h('form', { class: 'two', onsubmit: e => { e.preventDefault(); const v = e.target.elements.at.value; act('at', () => call('PATCH', '/ui/ai/' + a.id, { address: v })) } }, h('label', {}, h('span', {}, t('Address', '網址')), h('input', { name: 'at', type: 'text', class: 'mono', spellcheck: 'false', value: a.address })), h('button', { class: 'small' }, t('Save', '儲存'))),
+    (a.way === 'local' || a.place) && h('form', { class: 'two', onsubmit: e => { e.preventDefault(); const v = e.target.elements.at.value; act('at', () => call('PATCH', '/ui/ai/' + a.id, { address: v })) } }, h('label', {}, h('span', {}, t('Address', '網址')), h('input', { name: 'at', type: 'text', class: 'mono', spellcheck: 'false', value: a.address })), h('button', { class: 'small' }, t('Save', '儲存'))),
     last && h('p', { class: last.code ? 'careful' : 'well' }, last.code ? [failed(last.code), last.said && h('small', {}, last.said)] : [icon('check'), h('span', {}, `“${last.text}”`, h('small', {}, [last.model, took(last.ms)].filter(Boolean).join(' · ')))]),
     h('div', { class: 'actions' },
       ready(a) && pressing('try ' + a.id, busy.has('try ' + a.id) ? t('Asking…', '正在問…') : t('Test it: say hello', '測試：說聲哈囉'), async () => { tried.delete(a.id); tried.set(a.id, await call('POST', `/ui/ai/${a.id}/try`)) }),
@@ -401,7 +439,11 @@ function ais() {
     mine.length > 0 && h('p', { class: 'lead' }, t('An app is answered by the first of these that is ready and can do what it asks, unless you chose one for it.', 'app 會由下面第一個可以用、又做得到的來回答，除非你替它指定了。')),
     mine.length > 0 && h('ul', { class: 'rows' }, mine.map(aiRow)),
     mine.length > 1 && h('div', { class: 'card slim' }, sw(t('When one is used up, go on with the next', '一個用完了，就換下一個'), S.settings.moveOn, v => act('moveOn', () => call('PATCH', '/ui/settings', { moveOn: v })), t('Off: the app is told that the limit is reached. The next one may be an API key that costs money.', '關著的時候，app 會收到「用量到上限」。下一個可能是要付費的 API key。'))),
-    ['subscription', 'local', 'key'].map(w => { const some = rest.filter(a => a.way === w); return some.length > 0 && h('div', { key: w }, h('h2', { class: 'group' }, w === 'subscription' ? t('With a plan you pay for already', '用你已經付費的方案') : w === 'local' ? t('Open models on your own computer', '在自己電腦上跑的開源模型') : t('With an API key', '用 API key')), h('ul', { class: 'rows' }, some.map(a => aiRow(a, 0, [a])))) }))
+    ['subscription', 'local', 'key'].map(w => {
+      const some = rest.filter(a => a.way === w)
+      return some.length > 0 && h('div', { key: w }, h('h2', { class: 'group' }, w === 'subscription' ? t('With a plan you pay for already', '用你已經付費的方案') : w === 'local' ? t('Open models on your own computer', '在自己電腦上跑的開源模型') : t('With an API key', '用 API key')),
+        w === 'subscription' ? h('ul', { class: 'rows' }, some.map(a => aiRow(a, 0, [a]))) : h('div', { class: 'tiles' }, some.map(a => button(a.name, () => w === 'key' ? keyFor(a) : localFor(a), 'tile', { key: a.id }))))
+    }))
 }
 
 // History

@@ -49,6 +49,7 @@ type Spec struct {
 
 	Address string   `json:"address,omitempty"`
 	KeyPage string   `json:"keyPage,omitempty"`
+	Place   string   `json:"place,omitempty"`  // How the address looks where each person has their own: they type it in.
 	Offers  []string `json:"offers,omitempty"` // Models to offer when the AI keeps no list.
 	Most    int      `json:"most,omitempty"`   // The longest answer asked for, where a number must be given.
 	Count   bool     `json:"count,omitempty"`  // It is asked to say how many tokens an answer took. Some refuse to be asked.
@@ -208,6 +209,12 @@ func (s Spec) Valid() error {
 	case "openai", "anthropic":
 		if s.Can.Folders || len(s.Can.Commands) > 0 {
 			no("only a program can work in folders")
+		}
+		if (s.Address == "") == (s.Place == "") {
+			no("it needs an address, or a place when each person has their own")
+		}
+		if s.Way == "key" && s.Address != "" && !strings.HasPrefix(s.Address, "https://") {
+			no("a key is sent over https only")
 		}
 	case "cli":
 		p := s.Program
