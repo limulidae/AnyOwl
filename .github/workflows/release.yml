@@ -8,7 +8,27 @@ on:
 permissions: {}
 
 jobs:
+  # The application for a Mac can only be put together on one.
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: TARGETS="darwin/amd64 darwin/arm64" sh build.sh "${GITHUB_REF_NAME#v}" && sh pack/mac.sh "${GITHUB_REF_NAME#v}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac
+          path: dist/AnyOwl-Mac.zip
   release:
+    needs: mac
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -25,6 +45,11 @@ jobs:
           cache: false
       - run: go test $(go list ./... | grep -v internal/ai$)
       - run: sh build.sh "${GITHUB_REF_NAME#v}"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mac
+          path: dist
+      - run: cd dist && sha256sum AnyOwl-Mac.zip >> SHA256SUMS
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/*

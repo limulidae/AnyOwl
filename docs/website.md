@@ -38,7 +38,16 @@ link = await owl.link("mei")                      # the account name on your web
 ```
 <!-- /tabs -->
 
-The button opens AnyOwl on the person's computer. AnyOwl shows the same four characters, the account, and the permissions you ask for. If AnyOwl is not installed, nothing happens. So write next to the button where to get AnyOwl.
+The button opens AnyOwl on the person's computer. AnyOwl shows the same four characters, the account, and the permissions you ask for.
+
+If AnyOwl is not installed, nothing happens. So put **Get AnyOwl** next to the button. It downloads the right file for the person's computer. The person opens the file, comes back to your page, and presses your button again:
+
+```js
+import { getAnyOwl } from 'anyowl/get'            // in the page of your website
+get.href = getAnyOwl()                            // AnyOwl-Setup.exe, AnyOwl-Mac.zip, or the page for Linux; empty on a phone
+```
+
+The file is always the newest one, and the code stays valid for ten minutes. If installing took longer, make a new one. [The small chat](https://github.com/limulidae/AnyOwl/blob/main/examples/chat-site/public/chat.js) shows how to do this without a package. It also notices when nothing opened.
 
 ## 3. Ask
 
@@ -67,7 +76,7 @@ show = "button" if not s["linked"] else "your computer is off" if not s["on"] el
 ```
 <!-- /tabs -->
 
-You can try this before you write any code. On the AnyOwl page, press **Try the small chat**. It is a small website that comes with AnyOwl, and it is connected the same way as yours will be.
+You can try this before you write any code. On the AnyOwl page, press **Try Small talk**. It is a small website that comes with AnyOwl, and it is connected the same way as yours will be.
 
 ## A complete website to copy
 

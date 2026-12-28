@@ -50,3 +50,8 @@ summary { cursor: pointer; text-align: center }
 pre { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 10px 13px; margin-top: 8px; overflow-x: auto; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0s !important } }
 @media (max-width: 560px) { #how { display: none } #who.lost #how, #who.paused #how, #who.back #how { display: block } #who:is(.lost, .paused, .back) > span { display: none } }
+#new { margin-top: 22px; font-size: 14px } #new a { color: var(--main); font-weight: 600 }
+#new p, #new a { display: inline } #new p { margin-right: 6px }
+#new.silent, #new.got { border-top: 1px solid var(--line); padding-top: 18px } #new.silent p { display: block; margin: 0 0 12px }
+#new.silent a { display: inline-block; border: 1.5px solid var(--main); border-radius: 12px; padding: 9px 18px; text-decoration: none }
+#new.phone a { display: none }

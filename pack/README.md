@@ -16,4 +16,4 @@ Nothing here is sent anywhere by itself.
 
 **The Store.** The package asks for two rights that Microsoft wants explained: `runFullTrust`, because AnyOwl starts the programs of the AIs that the person has, and `unvirtualizedResources`, because what those programs write belongs to the person and has to stay where they look for it, also without AnyOwl.
 
-`icons/` was drawn from `site/icon.svg` with `rsvg-convert`. `cmd/looks` puts the icons into the programs.
+`icons/` was drawn from `internal/web/page/icon.svg` with `rsvg-convert`. `cmd/looks` puts the icons into the programs.

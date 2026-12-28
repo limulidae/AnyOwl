@@ -8,6 +8,7 @@
   "sideEffects": false,
   "exports": {
     ".": { "types": "./index.d.ts", "default": "./index.js" },
+    "./get": { "types": "./get.d.ts", "default": "./get.js" },
     "./site": { "types": "./site.d.ts", "default": "./site.js" }
   },
   "files": ["*.js", "*.d.ts", "README.md"],

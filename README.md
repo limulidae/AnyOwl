@@ -39,16 +39,13 @@ You do not pay for the AI, and you do not store any keys. Your code is the same 
 
 ## Install
 
-> There is no release yet. For now, use Go 1.24 and run: `git clone https://github.com/limulidae/AnyOwl && cd AnyOwl && go build -o anyowl . && ./anyowl install`. The program stays in that folder: type `./anyowl` there, or add the folder to your `PATH`. The commands below will work when there is a release.
+> There is no release yet, so these files cannot be downloaded today. With Go 1.24 you can build AnyOwl yourself: `git clone https://github.com/limulidae/AnyOwl && cd AnyOwl && go build -o anyowl . && ./anyowl install`
 
-```powershell
-irm https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.ps1 | iex    # Windows
-```
-```sh
-curl -fsSL https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.sh | sh    # Mac and Linux
-```
+- **Windows:** download [AnyOwl-Setup.exe](https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-Setup.exe) and open it.
+- **Mac:** download [AnyOwl-Mac.zip](https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-Mac.zip) and open **Install AnyOwl** in it.
+- **Linux:** run this in a terminal: `curl -fsSL https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.sh | sh`
 
-AnyOwl is one file of about 13 MB. You do not need administrator rights, and you do not need to install anything else. To remove it, run `anyowl uninstall`. [More](docs/use.md)
+AnyOwl opens its page in your browser. You do not need administrator rights, and nothing else has to be installed. [If Windows or the Mac warns you, updates, and how to remove AnyOwl](docs/use.md)
 
 ## Connect your app
 
@@ -56,7 +53,7 @@ AnyOwl is one file of about 13 MB. You do not need administrator rights, and you
 - [Connect a program in five minutes](docs/program.md)
 - [Let your coding agent do it](docs/agents.md)
 
-To try AnyOwl before you write code, press **Try the small chat** on its page. It is a small website that comes with AnyOwl, and you connect it with one click.
+To try AnyOwl before you write code, press **Try Small talk** on its page. It is a small website that comes with AnyOwl, and you connect it with one click.
 
 ## Supported AIs
 

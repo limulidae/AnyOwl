@@ -4,6 +4,25 @@ AnyOwl lends your AI to the apps you choose. It runs in the background. It has o
 
 ## Install
 
+- **Windows:** download [AnyOwl-Setup.exe](https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-Setup.exe) and open it.
+- **Mac:** download [AnyOwl-Mac.zip](https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-Mac.zip) and open **Install AnyOwl** in it.
+- **Linux:** run this in a terminal: `curl -fsSL https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.sh | sh`
+
+> There is no release yet, so these files cannot be downloaded today. With Go 1.24 you can build AnyOwl yourself: `git clone https://github.com/limulidae/AnyOwl && cd AnyOwl && go build -o anyowl . && ./anyowl install`
+
+**Your computer may warn you.** No company has signed these files yet, so Windows and the Mac do not know who made them.
+
+- **Windows** says "Windows protected your PC". Press **More info**, then **Run anyway**.
+- **A Mac** says that it could not check the app. Press **Done**. Then open **System Settings**, **Privacy & Security**, and press **Open Anyway**.
+
+You do not need administrator rights. AnyOwl goes into your own folder, starts when you sign in, and opens its page in your browser.
+
+**A newer version:** download and open the file again. Your apps stay connected.
+
+**Remove AnyOwl:** on its page, open **Settings**, **Advanced**, and press **Remove AnyOwl**. Or remove it like any other program: on Windows in **Settings**, **Apps**, on a Mac by moving AnyOwl from Applications to the Bin.
+
+**In a terminal** you can also install it with one line:
+
 <!-- tabs -->
 ```powershell Windows
 irm https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.ps1 | iex
@@ -12,10 +31,6 @@ irm https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.ps1 | iex
 curl -fsSL https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.sh | sh
 ```
 <!-- /tabs -->
-
-> There is no release yet, so these commands do not work today. With Go 1.24 you can build AnyOwl yourself: `git clone https://github.com/limulidae/AnyOwl && cd AnyOwl && go build -o anyowl . && ./anyowl install`
-
-You do not need administrator rights. The installer puts one program into your own folder. The program starts when you sign in. At the end, the installer opens the AnyOwl page. To get a newer version later, run the same command again. Your apps stay connected.
 
 ## Add your AI
 
@@ -66,7 +81,7 @@ anyowl                       open the page (and start AnyOwl if it is not runnin
 anyowl status                show if AnyOwl runs, your AIs and your apps
 anyowl check claude          test an AI with three short questions
 anyowl link SITE CODE        connect a website with the code it shows
-anyowl demo                  open the small chat, to try AnyOwl
+anyowl demo                  open Small talk, a small chat to try AnyOwl
 anyowl page                  print an address that opens the page in another browser
 anyowl check-site SITE CODE  for developers: test the AnyOwl connection of a website
 anyowl start | restart | stop

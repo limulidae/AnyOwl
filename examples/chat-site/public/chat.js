@@ -9,7 +9,12 @@ const w = {
   code: 'code',
   same: 'AnyOwl shows the same four characters before you allow it.',
   open: 'Open AnyOwl',
-  nothing: 'Nothing happens?',
+  new: 'New here? AnyOwl is free.',
+  new_silent: 'Nothing opened? AnyOwl is not on this computer yet.',
+  new_got: 'Open the file that was downloaded. Then come back and press Open AnyOwl.',
+  new_phone: 'AnyOwl runs on a computer. Open this page there.',
+  get: 'Get AnyOwl',
+  nothing: 'Still nothing?',
   command: 'Start AnyOwl, or run this in a terminal:',
   hello: 'Connected to your computer',
   hello_how: 'This page is the app. What you write goes to AnyOwl on your computer, and your own AI answers it.',
@@ -144,5 +149,17 @@ async function follow() {
     await new Promise(r => setTimeout(r, me && me.status && me.status.ready ? 2000 : 700))
   }
 }
+
+// Whoever does not have AnyOwl yet gets the file for their computer here. This page waits, and goes on where it was. In a page that is
+// built with packages, this is getAnyOwl from anyowl/get.
+const at = 'https://github.com/limulidae/AnyOwl', agent = navigator.userAgent, mac = /Macintosh/.test(agent)
+const phone = /Android|iPhone|iPad|Mobile/i.test(agent) || mac && navigator.maxTouchPoints > 1
+$('get').href = /Windows/.test(agent) ? at + '/releases/latest/download/AnyOwl-Setup.exe' : mac ? at + '/releases/latest/download/AnyOwl-Mac.zip' : at + '#install'
+const tell = (which, kind) => { document.querySelector('#new p').dataset.t = which; $('new').className = kind; draw() }
+if (phone) { tell('new_phone', 'phone'); $('open').hidden = true }
+$('get').onclick = () => tell('new_got', 'got')
+// A browser does not say whether AnyOwl opened. But when it does, or when the browser asks about it, this page loses the focus.
+$('open').onclick = () => setTimeout(() => { if (document.hasFocus()) tell('new_silent', 'silent') }, 2500)
+
 draw()
 follow()
