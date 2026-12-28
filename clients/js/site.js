@@ -1,13 +1,13 @@
-// For the server of a website: the door that the ai-porters of its people call at. Nobody's computer is called from here.
+// For the server of a website: the door that the AnyOwls of its people call at. Nobody's computer is called from here.
 // The protocol is written down in spec/README.md, "The door of a website".
 //
 // A server may be many: the line to a person's computer ends in one of them, and the question may come up in another. So the two
 // never meet but over a `bus`. In one server that is a map of functions; between several it is Redis or whatever they share.
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto'
-import { AI, PorterError } from './answer.js'
+import { AI, OwlError } from './answer.js'
 import { upgrade } from './ws.js'
 
-export { PorterError }
+export { OwlError }
 
 const digest = s => createHash('sha256').update(String(s)).digest('hex')
 const letters = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789' // None that is taken for another.
@@ -41,13 +41,13 @@ export function memoryBus() {
   }
 }
 
-export function porterSite({ app, about, needs, url, store = memoryStore(), bus = memoryBus(), patience = 75_000 }) {
-  if (!app || !url) throw new TypeError('porterSite needs { app: "Your site", url: "https://your.site/porter" }')
+export function owlSite({ app, about, needs, url, store = memoryStore(), bus = memoryBus(), patience = 75_000 }) {
+  if (!app || !url) throw new TypeError('owlSite needs { app: "Your site", url: "https://your.site/owl" }')
   const delay = bus.delay ?? 300 // How long the other servers have to say which computers they hold.
   const lines = new Set()
-  const tell = (channel, v) => bus.publish('porter:' + channel, JSON.stringify(v))
+  const tell = (channel, v) => bus.publish('owl:' + channel, JSON.stringify(v))
   const listen = (channel, f) => {
-    const off = bus.subscribe('porter:' + channel, text => f(JSON.parse(text)))
+    const off = bus.subscribe('owl:' + channel, text => f(JSON.parse(text)))
     return () => Promise.resolve(off).then(f => f?.())
   }
 
@@ -88,7 +88,7 @@ export function porterSite({ app, about, needs, url, store = memoryStore(), bus 
     async function hear(m) {
       if (!me) return first(m)
       if (m.type === 'status') { me.status = m; return here() }
-      if (m.type === 'bye') return store.dropToken(me.key)
+      if (m.type === 'bye') { await store.dropToken(me.key); return line.close(1000) }
       if (typeof m.id === 'string') tell('from:' + m.id, { ...m, key: me.key })
     }
 
@@ -136,7 +136,7 @@ export function porterSite({ app, about, needs, url, store = memoryStore(), bus 
       const all = code(10)
       await store.putCode(digest(all), { account, name, until: Date.now() + 10 * 60_000 })
       const to = `site=${encodeURIComponent(url)}&code=${all}`
-      return { code: all, check: all.slice(0, 4), site: url, open: 'ai-porter://link?' + to, openRunning: 'http://127.0.0.1:7717/connect#' + to }
+      return { code: all, check: all.slice(0, 4), site: url, open: 'anyowl://link?' + to, openRunning: 'http://127.0.0.1:7717/connect#' + to }
     },
 
     /** Whether the person linked a computer, and what the one that would answer says of itself. */
@@ -187,7 +187,7 @@ export function porterSite({ app, about, needs, url, store = memoryStore(), bus 
                 tell('to:' + l.key, stopped ? { type: 'stop', id } : { ...question, type: 'ask', id, seen })
               }
               if (l) lost = Date.now()
-              else if (Date.now() - lost > patience) throw new PorterError({ code: 'computer_off', message: 'Your computer is not connected.', fix: 'Turn it on and see that ai-porter runs there.' })
+              else if (Date.now() - lost > patience) throw new OwlError({ code: 'computer_off', message: 'Your computer is not connected.', fix: 'Turn it on and see that AnyOwl runs there.' })
               if (!got.length) await Promise.race([new Promise(r => { wake = r }), f.news(to ? 1000 : Math.max(20, Math.min(1000, delay)))])
             }
           } finally { off(); f.off(); ended() }
@@ -203,7 +203,7 @@ export function porterSite({ app, about, needs, url, store = memoryStore(), bus 
       }
     },
 
-    /** Before this server ends: the porters call again right away, at whatever takes its place. */
+    /** Before this server ends: the owls call again right away, at whatever takes its place. */
     close() { for (const l of [...lines]) l.close(1012) },
   }
 }

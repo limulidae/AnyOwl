@@ -1,4 +1,4 @@
-// Command sign makes the bundle of adapters that ai-porter fetches: go run ./cmd/sign <serial> > adapters.json
+// Command sign makes the bundle of adapters that AnyOwl fetches: go run ./cmd/sign <serial> > adapters.json
 // ADAPTERS_KEY holds the private key. go run ./cmd/sign new makes a pair.
 package main
 
@@ -12,8 +12,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/limulidae/ai-porter/adapters"
-	"github.com/limulidae/ai-porter/internal/update"
+	"github.com/limulidae/anyowl/adapters"
+	"github.com/limulidae/anyowl/internal/update"
 )
 
 func main() {

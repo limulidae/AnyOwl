@@ -23,4 +23,4 @@ An error has a `code` for your program, a `message` that says what happened, and
 | `stopped` | The question was stopped. | Nothing to do: the app or the person stopped it. | 409 |
 | `took_too_long` | The answer took longer than allowed. | Ask for less at once, or give `minutes`. | 504 |
 
-The packages add three of their own: `not_running` (ai-porter is not running on this computer), `refused` (the person said no) and `computer_off` (none of the person's computers is connected to the site).
+The packages add three of their own: `not_running` (AnyOwl is not running on this computer), `refused` (the person said no) and `computer_off` (none of the person's computers is connected to the site).

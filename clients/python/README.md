@@ -1,4 +1,4 @@
-# ai-porter for Python
+# AnyOwl for Python
 
 Let your app be answered by the AI its person already has: their Claude or ChatGPT plan through the companies' own programs, their API key, or an open model on their own computer. You need no key, and they lend you their AI and nothing else.
 
@@ -7,9 +7,9 @@ Python 3.10 or newer. No dependencies.
 ## A program on the person's computer
 
 ```python
-import ai_porter
+import anyowl
 
-ai = ai_porter.connect(app="Notes")
+ai = anyowl.connect(app="Notes")
 print(ai.ask("Say hello in Finnish"))
 ```
 
@@ -31,18 +31,18 @@ What needs more than words is asked for once, and the person decides: `connect(a
 ## A website
 
 ```python
-from ai_porter.site import PorterSite
+from anyowl.site import OwlSite
 from starlette.routing import WebSocketRoute
 
-porter = PorterSite(app="Your site", url="https://your.site/porter")
-app.router.routes.append(WebSocketRoute("/porter", porter))  # FastAPI, Starlette; porter is a plain ASGI app
+owl = OwlSite(app="Your site", url="https://your.site/owl")
+app.router.routes.append(WebSocketRoute("/owl", owl))  # FastAPI, Starlette; owl is a plain ASGI app
 
-link = await porter.link("mei")                   # link["open"] for a button; show link["check"] beside it
-text = await porter.ai("mei").ask("Hello")        # answered at mei's home, by mei's AI
+link = await owl.link("mei")                   # link["open"] for a button; show link["check"] beside it
+text = await owl.ai("mei").ask("Hello")        # answered at mei's home, by mei's AI
 ```
 
-`PorterSite` keeps links in memory until you give it a `store`, and works in one process until you give it a `bus`: `MemoryStore` and `MemoryBus` show the shape of each.
+`OwlSite` keeps links in memory until you give it a `store`, and works in one process until you give it a `bus`: `MemoryStore` and `MemoryBus` show the shape of each.
 
 ## When something goes wrong
 
-Every error is a `PorterError` with a `code` for your program, and a `message` and a `fix` to show to people. All codes, and the protocol underneath for any other language: [spec](https://github.com/limulidae/ai-porter/tree/main/spec).
+Every error is a `OwlError` with a `code` for your program, and a `message` and a `fix` to show to people. All codes, and the protocol underneath for any other language: [spec](https://github.com/limulidae/anyowl/tree/main/spec).

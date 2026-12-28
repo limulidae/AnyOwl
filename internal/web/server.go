@@ -23,11 +23,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/limulidae/ai-porter/internal/boot"
-	"github.com/limulidae/ai-porter/internal/desk"
-	"github.com/limulidae/ai-porter/internal/keep"
-	"github.com/limulidae/ai-porter/internal/line"
-	"github.com/limulidae/ai-porter/internal/update"
+	"github.com/limulidae/anyowl/internal/boot"
+	"github.com/limulidae/anyowl/internal/desk"
+	"github.com/limulidae/anyowl/internal/keep"
+	"github.com/limulidae/anyowl/internal/line"
+	"github.com/limulidae/anyowl/internal/update"
 )
 
 //go:embed page
@@ -445,7 +445,7 @@ func (s *Server) follow(w http.ResponseWriter, r *http.Request, run *desk.Run, s
 
 // The person's page
 
-// Ticket is good once, for five minutes: `ai-porter` opens the page with it, and the page keeps a key from then on.
+// Ticket is good once, for five minutes: `anyowl` opens the page with it, and the page keeps a key from then on.
 func (s *Server) Ticket(site, code string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()

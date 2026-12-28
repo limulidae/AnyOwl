@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/limulidae/ai-porter/adapters"
-	"github.com/limulidae/ai-porter/internal/ai"
+	"github.com/limulidae/anyowl/adapters"
+	"github.com/limulidae/anyowl/internal/ai"
 )
 
 func TestAdaptersComeAndGo(t *testing.T) {

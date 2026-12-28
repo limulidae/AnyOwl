@@ -1,6 +1,6 @@
-# porter 協定，第 1 版
+# owl 協定，第 1 版
 
-任何 app 都能用同一種方式，由使用者自己的 AI 來回答。協定的全部都在 `spec` 資料夾：不看 ai-porter 的程式碼，也能讀懂，也能自己寫出任何一邊。以英文版為準。
+任何 app 都能用同一種方式，由使用者自己的 AI 來回答。協定的全部都在 `spec` 資料夾：不看 AnyOwl 的程式碼，也能讀懂，也能自己寫出任何一邊。以英文版為準。
 
 - `README.md`：這份文件
 - `http.openapi.json`：本機的門，給產生程式碼的工具用
@@ -8,18 +8,18 @@
 - `errors.json`：每個錯誤的意思和處理方式
 - `cases/`：每個實作都要答對的對話
 
-有兩邊。**porter** 是使用者電腦上的程式，由它執行使用者的 AI，並讓每個 app 只做使用者允許的事。**app** 只負責問，永遠不知道答案背後是哪個帳號、key 或登入。
+有兩邊。**owl** 是使用者電腦上的程式，由它執行使用者的 AI，並讓每個 app 只做使用者允許的事。**app** 只負責問，永遠不知道答案背後是哪個帳號、key 或登入。
 
 門有兩扇，問的方式只有一種。
 
 ```
 同一台電腦上的程式                      網站
 
-  app ──── HTTP ────▶ porter             網站 ◀──── WebSocket ──── porter
-     127.0.0.1:7717                       wss://your.site/porter
+  app ──── HTTP ────▶ owl             網站 ◀──── WebSocket ──── owl
+     127.0.0.1:7717                       wss://your.site/owl
 ```
 
-程式去找 porter。網站則反過來：網站有一個 WebSocket 網址，使用者電腦上的 porter 連出去。家裡不用開 port，中間也沒有別人。
+程式去找 owl。網站則反過來：網站有一個 WebSocket 網址，使用者電腦上的 owl 連出去。家裡不用開 port，中間也沒有別人。
 
 ## 問 <!-- asking -->
 
@@ -35,7 +35,7 @@
 | `web` | 是否 | 可以搜尋網路。需要這項權限。 |
 | `remember` | 是否 | 留成一段對話，答案會帶 `conversation`。跟 `after` 一起給時沒有作用。 |
 | `after` | 文字 | 接著那段對話往下問。答案會帶回同一個名字。 |
-| `folder` | 文字 | 在這個資料夾工作：porter 那台電腦上的完整路徑。需要這項權限。網站永遠不行。 |
+| `folder` | 文字 | 在這個資料夾工作：owl 那台電腦上的完整路徑。需要這項權限。網站永遠不行。 |
 | `write` | 是否 | 可以改資料夾裡的檔案。 |
 | `commands` | 是否 | 可以執行指令，範圍由使用者決定：先問過、關在沙盒裡、或自由執行。 |
 | `effort` | 文字 | `low`、`medium` 或 `high`。只是希望；沒有這種設定的 AI 不會照做。 |
@@ -64,7 +64,7 @@
 
 `text` 事件是答案的搶先看，算數的是 `done` 的 `text`：那是完整的答案，頭尾沒有空白。兩個顯示一個就好，不要都顯示。
 
-答案會保留 20 分鐘。斷線時問題會繼續跑，要結束請停止它；只有走 HTTP 又沒給 `id` 的，掛斷就結束。用同一個 `id` 加上 `seen` 再問，就會拿到剩下的。只有 porter 自己重新啟動過，問題才會重問一次，這時 `n` 從 1 開始；所以收到 `done` 或 `error` 時，不管 `n` 是多少都要收下。
+答案會保留 20 分鐘。斷線時問題會繼續跑，要結束請停止它；只有走 HTTP 又沒給 `id` 的，掛斷就結束。用同一個 `id` 加上 `seen` 再問，就會拿到剩下的。只有 owl 自己重新啟動過，問題才會重問一次，這時 `n` 從 1 開始；所以收到 `done` 或 `error` 時，不管 `n` 是多少都要收下。
 
 ## AI 做得到什麼 <!-- what-an-ai-can-do -->
 
@@ -80,9 +80,9 @@ AI 做不到的事會用 `cannot` 拒絕，絕不會悄悄略過。
 
 ## 本機的門 <!-- the-local-door -->
 
-普通的 HTTP，網址是 `http://127.0.0.1`，port 寫在使用者家目錄 `.ai-porter` 資料夾（或 `AI_PORTER_HOME` 指定的資料夾）的 `daemon.json`：`{"port": 7717, "secret": "…"}`。porter 在跑的時候檔案才在，停了就消失。沒有檔案，或那個 port 沒人回應，就是沒在跑：直接告訴使用者，不要去試別的 port。通常是 7717。
+普通的 HTTP，網址是 `http://127.0.0.1`，port 寫在使用者家目錄 `.anyowl` 資料夾（或 `ANYOWL_HOME` 指定的資料夾）的 `daemon.json`：`{"port": 7717, "secret": "…"}`。owl 在跑的時候檔案才在，停了就消失。沒有檔案，或那個 port 沒人回應，就是沒在跑：直接告訴使用者，不要去試別的 port。通常是 7717。
 
-`GET /v1` 對誰都回答 `{"name": "ai-porter", "version", "protocol"}`。加上 `?prove=<隨機文字>`，就會多一個 `proof`：用 `secret` 對那段文字算的 HMAC-SHA256，十六進位。只有使用者自己的 porter 說得出來；電腦有好幾個人在用時，送 token 之前先核對。
+`GET /v1` 對誰都回答 `{"name": "anyowl", "version", "protocol"}`。加上 `?prove=<隨機文字>`，就會多一個 `proof`：用 `secret` 對那段文字算的 HMAC-SHA256，十六進位。只有使用者自己的 owl 說得出來；電腦有好幾個人在用時，送 token 之前先核對。
 
 不管哪裡出錯，都會回一個跟 `error` 事件一樣的 JSON 物件，要求串流的時候也是。收到 401 和 `not_linked`，表示 token 已經沒用，請重新連結。
 
@@ -97,17 +97,17 @@ POST /v1/connect
 202 { "status": "waiting", "id": "l_…", "check": "K7M2", "opened": true, "open": "http://127.0.0.1:7717/" }
 ```
 
-porter 會在使用者的瀏覽器打開自己的頁面。請把 `check` 顯示給他看，頁面上會有同樣的四個字。`opened` 是 false 表示這台電腦沒有螢幕，請他自己打開 `open` 那個網址。然後等：
+owl 會在使用者的瀏覽器打開自己的頁面。請把 `check` 顯示給他看，頁面上會有同樣的四個字。`opened` 是 false 表示這台電腦沒有螢幕，請他自己打開 `open` 那個網址。然後等：
 
 ```
 GET /v1/connect/l_…?wait=25
 
 200 { "status": "waiting" }        再問一次
-200 { "status": "yes", "token": "aip_…" }
+200 { "status": "yes", "token": "owl_…" }
 200 { "status": "no" }
 ```
 
-token 只給一次。放在只有這個使用者讀得到的地方，之後每次都帶著：`Authorization: Bearer aip_…`。
+token 只給一次。放在只有這個使用者讀得到的地方，之後每次都帶著：`Authorization: Bearer owl_…`。
 
 `needs` 是你想要的，使用者可以少給；`status` 會說他給了什麼。
 
@@ -146,7 +146,7 @@ POST /v1/ask
 
 ## 網站的門 <!-- the-door-of-a-website -->
 
-一個 WebSocket 網址，沒有特別說就是 `/porter`。每則訊息是一個帶 `type` 的 JSON 物件，由 porter 先開口。
+一個 WebSocket 網址，沒有特別說就是 `/owl`。每則訊息是一個帶 `type` 的 JSON 物件，由 owl 先開口。
 
 網站最少要做的就是這些。`line` 是一條連線，`say` 把一個物件用 JSON 送出去，三個 map 代表你的資料庫。
 
@@ -176,46 +176,46 @@ line.on('message', data => {
 替登入中的人產生一組碼：至少 8 個英數字，只能用一次，十分鐘內有效。然後放一個按鈕連到
 
 ```
-ai-porter://link?site=https%3A%2F%2Fyour.site%2Fporter&code=K7M2PQRS
+anyowl://link?site=https%3A%2F%2Fyour.site%2Fowl&code=K7M2PQRS
 ```
 
-網址請用 `https://` 開頭。只要電腦有裝 porter，不管有沒有在跑都會打開。沒裝的電腦按了不會有反應，所以請在旁邊寫哪裡可以裝。porter 正在跑的時候，這個網址的效果一樣；瀏覽器不會先問，所以由 porter 來問：
+網址請用 `https://` 開頭。只要電腦有裝 owl，不管有沒有在跑都會打開。沒裝的電腦按了不會有反應，所以請在旁邊寫哪裡可以裝。owl 正在跑的時候，這個網址的效果一樣；瀏覽器不會先問，所以由 owl 來問：
 
 ```
-http://127.0.0.1:7717/connect#site=https%3A%2F%2Fyour.site%2Fporter&code=K7M2PQRS
+http://127.0.0.1:7717/connect#site=https%3A%2F%2Fyour.site%2Fowl&code=K7M2PQRS
 ```
 
-也可以請他輸入 `ai-porter link your.site K7M2PQRS`。
+也可以請他輸入 `anyowl link your.site K7M2PQRS`。
 
-把碼的前四個字大大地顯示在按鈕旁邊。使用者按允許之前，porter 也會顯示這四個字。兩邊一樣，才表示是你的頁面在問，而不是有人丟了一個連結給他。
+把碼的前四個字大大地顯示在按鈕旁邊。使用者按允許之前，owl 也會顯示這四個字。兩邊一樣，才表示是你的頁面在問，而不是有人丟了一個連結給他。
 
 ```
-porter ▶ { "type": "hello", "protocol": 1, "version": "…", "code": "K7M2PQRS" }
+owl    ▶ { "type": "hello", "protocol": 1, "version": "…", "code": "K7M2PQRS" }
 網站   ▶ { "type": "who", "app": "Your site", "account": "mei@example.com", "about": "…", "needs": { "web": true } }
            使用者看到這是誰的帳號，按了允許
-porter ▶ { "type": "agree", "computer": "Mei's laptop" }
+owl    ▶ { "type": "agree", "computer": "Mei's laptop" }
 網站   ▶ { "type": "linked", "token": "…" }
 ```
 
-token 由你產生：隨機、至少 32 個字。只保存它的 SHA-256 和所屬的帳號。porter 收到 `linked` 後會掛斷，再帶著 token 連過來。
+token 由你產生：隨機、至少 32 個字。只保存它的 SHA-256 和所屬的帳號。owl 收到 `linked` 後會掛斷，再帶著 token 連過來。
 
 碼在帶著它的 `hello` 到達時就算用掉，不管後來怎樣。碼不對、用過或過期，回 `{ "type": "refused" }`，然後由你關掉連線；每一次 `refused` 之後都是這樣。`who` 和 `agree` 之間使用者在考慮，最多 15 分鐘。他拒絕的話，連線就直接斷掉。
 
 ### 之後每一次 <!-- 2-every-time -->
 
 ```
-porter ▶ { "type": "hello", "protocol": 1, "version": "…", "token": "…" }
+owl    ▶ { "type": "hello", "protocol": 1, "version": "…", "token": "…" }
 網站   ▶ { "type": "welcome" }                    不認得這個 token 就回 { "type": "refused" }
-porter ▶ { "type": "status", "ready": true, "paused": false, "left": 300, "ai": [ … ] }      有變化就再說一次
+owl    ▶ { "type": "status", "ready": true, "paused": false, "left": 300, "ai": [ … ] }      有變化就再說一次
 ```
 
 接著就可以問，過程都會說。
 
 ```
 網站   ▶ { "type": "ask", "id": "q1", "text": "Say hello" }
-porter ▶ { "type": "start", "id": "q1", "n": 1, … }
-porter ▶ { "type": "text", "id": "q1", "n": 2, "text": "Hel" }
-porter ▶ { "type": "done", "id": "q1", "n": 3, "text": "Hello!", … }
+owl    ▶ { "type": "start", "id": "q1", "n": 1, … }
+owl    ▶ { "type": "text", "id": "q1", "n": 2, "text": "Hel" }
+owl    ▶ { "type": "done", "id": "q1", "n": 3, "text": "Hello!", … }
 ```
 
 | 網站說 | |
@@ -226,16 +226,16 @@ porter ▶ { "type": "done", "id": "q1", "n": 3, "text": "Hello!", … }
 | `ping` | 會回 `pong` |
 | `bye` | 斷開，永久的 |
 
-`refused` 和 `bye` 都是永久的：使用者重新連結之前，porter 不會再來。只是暫時有狀況的話，關掉連線就好。
+使用者斷開網站時，owl 也會說 `bye`，請丟掉它的 token。聽到 `bye` 的一方關掉連線。`refused` 和 `bye` 都是永久的：使用者重新連結之前，owl 不會再來。只是暫時有狀況的話，關掉連線就好。
 
 ### 斷線的時候 <!-- when-the-line-breaks -->
 
-一定會斷：筆電會睡著，伺服器會換掉，有些主機每幾分鐘就切斷所有連線。porter 會自己在幾秒內回來，狀況久了最多隔一分鐘。
+一定會斷：筆電會睡著，伺服器會換掉，有些主機每幾分鐘就切斷所有連線。owl 會自己在幾秒內回來，狀況久了最多隔一分鐘。
 
 - 還沒有 `done` 或 `error` 的問題要留著。下一次 `welcome` 之後，用同一個 `id` 加上 `seen` 再問。中間答完的部分會馬上送到，AI 不會被問第二次。
 - 剛才還在的電腦，至少等 75 秒再跟人說它關機了。
 - 一台都沒回來時，用你自己的話告訴使用者；代碼 `computer_off` 留給你用。
-- porter 每 25 秒送一次 WebSocket ping。你的函式庫看不到 ping 的話，就用同樣的間隔送 `ping`，改數 `pong`。70 秒什麼都沒收到，兩邊都當作斷線。
+- owl 每 25 秒送一次 WebSocket ping。你的函式庫看不到 ping 的話，就用同樣的間隔送 `ping`，改數 `pong`。70 秒什麼都沒收到，兩邊都當作斷線。
 
 ### 好幾台電腦 <!-- several-computers -->
 
@@ -245,11 +245,11 @@ porter ▶ { "type": "done", "id": "q1", "n": 3, "text": "Hello!", … }
 
 - 十秒內回應 `hello`；一開口就說別的，直接關掉。
 - 問題只給提問那個帳號的電腦；事件只收這台電腦被問過的問題。
-- 一則訊息最大 32 MB。要回應 WebSocket 的 `ping`，自己送的不用 mask：porter 才是 client。
+- 一則訊息最大 32 MB。要回應 WebSocket 的 `ping`，自己送的不用 mask：owl 才是 client。
 - 只能用 `wss://`。`ws://` 只能連到同一台電腦，開發用。
 - 答案來自使用者自己的電腦，請當成他自己打得出來的東西：當文字顯示，不要拿來評分、給權限或計費。
 - 網站永遠拿不到資料夾和指令，也不能要求。
 
 ## 版本 <!-- versions -->
 
-只有 app 依賴的東西改變或消失時，`protocol` 才會加一。新的欄位和事件隨時可能出現，不認得的請略過。porter 會在 `hello` 說它會的最新版本，舊版本也繼續會：用你懂的那一版回答就好。
+只有 app 依賴的東西改變或消失時，`protocol` 才會加一。新的欄位和事件隨時可能出現，不認得的請略過。owl 會在 `hello` 說它會的最新版本，舊版本也繼續會：用你懂的那一版回答就好。

@@ -1,10 +1,10 @@
 <img src="internal/web/page/icon.svg" width="56" alt="">
 
-# ai-porter
+# AnyOwl
 
 **Lend the AI, nothing else.**
 
-ai-porter lets any app or website be answered by the AI a person already has: the Claude or ChatGPT plan they pay for, their API keys, or the open models on their computer. It is one small program in the background, with a page in the browser where the person decides who may use what.
+AnyOwl lets any app or website be answered by the AI a person already has: the Claude or ChatGPT plan they pay for, their API keys, or the open models on their computer. It is one small program in the background, with a page in the browser where the person decides who may use what.
 
 [繁體中文](README.zh-TW.md) · [Documentation](docs/en/index.md) · [Install](#install) · [Connect your app](#connect-your-app)
 
@@ -12,7 +12,7 @@ ai-porter lets any app or website be answered by the AI a person already has: th
 
 ## For the person
 
-- **Your AI answers, on your computer.** Claude Code and Codex run unchanged, with the sign-in you made in them. ai-porter never reads that sign-in.
+- **Your AI answers, on your computer.** Claude Code and Codex run unchanged, with the sign-in you made in them. AnyOwl never reads that sign-in.
 - **An app gets words.** Web search, a folder or commands are yours to add, app by app. A website can never have a folder or a command.
 - **You set how far.** So many questions a day, so many tokens, or a share of your plan that is kept for yourself.
 - **You see everything.** Each question, what it did and what it used. One press stops it, one press disconnects the app.
@@ -20,9 +20,9 @@ ai-porter lets any app or website be answered by the AI a person already has: th
 ## For the developer
 
 ```js
-import porter from 'ai-porter'
+import anyowl from 'anyowl'
 
-const ai = await porter.connect({ app: 'Notes' })
+const ai = await anyowl.connect({ app: 'Notes' })
 console.log(await ai.ask('Say hello in Finnish'))
 ```
 
@@ -34,16 +34,16 @@ You pay for no AI and keep no keys. The same way of asking works whichever AI an
 
 ## Install
 
-> There is no release yet, so for now: `git clone https://github.com/limulidae/ai-porter && cd ai-porter && go build . && ./ai-porter install` (Go 1.24). The lines below are for when there is one.
+> There is no release yet, so for now: `git clone https://github.com/limulidae/anyowl && cd AnyOwl && go build . && ./anyowl install` (Go 1.24). The lines below are for when there is one.
 
 ```powershell
-irm https://raw.githubusercontent.com/limulidae/ai-porter/main/install.ps1 | iex    # Windows
+irm https://raw.githubusercontent.com/limulidae/anyowl/main/install.ps1 | iex    # Windows
 ```
 ```sh
-curl -fsSL https://raw.githubusercontent.com/limulidae/ai-porter/main/install.sh | sh    # Mac and Linux
+curl -fsSL https://raw.githubusercontent.com/limulidae/anyowl/main/install.sh | sh    # Mac and Linux
 ```
 
-One file of about 10 MB, no administrator, nothing else to install. `ai-porter uninstall` takes it out again. [More](docs/en/use.md)
+One file of about 10 MB, no administrator, nothing else to install. `anyowl uninstall` takes it out again. [More](docs/en/use.md)
 
 ## Connect your app
 
@@ -51,7 +51,7 @@ One file of about 10 MB, no administrator, nothing else to install. `ai-porter u
 - [A program in five minutes](docs/en/program.md)
 - [Let your coding agent do it](docs/en/agents.md)
 
-To see it first: `ai-porter demo` opens a small chat website that is linked with one press.
+To see it first: `anyowl demo` opens a small chat website that is linked with one press.
 
 ## Which AIs
 

@@ -1,7 +1,7 @@
 // An answer on its way: await it for the whole, or loop over it for the words as they are written.
 
-export class PorterError extends Error {
-  name = 'PorterError'
+export class OwlError extends Error {
+  name = 'OwlError'
   constructor({ code = 'ai_failed', message = '', fix = '', said = '' }) {
     super([message, fix].filter(Boolean).join(' '))
     this.code = code
@@ -35,11 +35,11 @@ export class Answer {
         this.#events.push(e)
         tell()
         if (e.type === 'done') return e
-        if (e.type === 'error') throw new PorterError(e)
+        if (e.type === 'error') throw new OwlError(e)
       }
-      throw new PorterError({ code: 'broken_off', message: 'The answer broke off.', fix: 'Ask again.' })
+      throw new OwlError({ code: 'broken_off', message: 'The answer broke off.', fix: 'Ask again.' })
     } catch (e) {
-      this.#events.push(e instanceof Error ? e : new PorterError({}))
+      this.#events.push(e instanceof Error ? e : new OwlError({}))
       tell()
       throw e
     }

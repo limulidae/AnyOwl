@@ -1,20 +1,20 @@
 // The code in docs/<language>/program.md and website.md does what the page says: each piece runs as it stands there, against a real
-// ai-porter whose AI only pretends. node test/docs.mjs (Python needs uvicorn, websockets and starlette)
+// AnyOwl whose AI only pretends. node test/docs.mjs (Python needs uvicorn, websockets and starlette)
 import { execFileSync, spawn } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 
-const root = mkdtempSync(join(tmpdir(), 'porter-docs-')), home = join(root, 'home'), port = 9900 + process.pid % 90
-const exe = join(root, 'ai-porter.exe'), standin = join(root, 'standin.exe')
-const env = { ...process.env, AI_PORTER_HOME: home, AI_PORTER_NO_BROWSER: '1', PYTHONPATH: resolve('clients/python'), PYTHONUNBUFFERED: '1' }
+const root = mkdtempSync(join(tmpdir(), 'owl-docs-')), home = join(root, 'home'), port = 9900 + process.pid % 90
+const exe = join(root, 'anyowl.exe'), standin = join(root, 'standin.exe')
+const env = { ...process.env, ANYOWL_HOME: home, ANYOWL_NO_BROWSER: '1', PYTHONPATH: resolve('clients/python'), PYTHONUNBUFFERED: '1' }
 execFileSync('go', ['build', '-o', exe, '.'], { stdio: 'inherit' })
 execFileSync('go', ['build', '-o', standin, './cmd/standin'], { stdio: 'inherit' })
 const model = spawn(standin, ['127.0.0.1:' + port], { stdio: 'ignore' })
 mkdirSync(join(root, 'node_modules'), { recursive: true })
 mkdirSync(home)
-cpSync('clients/js', join(root, 'node_modules/ai-porter'), { recursive: true })
+cpSync('clients/js', join(root, 'node_modules/anyowl'), { recursive: true })
 writeFileSync(join(home, 'state.json'), JSON.stringify({ ais: { ollama: { address: `http://127.0.0.1:${port}/v1` } }, apps: [], paths: [] }))
 execFileSync(exe, ['start'], { env, stdio: 'inherit' })
 const base = 'http://127.0.0.1:' + JSON.parse(readFileSync(join(home, 'daemon.json'))).port
@@ -58,9 +58,9 @@ try {
     await run(`${lang}: a program in Python`, '.py', `${py}\n${city(morePy)}\nprint('city', city)`, [hello, 'city Paris'])
     const site = pieces(lang, 'website', 'Node'), sitePy = pieces(lang, 'website', 'Python')
     const own = (s, p) => s.replace('https://your.site', 'http://127.0.0.1:' + p)
-    await run(`${lang}: a website in Node`, '.mjs', `import http from 'node:http'\nconst server = http.createServer().listen(${at}, '127.0.0.1'), res = process.stdout\n${own(site[0], at)}\n${site[1]}\nconsole.log('CODE http://127.0.0.1:${at}/porter', new URL(open).searchParams.get('code') ?? open, check)\n${site[2]}\nprocess.exit(0)`, [hello])
+    await run(`${lang}: a website in Node`, '.mjs', `import http from 'node:http'\nconst server = http.createServer().listen(${at}, '127.0.0.1'), res = process.stdout\n${own(site[0], at)}\n${site[1]}\nconsole.log('CODE http://127.0.0.1:${at}/owl', new URL(open).searchParams.get('code') ?? open, check)\n${site[2]}\nprocess.exit(0)`, [hello])
     const inner = s => s.split('\n').map(l => '    ' + l).join('\n')
-    await run(`${lang}: a website in Python`, '.py', `import asyncio, os, urllib.parse, uvicorn\nfrom starlette.applications import Starlette\napp = Starlette()\n${own(sitePy[0], at + 1)}\nasync def main():\n    asyncio.create_task(uvicorn.Server(uvicorn.Config(app, port=${at + 1}, log_level="error")).serve())\n${inner(sitePy[1])}\n    print("CODE http://127.0.0.1:${at + 1}/porter", urllib.parse.parse_qs(urllib.parse.urlparse(link["open"]).query)["code"][0], flush=True)\n${inner(sitePy[2].replace('...', 'print(words, end="", flush=True)'))}\n    os._exit(0)\nasyncio.run(main())`, [hello])
+    await run(`${lang}: a website in Python`, '.py', `import asyncio, os, urllib.parse, uvicorn\nfrom starlette.applications import Starlette\napp = Starlette()\n${own(sitePy[0], at + 1)}\nasync def main():\n    asyncio.create_task(uvicorn.Server(uvicorn.Config(app, port=${at + 1}, log_level="error")).serve())\n${inner(sitePy[1])}\n    print("CODE http://127.0.0.1:${at + 1}/owl", urllib.parse.parse_qs(urllib.parse.urlparse(link["open"]).query)["code"][0], flush=True)\n${inner(sitePy[2].replace('...', 'print(words, end="", flush=True)'))}\n    os._exit(0)\nasyncio.run(main())`, [hello])
   }))
 } finally {
   execFileSync(exe, ['stop'], { env, stdio: 'inherit' })

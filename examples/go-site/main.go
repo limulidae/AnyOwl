@@ -1,7 +1,7 @@
 // A small chat site, answered by the AI its visitor already has. From this folder: go run main.go
 //
-// The page talks to this server by plain HTTP. The visitor's own computer calls it too, at /porter: a program there,
-// ai-porter, opens a WebSocket, takes questions and sends back answers.
+// The page talks to this server by plain HTTP. The visitor's own computer calls it too, at /owl: a program there,
+// AnyOwl, opens a WebSocket, takes questions and sends back answers.
 package main
 
 import (
@@ -80,7 +80,7 @@ func main() {
 		c.since = time.Now()
 	}
 	http.Handle("GET /", http.FileServer(http.Dir(pages)))
-	http.HandleFunc("GET /porter", door)
+	http.HandleFunc("GET /owl", door)
 	http.HandleFunc("GET /api/me", showMe)
 	http.HandleFunc("POST /api/link", newCode)
 	http.HandleFunc("POST /api/ask", ask)
@@ -105,18 +105,18 @@ func newCode(w http.ResponseWriter, r *http.Request) {
 	if !read(w, r, &object{}) {
 		return
 	}
-	code, site := rand.Text()[:10], address+"/porter"
+	code, site := rand.Text()[:10], address+"/owl"
 	mu.Lock()
 	codes[code] = me(r)
 	mu.Unlock()
 	time.AfterFunc(10*time.Minute, func() { useCode(code) })
-	open := "ai-porter://link?site=" + url.QueryEscape(site) + "&code=" + code
+	open := "anyowl://link?site=" + url.QueryEscape(site) + "&code=" + code
 	json.NewEncoder(w).Encode(object{"code": code, "site": site, "open": open})
 }
 
-// What the site says itself. All other errors come from ai-porter, in the visitor's language.
+// What the site says itself. All other errors come from AnyOwl, in the visitor's language.
 var problems = map[string]map[string]string{
-	"computer_off": {"en": "Your computer is not connected. Start ai-porter there and try again.", "zh-TW": "你的電腦沒有連線。請在那台電腦啟動 ai-porter，再試一次。"},
+	"computer_off": {"en": "Your computer is not connected. Start AnyOwl there and try again.", "zh-TW": "你的電腦沒有連線。請在那台電腦啟動 AnyOwl，再試一次。"},
 	"not_linked":   {"en": "No computer is linked to this site any more. Link one again.", "zh-TW": "已經沒有電腦連上這個網站了，請再連一次。"},
 	"stopped":      {"en": "The question was stopped.", "zh-TW": "這個問題被停掉了。"},
 }
@@ -265,12 +265,12 @@ func (c *computer) stop(id string) {
 	}
 }
 
-// ---- The door of ai-porter: one JSON object to a message ----
+// ---- The door of AnyOwl: one JSON object to a message ----
 
 func door(w http.ResponseWriter, r *http.Request) {
 	l, err := upgrade(w, r)
 	if err != nil {
-		http.Error(w, "This address is for ai-porter.", http.StatusBadRequest)
+		http.Error(w, "This address is for AnyOwl.", http.StatusBadRequest)
 		return
 	}
 	defer l.conn.Close()
@@ -315,7 +315,7 @@ func door(w http.ResponseWriter, r *http.Request) {
 			l.say(object{"type": "welcome"})
 			c.comes(l)
 			defer c.goes(l)
-		case c == nil: // Whoever says anything else first is no ai-porter.
+		case c == nil: // Whoever says anything else first is no AnyOwl.
 			return
 		case m.Type == "status":
 			mu.Lock()
@@ -406,7 +406,7 @@ func upgrade(w http.ResponseWriter, r *http.Request) (*line, error) {
 	return &line{conn: conn, from: buffer.Reader}, nil
 }
 
-// hear waits for the next whole message. It gives up when nothing came for 70 seconds: ai-porter sends a ping every 25.
+// hear waits for the next whole message. It gives up when nothing came for 70 seconds: AnyOwl sends a ping every 25.
 func (l *line) hear() (message []byte, err error) {
 	most := uint64(10_000)
 	if l.known {

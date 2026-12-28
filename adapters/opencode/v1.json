@@ -33,7 +33,7 @@
     "linux": "curl -fsSL https://opencode.ai/install | bash"
   },
   "env": {
-    "OPENCODE_CONFIG_CONTENT": "{\"share\":\"disabled\",\"autoupdate\":false,\"agent\":{\"ai-porter-words\":{\"mode\":\"primary\",\"description\":\"Answers with words alone\",\"prompt\":\"You answer one message for a program. It begins with what you are told to do; after the line THE MESSAGE comes what a person wrote.\",\"permission\":{\"*\":\"deny\"}}}}",
+    "OPENCODE_CONFIG_CONTENT": "{\"share\":\"disabled\",\"autoupdate\":false,\"agent\":{\"anyowl-words\":{\"mode\":\"primary\",\"description\":\"Answers with words alone\",\"prompt\":\"You answer one message for a program. It begins with what you are told to do; after the line THE MESSAGE comes what a person wrote.\",\"permission\":{\"*\":\"deny\"}}}}",
     "OPENCODE_PERMISSION": "{\"*\":\"deny\"}",
     "OPENCODE_DB": ":memory:",
     "OPENCODE_DISABLE_AUTOUPDATE": "1",
@@ -41,7 +41,7 @@
     "OPENCODE_DISABLE_PROJECT_CONFIG": "1"
   },
   "args": [
-    { "add": ["run", "--format", "json", "--pure", "--agent", "ai-porter-words", "--title", "{{name}}"] },
+    { "add": ["run", "--format", "json", "--pure", "--agent", "anyowl-words", "--title", "{{name}}"] },
     { "if": "model", "add": ["--model", "{{model}}"] },
     { "if": "effort", "add": ["--variant", "{{effort}}"] },
     { "add": ["{{extra}}"] }

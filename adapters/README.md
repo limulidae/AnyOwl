@@ -1,6 +1,6 @@
 # Adapters
 
-An adapter teaches ai-porter one AI. It is one JSON file and no code: `<ai>/v<number>.json`. Nothing else in ai-porter knows any AI by name, so adding one means adding one file.
+An adapter teaches AnyOwl one AI. It is one JSON file and no code: `<ai>/v<number>.json`. Nothing else in AnyOwl knows any AI by name, so adding one means adding one file.
 
 ## Only by the front door
 
@@ -113,7 +113,7 @@ If the last is not possible, there can be no adapter for this program yet.
 | `signIn` | What a person types to sign in |
 | `signedIn` | How it says whether somebody is: `run`, and `has` (words) or `json` (values). It must not ask the company. A program that cannot say so without asking cannot have an adapter yet. |
 | `install` | By system, the owner's own command, from the owner's own https address. Where the owner has none for a system, leave that system out. |
-| `own` | For a program that adds files of the person's to every question though it is told not to: `env` (the variable that names its folder), `usual` (where that is, under the person's), `adds` (those files). Where one of them is there, the program gets a folder of its own under ai-porter's, and the person signs in there once more. `skills` and `sign`: where texts are kept that a question calls by name (`$name`), so that no app can call them. |
+| `own` | For a program that adds files of the person's to every question though it is told not to: `env` (the variable that names its folder), `usual` (where that is, under the person's), `adds` (those files). Where one of them is there, the program gets a folder of its own under AnyOwl's, and the person signs in there once more. `skills` and `sign`: where texts are kept that a question calls by name (`$name`), so that no app can call them. |
 | `lists` | Lists with conditions. `tools` is special: a program that names its tools at the start is ended when it has one that is not in it. |
 | `files` | Files written for one question, readable by nobody else |
 | `args` | The arguments |
@@ -138,7 +138,7 @@ Each rule in `read` has `when` (what the line must look like: a path and its val
 | `tool` | `id`, `name`: it uses a tool. `what`: paths to the words that say on what. |
 | `result` | `id`, and `failed` or `code` |
 | `ask` | `id`, `name`, `input`: it wants a yes |
-| `unknown` | `id`: it wants something ai-porter does not do; answered with `reply.else` |
+| `unknown` | `id`: it wants something AnyOwl does not do; answered with `reply.else` |
 | `plan` | `kind`, `status`, `used` (0 to 1), `resets` (seconds since 1970): how much of the plan is gone |
 | `done` | `text`; `failed` or `ok`; `words`; `in`, `out` (tokens; several paths are added with `+`) |
 | `fail` | `words` |
@@ -159,4 +159,4 @@ go test ./internal/ai ./adapters
 
 checks that every adapter is whole. For a program, the attacks in `internal/ai/cli_test.go` are the real test: they run the program itself against a stand-in for its company, whose answers try everything a stranger's text could make an AI try. Put your program in the table at the top of that file. CI installs it and runs them on Windows, Mac and Linux.
 
-`tried` says how far it got: `""` (nobody has yet), `"stand-in"` (the real program or format, with a stand-in for the company), `"real"` (with a real account; say in the pull request which command you ran: `ai-porter check <ai>` prints a report with nothing private in it).
+`tried` says how far it got: `""` (nobody has yet), `"stand-in"` (the real program or format, with a stand-in for the company), `"real"` (with a real account; say in the pull request which command you ran: `anyowl check <ai>` prints a report with nothing private in it).

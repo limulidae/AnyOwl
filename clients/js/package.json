@@ -1,5 +1,5 @@
 {
-  "name": "ai-porter",
+  "name": "anyowl",
   "version": "0.1.0",
   "description": "Let your app use the AI its person already has: their subscription, their key, or a model on their own computer.",
   "license": "MIT",
@@ -13,5 +13,5 @@
   "files": ["*.js", "*.d.ts", "README.md"],
   "engines": { "node": ">=20" },
   "scripts": { "test": "node --test" },
-  "repository": { "type": "git", "url": "git+https://github.com/limulidae/ai-porter.git", "directory": "clients/js" }
+  "repository": { "type": "git", "url": "git+https://github.com/limulidae/anyowl.git", "directory": "clients/js" }
 }

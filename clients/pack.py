@@ -1,4 +1,4 @@
-"""Makes the packages as they would be published, each with the ai-porter that it brings along. Nothing is published here.
+"""Makes the packages as they would be published, each with the AnyOwl that it brings along. Nothing is published here.
 
     sh build.sh 0.1.0 && python clients/pack.py 0.1.0
 
@@ -58,7 +58,7 @@ def npm(found: dict[str, dict[str, bytes]]) -> None:
         platform, arch = name.split("-")
         (at / "package.json").write_text(json.dumps({
             "name": f"@{NAME}/{name}", "version": version, "description": f"{NAME} for {name}", "license": "MIT",
-            "repository": "github:limulidae/ai-porter", "os": [platform], "cpu": [arch], "files": sorted(files),
+            "repository": "github:limulidae/anyowl", "os": [platform], "cpu": [arch], "files": sorted(files),
         }, indent=2))
         made.append(f"@{NAME}/{name}")
         subprocess.run(["npm", "pack", "--silent", "--pack-destination", str(out)], cwd=at, check=True, shell=os.name == "nt")
@@ -84,7 +84,7 @@ def wheels(found: dict[str, dict[str, bytes]]) -> None:
     for system, files in found.items():
         tags = systems[system][1].split(".")
         info = f"{name}-{version}.dist-info"
-        inside = {f"{name}/{f.name}": f.read_bytes() for f in sorted((at / "ai_porter").glob("*")) if f.suffix in (".py", ".typed")}
+        inside = {f"{name}/{f.name}": f.read_bytes() for f in sorted((at / "anyowl").glob("*")) if f.suffix in (".py", ".typed")}
         inside |= {f"{name}/bin/{n}": b for n, b in files.items()}
         inside[f"{info}/METADATA"] = (f"Metadata-Version: 2.4\nName: {NAME}\nVersion: {version}\nSummary: {about}\nRequires-Python: {python}\n"
                                       f"License-Expression: MIT\nDescription-Content-Type: text/markdown\n\n{(at / 'README.md').read_text('utf-8')}").encode()

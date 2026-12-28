@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/limulidae/ai-porter/internal/ai"
-	"github.com/limulidae/ai-porter/internal/boot"
-	"github.com/limulidae/ai-porter/internal/keep"
-	"github.com/limulidae/ai-porter/internal/line"
+	"github.com/limulidae/anyowl/internal/ai"
+	"github.com/limulidae/anyowl/internal/boot"
+	"github.com/limulidae/anyowl/internal/keep"
+	"github.com/limulidae/anyowl/internal/line"
 )
 
 // page is what the person's own page asks for. Every call but the static files and `enter` needs the key that `enter` gave.

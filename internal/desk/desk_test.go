@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/limulidae/ai-porter/adapters"
-	"github.com/limulidae/ai-porter/internal/ai"
-	"github.com/limulidae/ai-porter/internal/keep"
-	"github.com/limulidae/ai-porter/internal/standin"
+	"github.com/limulidae/anyowl/adapters"
+	"github.com/limulidae/anyowl/internal/ai"
+	"github.com/limulidae/anyowl/internal/keep"
+	"github.com/limulidae/anyowl/internal/standin"
 )
 
 func TestShareOfThePlan(t *testing.T) {

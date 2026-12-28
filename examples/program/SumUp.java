@@ -1,4 +1,4 @@
-// Sums up a text file with the AI you already have, through the ai-porter on this computer: java SumUp.java notes.txt
+// Sums up a text file with the AI you already have, through the AnyOwl on this computer: java SumUp.java notes.txt
 // Nothing but Java 21. For a program of your own, change APP, ABOUT and what `question` asks.
 
 import java.io.*;
@@ -18,8 +18,8 @@ public class SumUp {
     static final String APP = "Sum up", ABOUT = "Sums up a text file";
 
     static final Path HOME = Path.of(System.getProperty("user.home"));
-    static final Path PORTER = folder("AI_PORTER_HOME", HOME.resolve(".ai-porter"));
-    static final Path TOKEN = folder("APPDATA", folder("XDG_CONFIG_HOME", HOME.resolve(".config"))).resolve(APP).resolve("ai-porter.token");
+    static final Path OWL = folder("ANYOWL_HOME", HOME.resolve(".anyowl"));
+    static final Path TOKEN = folder("APPDATA", folder("XDG_CONFIG_HOME", HOME.resolve(".config"))).resolve(APP).resolve("anyowl.token");
 
     static final HttpClient http = HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).version(HttpClient.Version.HTTP_1_1).build();
     static final PrintStream out = new PrintStream(new FileOutputStream(FileDescriptor.out), true, UTF_8);
@@ -50,7 +50,7 @@ public class SumUp {
             }
         } catch (IOException e) {
             err.println(e instanceof Trouble ? e.getMessage() : e instanceof ConnectException
-                ? "ai-porter is not running on this computer. Start it and try again." : "That did not work: " + e);
+                ? "AnyOwl is not running on this computer. Start it and try again." : "That did not work: " + e);
             System.exit(1);
         }
     }
@@ -59,7 +59,7 @@ public class SumUp {
     static void connect() throws IOException, InterruptedException {
         Files.deleteIfExists(TOKEN);
         var asked = call("POST", "/v1/connect", "{\"app\": " + quoted(APP) + ", \"about\": " + quoted(ABOUT) + "}");
-        err.println("ai-porter asks whether \"" + APP + "\" may use your AI. Say yes if it shows the same letters: " + asked.get("check"));
+        err.println("AnyOwl asks whether \"" + APP + "\" may use your AI. Say yes if it shows the same letters: " + asked.get("check"));
         err.println((asked.get("opened").equals(true) ? "Its page is open in your browser: " : "Open its page yourself: ") + asked.get("open"));
         Map<String, Object> answer;
         do answer = call("GET", "/v1/connect/" + asked.get("id") + "?wait=25", "");
@@ -90,7 +90,7 @@ public class SumUp {
                 }
             }
         }
-        throw new Trouble("", "ai-porter went away before the answer was complete.", "Try again.");
+        throw new Trouble("", "AnyOwl went away before the answer was complete.", "Try again.");
     }
 
     static Map<String, Object> call(String method, String path, String body) throws IOException, InterruptedException {
@@ -98,7 +98,7 @@ public class SumUp {
     }
 
     static BufferedReader send(String method, String path, String body) throws IOException, InterruptedException {
-        Path daemon = PORTER.resolve("daemon.json"); // It says at which port ai-porter is.
+        Path daemon = OWL.resolve("daemon.json"); // It says at which port AnyOwl is.
         if (!Files.exists(daemon)) throw new ConnectException();
         var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + json(Files.readString(daemon)).get("port") + path))
             .method(method, BodyPublishers.ofString(body));

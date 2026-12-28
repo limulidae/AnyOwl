@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "The porter protocol: the local door",
+    "title": "The owl protocol: the local door",
     "version": "1",
     "license": {
       "name": "MIT",
@@ -12,14 +12,14 @@
   "servers": [
     {
       "url": "http://127.0.0.1:7717",
-      "description": "Another port when this one was taken: see ~/.ai-porter/daemon.json"
+      "description": "Another port when this one was taken: see ~/.anyowl/daemon.json"
     }
   ],
   "paths": {
     "/v1": {
       "get": {
         "operationId": "hello",
-        "summary": "Whether this is a porter, and which",
+        "summary": "Whether this is an owl, and which",
         "responses": {
           "200": {
             "description": "It is",
@@ -34,7 +34,7 @@
                   ],
                   "properties": {
                     "name": {
-                      "const": "ai-porter"
+                      "const": "anyowl"
                     },
                     "version": {
                       "type": "string"

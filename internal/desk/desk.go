@@ -15,8 +15,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/limulidae/ai-porter/internal/ai"
-	"github.com/limulidae/ai-porter/internal/keep"
+	"github.com/limulidae/anyowl/internal/ai"
+	"github.com/limulidae/anyowl/internal/keep"
 )
 
 // Question is what an app asks. The same words go through every door.
@@ -956,7 +956,7 @@ func (d *Desk) small(ctx context.Context, id string, q Question, talk *keep.Talk
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
 	q.ID = "try"
-	r := &Run{App: keep.App{Name: keep.Name}, At: time.Now(), Q: q, cancel: cancel, ctx: ctx, more: make(chan struct{})}
+	r := &Run{App: keep.App{Name: keep.Title}, At: time.Now(), Q: q, cancel: cancel, ctx: ctx, more: make(chan struct{})}
 	if d.Shelf.spec(id).AI == "" {
 		return Say(ai.NoAI, id, ""), 0
 	}

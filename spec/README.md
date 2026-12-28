@@ -1,6 +1,6 @@
-# The porter protocol, version 1
+# The owl protocol, version 1
 
-One way for any app to be answered by the AI its person already has. This folder is the whole of it: it can be read, and implemented on either side, without the code of ai-porter.
+One way for any app to be answered by the AI its person already has. This folder is the whole of it: it can be read, and implemented on either side, without the code of AnyOwl.
 
 - `README.md`: this text
 - `http.openapi.json`: the local door, for generators
@@ -8,18 +8,18 @@ One way for any app to be answered by the AI its person already has. This folder
 - `errors.json`: every error, what it means and what to do
 - `cases/`: conversations that every implementation must get right
 
-There are two sides. The **porter** is a program on a person's computer. It runs their AIs and holds each app to what the person allowed. The **app** asks. It never learns which account, key or login is behind an answer.
+There are two sides. The **owl** is a program on a person's computer. It runs their AIs and holds each app to what the person allowed. The **app** asks. It never learns which account, key or login is behind an answer.
 
 There are two doors, and one way to ask.
 
 ```
 A program on the same computer          A website
 
-  app ──── HTTP ────▶ porter             site ◀──── WebSocket ──── porter
-     127.0.0.1:7717                       wss://your.site/porter
+  app ──── HTTP ────▶ owl             site ◀──── WebSocket ──── owl
+     127.0.0.1:7717                       wss://your.site/owl
 ```
 
-A program calls the porter. For a website it is the other way round: the site has one WebSocket address, and the porter on the person's computer connects out to it. No port is opened at home, and nothing stands in between.
+A program calls the owl. For a website it is the other way round: the site has one WebSocket address, and the owl on the person's computer connects out to it. No port is opened at home, and nothing stands in between.
 
 ## Asking
 
@@ -35,7 +35,7 @@ A question is the same JSON at both doors.
 | `web` | bool | It may search the web. Needs that right. |
 | `remember` | bool | Keep this as a conversation. The answer brings its `conversation`. Beside `after` it changes nothing. |
 | `after` | string | Go on with that conversation. The answer brings the same name again. |
-| `folder` | string | Work in this folder: whole path, on the porter's computer. Needs that right. Never open to websites. |
+| `folder` | string | Work in this folder: whole path, on the owl's computer. Needs that right. Never open to websites. |
 | `write` | bool | It may change files in the folder. |
 | `commands` | bool | It may run commands, as far as the person allowed: after asking them, inside a sandbox, or freely. |
 | `effort` | string | `low`, `medium` or `high`. A wish; an AI that has no such setting does not follow it. |
@@ -64,7 +64,7 @@ What happens is told in events. Each has the question's `id` and a number `n` th
 
 Words that came as `text` events are a first sight of the answer. What counts is the `text` of `done`: it is the whole answer again, without spaces at its ends. Show one or the other, not both.
 
-An answer is kept for 20 minutes. A question goes on when the line breaks; to end it, stop it. Only one asked over HTTP without an `id` ends when you hang up. Ask again with the same `id` and `seen`, and you get the rest. Only when the porter itself was started anew is the question asked anew, and then `n` begins at 1 again; so take a `done` or an `error` whatever its `n`.
+An answer is kept for 20 minutes. A question goes on when the line breaks; to end it, stop it. Only one asked over HTTP without an `id` ends when you hang up. Ask again with the same `id` and `seen`, and you get the rest. Only when the owl itself was started anew is the question asked anew, and then `n` begins at 1 again; so take a `done` or an `error` whatever its `n`.
 
 ## What an AI can do
 
@@ -80,9 +80,9 @@ Something the AI cannot do is refused with `cannot`. It is never left out in sil
 
 ## The local door
 
-Plain HTTP at `http://127.0.0.1`, on the port that stands in `daemon.json` in the folder `.ai-porter` of the person's home (or the folder that `AI_PORTER_HOME` names): `{"port": 7717, "secret": "…"}`. The file is there while the porter runs and goes when it stops. No file, or nobody at that port: it is not running; say so, and do not try other ports. Usually the port is 7717.
+Plain HTTP at `http://127.0.0.1`, on the port that stands in `daemon.json` in the folder `.anyowl` of the person's home (or the folder that `ANYOWL_HOME` names): `{"port": 7717, "secret": "…"}`. The file is there while the owl runs and goes when it stops. No file, or nobody at that port: it is not running; say so, and do not try other ports. Usually the port is 7717.
 
-`GET /v1` answers `{"name": "ai-porter", "version", "protocol"}` to anyone. With `?prove=<something random>` it adds `proof`, the HMAC-SHA256 of that text under `secret`, in hexadecimal. Only the person's own porter can say it: check it before you send a token on a computer that several people use.
+`GET /v1` answers `{"name": "anyowl", "version", "protocol"}` to anyone. With `?prove=<something random>` it adds `proof`, the HMAC-SHA256 of that text under `secret`, in hexadecimal. Only the person's own owl can say it: check it before you send a token on a computer that several people use.
 
 Whatever goes wrong is answered with one JSON object like an `error` event, also where you asked for a stream. 401 with `not_linked` means that the token is no good any more: connect again.
 
@@ -97,17 +97,17 @@ POST /v1/connect
 202 { "status": "waiting", "id": "l_…", "check": "K7M2", "opened": true, "open": "http://127.0.0.1:7717/" }
 ```
 
-The porter opens its page in the person's browser. Show them `check`: the page shows the same four letters. When `opened` is false the computer has no screen; tell them to open the porter's page themselves, at `open`. Then wait:
+The owl opens its page in the person's browser. Show them `check`: the page shows the same four letters. When `opened` is false the computer has no screen; tell them to open the owl's page themselves, at `open`. Then wait:
 
 ```
 GET /v1/connect/l_…?wait=25
 
 200 { "status": "waiting" }        ask again
-200 { "status": "yes", "token": "aip_…" }
+200 { "status": "yes", "token": "owl_…" }
 200 { "status": "no" }
 ```
 
-The token is given once. Keep it where only this person can read it, and send it with everything else: `Authorization: Bearer aip_…`.
+The token is given once. Keep it where only this person can read it, and send it with everything else: `Authorization: Bearer owl_…`.
 
 `needs` is what you would like. The person may give less; `status` says what they gave.
 
@@ -146,7 +146,7 @@ Set the base address to `http://127.0.0.1:7717/openai/v1` and the key to the app
 
 ## The door of a website
 
-One WebSocket address, `/porter` unless you say otherwise. Each message is one JSON object with a `type`. The porter speaks first.
+One WebSocket address, `/owl` unless you say otherwise. Each message is one JSON object with a `type`. The owl speaks first.
 
 The least a site needs is this. `line` is a connection, `say` sends one object as JSON, and the three maps stand for your database.
 
@@ -176,46 +176,46 @@ It runs as it is in `examples/smallest-site`. A real one also keeps what it know
 Make a code for the person who is signed in to your site: at least 8 letters and digits, good once, for ten minutes. Then show a button to
 
 ```
-ai-porter://link?site=https%3A%2F%2Fyour.site%2Fporter&code=K7M2PQRS
+anyowl://link?site=https%3A%2F%2Fyour.site%2Fowl&code=K7M2PQRS
 ```
 
-Write the address with `https://`. It opens the porter wherever one is installed, running or not. Nothing happens on a computer that has none, so say beside it where to get one. This address does the same while the porter runs. The browser does not ask first, so the porter does:
+Write the address with `https://`. It opens the owl wherever one is installed, running or not. Nothing happens on a computer that has none, so say beside it where to get one. This address does the same while the owl runs. The browser does not ask first, so the owl does:
 
 ```
-http://127.0.0.1:7717/connect#site=https%3A%2F%2Fyour.site%2Fporter&code=K7M2PQRS
+http://127.0.0.1:7717/connect#site=https%3A%2F%2Fyour.site%2Fowl&code=K7M2PQRS
 ```
 
-or have them type `ai-porter link your.site K7M2PQRS`.
+or have them type `anyowl link your.site K7M2PQRS`.
 
-Show the first four characters of the code beside the button, large. The porter shows the same four before the person says yes: seen on both sides, it is your page that asked and not somebody who sent them a link.
+Show the first four characters of the code beside the button, large. The owl shows the same four before the person says yes: seen on both sides, it is your page that asked and not somebody who sent them a link.
 
 ```
-porter ▶ { "type": "hello", "protocol": 1, "version": "…", "code": "K7M2PQRS" }
+owl    ▶ { "type": "hello", "protocol": 1, "version": "…", "code": "K7M2PQRS" }
 site   ▶ { "type": "who", "app": "Your site", "account": "mei@example.com", "about": "…", "needs": { "web": true } }
            the person sees whose account it is, and says yes
-porter ▶ { "type": "agree", "computer": "Mei's laptop" }
+owl    ▶ { "type": "agree", "computer": "Mei's laptop" }
 site   ▶ { "type": "linked", "token": "…" }
 ```
 
-The token is yours to make: random, at least 32 characters. Keep only its SHA-256, with the account it belongs to. The porter hangs up after `linked` and calls again with it.
+The token is yours to make: random, at least 32 characters. Keep only its SHA-256, with the account it belongs to. The owl hangs up after `linked` and calls again with it.
 
 A code is used up by the `hello` that brings it, whatever comes after. One that is wrong, used or old gets `{ "type": "refused" }`, and you close the line; so it is after every `refused`. Between `who` and `agree` the person thinks, for up to 15 minutes. One who says no simply hangs up.
 
 ### 2. Every time
 
 ```
-porter ▶ { "type": "hello", "protocol": 1, "version": "…", "token": "…" }
+owl    ▶ { "type": "hello", "protocol": 1, "version": "…", "token": "…" }
 site   ▶ { "type": "welcome" }                    or { "type": "refused" } when you do not know the token
-porter ▶ { "type": "status", "ready": true, "paused": false, "left": 300, "ai": [ … ] }      again whenever it changes
+owl    ▶ { "type": "status", "ready": true, "paused": false, "left": 300, "ai": [ … ] }      again whenever it changes
 ```
 
 Then ask. Everything is told as it happens.
 
 ```
 site   ▶ { "type": "ask", "id": "q1", "text": "Say hello" }
-porter ▶ { "type": "start", "id": "q1", "n": 1, … }
-porter ▶ { "type": "text", "id": "q1", "n": 2, "text": "Hel" }
-porter ▶ { "type": "done", "id": "q1", "n": 3, "text": "Hello!", … }
+owl    ▶ { "type": "start", "id": "q1", "n": 1, … }
+owl    ▶ { "type": "text", "id": "q1", "n": 2, "text": "Hel" }
+owl    ▶ { "type": "done", "id": "q1", "n": 3, "text": "Hello!", … }
 ```
 
 | Site says | |
@@ -226,16 +226,16 @@ porter ▶ { "type": "done", "id": "q1", "n": 3, "text": "Hello!", … }
 | `ping` | Answered with `pong` |
 | `bye` | Unlinked, for good |
 
-`refused` and `bye` are for good: the porter does not come back until the person links again. For a passing trouble just close the line.
+The owl may say `bye` too, when the person unlinks the site; drop its token. Whoever hears `bye` closes the line. `refused` and `bye` are for good: the owl does not come back until the person links again. For a passing trouble just close the line.
 
 ### When the line breaks
 
-It will: laptops sleep, servers are replaced, some hosts end every connection after minutes. The porter comes back by itself within seconds, up to a minute after longer troubles.
+It will: laptops sleep, servers are replaced, some hosts end every connection after minutes. The owl comes back by itself within seconds, up to a minute after longer troubles.
 
 - Keep questions that have no `done` or `error` yet. After the next `welcome`, ask them again with the same `id` and with `seen`. What was answered meanwhile arrives at once, and nothing is asked of the AI twice.
 - Wait at least 75 seconds for a computer that was here a moment ago before you tell people that it is off.
 - When none of their computers comes back, tell people so in words of your own; as a code, `computer_off` is left to you.
-- The porter sends a WebSocket ping every 25 seconds. Where your library hides those from you, send `ping` as often and count the `pong`. A line on which nothing arrives for 70 seconds counts as broken, on both sides.
+- The owl sends a WebSocket ping every 25 seconds. Where your library hides those from you, send `ping` as often and count the `pong`. A line on which nothing arrives for 70 seconds counts as broken, on both sides.
 
 ### Several computers
 
@@ -245,11 +245,11 @@ One account may link several. Ask the one that connected last and is `ready`. A 
 
 - Answer `hello` within ten seconds, and close lines that say anything else first.
 - Give a question only to computers of the account that asked it, and take events only for questions that this computer was asked.
-- A message may have up to 32 MB. Answer a WebSocket `ping`, and mask nothing: the porter is the client.
+- A message may have up to 32 MB. Answer a WebSocket `ping`, and mask nothing: the owl is the client.
 - `wss://` only. `ws://` is dialled to the same computer alone, for development.
 - An answer comes from the person's own computer. Take it for what they could have typed themselves: show it as text, and grade, allow or bill nobody by it.
 - A website is never given folders or commands. It cannot ask for them.
 
 ## Versions
 
-`protocol` is raised only when something an app relies on changes or goes. New fields and new events may come at any time: pass over those you do not know. A porter says in `hello` the newest version it speaks, and goes on speaking the older ones: answer in the one you know.
+`protocol` is raised only when something an app relies on changes or goes. New fields and new events may come at any time: pass over those you do not know. A owl says in `hello` the newest version it speaks, and goes on speaking the older ones: answer in the one you know.

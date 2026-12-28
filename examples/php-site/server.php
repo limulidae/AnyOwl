@@ -1,9 +1,9 @@
 <?php
-// A small chat site without an AI of its own: each visitor's own AI answers, through the ai-porter on their computer.
+// A small chat site without an AI of its own: each visitor's own AI answers, through the AnyOwl on their computer.
 // PHP 8.1 or later and nothing else, in one process that keeps running: php server.php
 //
 // For a site of your own, change APP and account(), and keep the tokens in your database instead of tokens.json. Put your web server
-// in front for https, let it pass on /porter as a WebSocket, and set DOOR to its address there: https://your.site/porter
+// in front for https, let it pass on /owl as a WebSocket, and set DOOR to its address there: https://your.site/owl
 declare(strict_types=1);
 
 const APP = 'Small talk';
@@ -11,7 +11,7 @@ const TOKENS = __DIR__ . '/tokens.json';
 const PAGES = __DIR__ . '/../chat-site/public/';
 const TYPES = ['html' => 'text/html', 'js' => 'text/javascript', 'css' => 'text/css'];
 const OFFLINE = ['type' => 'error', 'code' => 'computer_off', 'message' => 'Your computer is not connected.',
-    'fix' => 'Start ai-porter on it, then try again.'];
+    'fix' => 'Start AnyOwl on it, then try again.'];
 
 /** Who is asking. Here everyone is one person. On your site: whoever is signed in, by the cookie in $headers. */
 function account(array $headers): string {
@@ -67,7 +67,7 @@ final class Site {
         } elseif ($what === 'POST /api/link') {
             $code = strtoupper(bin2hex(random_bytes(6)));
             $this->codes = array_filter($this->codes, fn($known) => $known[1] > time()) + [$code => [$account, time() + 600]];
-            $open = 'ai-porter://link?site=' . rawurlencode($this->door) . "&code=$code";
+            $open = 'anyowl://link?site=' . rawurlencode($this->door) . "&code=$code";
             $c->reply(200, 'application/json', json(['code' => $code, 'site' => $this->door, 'open' => $open]));
         } elseif ($what === 'POST /api/ask') {
             $this->ask($c, $account, $sent);
@@ -136,7 +136,7 @@ final class Site {
         }
     }
 
-    // What a porter says
+    // What an owl says
 
     private function hear(Connection $c, string $text): void {
         $m = read($text);
@@ -149,7 +149,7 @@ final class Site {
             $c->say(['type' => 'linked', 'token' => $token]);
             $c->account = ''; // It says hello again, with the token.
         } elseif (!$m || $c->computer === '') {
-            $this->drop($c); // This is no porter, or it has not said whose.
+            $this->drop($c); // This is no owl, or it has not said whose.
         } elseif ($type === 'status') {
             $c->status = $m;
         } elseif ($type === 'bye') {
@@ -160,7 +160,7 @@ final class Site {
         }
     }
 
-    /** The first time a porter brings the code from the page, and says "agree" once its person did. After that it brings its token. */
+    /** The first time an owl brings the code from the page, and says "agree" once its person did. After that it brings its token. */
     private function hello(Connection $c, string $code, string $computer): void {
         [$account, $until] = $this->codes[$code] ?? ['', 0];
         unset($this->codes[$code]);
@@ -238,7 +238,7 @@ final class Site {
     /** Runs in the Fiber of the connection, from its first byte to its last. */
     private function serve(Connection $c): void {
         [$what, $headers, $body] = $c->request();
-        if ($what !== 'GET /porter' || !isset($headers['sec-websocket-key'])) {
+        if ($what !== 'GET /owl' || !isset($headers['sec-websocket-key'])) {
             $this->answer($c, $what, $headers, read($body));
             return;
         }
@@ -272,7 +272,7 @@ final class Site {
     }
 }
 
-/** A browser with a request, or the line of a porter. Each has a Fiber: where one waits for bytes, in take(), the others go on. */
+/** A browser with a request, or the line of an owl. Each has a Fiber: where one waits for bytes, in take(), the others go on. */
 final class Connection {
     public Fiber $fiber;
     public string $out = '';         // What is still to be sent
@@ -346,7 +346,7 @@ final class Connection {
     /** The next message on a WebSocket (RFC 6455), or null when that is over */
     public function message(): ?string {
         for ($message = ''; ;) {
-            [$first, $length] = [ord($this->take(1)), ord($this->take(1)) - 128]; // 128 says that it is masked, as all from a porter are.
+            [$first, $length] = [ord($this->take(1)), ord($this->take(1)) - 128]; // 128 says that it is masked, as all from an owl are.
             if ($length > 125) {
                 $length = $length === 126 ? unpack('n', $this->take(2))[1] : unpack('J', $this->take(8))[1];
             }
@@ -375,4 +375,4 @@ ini_set('memory_limit', '512M'); // A message may have up to 32 MB.
 $port = getenv('PORT') ?: '7791';
 $server = stream_socket_server("tcp://127.0.0.1:$port", $_, $why) ?: exit("$why\n");
 echo "http://127.0.0.1:$port\n";
-(new Site(getenv('DOOR') ?: "http://127.0.0.1:$port/porter", time()))->run($server);
+(new Site(getenv('DOOR') ?: "http://127.0.0.1:$port/owl", time()))->run($server);

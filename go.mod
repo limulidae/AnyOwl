@@ -1,3 +1,3 @@
-module github.com/limulidae/ai-porter
+module github.com/limulidae/anyowl
 
 go 1.24

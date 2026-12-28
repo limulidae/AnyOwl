@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/limulidae/ai-porter/internal/ai"
-	"github.com/limulidae/ai-porter/internal/keep"
+	"github.com/limulidae/anyowl/internal/ai"
+	"github.com/limulidae/anyowl/internal/keep"
 )
 
 // Shelf holds the AIs: their adapters, how each is spoken to, and what is known of them on this computer.
@@ -87,7 +87,7 @@ func (s *Shelf) set(id string) ai.Set {
 	return ai.Set{Address: a.Address, Env: a.Env, Extra: a.Extra, Key: s.k.Key(id), Model: a.Model, Path: a.Path}
 }
 
-// SignIn is the command by which the person signs in to an AI, and whether that is for ai-porter alone.
+// SignIn is the command by which the person signs in to an AI, and whether that is for AnyOwl alone.
 func (s *Shelf) SignIn(id string) (string, bool) {
 	specs := s.Specs(id)
 	if len(specs) == 0 {

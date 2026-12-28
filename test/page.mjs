@@ -8,9 +8,9 @@ import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 
-const root = mkdtempSync(join(tmpdir(), 'ai-porter-')), pictures = resolve('test/pictures')
-const exe = join(root, process.platform === 'win32' ? 'ai-porter.exe' : 'ai-porter')
-const env = { ...process.env, AI_PORTER_HOME: join(root, 'home'), AI_PORTER_NO_BROWSER: '1' }
+const root = mkdtempSync(join(tmpdir(), 'AnyOwl-')), pictures = resolve('test/pictures')
+const exe = join(root, process.platform === 'win32' ? 'anyowl.exe' : 'anyowl')
+const env = { ...process.env, ANYOWL_HOME: join(root, 'home'), ANYOWL_NO_BROWSER: '1' }
 const project = join(root, 'garden')
 mkdirSync(project)
 rmSync(pictures, { recursive: true, force: true })
@@ -18,7 +18,7 @@ mkdirSync(pictures, { recursive: true })
 execFileSync('go', ['build', '-o', exe, '.'], { stdio: 'inherit' })
 execFileSync('go', ['build', '-o', join(root, 'standin.exe'), './cmd/standin'], { stdio: 'inherit' })
 const run = [spawn(join(root, 'standin.exe'), ['127.0.0.1:9797'], { stdio: 'inherit' })]
-const porter = (...args) => execFileSync(exe, args, { env, encoding: 'utf8' })
+const owl = (...args) => execFileSync(exe, args, { env, encoding: 'utf8' })
 const wait = ms => new Promise(r => setTimeout(r, ms))
 
 const browser = await chromium.launch(process.env.BROWSER ? { executablePath: process.env.BROWSER } : { channel: 'chrome' })
@@ -30,7 +30,7 @@ try {
   const watch = p => { p.on('pageerror', e => wrong.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/401|403|400/.test(m.text())) wrong.push(m.text()) }) }
   const page = await context.newPage()
   watch(page)
-  const at = porter('page').split('\n')[0], base = at.split('/#')[0]
+  const at = owl('page').split('\n')[0], base = at.split('/#')[0]
 
   // A browser that was not let in sees nothing.
   const stranger = await browser.newContext()
@@ -137,7 +137,7 @@ try {
   await shot('9-link')
   await page.getByLabel('Name', { exact: true }).fill('My editor')
   await page.getByRole('button', { name: 'Make a key' }).click()
-  const key = await page.locator('dialog code', { hasText: 'aip_' }).textContent()
+  const key = await page.locator('dialog code', { hasText: 'owl_' }).textContent()
   await page.getByRole('button', { name: 'Done' }).click()
   assert.equal((await post('/openai/v1/chat/completions', { model: 'default', messages: [{ role: 'user', content: 'x' }] }, key)).choices[0].message.content, 'Hello from the stand-in.')
   await tab('AI')
@@ -175,7 +175,7 @@ try {
     await read.goto(`http://127.0.0.1:${docs.address().port}/${lang}/${name}.html`)
     if (name === 'program') {
       await read.getByRole('tab', { name: 'Python' }).first().click()
-      assert.equal(await read.locator('[role=tabpanel]:not([hidden])', { hasText: 'import ai_porter' }).count(), 1)
+      assert.equal(await read.locator('[role=tabpanel]:not([hidden])', { hasText: 'import anyowl' }).count(), 1)
     }
     if (['index', 'program', 'ways'].includes(name)) await shot(`20-docs-${lang}-${name}`, read)
     else for (const width of [1180, 390]) {
@@ -202,7 +202,7 @@ try {
   for (const [i, p] of browser.contexts().flatMap(c => c.pages()).entries()) await p.screenshot({ path: join(pictures, `failed-${i}.jpg`), type: 'jpeg', quality: 62 }).catch(() => {})
 } finally {
   await browser.close()
-  try { porter('stop') } catch {}
+  try { owl('stop') } catch {}
   for (const p of run) p.kill()
 }
 // For somebody who cannot fetch the pictures any other way: they are written into the log.

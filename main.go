@@ -1,4 +1,4 @@
-// ai-porter lets any app use the AI its person already has, as far as that person allows.
+// AnyOwl lets any app use the AI its person already has, as far as that person allows.
 package main
 
 import (
@@ -22,38 +22,38 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/limulidae/ai-porter/adapters"
-	"github.com/limulidae/ai-porter/internal/ai"
-	"github.com/limulidae/ai-porter/internal/boot"
-	"github.com/limulidae/ai-porter/internal/demo"
-	"github.com/limulidae/ai-porter/internal/desk"
-	"github.com/limulidae/ai-porter/internal/keep"
-	"github.com/limulidae/ai-porter/internal/line"
-	"github.com/limulidae/ai-porter/internal/update"
-	"github.com/limulidae/ai-porter/internal/web"
-	"github.com/limulidae/ai-porter/spec"
+	"github.com/limulidae/anyowl/adapters"
+	"github.com/limulidae/anyowl/internal/ai"
+	"github.com/limulidae/anyowl/internal/boot"
+	"github.com/limulidae/anyowl/internal/demo"
+	"github.com/limulidae/anyowl/internal/desk"
+	"github.com/limulidae/anyowl/internal/keep"
+	"github.com/limulidae/anyowl/internal/line"
+	"github.com/limulidae/anyowl/internal/update"
+	"github.com/limulidae/anyowl/internal/web"
+	"github.com/limulidae/anyowl/spec"
 )
 
-const help = `ai-porter lets your apps use the AI you already have, as far as you allow.
+const help = `AnyOwl lets your apps use the AI you already have, as far as you allow.
 
-  ai-porter                    open your page (and start ai-porter when it is not running)
-  ai-porter link <site> <code> link a site with the code it showed you
-  ai-porter demo               a small chat site on this computer, to try the whole way
-  ai-porter status             what runs, which AIs were found, what is linked
-  ai-porter check <ai>         try an AI with three short questions; the report holds nothing private
-  ai-porter check-site <address> <code>
-                               for those who build a site: play the protocol's cases against its door
-  ai-porter page               print an address that opens your page, for another browser or an SSH tunnel
-  ai-porter start | restart | stop
-  ai-porter install            start with this computer, for you alone
-  ai-porter uninstall [--all]  take it out; --all also deletes what you linked and the log
-  ai-porter version
+  anyowl                    open your page (and start AnyOwl when it is not running)
+  anyowl link <site> <code> link a site with the code it showed you
+  anyowl demo               a small chat site on this computer, to try the whole way
+  anyowl status             what runs, which AIs were found, what is linked
+  anyowl check <ai>         try an AI with three short questions; the report holds nothing private
+  anyowl check-site <address> <code>
+                            for those who build a site: play the protocol's cases against its door
+  anyowl page               print an address that opens your page, for another browser or an SSH tunnel
+  anyowl start | restart | stop
+  anyowl install            start with this computer, for you alone
+  anyowl uninstall [--all]  take it out; --all also deletes what you linked and the log
+  anyowl version
 `
 
 func main() {
 	boot.Console()
 	if err := command(os.Args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, "ai-porter: "+err.Error())
+		fmt.Fprintln(os.Stderr, "AnyOwl: "+err.Error())
 		os.Exit(1)
 	}
 }
@@ -69,16 +69,16 @@ func command(args []string) error {
 	case "", "open":
 		return show("", "")
 	case "link":
-		// The button of a website gives the whole address: ai-porter://link?site=…&code=…
+		// The button of a website gives the whole address: anyowl://link?site=…&code=…
 		if len(args) == 1 {
 			u, err := url.Parse(args[0])
 			if err != nil || u.Scheme != keep.Name || u.Host != "link" {
-				return errors.New("use: ai-porter link <site> <code>")
+				return errors.New("use: anyowl link <site> <code>")
 			}
 			args = []string{u.Query().Get("site"), u.Query().Get("code")}
 		}
 		if len(args) != 2 || args[0] == "" || args[1] == "" {
-			return errors.New("use: ai-porter link <site> <code>")
+			return errors.New("use: anyowl link <site> <code>")
 		}
 		return show(args[0], args[1])
 	case "start":
@@ -98,7 +98,7 @@ func command(args []string) error {
 		return demonstrate()
 	case "check":
 		if len(args) != 1 {
-			return errors.New("use: ai-porter check <ai>, as in: ai-porter check claude")
+			return errors.New("use: anyowl check <ai>, as in: anyowl check claude")
 		}
 		return check(args[0])
 	case "check-site":
@@ -123,7 +123,7 @@ func command(args []string) error {
 		fmt.Print(help)
 		return nil
 	}
-	return errors.New("there is no " + name + "; see ai-porter help")
+	return errors.New("there is no " + name + "; see anyowl help")
 }
 
 // here is the file by which the command finds the daemon.
@@ -195,7 +195,7 @@ func settle() error {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	return errors.New("it did not start; see what it says with: ai-porter run")
+	return errors.New("it did not start; see what it says with: anyowl run")
 }
 
 func call(method, path string, in, out any) error {
@@ -255,7 +255,7 @@ func show(site, code string) error {
 	return nil
 }
 
-// demonstrate runs a site that uses ai-porter, here and for this computer alone, until it is ended.
+// demonstrate runs a site that uses AnyOwl, here and for this computer alone, until it is ended.
 func demonstrate() error {
 	if err := ensure(); err != nil {
 		return err
@@ -268,17 +268,17 @@ func demonstrate() error {
 	}
 	at := fmt.Sprintf("127.0.0.1:%d", l.Addr().(*net.TCPAddr).Port)
 	site := demo.NewSite("Small talk")
-	site.About, site.File = "A small chat that comes with ai-porter, on this computer only.", filepath.Join(home(), "demo.json")
+	site.About, site.File = "A small chat that comes with AnyOwl, on this computer only.", filepath.Join(home(), "demo.json")
 	site.Read()
 	fmt.Printf("A small chat site runs at http://%s\nCtrl+C ends it.\n", at)
 	_ = boot.Open("http://" + at)
-	server := &http.Server{Handler: site.Chat("http://127.0.0.1:"+port(), "http://"+at+"/porter"), ReadHeaderTimeout: 10 * time.Second}
+	server := &http.Server{Handler: site.Chat("http://127.0.0.1:"+port(), "http://"+at+"/owl"), ReadHeaderTimeout: 10 * time.Second}
 	return server.Serve(l)
 }
 
 func status() error {
 	if !alive() {
-		fmt.Println("ai-porter is not running. Start it with: ai-porter")
+		fmt.Println("AnyOwl is not running. Start it with: anyowl")
 		return nil
 	}
 	var s struct {
@@ -302,7 +302,7 @@ func status() error {
 	if err := call("GET", "/command/status", nil, &s); err != nil {
 		return err
 	}
-	fmt.Printf("ai-porter %s runs at http://127.0.0.1:%s\n\nAI\n", s.Version, port())
+	fmt.Printf("AnyOwl %s runs at http://127.0.0.1:%s\n\nAI\n", s.Version, port())
 	for _, a := range s.AI {
 		if !a.State.Found && a.Way != "subscription" || a.Way == "key" && !a.State.SignedIn {
 			continue
@@ -356,7 +356,7 @@ func check(id string) error {
 	if err := call("POST", "/command/check/"+url.PathEscape(id), nil, &v); err != nil {
 		return err
 	}
-	fmt.Printf("ai-porter check %s\nadapter v%d (%s), program %s, ai-porter %s, %s %s\n", id, v.Adapter, v.Fit, v.Version, keep.Version, runtime.GOOS, runtime.GOARCH)
+	fmt.Printf("anyowl check %s\nadapter v%d (%s), program %s, AnyOwl %s, %s %s\n", id, v.Adapter, v.Fit, v.Version, keep.Version, runtime.GOOS, runtime.GOARCH)
 	bad := false
 	for _, c := range v.Checked {
 		mark := "ok  "
@@ -374,7 +374,7 @@ func check(id string) error {
 // checkSite plays the cases of the protocol against a site. What a person does there is left to whoever runs it, or to a command
 // that asks and prints the answer.
 func checkSite(args []string) error {
-	const use = "use: ai-porter check-site <address> <code> [--ask <a command that asks and prints the answer>]"
+	const use = "use: anyowl check-site <address> <code> [--ask <a command that asks and prints the answer>]"
 	if len(args) != 2 && (len(args) != 4 || args[2] != "--ask") {
 		return errors.New(use)
 	}
@@ -481,7 +481,7 @@ func install() error {
 	if err := boot.Register(self); err != nil {
 		note += "\nThe button of a website may not open it: " + err.Error()
 	}
-	fmt.Println("ai-porter " + note)
+	fmt.Println("AnyOwl " + note)
 	return nil
 }
 
@@ -502,7 +502,7 @@ func uninstall(all bool) error {
 	if err := boot.RemoveSelf(self); err != nil {
 		return err
 	}
-	fmt.Println("ai-porter is taken out.")
+	fmt.Println("AnyOwl is taken out.")
 	if !all {
 		fmt.Println("What you linked and the log are still in " + home() + "; delete that folder to forget them too.")
 	}
@@ -540,7 +540,7 @@ func run() error {
 	defer free()
 	specs, wrong := ai.Load(adapters.Files)
 	for _, w := range wrong {
-		fmt.Fprintln(os.Stderr, "ai-porter: an adapter is left out:", w)
+		fmt.Fprintln(os.Stderr, "AnyOwl: an adapter is left out:", w)
 	}
 	newer := update.Adapters{Dir: dir, BuiltIn: specs}
 	specs, _ = newer.Now()
@@ -575,7 +575,7 @@ func run() error {
 	server := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	go d.Shelf.LookAll(ctx)
 	lines.OpenAll()
-	fmt.Printf("ai-porter %s at http://127.0.0.1:%d\n", keep.Version, at)
+	fmt.Printf("AnyOwl %s at http://127.0.0.1:%d\n", keep.Version, at)
 	failed := make(chan error, 1)
 	go func() { failed <- server.Serve(l) }()
 	select {

@@ -1,17 +1,17 @@
 'use strict'
-// The page talks to its own server only, like any page. That an ai-porter stands behind the server is nothing it needs to know,
+// The page talks to its own server only, like any page. That an AnyOwl stands behind the server is nothing it needs to know,
 // but for the button that links one.
 
 const $ = id => document.getElementById(id)
 const words = {
   en: {
-    title: 'Chat with the AI you already have', why: 'This site has no AI of its own and asks you for no key. ai-porter on your computer answers with yours, as far as you allow.',
-    code: 'code', same: 'ai-porter shows you the same four letters before you say yes.', open: 'Open ai-porter', nothing: 'Nothing opens?', command: 'Start ai-porter, or run this in a terminal:',
+    title: 'Chat with the AI you already have', why: 'This site has no AI of its own and asks you for no key. AnyOwl on your computer answers with yours, as far as you allow.',
+    code: 'code', same: 'AnyOwl shows you the same four letters before you say yes.', open: 'Open AnyOwl', nothing: 'Nothing opens?', command: 'Start AnyOwl, or run this in a terminal:',
     hello: 'You are connected. Say something.', off: 'Your computer is not connected', wait: 'Waiting for your computer', say: 'Write a message', send: 'Send', stop: 'Stop', on: 'your AI', lost: 'The connection to this site was lost. Try again.', switch: '中文',
   },
   'zh-TW': {
-    title: '用你原本就有的 AI 來聊天', why: '這個網站自己沒有 AI，也不會跟你要 key。你電腦上的 ai-porter 會在你允許的範圍內，用你的 AI 回答。',
-    code: '核對碼', same: '按下允許之前，ai-porter 會顯示同樣的四個字。', open: '打開 ai-porter', nothing: '沒有反應？', command: '先啟動 ai-porter，或在終端機執行：',
+    title: '用你原本就有的 AI 來聊天', why: '這個網站自己沒有 AI，也不會跟你要 key。你電腦上的 AnyOwl 會在你允許的範圍內，用你的 AI 回答。',
+    code: '核對碼', same: '按下允許之前，AnyOwl 會顯示同樣的四個字。', open: '打開 AnyOwl', nothing: '沒有反應？', command: '先啟動 AnyOwl，或在終端機執行：',
     hello: '連上了，說點什麼吧。', off: '你的電腦沒有連線', wait: '正在等你的電腦', say: '輸入訊息', send: '送出', stop: '停止', on: '你的 AI', lost: '和這個網站的連線斷了，請再試一次。', switch: 'English',
   },
 }
@@ -40,7 +40,7 @@ function draw() {
   if (code) {
     $('check').textContent = code.code.slice(0, 4).toUpperCase()
     $('open').href = code.open
-    $('command').textContent = `ai-porter link ${code.site} ${code.code}`
+    $('command').textContent = `anyowl link ${code.site} ${code.code}`
   }
   if (me.linked && !$('talk').children.length) add('hello', w().hello)
   const hello = document.querySelector('.hello')

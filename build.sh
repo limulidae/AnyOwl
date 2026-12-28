@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds ai-porter for every system into dist/. sh build.sh 0.1.0
+# Builds AnyOwl for every system into dist/. sh build.sh 0.1.0
 # The same source and the same Go give the same bytes, wherever this runs.
 set -e
 version=${1:-0.0.0-dev}

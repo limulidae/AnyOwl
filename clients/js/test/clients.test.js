@@ -1,4 +1,4 @@
-// Both halves of the package against a real ai-porter, with a stand-in for the AI. Needs Go to build the two.
+// Both halves of the package against a real AnyOwl, with a stand-in for the AI. Needs Go to build the two.
 import { execFileSync, spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, statSync } from 'node:fs'
@@ -6,14 +6,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
-import porter, { PorterError } from '../index.js'
-import { memoryBus, memoryStore, porterSite } from '../site.js'
+import anyowl, { OwlError } from '../index.js'
+import { memoryBus, memoryStore, owlSite } from '../site.js'
 
-const root = mkdtempSync(join(tmpdir(), 'porter-js-')), repo = new URL('../../..', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')
-const exe = join(root, process.platform === 'win32' ? 'ai-porter.exe' : 'ai-porter'), model = join(root, 'standin.exe')
+const root = mkdtempSync(join(tmpdir(), 'owl-js-')), repo = new URL('../../..', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')
+const exe = join(root, process.platform === 'win32' ? 'anyowl.exe' : 'anyowl'), model = join(root, 'standin.exe')
 const wait = ms => new Promise(r => setTimeout(r, ms))
-process.env.AI_PORTER_HOME = join(root, 'home')
-process.env.AI_PORTER_NO_BROWSER = '1'
+process.env.ANYOWL_HOME = join(root, 'home')
+process.env.ANYOWL_NO_BROWSER = '1'
 let standin, base, page
 
 /** The person's half: what the page does when they press the button. */
@@ -36,19 +36,19 @@ before(async () => {
   execFileSync('go', ['build', '-o', exe, '.'], { cwd: repo, stdio: 'inherit' })
   execFileSync('go', ['build', '-o', model, './cmd/standin'], { cwd: repo, stdio: 'inherit' })
   standin = spawn(model, ['127.0.0.1:9796'], { stdio: 'ignore' })
-  mkdirSync(process.env.AI_PORTER_HOME, { recursive: true })
-  writeFileSync(join(process.env.AI_PORTER_HOME, 'state.json'), JSON.stringify({ ais: { ollama: { address: 'http://127.0.0.1:9796/v1' } }, apps: [], paths: [] }))
+  mkdirSync(process.env.ANYOWL_HOME, { recursive: true })
+  writeFileSync(join(process.env.ANYOWL_HOME, 'state.json'), JSON.stringify({ ais: { ollama: { address: 'http://127.0.0.1:9796/v1' } }, apps: [], paths: [] }))
 })
 after(() => { try { execFileSync(exe, ['stop']) } catch { /* It never began. */ } standin.kill() })
 
-test('a program brings ai-porter along, asks the person once, and is answered', async () => {
-  await assert.rejects(porter.connect({ app: 'Notes', keep: token() }), e => e instanceof PorterError && e.code === 'not_running' && /get it at/.test(e.message))
+test('a program brings AnyOwl along, asks the person once, and is answered', async () => {
+  await assert.rejects(anyowl.connect({ app: 'Notes', keep: token() }), e => e instanceof OwlError && e.code === 'not_running' && /get it at/.test(e.message))
   const asked = []
   const keep = token()
-  const linking = porter.connect({ app: 'Notes', exe, keep, needs: { web: true }, onAsk: a => asked.push(a) })
+  const linking = anyowl.connect({ app: 'Notes', exe, keep, needs: { web: true }, onAsk: a => asked.push(a) })
   while (!asked.length) await wait(50)
   assert.match(asked[0].check, /^[A-Z2-9]{4}$/)
-  const d = JSON.parse(readFileSync(join(process.env.AI_PORTER_HOME, 'daemon.json')))
+  const d = JSON.parse(readFileSync(join(process.env.ANYOWL_HOME, 'daemon.json')))
   base = `http://127.0.0.1:${d.port}`
   const ticket = /ticket=([^&\s]+)/.exec(execFileSync(exe, ['page'], { encoding: 'utf8' }))[1]
   page = (await (await fetch(base + '/ui/enter', { method: 'POST', body: JSON.stringify({ ticket }) })).json()).key
@@ -80,14 +80,14 @@ test('a program brings ai-porter along, asks the person once, and is answered', 
   await assert.rejects(ai.ask('<<wait 30>> <<say never>>', { signal: AbortSignal.timeout(300) }), { code: 'stopped' })
 
   // Known the second time: nobody is asked.
-  const again = await porter.connect({ app: 'Notes', keep, onAsk: () => assert.fail('asked twice') })
+  const again = await anyowl.connect({ app: 'Notes', keep, onAsk: () => assert.fail('asked twice') })
   assert.equal((await again.status()).app, 'Notes')
   await again.unlink()
   await assert.rejects(ai.ask('x'), { code: 'not_linked' })
 })
 
 test('a refusal is an error with a name', async () => {
-  const linking = porter.connect({ app: 'Nosy', keep: token(), onAsk: () => {} })
+  const linking = anyowl.connect({ app: 'Nosy', keep: token(), onAsk: () => {} })
   for (;;) {
     const { links } = await person('GET', '/ui/state?rev=-1')
     if (links[0]) { await person('POST', '/ui/links/' + links[0].id, { yes: false }); break }
@@ -98,13 +98,13 @@ test('a refusal is an error with a name', async () => {
 
 test('the token is kept where only this person can read it', { skip: process.platform === 'win32' }, async () => {
   process.env.XDG_CONFIG_HOME = join(root, 'config')
-  const linking = porter.connect({ app: 'My App!', onAsk: () => {} })
+  const linking = anyowl.connect({ app: 'My App!', onAsk: () => {} })
   await allow()
   await (await linking).unlink()
-  const l2 = porter.connect({ app: 'My App!', onAsk: () => {} })
+  const l2 = anyowl.connect({ app: 'My App!', onAsk: () => {} })
   await allow()
   await l2
-  assert.equal(statSync(join(root, 'config', 'my-app', 'ai-porter.token')).mode & 0o777, 0o600)
+  assert.equal(statSync(join(root, 'config', 'my-app', 'anyowl.token')).mode & 0o777, 0o600)
 })
 
 /** A site of several servers on one store and one bus. `move` ends the one that answers now and lets another take its place. */
@@ -112,8 +112,8 @@ async function site(n = 1) {
   const store = memoryStore(), shared = memoryBus(), all = []
   const far = { delay: 100, publish: (c, t) => setTimeout(() => shared.publish(c, t), 5), subscribe: async (c, f) => { await wait(1); return shared.subscribe(c, f) } }
   const port = 9790 + Math.floor(Math.random() * 5) * 2 + 100
-  const url = `http://localhost:${port}/porter`
-  const sites = Array.from({ length: n }, () => porterSite({ app: 'Tea house', url, store, bus: n > 1 ? far : shared, needs: { web: true } }))
+  const url = `http://localhost:${port}/owl`
+  const sites = Array.from({ length: n }, () => owlSite({ app: 'Tea house', url, store, bus: n > 1 ? far : shared, needs: { web: true } }))
   let at = 0
   const server = createServer((_, r) => r.end('tea'))
   server.on('upgrade', (req, socket, head) => { if (!sites[at].upgrade(req, socket, head)) socket.destroy() })
@@ -122,7 +122,7 @@ async function site(n = 1) {
 }
 const link = async (s, account) => {
   const l = await s.link(account, { name: account + '@example.com' })
-  assert.equal(l.open, `ai-porter://link?site=${encodeURIComponent(l.site)}&code=${l.code}`)
+  assert.equal(l.open, `anyowl://link?site=${encodeURIComponent(l.site)}&code=${l.code}`)
   await person('POST', '/ui/knock', { site: l.site, code: l.code })
   const asked = await allow()
   assert.equal(asked.account, account + '@example.com')
@@ -149,7 +149,7 @@ test('a site is answered by the person\'s own computer, through a broken line to
   await slow.stop()
   await assert.rejects(slow, { code: 'stopped' })
   // Nobody else's computer answers.
-  await assert.rejects(porterSite({ app: 'x', url: l.site, patience: 200 }).ai('tom').ask('x'), { code: 'computer_off' })
+  await assert.rejects(owlSite({ app: 'x', url: l.site, patience: 200 }).ai('tom').ask('x'), { code: 'computer_off' })
   await s.unlink('mei')
   await wait(300)
   assert.equal((await s.status('mei')).linked, false)

@@ -29,7 +29,7 @@ class Line extends EventEmitter {
     super()
     this.#socket = socket
     socket.setNoDelay(true)
-    socket.setTimeout(75_000, () => socket.destroy()) // The porter pings every 25 seconds.
+    socket.setTimeout(75_000, () => socket.destroy()) // The owl pings every 25 seconds.
     const take = d => { this.#come.push(d); this.#have += d.length; if (this.#have >= this.#need) this.#read() }
     socket.on('data', take)
     socket.on('error', () => {})

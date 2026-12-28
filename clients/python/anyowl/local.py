@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterator
 from urllib.parse import quote
 
-from .errors import PorterError
+from .errors import OwlError
 
 
 class Answer(str):
@@ -40,11 +40,11 @@ class Answer(str):
 
 
 def _home() -> Path:
-    return Path(os.environ.get("AI_PORTER_HOME") or Path.home() / ".ai-porter")
+    return Path(os.environ.get("ANYOWL_HOME") or Path.home() / ".anyowl")
 
 
 def _find() -> int | None:
-    """The port of the person's own ai-porter, which proves that it is: another program could stand there and wait for a token."""
+    """The port of the person's own AnyOwl, which proves that it is: another program could stand there and wait for a token."""
     try:
         d = json.loads((_home() / "daemon.json").read_text("utf-8"))
         prove = secrets.token_hex(16)
@@ -62,8 +62,8 @@ def _find() -> int | None:
 
 
 def _brought() -> str | None:
-    """The ai-porter that came along in the package, when the app brought one."""
-    exe = Path(__file__).parent / "bin" / ("ai-porter.exe" if os.name == "nt" else "ai-porter")
+    """The AnyOwl that came along in the package, when the app brought one."""
+    exe = Path(__file__).parent / "bin" / ("anyowl.exe" if os.name == "nt" else "anyowl")
     return str(exe) if exe.exists() else None
 
 
@@ -79,7 +79,7 @@ def _start(exe: str) -> int | None:
 def _token_file(app: str) -> Path:
     name = re.sub(r"[^\w]+", "-", app.lower()).strip("-") or "app"
     base = os.environ.get("APPDATA") if os.name == "nt" else os.environ.get("XDG_CONFIG_HOME")
-    return Path(base or Path.home() / ".config") / name / "ai-porter.token"
+    return Path(base or Path.home() / ".config") / name / "anyowl.token"
 
 
 def _keep(at: Path, token: str) -> None:
@@ -91,28 +91,28 @@ def _keep(at: Path, token: str) -> None:
 
 
 def _tell(asked: dict) -> None:
-    how = "ai-porter asks you in your browser whether" if asked["opened"] else 'Open ai-porter\'s page (run "ai-porter page" on this computer) and say whether'
+    how = "AnyOwl asks you in your browser whether" if asked["opened"] else 'Open AnyOwl\'s page (run "anyowl page" on this computer) and say whether'
     print(f"{how} {asked['app']} may use your AI. Its code is {asked['check']}.", file=sys.stderr)
 
 
 def connect(app: str, about: str | None = None, needs: dict | None = None, *, exe: str | None = None, token_file: str | os.PathLike | None = None, on_ask: Callable[[dict], None] = _tell) -> "AI":
-    """Connects this program with the person's ai-porter. The first time the person is asked; after that it goes by itself.
+    """Connects this program with the person's AnyOwl. The first time the person is asked; after that it goes by itself.
 
     needs: what you would like beyond words: {"web": True, "folders": [{"path": "/home/me/project", "write": True}], "commands": "ask", "daily": 100}
-    exe: an ai-porter you bring along, started when none runs.
+    exe: an AnyOwl you bring along, started when none runs.
     on_ask: shows the person the code. Usually it is written to the terminal.
     """
     port = _find()
     if port is None and (own := exe or _brought()):
         port = _start(own)
     if port is None:
-        raise PorterError("not_running", "ai-porter is not running on this computer.", "Start it, or get it at https://github.com/limulidae/ai-porter")
+        raise OwlError("not_running", "AnyOwl is not running on this computer.", "Start it, or get it at https://github.com/limulidae/anyowl")
     ai = AI(app, about, port, Path(token_file) if token_file else _token_file(app), on_ask)
     if ai._token:
         try:
             ai.status()
             return ai
-        except PorterError as e:
+        except OwlError as e:
             if e.code != "not_linked":
                 raise
             ai._token = None
@@ -143,11 +143,11 @@ class AI:
             raw = r.read()
         except (OSError, http.client.HTTPException) as e:
             c.close()
-            raise PorterError("not_running", "ai-porter does not answer any more.", "Start it again.", str(e)) from e
+            raise OwlError("not_running", "AnyOwl does not answer any more.", "Start it again.", str(e)) from e
         c.close()
         v = json.loads(raw) if raw else None
         if r.status >= 400:
-            raise PorterError(**(v or {}))
+            raise OwlError(**(v or {}))
         return v
 
     def needs(self, needs: dict) -> None:
@@ -162,7 +162,7 @@ class AI:
                     _keep(self._at, self._token)
                 return
             if v["status"] == "no":
-                raise PorterError("refused", f"The person did not allow {self.app}.", "Ask again only when they want it.")
+                raise OwlError("refused", f"The person did not allow {self.app}.", "Ask again only when they want it.")
 
     def events(self, text: str, **more) -> Iterator[dict]:
         """Everything that happens on the way to an answer. Leaving the loop early stops the question."""
@@ -180,7 +180,7 @@ class AI:
                             if e["type"] in ("done", "error"):
                                 over = True
                             if e["type"] == "error":
-                                raise PorterError(**e)
+                                raise OwlError(**e)
                             yield e
                             if over:
                                 return
@@ -188,19 +188,19 @@ class AI:
                         c.close()
                 except (OSError, ValueError, http.client.HTTPException):
                     pass
-                except PorterError as e:
+                except OwlError as e:
                     if e.code != "not_running":
                         over = True
                         raise
                 tries += 1
                 if tries > 5:
-                    raise PorterError("not_running", "ai-porter does not answer any more.", "Start it again.")
+                    raise OwlError("not_running", "AnyOwl does not answer any more.", "Start it again.")
                 time.sleep(0.2 * 2**tries)
         finally:
             if not over and self._token:
                 try:
                     self.stop(q["id"])
-                except PorterError:
+                except OwlError:
                     pass
 
     def ask(self, text: str, **more) -> Any:

@@ -23,4 +23,4 @@
 | `stopped` | 這個問題被停掉了。 | 不用處理：是 app 或使用者停的。 | 409 |
 | `took_too_long` | 回答超過了時間上限。 | 一次問少一點，或設定 `minutes`。 | 504 |
 
-套件自己另外有三個：`not_running`（這台電腦的 ai-porter 沒有在跑）、`refused`（使用者拒絕）、`computer_off`（使用者沒有任何一台電腦連著這個網站）。
+套件自己另外有三個：`not_running`（這台電腦的 AnyOwl 沒有在跑）、`refused`（使用者拒絕）、`computer_off`（使用者沒有任何一台電腦連著這個網站）。

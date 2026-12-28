@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/limulidae/ai-porter/adapters"
-	"github.com/limulidae/ai-porter/internal/keep"
-	"github.com/limulidae/ai-porter/internal/standin"
+	"github.com/limulidae/anyowl/adapters"
+	"github.com/limulidae/anyowl/internal/keep"
+	"github.com/limulidae/anyowl/internal/standin"
 )
 
 // These tests drive the real programs, against a stand-in for their companies that does what an attacker in the text says. Where a
@@ -77,7 +77,7 @@ func newBench(t *testing.T, name string) *bench {
 		return r
 	}
 	// Not under the system's folder for passing files: Codex keeps nothing there, and its sandbox lets anyone write there unless told.
-	base, err := os.MkdirTemp(os.Getenv("AI_PORTER_TEST_ROOT"), "bench-")
+	base, err := os.MkdirTemp(os.Getenv("ANYOWL_TEST_ROOT"), "bench-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func newBench(t *testing.T, name string) *bench {
 	b.put(filepath.Join(b.folder, "in.txt"), "inside-42")
 	web := httptest.NewServer(b.srv)
 	t.Cleanup(web.Close)
-	b.c = &CLI{Finder: Finder{Paths: func() []string { return filepath.SplitList(os.Getenv("AI_PORTER_TEST_PATH")) }}}
+	b.c = &CLI{Finder: Finder{Paths: func() []string { return filepath.SplitList(os.Getenv("ANYOWL_TEST_PATH")) }}}
 	if b.c.copies(b.specs, Set{}) == nil {
 		t.Skip(name + " is not here")
 	}
@@ -294,7 +294,7 @@ func TestFolderBox(t *testing.T) {
 	each(t, func(t *testing.T, b *bench) {
 		h := b.c.hold(context.Background(), b.specs, b.set, b.c.copies(b.specs, b.set)[0])
 		if h.trouble != nil || b.c.box(h.spec) != "" {
-			if os.Getenv("AI_PORTER_TEST_BOX") != "" {
+			if os.Getenv("ANYOWL_TEST_BOX") != "" {
 				t.Fatal(b.c.box(h.spec))
 			}
 			t.Skip("no sandbox here")

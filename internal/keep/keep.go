@@ -1,4 +1,4 @@
-// Package keep holds what ai-porter remembers: which apps are linked, what each may do, and what was done.
+// Package keep holds what AnyOwl remembers: which apps are linked, what each may do, and what was done.
 // Everything is in one folder that only the person can read.
 package keep
 
@@ -24,8 +24,9 @@ import (
 )
 
 const (
-	// Name is what the program is called everywhere: its folder, its command, its place in the start list.
-	Name = "ai-porter"
+	// Name is what the program is called everywhere: its folder, its command, its place in the start list. Title is how people read it.
+	Name  = "anyowl"
+	Title = "AnyOwl"
 	// Port is where the page and the local door are. It is fixed so that a site can send the person to it.
 	Port = 7717
 	// Protocol is raised when something an app relies on changes.
@@ -150,7 +151,7 @@ type Keeper struct {
 
 // Home is the folder, unless the environment names another (tests, or two people sharing an account).
 func Home() (string, error) {
-	if d := os.Getenv("AI_PORTER_HOME"); d != "" {
+	if d := os.Getenv("ANYOWL_HOME"); d != "" {
 		return filepath.Abs(d)
 	}
 	h, err := os.UserHomeDir()
@@ -325,7 +326,7 @@ func (k *Keeper) Add(a App) (App, string, error) {
 	a.ID, a.Since = Random(9), time.Now()
 	token := ""
 	if a.Kind == Local {
-		token = "aip_" + Random(32)
+		token = "owl_" + Random(32)
 		a.Token = digest(token)
 	}
 	k.now.Apps = append(k.now.Apps, &a)
@@ -736,7 +737,7 @@ func (k *Keeper) ClearLog() {
 
 // Folders
 
-// CheckFolder makes a folder's path whole, and refuses those that hold everything: the disk, the home, and ai-porter's own.
+// CheckFolder makes a folder's path whole, and refuses those that hold everything: the disk, the home, and anyowl's own.
 func (k *Keeper) CheckFolder(path string) (string, error) {
 	if !filepath.IsAbs(path) {
 		return "", errors.New("folder_relative")

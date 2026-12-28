@@ -1,4 +1,4 @@
-# ai-porter for JavaScript
+# AnyOwl for JavaScript
 
 Let your app be answered by the AI its person already has: their Claude or ChatGPT plan through the companies' own programs, their API key, or an open model on their own computer. You need no key, and they lend you their AI and nothing else.
 
@@ -7,9 +7,9 @@ Node 20 or newer. No dependencies.
 ## A program on the person's computer
 
 ```js
-import porter from 'ai-porter'
+import anyowl from 'anyowl'
 
-const ai = await porter.connect({ app: 'Notes' })
+const ai = await anyowl.connect({ app: 'Notes' })
 console.log(await ai.ask('Say hello in Finnish'))
 ```
 
@@ -33,20 +33,20 @@ What needs more than words is asked for once, and the person decides: `connect({
 ## A website
 
 ```js
-import { porterSite } from 'ai-porter/site'
+import { owlSite } from 'anyowl/site'
 
-const porter = porterSite({ app: 'Your site', url: 'https://your.site/porter' })
-server.on('upgrade', (req, socket, head) => porter.upgrade(req, socket, head) || socket.destroy())
+const owl = owlSite({ app: 'Your site', url: 'https://your.site/owl' })
+server.on('upgrade', (req, socket, head) => owl.upgrade(req, socket, head) || socket.destroy())
 
-const { open, check } = await porter.link('mei')       // for a button; show `check` beside it
-const text = await porter.ai('mei').ask('Hello')       // answered at mei's home, by mei's AI
+const { open, check } = await owl.link('mei')       // for a button; show `check` beside it
+const text = await owl.ai('mei').ask('Hello')       // answered at mei's home, by mei's AI
 ```
 
-`porterSite` keeps links in memory until you give it a `store`, and works in one process until you give it a `bus`; `site.d.ts` says what each needs. A whole site is in [examples/chat-site](../../examples/chat-site).
+`owlSite` keeps links in memory until you give it a `store`, and works in one process until you give it a `bus`; `site.d.ts` says what each needs. A whole site is in [examples/chat-site](../../examples/chat-site).
 
 ## When something goes wrong
 
-Every error is a `PorterError` with a `code` for your program, and a `message` and a `fix` to show to people.
+Every error is a `OwlError` with a `code` for your program, and a `message` and a `fix` to show to people.
 
 ```js
 try { await ai.ask('Hello') } catch (e) { if (e.code === 'daily_limit') show(`${e.message} ${e.fix}`) }

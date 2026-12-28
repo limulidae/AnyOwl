@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/limulidae/ai-porter/internal/ai"
-	"github.com/limulidae/ai-porter/internal/demo"
-	"github.com/limulidae/ai-porter/internal/desk"
-	"github.com/limulidae/ai-porter/internal/line"
-	"github.com/limulidae/ai-porter/spec"
+	"github.com/limulidae/anyowl/internal/ai"
+	"github.com/limulidae/anyowl/internal/demo"
+	"github.com/limulidae/anyowl/internal/desk"
+	"github.com/limulidae/anyowl/internal/line"
+	"github.com/limulidae/anyowl/spec"
 )
 
 var update = flag.Bool("update", false, "write errors.json anew")
@@ -116,7 +116,7 @@ func TestCasesAgainstTheDemo(t *testing.T) {
 		},
 	}
 	n := 0
-	spec.Play(ctx, "ws"+strings.TrimPrefix(web.URL, "http")+"/porter", site.Code("mei"), person, func(name string, err error) {
+	spec.Play(ctx, "ws"+strings.TrimPrefix(web.URL, "http")+"/owl", site.Code("mei"), person, func(name string, err error) {
 		n++
 		if err != nil {
 			t.Errorf("%s: %v", name, err)

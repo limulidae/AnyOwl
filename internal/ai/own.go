@@ -14,7 +14,7 @@ type Own struct {
 	Env   string `json:"env"`
 	Usual string `json:"usual"`
 	// Adds are files in it that go along with every question. Where there is one, the program is given a folder of its own under
-	// ai-porter's, and the person signs in there once.
+	// AnyOwl's, and the person signs in there once.
 	Adds []string `json:"adds"`
 	// Skills are folders of texts, each called by its name after Sign. "{{own}}" is the program's own folder.
 	Skills []string `json:"skills,omitempty"`
@@ -51,7 +51,7 @@ func (c *CLI) environmentOf(s Spec, set Set, mark string) []string {
 	return env
 }
 
-// SignIn is what the person types to sign in, and whether that is for ai-porter alone.
+// SignIn is what the person types to sign in, and whether that is for AnyOwl alone.
 func (c *CLI) SignIn(s Spec, set Set) (string, bool) {
 	if s.Own != nil {
 		if at, apart := c.own(*s.Own, set); apart {

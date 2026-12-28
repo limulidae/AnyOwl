@@ -1,33 +1,33 @@
 // A whole chat site whose answers come from the AI its visitor already has. Run: npm install && npm start
 //
-// What a site of your own needs of this: porterSite(), the upgrade line, and the four /api calls. Everyone here is one person;
+// What a site of your own needs of this: owlSite(), the upgrade line, and the four /api calls. Everyone here is one person;
 // put your own sign-in in the place of `me`.
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
-import { porterSite } from 'ai-porter/site'
+import { owlSite } from 'anyowl/site'
 
 const port = process.env.PORT || 7789
-const porter = porterSite({
+const owl = owlSite({
   app: 'Small talk',
   about: 'A small chat, to show how it is done.',
-  url: process.env.PORTER_URL || `http://127.0.0.1:${port}/porter`, // In the open: https://your.site/porter
+  url: process.env.OWL_URL || `http://127.0.0.1:${port}/owl`, // In the open: https://your.site/owl
 })
 const me = () => 'you@demo'
 const going = new Map()
 
 const api = {
   async 'GET /api/me'(req, res) {
-    const s = await porter.status(me(req))
+    const s = await owl.status(me(req))
     json(res, { linked: s.linked, status: s.on ? s : null })
   },
   async 'POST /api/link'(req, res) {
-    const { code, site, openRunning: open } = await porter.link(me(req))
+    const { code, site, openRunning: open } = await owl.link(me(req))
     json(res, { code, site, open })
   },
   async 'POST /api/ask'(req, res) {
     const { id, text, after, lang } = await body(req)
-    const answer = porter.ai(me(req)).ask(text, { id, lang, system: 'You are a friendly partner in a small chat. Answer briefly.', ...(after ? { after } : { remember: true }) })
+    const answer = owl.ai(me(req)).ask(text, { id, lang, system: 'You are a friendly partner in a small chat. Answer briefly.', ...(after ? { after } : { remember: true }) })
     going.set(id, answer)
     res.on('close', () => { if (going.has(id)) answer.stop() }) // Nobody reads it any more.
     res.writeHead(200, { 'Content-Type': 'application/x-ndjson' })
@@ -63,5 +63,5 @@ const server = createServer(async (req, res) => {
     res.end()
   }
 })
-server.on('upgrade', (req, socket, head) => porter.upgrade(req, socket, head) || socket.destroy())
+server.on('upgrade', (req, socket, head) => owl.upgrade(req, socket, head) || socket.destroy())
 server.listen(port, '127.0.0.1', () => console.log(`http://127.0.0.1:${port}`))

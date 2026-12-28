@@ -1,11 +1,11 @@
 [
   { "line": "opens" },
-  { "porter": { "type": "hello", "protocol": 1, "version": "0", "code": "$code" } },
+  { "owl": { "type": "hello", "protocol": 1, "version": "0", "code": "$code" } },
   { "site": { "type": "refused" } },
   { "line": "opens" },
-  { "porter": { "type": "hello", "protocol": 1, "version": "0", "token": "a-token-that-was-never-given" } },
+  { "owl": { "type": "hello", "protocol": 1, "version": "0", "token": "a-token-that-was-never-given" } },
   { "site": { "type": "refused" } },
   { "line": "opens" },
-  { "porter": { "type": "status", "ready": true, "paused": false, "left": 1, "ai": [] } },
+  { "owl": { "type": "status", "ready": true, "paused": false, "left": 1, "ai": [] } },
   { "line": "closed" }
 ]

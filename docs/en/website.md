@@ -1,22 +1,22 @@
 # Link a website in five minutes
 
-Your server offers one WebSocket address. The ai-porter on each person's computer calls it and waits for questions. No port is opened at their home.
+Your server offers one WebSocket address. The AnyOwl on each person's computer calls it and waits for questions. No port is opened at their home.
 
 ## 1. Open the door
 
 <!-- tabs -->
 ```js Node
-import { porterSite } from 'ai-porter/site'
+import { owlSite } from 'anyowl/site'
 
-const porter = porterSite({ app: 'Your site', url: 'https://your.site/porter' })
-server.on('upgrade', (req, socket, head) => porter.upgrade(req, socket, head) || socket.destroy())
+const owl = owlSite({ app: 'Your site', url: 'https://your.site/owl' })
+server.on('upgrade', (req, socket, head) => owl.upgrade(req, socket, head) || socket.destroy())
 ```
 ```python Python
-from ai_porter.site import PorterSite
+from anyowl.site import OwlSite
 from starlette.routing import WebSocketRoute
 
-porter = PorterSite(app="Your site", url="https://your.site/porter")
-app.router.routes.append(WebSocketRoute("/porter", porter))  # FastAPI, Starlette; porter is a plain ASGI app
+owl = OwlSite(app="Your site", url="https://your.site/owl")
+app.router.routes.append(WebSocketRoute("/owl", owl))  # FastAPI, Starlette; owl is a plain ASGI app
 ```
 - [The whole of it, without a package](../../examples/smallest-site/server.js)
 <!-- /tabs -->
@@ -27,30 +27,30 @@ Make a code for the person who is signed in, and link it:
 
 <!-- tabs -->
 ```js Node
-const { open, check } = await porter.link('mei')     // your name for the account
+const { open, check } = await owl.link('mei')     // your name for the account
 // <a href="${open}">Use my own AI</a>  Code: <b>${check}</b>
 ```
 ```python Python
-link = await porter.link("mei")                      # your name for the account
+link = await owl.link("mei")                      # your name for the account
 # <a href="{link['open']}">Use my own AI</a>  Code: <b>{link['check']}</b>
 ```
 <!-- /tabs -->
 
-Pressing it opens ai-porter on their computer. It shows the same four letters, whose account it is, and what you would like. Nothing happens where ai-porter is not installed, so say beside the button where to get it.
+Pressing it opens AnyOwl on their computer. It shows the same four letters, whose account it is, and what you would like. Nothing happens where AnyOwl is not installed, so say beside the button where to get it.
 
 ## 3. Ask
 
 <!-- tabs -->
 ```js Node
-for await (const words of porter.ai('mei').ask('Hello')) res.write(words)
+for await (const words of owl.ai('mei').ask('Hello')) res.write(words)
 ```
 ```python Python
-async for words in porter.ai("mei").stream("Hello"):
+async for words in owl.ai("mei").stream("Hello"):
     ...
 ```
 <!-- /tabs -->
 
-Try it at once, before you write anything: `ai-porter demo` is a small chat site that comes along, linked in one press.
+Try it at once, before you write anything: `anyowl demo` is a small chat site that comes along, linked in one press.
 
 ## A whole site to copy
 
@@ -66,11 +66,11 @@ One small chat, the same in each language, with nothing left out: the button, th
 
 ## Is it right?
 
-`ai-porter check-site https://your.site/porter CODE` plays the part of a computer: it links, breaks the line in the middle of an answer, stops, and unlinks, and says what your site got wrong.
+`anyowl check-site https://your.site/owl CODE` plays the part of a computer: it links, breaks the line in the middle of an answer, stops, and unlinks, and says what your site got wrong.
 
 ## Where your site runs
 
-The line stays open for hours, so your server has to be a process that lives on: a container, a virtual server, or a host such as Railway, Render or Fly. Functions that end after a few seconds or minutes cannot hold it by themselves. Some hosts cut every connection after some minutes. That is fine: ai-porter calls again within seconds, and no answer is lost.
+The line stays open for hours, so your server has to be a process that lives on: a container, a virtual server, or a host such as Railway, Render or Fly. Functions that end after a few seconds or minutes cannot hold it by themselves. Some hosts cut every connection after some minutes. That is fine: AnyOwl calls again within seconds, and no answer is lost.
 
 With several server processes, the line ends in one and the question may come up in another. Give the package a `bus` (Redis' publish and subscribe, for one) and a `store` (your database).
 

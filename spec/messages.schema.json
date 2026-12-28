@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/limulidae/ai-porter/blob/main/spec/messages.schema.json",
-  "title": "The porter protocol, version 1: everything that is said",
+  "$id": "https://github.com/limulidae/anyowl/blob/main/spec/messages.schema.json",
+  "title": "The owl protocol, version 1: everything that is said",
   "description": "Fields and events that are not listed here may come at any time. Pass over them.",
   "$defs": {
     "question": {
@@ -92,7 +92,7 @@
         "commands": { "enum": ["no", "ask", "box", "yes"] }
       }
     },
-    "porter says": {
+    "owl says": {
       "description": "Over a website's WebSocket.",
       "oneOf": [
         { "type": "object", "required": ["type", "protocol"], "properties": { "type": { "const": "hello" }, "protocol": { "const": 1 }, "version": { "type": "string" }, "code": { "type": "string" }, "token": { "type": "string" } } },
@@ -113,5 +113,5 @@
       ]
     }
   },
-  "oneOf": [{ "$ref": "#/$defs/porter says" }, { "$ref": "#/$defs/site says" }]
+  "oneOf": [{ "$ref": "#/$defs/owl says" }, { "$ref": "#/$defs/site says" }]
 }

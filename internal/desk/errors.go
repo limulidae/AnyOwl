@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/limulidae/ai-porter/internal/ai"
+	"github.com/limulidae/anyowl/internal/ai"
 )
 
 // Meaning is one error an app can be given: what happened, and what to do next. The table is the whole list; the documentation is

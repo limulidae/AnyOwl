@@ -46,7 +46,7 @@ jobs:
           sudo apt-get install -y -q bubblewrap socat
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           if [ -e /etc/apparmor.d/bwrap-userns-restrict ]; then sudo apparmor_parser -R /etc/apparmor.d/bwrap-userns-restrict; fi
-          echo AI_PORTER_TEST_BOX=must >> "$GITHUB_ENV"
+          echo ANYOWL_TEST_BOX=must >> "$GITHUB_ENV"
       - name: The newest versions that the adapters were tested with
         run: |
           newest() { node -p "require('./adapters/$1/v1.json').program.tested.at(-1)"; }

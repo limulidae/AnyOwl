@@ -32,7 +32,7 @@ export interface Whole {
   used?: { in: number; out: number }
 }
 
-export type PorterEvent =
+export type OwlEvent =
   | { type: 'start'; ai: string; name: string; model?: string }
   | { type: 'text'; text: string }
   | { type: 'doing'; what: string; ok: boolean }
@@ -40,7 +40,7 @@ export type PorterEvent =
   | { type: 'moving'; ai: string; name: string; said?: string }
   | Whole
 
-export class PorterError extends Error {
+export class OwlError extends Error {
   code: string
   fix: string
   said: string
@@ -49,9 +49,9 @@ export class PorterError extends Error {
 /** Await it for the whole answer (a text, or the value itself where a schema was given), or loop over it for the words as they come. */
 export interface Answer<T = string> extends PromiseLike<T>, AsyncIterable<string> {
   whole: Promise<Whole>
-  events(): AsyncIterable<PorterEvent>
+  events(): AsyncIterable<OwlEvent>
   stop(): Promise<unknown>
-  catch<R>(no: (e: PorterError) => R): Promise<T | R>
+  catch<R>(no: (e: OwlError) => R): Promise<T | R>
   finally(f: () => void): Promise<T>
 }
 
@@ -72,7 +72,7 @@ export interface Can { stream?: boolean; images?: boolean; web?: boolean; contin
 export interface About { id: string; name: string; way: 'subscription' | 'key' | 'local'; ready: boolean; can: Can; models: { id: string; name: string }[] }
 export interface Needs { web?: boolean; folders?: { path: string; write?: boolean }[]; commands?: 'ask' | 'box' | 'yes'; daily?: number }
 
-export interface Porter extends AI {
+export interface Owl extends AI {
   status(): Promise<{ app: string; ready: boolean; paused: boolean; left: number; rights: object; ai: About[] }>
   needs(more: Needs): Promise<void>
   forget(conversation: string): Promise<void>
@@ -86,14 +86,14 @@ export function connect(options: {
   /** One line on what you use the AI for. */
   about?: string
   needs?: Needs
-  /** An ai-porter you bring along, started when none runs. */
+  /** An AnyOwl you bring along, started when none runs. */
   exe?: string
   /** Where the token is kept. Usually a file only this person can read. */
   keep?: { get(): Promise<string | null>; set(token: string | null): Promise<void> }
   /** Show the person the code. Usually it is written to the terminal. */
   onAsk?(asked: { app: string; check: string; open: string; opened: boolean }): void
   signal?: AbortSignal
-}): Promise<Porter>
+}): Promise<Owl>
 
-declare const _default: { connect: typeof connect; PorterError: typeof PorterError }
+declare const _default: { connect: typeof connect; OwlError: typeof OwlError }
 export default _default

@@ -14,9 +14,9 @@ import (
 	"strings"
 )
 
-// Spec is an adapter: everything ai-porter knows about one AI, for one range of its versions. It is data and no code, so the
+// Spec is an adapter: everything AnyOwl knows about one AI, for one range of its versions. It is data and no code, so the
 // core knows no AI by name, a new version of a program is a new small file beside the old one, and adapters can be sent out
-// apart from ai-porter itself. The contract is written down in adapters/README.md.
+// apart from AnyOwl itself. The contract is written down in adapters/README.md.
 type Spec struct {
 	AI      string `json:"ai"`
 	Adapter int    `json:"adapter"`

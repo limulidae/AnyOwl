@@ -1,7 +1,7 @@
 [
   { "line": "opens" },
-  { "porter": { "type": "hello", "protocol": 1, "version": "0", "code": "$code" } },
+  { "owl": { "type": "hello", "protocol": 1, "version": "0", "code": "$code" } },
   { "site": { "type": "who", "app": "*", "account": "*" } },
-  { "porter": { "type": "agree", "computer": "Test computer" } },
+  { "owl": { "type": "agree", "computer": "Test computer" } },
   { "site": { "type": "linked", "token": "$token" } }
 ]

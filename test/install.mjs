@@ -12,9 +12,9 @@ if (!process.env.CI) throw new Error('this is for a computer that may be thrown 
 const win = process.platform === 'win32', mac = process.platform === 'darwin'
 const os = win ? 'windows' : process.platform
 const arch = process.arch === 'x64' ? 'amd64' : 'arm64'
-const env = { ...process.env, AI_PORTER_FROM: resolve('dist'), AI_PORTER_NO_BROWSER: '1' }
+const env = { ...process.env, ANYOWL_FROM: resolve('dist'), ANYOWL_NO_BROWSER: '1' }
 const run = (c, a, more) => execFileSync(c, a, { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], timeout: 90_000, ...more })
-const exe = win ? join(process.env.LOCALAPPDATA, 'Programs', 'ai-porter', 'ai-porter.exe') : join(homedir(), '.local', 'bin', 'ai-porter')
+const exe = win ? join(process.env.LOCALAPPDATA, 'Programs', 'anyowl', 'anyowl.exe') : join(homedir(), '.local', 'bin', 'anyowl')
 const ps = line => run('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', line]).trim()
 const alive = () => run(exe, ['status']).includes(' runs at ')
 const until = async (what, f, seconds = 30) => {
@@ -50,30 +50,30 @@ await step('installs with one line', () => { const said = install(); if (!alive(
 await step('installs again over itself, while it runs', () => { install(); if (!alive()) throw new Error('it does not run') })
 if (win) await step('the command is on the PATH, and nothing else there changed', () => {
   const now = path()
-  if (!now.startsWith('%USERPROFILE%\\some tools;C:\\other;') || !now.endsWith('Programs\\ai-porter') || now.split(';').length !== 3) throw new Error(now)
+  if (!now.startsWith('%USERPROFILE%\\some tools;C:\\other;') || !now.endsWith('Programs\\anyowl') || now.split(';').length !== 3) throw new Error(now)
 })
 await step('starts the way the system starts it', async () => {
   run(exe, ['stop'])
   if (alive()) throw new Error('it did not stop')
   if (win) {
-    const line = ps("(Get-Item HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run).GetValue('ai-porter')")
-    if (!line.includes('ai-porterw.exe')) throw new Error(line)
+    const line = ps("(Get-Item HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run).GetValue('anyowl')")
+    if (!line.includes('anyowlw.exe')) throw new Error(line)
     ps(`Start-Process -FilePath ${line.split('" ')[0]}" -ArgumentList run`)
-  } else if (mac) run('launchctl', ['kickstart', `gui/${process.getuid()}/dev.ai-porter`])
-  else run('systemctl', ['--user', 'start', 'default.target', 'ai-porter'])
+  } else if (mac) run('launchctl', ['kickstart', `gui/${process.getuid()}/dev.anyowl`])
+  else run('systemctl', ['--user', 'start', 'default.target', 'anyowl'])
   await until('it runs', alive)
 })
 if (!win) await step('comes back after it was killed', async () => {
-  const pid = () => run('sh', ['-c', 'pgrep -x ai-porter || true']).trim()
+  const pid = () => run('sh', ['-c', 'pgrep -x anyowl || true']).trim()
   const was = pid()
   run('kill', ['-9', ...was.split('\n')])
   await until('it runs again', () => pid() && pid() !== was && alive(), 45)
 })
 if (existsSync('/usr/bin/xdg-open') || win || mac) await step('a website\'s button opens it, and it calls the site', async () => {
   let came = false
-  const site = createServer((q, r) => r.end()).on('upgrade', (q, s) => { came = q.url === '/porter'; s.destroy() })
+  const site = createServer((q, r) => r.end()).on('upgrade', (q, s) => { came = q.url === '/owl'; s.destroy() })
   await new Promise(go => site.listen(0, '127.0.0.1', go))
-  const at = `ai-porter://link?site=${encodeURIComponent(`http://127.0.0.1:${site.address().port}/porter`)}&code=ABCD123456`
+  const at = `anyowl://link?site=${encodeURIComponent(`http://127.0.0.1:${site.address().port}/owl`)}&code=ABCD123456`
   const open = { env: { ...process.env }, timeout: 30_000, encoding: 'utf8' }
   if (!win && !mac) {
     // A browser that asks nothing the first time it is opened.
@@ -88,12 +88,12 @@ await step('is taken out, and leaves nothing that starts', async () => {
   await until('the program is gone', () => !existsSync(exe), 15)
   if (win) {
     if (existsSync(join(exe, '..'))) await until('its folder is gone', () => !existsSync(join(exe, '..')), 15)
-    const left = ps("(Get-Item HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run).GetValue('ai-porter'); Test-Path HKCU:\\Software\\Classes\\ai-porter; Get-Process ai-porter* | Select-Object -Expand Path")
+    const left = ps("(Get-Item HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run).GetValue('anyowl'); Test-Path HKCU:\\Software\\Classes\\anyowl; Get-Process anyowl* | Select-Object -Expand Path")
     if (left !== 'False') throw new Error(left)
     if (path() !== '%USERPROFILE%\\some tools;C:\\other') throw new Error(path())
   } else {
-    const left = [mac && join(homedir(), 'Library/LaunchAgents/dev.ai-porter.plist'), mac && join(homedir(), 'Applications/ai-porter.app'), join(homedir(), '.config/systemd/user/ai-porter.service'), join(homedir(), '.local/share/applications/ai-porter.desktop')].filter(f => f && existsSync(f))
-    if (left.length || run('sh', ['-c', 'pgrep -x ai-porter || true']).trim()) throw new Error('left: ' + left)
+    const left = [mac && join(homedir(), 'Library/LaunchAgents/dev.anyowl.plist'), mac && join(homedir(), 'Applications/anyowl.app'), join(homedir(), '.config/systemd/user/anyowl.service'), join(homedir(), '.local/share/applications/anyowl.desktop')].filter(f => f && existsSync(f))
+    if (left.length || run('sh', ['-c', 'pgrep -x anyowl || true']).trim()) throw new Error('left: ' + left)
   }
   return said
 })

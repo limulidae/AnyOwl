@@ -1,4 +1,4 @@
-// A small chat site without an AI of its own: the ai-porter on each person's computer answers with theirs.
+// A small chat site without an AI of its own: the AnyOwl on each person's computer answers with theirs.
 // Run it with `dotnet run` and open http://127.0.0.1:7793. For a site of your own, change what is marked YOURS.
 using System.Net.WebSockets;
 using System.Security.Cryptography;
@@ -57,9 +57,9 @@ app.MapPost("/api/link", (HttpContext http) =>
         foreach (var old in codes.Where(c => c.Value.Until < DateTime.UtcNow)) codes.Remove(old.Key);
         codes[code] = (Me(http), DateTime.UtcNow.AddMinutes(10));
     }
-    // YOURS: behind a proxy, write your public address here, as https://your.site/porter
-    var site = $"{http.Request.Scheme}://{http.Request.Host}/porter";
-    return Results.Json(new { code, site, open = $"ai-porter://link?site={Uri.EscapeDataString(site)}&code={code}" });
+    // YOURS: behind a proxy, write your public address here, as https://your.site/owl
+    var site = $"{http.Request.Scheme}://{http.Request.Host}/owl";
+    return Results.Json(new { code, site, open = $"anyowl://link?site={Uri.EscapeDataString(site)}&code={code}" });
 });
 
 app.MapPost("/api/ask", async (Ask ask, HttpContext http) =>
@@ -94,7 +94,7 @@ app.MapPost("/api/stop", (Ask ask, HttpContext http) =>
 
 // ---- The door for the computers
 
-app.Map("/porter", async (HttpContext http) =>
+app.Map("/owl", async (HttpContext http) =>
 {
     if (!http.WebSockets.IsWebSocketRequest) { http.Response.StatusCode = 400; return; }
     using var socket = await http.WebSockets.AcceptWebSocketAsync();
@@ -147,7 +147,7 @@ async Task<Computer?> Meet(Line line)
 
 async Task Listen(Computer computer, Line line)
 {
-    // ASP.NET answers the porter's pings without telling us, so ask for a sign of life ourselves.
+    // ASP.NET answers the owl's pings without telling us, so ask for a sign of life ourselves.
     using var ping = new Timer(_ => _ = line.Say(new { type = "ping" }), null, 25_000, 25_000);
     while (await line.Hear(TimeSpan.FromSeconds(70)) is { } m)
     {
@@ -211,7 +211,7 @@ void GiveUp(Question q)
     lock (door)
         if (!computers.Values.Any(c => (q.Seen > 0 ? c == q.Computer : c.Account == q.Account)
             && (c.Line != null || DateTime.UtcNow - c.Since < TimeSpan.FromSeconds(75))))
-            q.Fail("computer_off", "Your computer is not connected.", "Start ai-porter on it, then ask again.");
+            q.Fail("computer_off", "Your computer is not connected.", "Start AnyOwl on it, then ask again.");
 }
 
 // A question as it goes out. YOURS: add what you need, such as `system`, which says who the AI is on your site.

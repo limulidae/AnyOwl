@@ -1,7 +1,7 @@
 // A small chat site, answered by the AI its visitors already have at home. Nothing but Java 21: java Server.java
 //
-// From the top: what to change for your own site, what the page needs, asking a question, the door where an ai-porter
-// calls (/porter), and at the end the plain HTTP and JSON that a framework would do for you.
+// From the top: what to change for your own site, what the page needs, asking a question, the door where an AnyOwl
+// calls (/owl), and at the end the plain HTTP and JSON that a framework would do for you.
 
 import java.io.*;
 import java.math.BigDecimal;
@@ -19,8 +19,8 @@ import static java.util.stream.Collectors.joining;
 public class Server {
     static final int PORT = Integer.parseInt(System.getenv().getOrDefault("PORT", "7792"));
 
-    // For your own site: its public address (wss://your.site/porter), its name, and who the AI is there.
-    static final String DOOR = "ws://127.0.0.1:" + PORT + "/porter";
+    // For your own site: its public address (wss://your.site/owl), its name, and who the AI is there.
+    static final String DOOR = "ws://127.0.0.1:" + PORT + "/owl";
     static final String NAME = "Small talk", ABOUT = "A small chat";
     static final String SYSTEM = "You are good company in a small chat. Answer briefly, in the language you are spoken to.";
 
@@ -94,7 +94,7 @@ public class Server {
                 case "GET /" -> page(out, "index.html", "text/html");
                 case "GET /chat.css" -> page(out, "chat.css", "text/css");
                 case "GET /chat.js" -> page(out, "chat.js", "text/javascript");
-                case "GET /porter" -> new Line(socket, in, out).run(request.headers.get("sec-websocket-key"));
+                case "GET /owl" -> new Line(socket, in, out).run(request.headers.get("sec-websocket-key"));
                 case "GET /api/me" -> {
                     Computer computer = newest(account);
                     reply(out, "200 OK", "application/json", Json.write(object("linked", computersOf(account).findAny().isPresent(),
@@ -102,7 +102,7 @@ public class Server {
                 }
                 case "POST /api/link" -> {
                     String code = newCode(account);
-                    String open = "ai-porter://link?site=" + URLEncoder.encode(DOOR, UTF_8) + "&code=" + code;
+                    String open = "anyowl://link?site=" + URLEncoder.encode(DOOR, UTF_8) + "&code=" + code;
                     reply(out, "200 OK", "application/json", Json.write(object("code", code, "site", DOOR, "open", open)));
                 }
                 case "POST /api/ask" -> ask(account, Json.read(request.body), socket);
@@ -215,8 +215,8 @@ public class Server {
 
     /** What the site has to say itself, when no computer can: what happened and what to do, in English and in Chinese. */
     static final Map<String, List<String>> TROUBLES = Map.of(
-        "computer_off", List.of("Your computer is not connected.", "See that it is on and runs ai-porter, then ask again.",
-            "你的電腦沒有連線。", "看看電腦有沒有開、ai-porter 有沒有在執行，再問一次。"),
+        "computer_off", List.of("Your computer is not connected.", "See that it is on and runs AnyOwl, then ask again.",
+            "你的電腦沒有連線。", "看看電腦有沒有開、AnyOwl 有沒有在執行，再問一次。"),
         "stopped", List.of("The question was stopped.", "", "這個問題被停掉了。", ""));
 
     static Map<String, Object> trouble(Map<String, Object> ask, String code) {
@@ -225,7 +225,7 @@ public class Server {
             "message", TROUBLES.get(code).get(from), "fix", TROUBLES.get(code).get(from + 1));
     }
 
-    // ---- The door: the ai-porter on somebody's computer calls here, over a WebSocket
+    // ---- The door: the AnyOwl on somebody's computer calls here, over a WebSocket
 
     static class Line {
         final Socket socket;
@@ -240,7 +240,7 @@ public class Server {
 
         void run(String key) throws IOException {
             if (key == null) {
-                reply(out, "426 Upgrade Required", "text/plain", "This is the door for ai-porter.");
+                reply(out, "426 Upgrade Required", "text/plain", "This is the door for AnyOwl.");
                 return;
             }
             String accept = Base64.getEncoder().encodeToString(hash("SHA-1", key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"));
@@ -326,7 +326,7 @@ public class Server {
             for (var message = new ByteArrayOutputStream(); ; ) {
                 int first = in.readUnsignedByte(), second = in.readUnsignedByte(), kind = first & 15, size = second & 127;
                 long length = size == 126 ? in.readUnsignedShort() : size == 127 ? in.readLong() : size;
-                if (second < 128 || length < 0 || message.size() + length > 32 << 20) throw new IOException("Not a porter");
+                if (second < 128 || length < 0 || message.size() + length > 32 << 20) throw new IOException("Not an owl");
                 byte[] mask = in.readNBytes(4), data = in.readNBytes((int) length);
                 if (data.length < length) throw new EOFException();
                 for (int i = 0; i < data.length; i++) data[i] ^= mask[i % 4];

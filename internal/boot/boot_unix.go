@@ -13,7 +13,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/limulidae/ai-porter/internal/keep"
+	"github.com/limulidae/anyowl/internal/keep"
 )
 
 // Lock lets one copy run in a folder. The system lets go of it when the program ends, however it ends.
@@ -162,7 +162,7 @@ func Install(self string) (string, error) {
 		}
 		return "runs now, but this system has no systemd for users: start `" + keep.Name + "` again after a restart", nil
 	}
-	text := "[Unit]\nDescription=" + keep.Name + ": lets apps use your own AI, as far as you allow\nAfter=network-online.target\nStartLimitIntervalSec=300\nStartLimitBurst=5\n\n[Service]\nExecStart=\"" + strings.ReplaceAll(self, `"`, `\"`) + "\" run\nRestart=on-failure\nRestartSec=5\n\n[Install]\nWantedBy=default.target\n"
+	text := "[Unit]\nDescription=" + keep.Title + ": lets apps use your own AI, as far as you allow\nAfter=network-online.target\nStartLimitIntervalSec=300\nStartLimitBurst=5\n\n[Service]\nExecStart=\"" + strings.ReplaceAll(self, `"`, `\"`) + "\" run\nRestart=on-failure\nRestartSec=5\n\n[Install]\nWantedBy=default.target\n"
 	if err := os.MkdirAll(filepath.Dir(unit()), 0o755); err != nil {
 		return "", err
 	}
@@ -194,7 +194,7 @@ func applet() string {
 	return filepath.Join(h, "Applications", keep.Name+".app")
 }
 
-// Register has the system open ai-porter for addresses that begin with "ai-porter:", as the button of a website has.
+// Register has the system open AnyOwl for addresses that begin with "AnyOwl:", as the button of a website has.
 func Register(self string) error {
 	if runtime.GOOS != "darwin" {
 		if _, err := exec.LookPath("xdg-mime"); err != nil {
@@ -206,7 +206,7 @@ func Register(self string) error {
 		if strings.ContainsAny(exe, " \t\"'\\><~|&;$*?#()`") {
 			quoted = `"` + exe + `"`
 		}
-		text := "[Desktop Entry]\nType=Application\nName=" + keep.Name + "\nComment=Lets apps use your own AI, as far as you allow\nExec=" + quoted + " link %u\nTerminal=false\nMimeType=x-scheme-handler/" + keep.Name + ";\n"
+		text := "[Desktop Entry]\nType=Application\nName=" + keep.Title + "\nComment=Lets apps use your own AI, as far as you allow\nExec=" + quoted + " link %u\nTerminal=false\nMimeType=x-scheme-handler/" + keep.Name + ";\n"
 		if err := os.MkdirAll(filepath.Dir(desktop()), 0o755); err != nil {
 			return err
 		}
@@ -222,12 +222,12 @@ func Register(self string) error {
 	if err := os.MkdirAll(filepath.Dir(at), 0o755); err != nil {
 		return err
 	}
-	script := `property porter : "` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(self) + `"
+	script := `property owl : "` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(self) + `"
 on run
-	do shell script quoted form of porter & " open >/dev/null 2>&1"
+	do shell script quoted form of owl & " open >/dev/null 2>&1"
 end run
 on open location address
-	do shell script quoted form of porter & " link " & quoted form of address & " >/dev/null 2>&1"
+	do shell script quoted form of owl & " link " & quoted form of address & " >/dev/null 2>&1"
 end open location
 `
 	plist := filepath.Join(at, "Contents", "Info.plist")
@@ -235,7 +235,7 @@ end open location
 		run("/usr/bin/osacompile", "-o", at, "-e", script),
 		run("/usr/bin/plutil", "-replace", "CFBundleIdentifier", "-string", label, plist),
 		run("/usr/bin/plutil", "-replace", "LSUIElement", "-bool", "true", plist),
-		run("/usr/bin/plutil", "-replace", "CFBundleURLTypes", "-json", `[{"CFBundleURLName":"`+keep.Name+`","CFBundleURLSchemes":["`+keep.Name+`"]}]`, plist),
+		run("/usr/bin/plutil", "-replace", "CFBundleURLTypes", "-json", `[{"CFBundleURLName":"`+keep.Title+`","CFBundleURLSchemes":["`+keep.Name+`"]}]`, plist),
 		run("/usr/bin/codesign", "--force", "--sign", "-", at),
 		run(services, "-f", at),
 	)

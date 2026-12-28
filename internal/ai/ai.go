@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/limulidae/ai-porter/internal/keep"
+	"github.com/limulidae/anyowl/internal/keep"
 )
 
-// Job is one question as an AI is given it. The rights in it were decided by ai-porter, not by the app.
+// Job is one question as an AI is given it. The rights in it were decided by AnyOwl, not by the app.
 type Job struct {
 	Commands string // One of keep.Commands*.
 	Effort   string
@@ -122,7 +122,7 @@ const (
 // State is what is known of an AI without asking its company anything.
 type State struct {
 	Adapter  int       `json:"adapter"`
-	Apart    bool      `json:"apart,omitempty"` // It has a sign-in for ai-porter alone.
+	Apart    bool      `json:"apart,omitempty"` // It has a sign-in for AnyOwl alone.
 	At       time.Time `json:"at"`
 	Box      bool      `json:"box"` // Whether its commands can be shut in a folder on this computer.
 	Copies   []Copy    `json:"copies,omitempty"`
@@ -160,7 +160,7 @@ type Finder struct {
 	Apart string
 }
 
-// passed are the only things of ai-porter's own environment an AI program is given. Keys are left out on purpose: with one in
+// passed are the only things of AnyOwl's own environment an AI program is given. Keys are left out on purpose: with one in
 // sight the programs would use it in place of the person's plan. So is all that another AI program may have set for its children.
 var passed = regexp.MustCompile(`(?i)^(HOME|USER|LOGNAME|SHELL|LANG|LC_[A-Z]+|TZ|TMPDIR|TMP|TEMP|XDG_[A-Z_]+|DBUS_SESSION_BUS_ADDRESS|HTTPS?_PROXY|ALL_PROXY|NO_PROXY|SSL_CERT_(FILE|DIR)|NODE_EXTRA_CA_CERTS|CLAUDE_CONFIG_DIR|CODEX_HOME|SYSTEMROOT|SYSTEMDRIVE|WINDIR|COMSPEC|PATHEXT|USERPROFILE|USERNAME|USERDOMAIN|HOMEDRIVE|HOMEPATH|APPDATA|LOCALAPPDATA|PROGRAMDATA|PROGRAMFILES|PROGRAMFILES\(X86\)|PROGRAMW6432|COMMONPROGRAMFILES|PUBLIC|OS|NUMBER_OF_PROCESSORS|PROCESSOR_ARCHITECTURE|COMPUTERNAME|CLAUDE_CODE_GIT_BASH_PATH)$`)
 
@@ -182,7 +182,7 @@ func (f Finder) environment(set Set, mark string) []string {
 }
 
 // marker is in the environment of everything a job starts, so that what it left running is found again.
-const marker = "AI_PORTER_JOB"
+const marker = "ANYOWL_JOB"
 
 // Folders are where programs are looked for, in this order.
 func (f Finder) Folders() []string {

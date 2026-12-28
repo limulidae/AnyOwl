@@ -1,4 +1,4 @@
-// Package demo is a small chat site with the door a site needs. `ai-porter demo` starts it on this computer, so that anyone can see
+// Package demo is a small chat site with the door a site needs. `anyowl demo` starts it on this computer, so that anyone can see
 // the whole way without a site of their own; the tests use the same one. examples/chat-site is the same thing written for others to copy.
 package demo
 
@@ -15,8 +15,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/limulidae/ai-porter/internal/keep"
-	"github.com/limulidae/ai-porter/internal/ws"
+	"github.com/limulidae/anyowl/internal/keep"
+	"github.com/limulidae/anyowl/internal/ws"
 )
 
 // Site is the site's side of the protocol (spec/README.md).

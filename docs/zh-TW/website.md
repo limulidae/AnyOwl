@@ -1,22 +1,22 @@
 # 五分鐘串好一個網站
 
-你的伺服器開一個 WebSocket 網址，每個人電腦上的 ai-porter 會連過來等問題。使用者家裡不用開任何 port。
+你的伺服器開一個 WebSocket 網址，每個人電腦上的 AnyOwl 會連過來等問題。使用者家裡不用開任何 port。
 
 ## 1. 把門打開
 
 <!-- tabs -->
 ```js Node
-import { porterSite } from 'ai-porter/site'
+import { owlSite } from 'anyowl/site'
 
-const porter = porterSite({ app: '你的網站', url: 'https://your.site/porter' })
-server.on('upgrade', (req, socket, head) => porter.upgrade(req, socket, head) || socket.destroy())
+const owl = owlSite({ app: '你的網站', url: 'https://your.site/owl' })
+server.on('upgrade', (req, socket, head) => owl.upgrade(req, socket, head) || socket.destroy())
 ```
 ```python Python
-from ai_porter.site import PorterSite
+from anyowl.site import OwlSite
 from starlette.routing import WebSocketRoute
 
-porter = PorterSite(app="你的網站", url="https://your.site/porter")
-app.router.routes.append(WebSocketRoute("/porter", porter))  # FastAPI、Starlette；porter 就是普通的 ASGI app
+owl = OwlSite(app="你的網站", url="https://your.site/owl")
+app.router.routes.append(WebSocketRoute("/owl", owl))  # FastAPI、Starlette；owl 就是普通的 ASGI app
 ```
 - [不用套件，全部就這些](../../examples/smallest-site/server.js)
 <!-- /tabs -->
@@ -27,30 +27,30 @@ app.router.routes.append(WebSocketRoute("/porter", porter))  # FastAPI、Starlet
 
 <!-- tabs -->
 ```js Node
-const { open, check } = await porter.link('mei')     // 你怎麼稱呼這個帳號
+const { open, check } = await owl.link('mei')     // 你怎麼稱呼這個帳號
 // <a href="${open}">用我自己的 AI</a>  核對碼：<b>${check}</b>
 ```
 ```python Python
-link = await porter.link("mei")                      # 你怎麼稱呼這個帳號
+link = await owl.link("mei")                      # 你怎麼稱呼這個帳號
 # <a href="{link['open']}">用我自己的 AI</a>  核對碼：<b>{link['check']}</b>
 ```
 <!-- /tabs -->
 
-按下去，他電腦上的 ai-porter 就會打開，顯示同樣的四個字、這是誰的帳號、你想要什麼。沒裝 ai-porter 的電腦按了不會有反應，所以請在按鈕旁邊寫哪裡可以裝。
+按下去，他電腦上的 AnyOwl 就會打開，顯示同樣的四個字、這是誰的帳號、你想要什麼。沒裝 AnyOwl 的電腦按了不會有反應，所以請在按鈕旁邊寫哪裡可以裝。
 
 ## 3. 問
 
 <!-- tabs -->
 ```js Node
-for await (const words of porter.ai('mei').ask('你好')) res.write(words)
+for await (const words of owl.ai('mei').ask('你好')) res.write(words)
 ```
 ```python Python
-async for words in porter.ai("mei").stream("你好"):
+async for words in owl.ai("mei").stream("你好"):
     ...
 ```
 <!-- /tabs -->
 
-想先看看效果：`ai-porter demo` 是內附的小聊天網站，按一下就連好。
+想先看看效果：`anyowl demo` 是內附的小聊天網站，按一下就連好。
 
 ## 可以整個抄走的網站
 
@@ -66,11 +66,11 @@ async for words in porter.ai("mei").stream("你好"):
 
 ## 做對了嗎
 
-`ai-porter check-site https://your.site/porter 碼` 會扮演一台電腦：連結、答到一半斷線、停止、斷開，然後告訴你網站哪裡做錯。
+`anyowl check-site https://your.site/owl 碼` 會扮演一台電腦：連結、答到一半斷線、停止、斷開，然後告訴你網站哪裡做錯。
 
 ## 你的網站在哪裡跑 <!-- where-your-site-runs -->
 
-這條連線會開好幾個小時，所以伺服器必須是一直活著的程式：容器、虛擬主機，或 Railway、Render、Fly 這類主機。跑幾秒或幾分鐘就結束的 function 自己撐不住這條線。有些主機每隔幾分鐘會切斷所有連線，這沒關係：ai-porter 幾秒內就會再連上，答案不會掉。
+這條連線會開好幾個小時，所以伺服器必須是一直活著的程式：容器、虛擬主機，或 Railway、Render、Fly 這類主機。跑幾秒或幾分鐘就結束的 function 自己撐不住這條線。有些主機每隔幾分鐘會切斷所有連線，這沒關係：AnyOwl 幾秒內就會再連上，答案不會掉。
 
 伺服器有好幾個行程時，連線在其中一個，問題可能從另一個來。請給套件一個 `bus`（例如 Redis 的 publish/subscribe）和一個 `store`（你的資料庫）。
 

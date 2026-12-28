@@ -16,16 +16,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/limulidae/ai-porter/adapters"
-	"github.com/limulidae/ai-porter/internal/ai"
-	"github.com/limulidae/ai-porter/internal/demo"
-	"github.com/limulidae/ai-porter/internal/desk"
-	"github.com/limulidae/ai-porter/internal/keep"
-	"github.com/limulidae/ai-porter/internal/line"
-	"github.com/limulidae/ai-porter/internal/standin"
+	"github.com/limulidae/anyowl/adapters"
+	"github.com/limulidae/anyowl/internal/ai"
+	"github.com/limulidae/anyowl/internal/demo"
+	"github.com/limulidae/anyowl/internal/desk"
+	"github.com/limulidae/anyowl/internal/keep"
+	"github.com/limulidae/anyowl/internal/line"
+	"github.com/limulidae/anyowl/internal/standin"
 )
 
-// house is the whole of ai-porter with a stand-in for the AI.
+// house is the whole of AnyOwl with a stand-in for the AI.
 type house struct {
 	t   *testing.T
 	ai  *standin.Server
@@ -38,7 +38,7 @@ type house struct {
 
 func newHouse(t *testing.T) *house {
 	t.Helper()
-	t.Setenv("AI_PORTER_NO_BROWSER", "1")
+	t.Setenv("ANYOWL_NO_BROWSER", "1")
 	k, err := keep.Open(filepath.Join(t.TempDir(), "keep"))
 	if err != nil {
 		t.Fatal(err)
@@ -202,7 +202,7 @@ func TestRefusals(t *testing.T) {
 	if _, v := h.json("POST", "/v1/ask", `{"text":"x","lang":"zh-TW","web":true}`, token); !strings.Contains(v["message"].(string), "權限") {
 		t.Error(v)
 	}
-	if code, _ := h.json("POST", "/v1/ask", `{"text":"x"}`, "aip_wrong"); code != 401 {
+	if code, _ := h.json("POST", "/v1/ask", `{"text":"x"}`, "owl_wrong"); code != 401 {
 		t.Error("a wrong token was taken")
 	}
 	// Rights an app may have been given stay with what the AI can do.
@@ -391,7 +391,7 @@ func TestSite(t *testing.T) {
 	site.Web = true
 	web := httptest.NewServer(site)
 	defer web.Close()
-	at, _ := json.Marshal(web.URL + "/porter")
+	at, _ := json.Marshal(web.URL + "/owl")
 	if _, v := h.json("POST", "/ui/knock", `{"site":`+string(at)+`,"code":"wrong"}`, ""); v["code"] != "site_code" {
 		t.Error(v)
 	}
@@ -467,7 +467,7 @@ func TestEveryDoorHasTheSameGate(t *testing.T) {
 	site := demo.NewSite("Tea house")
 	web := httptest.NewServer(site)
 	defer web.Close()
-	_, v := h.json("POST", "/ui/knock", `{"site":"`+web.URL+`/porter","code":"`+site.Code("mei")+`"}`, "")
+	_, v := h.json("POST", "/ui/knock", `{"site":"`+web.URL+`/owl","code":"`+site.Code("mei")+`"}`, "")
 	h.json("POST", "/ui/links/"+v["id"].(string), `{"yes":true,"rights":{"most":4}}`, "")
 	ctx, end := context.WithTimeout(context.Background(), 20*time.Second)
 	defer end()
@@ -559,7 +559,7 @@ func TestOddWordsFromASite(t *testing.T) {
 	site := demo.NewSite("Tea house")
 	web := httptest.NewServer(site)
 	defer web.Close()
-	_, v := h.json("POST", "/ui/knock", `{"site":"`+web.URL+`/porter","code":"`+site.Code("mei")+`"}`, "")
+	_, v := h.json("POST", "/ui/knock", `{"site":"`+web.URL+`/owl","code":"`+site.Code("mei")+`"}`, "")
 	h.json("POST", "/ui/links/"+v["id"].(string), `{"yes":true,"rights":{"most":40}}`, "")
 	ctx, end := context.WithTimeout(context.Background(), 10*time.Second)
 	defer end()
@@ -589,7 +589,7 @@ func TestASiteHearsNoStrangersWords(t *testing.T) {
 	site := demo.NewSite("Tea house")
 	web := httptest.NewServer(site)
 	defer web.Close()
-	_, v := h.json("POST", "/ui/knock", `{"site":"`+web.URL+`/porter","code":"`+site.Code("mei")+`"}`, "")
+	_, v := h.json("POST", "/ui/knock", `{"site":"`+web.URL+`/owl","code":"`+site.Code("mei")+`"}`, "")
 	h.json("POST", "/ui/links/"+v["id"].(string), `{"yes":true,"rights":{"most":40}}`, "")
 	ctx, end := context.WithTimeout(context.Background(), 10*time.Second)
 	defer end()
@@ -671,7 +671,7 @@ func TestProof(t *testing.T) {
 
 func TestDoorAddress(t *testing.T) {
 	for in, want := range map[string]string{
-		"your.site": "wss://your.site/porter", "https://your.site": "wss://your.site/porter", "https://your.site/a/b": "wss://your.site/a/b", "http://localhost:3000": "ws://localhost:3000/porter",
+		"your.site": "wss://your.site/owl", "https://your.site": "wss://your.site/owl", "https://your.site/a/b": "wss://your.site/a/b", "http://localhost:3000": "ws://localhost:3000/owl",
 		"http://your.site": "", "https://10.0.0.1": "", "https://router": "", "file:///x": "", "https://a:b@your.site": "", "https://127.0.0.1:9/x": "wss://127.0.0.1:9/x",
 	} {
 		if got, _ := line.Door(in); got != want {

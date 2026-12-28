@@ -1,9 +1,9 @@
 'use strict'
 
-let S = null            // What ai-porter says there is.
+let S = null            // What AnyOwl says there is.
 let lang = 'en'
 let view = 'apps'
-let away = false        // ai-porter does not answer.
+let away = false        // AnyOwl does not answer.
 let barred = false      // This browser was not let in.
 let elsewhere = null    // Whether the page could be opened in a browser that has.
 let came = null         // The site and code that a link brought to this browser, for the person to go on with.
@@ -19,7 +19,7 @@ let secret = null       // A key just made: shown once.
 
 const t = (en, zh) => lang === 'zh-TW' ? zh : en
 
-// Talking to ai-porter
+// Talking to AnyOwl
 
 async function call(method, path, body) {
   const r = await fetch(path, { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { 'X-Page-Key': localStorage.getItem('key') || '', ...(body !== undefined && { 'Content-Type': 'application/json' }) } })
@@ -45,7 +45,7 @@ function say(text, bad) {
   draw()
 }
 
-// letIn has ai-porter open the page itself: only it can let a browser in.
+// letIn has AnyOwl open the page itself: only it can let a browser in.
 async function letIn() {
   barred = true
   draw()
@@ -57,9 +57,9 @@ async function letIn() {
 const wrong = code => ({
   site_address: t('That is not the address of a site.', '這不是網站的網址。'),
   site_insecure: t('A site has to be reached over https.', '網站必須用 https。'),
-  site_no_door: t('That site does not work with ai-porter.', '這個網站不支援 ai-porter。'),
+  site_no_door: t('That site does not work with AnyOwl.', '這個網站不支援 AnyOwl。'),
   site_unreachable: t('The site cannot be reached.', '連不上這個網站。'),
-  site_odd: t('The site answered in a way ai-porter does not understand.', '網站的回答 ai-porter 看不懂。'),
+  site_odd: t('The site answered in a way AnyOwl does not understand.', '網站的回答 AnyOwl 看不懂。'),
   site_code: t('The site does not know this code. Codes are good once, for a short time: get a new one there.', '網站不認得這組碼。每組碼只能用一次，而且很快過期，請回網站拿新的。'),
   site_cut: t('Unlinked at the site', '已在網站那邊斷開'),
   site_closed: t('The site closed the line; trying again', '網站關掉了連線，正在重連'),
@@ -300,7 +300,7 @@ function linkApp() {
   dialog = () => h('div', {},
     h('h2', {}, t('Link an app', '連結一個 app')),
     h('h3', {}, icon('site'), t('A website', '網站')),
-    h('p', {}, t('Press the ai-porter button there, or type in what it shows you.', '在網站上按「ai-porter」按鈕，或把它顯示的資料填進來。')),
+    h('p', {}, t('Press the AnyOwl button there, or type in what it shows you.', '在網站上按「AnyOwl」按鈕，或把它顯示的資料填進來。')),
     h('form', { class: 'two', onsubmit: e => { e.preventDefault(); const f = e.target.elements; knock(f.site.value, f.code.value) } },
       h('label', {}, h('span', {}, t('Address of the site', '網站網址')), h('input', { name: 'site', type: 'text', required: true, spellcheck: 'false', autocapitalize: 'off', placeholder: 'your.site', ready: el => setTimeout(() => el.focus(), 30) })),
       h('label', {}, h('span', {}, t('Code', '連結碼')), h('input', { name: 'code', type: 'text', required: true, spellcheck: 'false', autocomplete: 'off', class: 'mono' })),
@@ -351,8 +351,8 @@ function apps() {
       h('p', { class: 'note' }, t('An app gets answers in words. It sees no file, no key and no sign-in of yours, unless you give it a folder yourself.', 'app 拿到的只有文字回答。你的檔案、key 和登入它都看不到，除非你自己給它某個資料夾。')),
       h('ol', {},
         h('li', { class: can.length ? 'done' : '' }, h('b', {}, t('An AI that is ready', '一個準備好的 AI')), h('span', {}, can.length ? can.map(a => a.name).join(t(', ', '、')) : S.ai.every(a => a.looked) ? t('None yet.', '還沒有。') : t('Looking…', '正在找…')), !can.length && button(t('Set one up', '去設定'), () => go('ai'), 'main')),
-        h('li', {}, h('b', {}, t('An app that asks', '一個會來問的 app')), h('span', {}, t('Press “ai-porter” on a site, or start a program that knows it.', '在網站上按「ai-porter」，或打開支援它的程式。')), button(t('Link an app', '連結 app'), linkApp)),
-        h('li', {}, h('b', {}, t('No app yet?', '手邊沒有 app？')), h('span', {}, t('Try the small chat that comes along. Run this in a terminal:', '試試內附的小聊天網站，在終端機執行：')), code('ai-porter demo')))) :
+        h('li', {}, h('b', {}, t('An app that asks', '一個會來問的 app')), h('span', {}, t('Press “AnyOwl” on a site, or start a program that knows it.', '在網站上按「AnyOwl」，或打開支援它的程式。')), button(t('Link an app', '連結 app'), linkApp)),
+        h('li', {}, h('b', {}, t('No app yet?', '手邊沒有 app？')), h('span', {}, t('Try the small chat that comes along. Run this in a terminal:', '試試內附的小聊天網站，在終端機執行：')), code('anyowl demo')))) :
       h('ul', { class: 'rows' }, S.apps.map(appRow)),
     !none && h('p', { class: 'foot' }, t('Unlinking or pausing stops an app at once.', '斷開或暫停會讓 app 立刻停下來。')))
 }
@@ -382,7 +382,7 @@ function inWindow(a, what) {
     if (over) return h('div', {}, h('h2', {}, title), h('p', { class: 'well' }, icon('check'), what === 'signin' ? t(`You are signed in. ${a.name} is ready.`, `已經登入，${a.name} 可以用了。`) : t(`${a.name} ${now.state.version || ''} is here.`, `${a.name} ${now.state.version || ''} 裝好了。`)),
       h('div', { class: 'actions' }, what === 'install' && !now.state.signedIn && now.signIn ? button(t('Now sign in', '接著登入'), () => inWindow(now, 'signin'), 'main') : button(t('Done', '好了'), shut, 'main')))
     return h('div', {}, h('h2', {}, title),
-      h('p', {}, what === 'signin' ? [t(`${a.name} asks for it itself, in a window of its own. ai-porter never sees your password or sign-in.`, `由 ${a.name} 自己在它的視窗裡處理，ai-porter 看不到你的密碼和登入資料。`), now.state.apart && t(` ${a.name} sends your own notes along with every question. So that no app gets them, it is signed in once more for ai-porter alone; your own sign-in stays as it is.`, `${a.name} 每次都會附上你寫給它的個人說明。為了不讓 app 拿到，這裡要替 ai-porter 另外登入一次；你原本的登入不受影響。`)] : t(`This is ${a.company}’s own installer, from ${a.company}’s own address:`, `這是 ${a.company} 官方的安裝指令，從官方網址下載：`)),
+      h('p', {}, what === 'signin' ? [t(`${a.name} asks for it itself, in a window of its own. AnyOwl never sees your password or sign-in.`, `由 ${a.name} 自己在它的視窗裡處理，AnyOwl 看不到你的密碼和登入資料。`), now.state.apart && t(` ${a.name} sends your own notes along with every question. So that no app gets them, it is signed in once more for AnyOwl alone; your own sign-in stays as it is.`, `${a.name} 每次都會附上你寫給它的個人說明。為了不讓 app 拿到，這裡要替 AnyOwl 另外登入一次；你原本的登入不受影響。`)] : t(`This is ${a.company}’s own installer, from ${a.company}’s own address:`, `這是 ${a.company} 官方的安裝指令，從官方網址下載：`)),
       code(command),
       S.screen ? h('p', { class: 'note' }, t('A window opens and runs it before your eyes. This page follows by itself.', '會開一個視窗，在你眼前執行。這一頁會自己跟上。')) : h('p', { class: 'note' }, t('This computer has no screen: run it in your terminal there. This page follows by itself.', '這台電腦沒有螢幕，請在它的終端機執行。這一頁會自己跟上。')),
       h('div', { class: 'actions' }, S.screen && pressing('window', what === 'signin' ? t('Open the window', '打開視窗') : t('Run it now', '現在執行'), async () => { await call('POST', `/ui/ai/${a.id}/terminal`, { what }); say(t('A window was opened.', '視窗打開了。')) }, 'main'),
@@ -426,7 +426,7 @@ function localFor(a) {
     const now = S.ai.find(x => x.id === a.id)
     if (now.state.found) return h('div', {}, h('h2', {}, a.name), h('p', { class: 'well' }, icon('check'), now.state.models.length ? t(`${a.name} is here, with ${now.state.models.length} models.`, `找到 ${a.name} 了，有 ${now.state.models.length} 個模型。`) : t(`${a.name} is here, but has no model yet. Get one with it.`, `找到 ${a.name} 了，但還沒有模型，請用它下載一個。`)), h('div', { class: 'actions' }, button(t('Done', '好了'), shut, 'main')))
     return h('div', {}, h('h2', {}, a.name), rules(a),
-      h('p', {}, t('Start it, with a model loaded. ai-porter looks for it at ', '先啟動它並載入模型。ai-porter 會到這裡找它：'), h('code', {}, now.address), t('. ', '。'), away_(t('How to start it', '怎麼啟動'), a.official)),
+      h('p', {}, t('Start it, with a model loaded. AnyOwl looks for it at ', '先啟動它並載入模型。AnyOwl 會到這裡找它：'), h('code', {}, now.address), t('. ', '。'), away_(t('How to start it', '怎麼啟動'), a.official)),
       a.install && button(t('Not installed yet?', '還沒安裝？'), () => inWindow(a, 'install'), 'small'),
       h('form', { class: 'two', onsubmit: e => { e.preventDefault(); const v = e.target.elements.at.value; act('at', () => call('PATCH', '/ui/ai/' + a.id, { address: v })) } },
         h('label', {}, h('span', {}, t('Another address', '換一個網址')), h('input', { name: 'at', type: 'text', class: 'mono', spellcheck: 'false', value: now.address })), pressing('at', t('Look there', '去那裡找'), () => call('PATCH', '/ui/ai/' + a.id, { address: document.querySelector('dialog [name=at]').value }), 'main')))
@@ -468,7 +468,7 @@ function aiMore(a) {
       s.version && [h('dt', {}, t('Version', '版本')), h('dd', {}, s.version, s.fit !== 'none' && h('small', {}, s.fit === 'tested' ? t(` adapter v${s.adapter}, tested with this version`, ` adapter v${s.adapter}，這個版本測過`) : t(` adapter v${s.adapter}, newer than tested; it passed the check`, ` adapter v${s.adapter}，比測過的新，自我檢查通過`)))],
       s.path && a.way !== 'key' && [h('dt', {}, t('Where', '位置')), h('dd', {}, (s.copies || []).length > 1 ? pick(s.path, s.copies.map(c => [c.path, `${c.path}  ${c.version}`]), path => act('path', () => call('PATCH', '/ui/ai/' + a.id, { path })), t('Which copy', '用哪一份')) : h('code', {}, s.path))],
       h('dt', {}, t('Can do', '能做的')), h('dd', {}, cans.join(t(', ', '、'))),
-      s.models.length > 0 && a.way !== 'subscription' ? [h('dt', {}, t('Model', '模型')), h('dd', {}, pick(a.model, [['', s.usual ? t(`${s.usual} (chosen by ai-porter)`, `${s.usual}（ai-porter 選的）`) : t('Its own choice', '由它自己決定')], ...s.models.map(m => [m.id, m.name])], v => act('model', () => call('PATCH', '/ui/ai/' + a.id, { model: v })), t('The model that is used when an app asks for none', 'app 沒指定時用的模型')))] : s.models.length > 0 && [h('dt', {}, t('Models', '模型')), h('dd', {}, s.models.slice(0, 12).map(m => m.name).join(t(', ', '、')), s.models.length > 12 && t(` and ${s.models.length - 12} more`, `，還有 ${s.models.length - 12} 個`))],
+      s.models.length > 0 && a.way !== 'subscription' ? [h('dt', {}, t('Model', '模型')), h('dd', {}, pick(a.model, [['', s.usual ? t(`${s.usual} (chosen by AnyOwl)`, `${s.usual}（AnyOwl 選的）`) : t('Its own choice', '由它自己決定')], ...s.models.map(m => [m.id, m.name])], v => act('model', () => call('PATCH', '/ui/ai/' + a.id, { model: v })), t('The model that is used when an app asks for none', 'app 沒指定時用的模型')))] : s.models.length > 0 && [h('dt', {}, t('Models', '模型')), h('dd', {}, s.models.slice(0, 12).map(m => m.name).join(t(', ', '、')), s.models.length > 12 && t(` and ${s.models.length - 12} more`, `，還有 ${s.models.length - 12} 個`))],
       h('dt', {}, t('Rules', '規定')), h('dd', { class: a.terms.clear ? '' : 'unclear' }, lang === 'zh-TW' && a.terms.saysZh || a.terms.says, ' ', away_(t('Read them', '看原文'), a.terms.url)),
       h('dt', {}, t('Reached by', '管道')), h('dd', {}, a.way === 'subscription' ? t(`${a.company}’s own program, unchanged`, `${a.company} 官方的程式，原封不動`) : a.id === 'own' ? t('The address you gave', '你填的網址') : a.way === 'key' ? t(`${a.company}’s official API`, `${a.company} 官方 API`) : t('The program’s own address on this computer', '這個程式在本機開的網址'), ' ', away_(t('Documentation', '官方文件'), a.official)),
       a.tried !== 'real' && [h('dt', {}, t('Tried', '測試')), h('dd', {}, a.tried === 'stand-in' ? t('With the real program and a stand-in for the AI; not yet with a real account.', '用真的程式加上假的 AI 測過，還沒用真帳號試過。') : t('Not yet with a real account.', '還沒用真帳號試過。'))]),
@@ -490,7 +490,7 @@ function ais() {
     mine.length > 0 && h('ul', { class: 'rows' }, mine.map(aiRow)),
     mine.length > 1 && h('div', { class: 'card slim' }, sw(t('When one is used up, go on with the next', '一個用完了，就換下一個'), S.settings.moveOn, v => act('moveOn', () => call('PATCH', '/ui/settings', { moveOn: v })), t('Off: the app is told that the limit is reached. The next one may be an API key that costs money.', '關著的時候，app 會收到「用量到上限」。下一個可能是要付費的 API key。'))),
     S.adapters.can && h('div', { class: 'card slim' }, sw(t('Look for newer adapters every day', '每天看看有沒有新的 adapter'), !S.settings.noFetch, v => act('noFetch', () => call('PATCH', '/ui/settings', { noFetch: !v })),
-      S.adapters.serial ? t(`In use: those of ${S.adapters.made}. They are signed and hold no code.`, `目前用的是 ${S.adapters.made} 的版本。都有簽章，裡面沒有程式碼。`) : t('In use: those that came with this ai-porter.', '目前用的是這個版本內附的。')),
+      S.adapters.serial ? t(`In use: those of ${S.adapters.made}. They are signed and hold no code.`, `目前用的是 ${S.adapters.made} 的版本。都有簽章，裡面沒有程式碼。`) : t('In use: those that came with this AnyOwl.', '目前用的是這個版本內附的。')),
       h('div', { class: 'actions' }, pressing('newer', t('Look now', '現在看'), async () => { const v = await call('POST', '/ui/adapters', {}); say(v.new ? t('Newer adapters are in use.', '換成新的 adapter 了。') : t('There are none newer.', '已經是最新的。')) }, 'small'),
         S.adapters.serial > 0 && pressing('back', t('Go back to those that came along', '換回內附的'), () => call('POST', '/ui/adapters', { back: true }), 'small quiet'))),
     ['subscription', 'local', 'key'].map(w => {
@@ -555,24 +555,24 @@ function draw() {
 }
 
 function whole() {
-  if (barred && elsewhere) return h('main', { class: 'alone' }, h('section', { class: 'card' }, h('h1', {}, 'ai-porter'), h('p', { class: 'well' }, icon('check'), t('This page has opened anew in your usual browser. Go on there; you can close this one.', '這一頁已在你平常用的瀏覽器重新打開，請到那邊繼續，這一頁可以關掉。')), languages()))
-  if (barred) return h('main', { class: 'alone' }, h('section', { class: 'card' }, h('h1', {}, 'ai-porter'), h('p', {}, t('This browser is not known here yet. Run this on the computer that ai-porter runs on:', '這個瀏覽器還沒被認得。在執行 ai-porter 的那台電腦上執行：')), code('ai-porter'), h('p', { class: 'note' }, t('It opens this page and lets this browser in. That way no other program or website can use the page.', '它會打開這一頁，並讓這個瀏覽器進來。這樣別的程式和網站就用不了這一頁。')), languages()))
-  if (!S) return h('main', { class: 'alone' }, h('p', { class: 'note' }, away ? t('ai-porter is not running. Start it with: ai-porter', 'ai-porter 沒有在執行。用這個指令啟動：ai-porter') : '…'))
+  if (barred && elsewhere) return h('main', { class: 'alone' }, h('section', { class: 'card' }, h('h1', {}, 'AnyOwl'), h('p', { class: 'well' }, icon('check'), t('This page has opened anew in your usual browser. Go on there; you can close this one.', '這一頁已在你平常用的瀏覽器重新打開，請到那邊繼續，這一頁可以關掉。')), languages()))
+  if (barred) return h('main', { class: 'alone' }, h('section', { class: 'card' }, h('h1', {}, 'AnyOwl'), h('p', {}, t('This browser is not known here yet. Run this on the computer that AnyOwl runs on:', '這個瀏覽器還沒被認得。在執行 AnyOwl 的那台電腦上執行：')), code('anyowl'), h('p', { class: 'note' }, t('It opens this page and lets this browser in. That way no other program or website can use the page.', '它會打開這一頁，並讓這個瀏覽器進來。這樣別的程式和網站就用不了這一頁。')), languages()))
+  if (!S) return h('main', { class: 'alone' }, h('p', { class: 'note' }, away ? t('AnyOwl is not running. Start it with: anyowl', 'AnyOwl 沒有在執行。用這個指令啟動：anyowl') : '…'))
   const waits = S.links.length + S.wishes.length + (came ? 1 : 0)
-  document.title = (waits ? `(${waits}) ` : '') + 'ai-porter'
+  document.title = (waits ? `(${waits}) ` : '') + 'AnyOwl'
   const tab = (id, words) => h('button', { class: view === id ? 'here' : '', 'aria-current': view === id ? 'page' : undefined, onclick: () => go(id) }, icon(id, id !== 'log'), h('span', {}, words))
   return h('div', { class: 'whole' },
     h('header', {}, h('div', { class: 'in' },
-      h('a', { class: 'mark', href: '#', onclick: e => { e.preventDefault(); go('apps') } }, h('span', { class: 'logo', 'aria-hidden': 'true' }), 'ai-porter'),
+      h('a', { class: 'mark', href: '#', onclick: e => { e.preventDefault(); go('apps') } }, h('span', { class: 'logo', 'aria-hidden': 'true' }), 'AnyOwl'),
       h('nav', {}, tab('apps', 'Apps'), tab('ai', 'AI'), tab('log', t('History', '紀錄'))),
       h('div', { class: 'end' }, languages(), pressing('all', S.settings.paused ? t('Go on', '恢復') : t('Pause all', '全部暫停'), () => call('PATCH', '/ui/settings', { paused: !S.settings.paused }), S.settings.paused ? 'main small' : 'small')))),
     h('main', {},
-      away && h('p', { class: 'strip bad' }, t('ai-porter does not answer. Start it again with: ai-porter', 'ai-porter 沒有回應。用這個指令重新啟動：ai-porter')),
+      away && h('p', { class: 'strip bad' }, t('AnyOwl does not answer. Start it again with: anyowl', 'AnyOwl 沒有回應。用這個指令重新啟動：anyowl')),
       S.settings.paused && h('p', { class: 'strip' }, t('Everything is paused. No app is answered.', '全部暫停中，任何 app 都不會得到回答。')),
       S.mended && h('p', { class: 'strip' }, t('The settings could not be read, so the last good copy is in use and everything was paused. Look through your apps, then go on. The broken file: ', '設定檔讀不出來，現在用的是上一份好的，並先全部暫停。請看過你的 app 再按恢復。壞掉的檔案：'), h('code', {}, S.mended)),
       h('div', { class: 'waits', 'aria-live': 'polite' }, S.wishes.map(wishCard), came && cameCard(), S.links.map(linkCard)),
       view === 'ai' ? ais() : view === 'log' ? log() : apps(),
-      h('footer', {}, `ai-porter ${S.version}`, button(t('Shut out other browsers', '讓其他瀏覽器都登出'), () => act('others', async () => { await call('DELETE', '/ui/browsers'); say(t('Only this browser can open the page now.', '現在只有這個瀏覽器進得來。')) }), 'quiet small'))),
+      h('footer', {}, `AnyOwl ${S.version}`, button(t('Shut out other browsers', '讓其他瀏覽器都登出'), () => act('others', async () => { await call('DELETE', '/ui/browsers'); say(t('Only this browser can open the page now.', '現在只有這個瀏覽器進得來。')) }), 'quiet small'))),
     h('dialog', { onclose: () => { if (dialog) shut() }, onclick: e => { if (e.target.tagName === 'DIALOG') shut() } }, dialog && h('div', { class: 'sheet' }, button(icon('x'), shut, 'icon-button shut', { 'aria-label': t('Close', '關閉') }), dialog())),
     h('div', { class: 'toast' + (toast ? ' up' : '') + (toast && toast.bad ? ' bad' : ''), role: 'status' }, toast ? toast.text : ''))
 }

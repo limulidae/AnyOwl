@@ -15,10 +15,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/limulidae/ai-porter/internal/ai"
-	"github.com/limulidae/ai-porter/internal/desk"
-	"github.com/limulidae/ai-porter/internal/keep"
-	"github.com/limulidae/ai-porter/internal/ws"
+	"github.com/limulidae/anyowl/internal/ai"
+	"github.com/limulidae/anyowl/internal/desk"
+	"github.com/limulidae/anyowl/internal/keep"
+	"github.com/limulidae/anyowl/internal/ws"
 )
 
 // Message is everything that is said over a line, in both directions. What an app asks and what it is answered is the same as at
@@ -120,7 +120,7 @@ func Door(site string) (string, error) {
 		return "", errors.New("site_address")
 	}
 	if u.Path == "" || u.Path == "/" {
-		u.Path = "/porter"
+		u.Path = "/owl"
 	}
 	u.RawQuery = ""
 	return u.String(), nil

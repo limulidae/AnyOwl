@@ -5,14 +5,14 @@ import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createHmac, randomUUID } from 'node:crypto'
-import { AI, PorterError } from './answer.js'
+import { AI, OwlError } from './answer.js'
 
-export { PorterError }
+export { OwlError }
 
-const home = () => process.env.AI_PORTER_HOME || join(homedir(), '.ai-porter')
+const home = () => process.env.ANYOWL_HOME || join(homedir(), '.anyowl')
 const wait = ms => new Promise(r => setTimeout(r, ms))
 
-/** The person's own ai-porter, which proves that it is: another program could stand on its port and wait for a token. */
+/** The person's own AnyOwl, which proves that it is: another program could stand on its port and wait for a token. */
 async function find() {
   try {
     const { port, secret } = JSON.parse(await readFile(join(home(), 'daemon.json'), 'utf8'))
@@ -22,10 +22,10 @@ async function find() {
   } catch { /* Not running. */ }
 }
 
-/** The ai-porter that came along as a package of its own, when the app brought one. */
+/** The AnyOwl that came along as a package of its own, when the app brought one. */
 function brought() {
-  const exe = process.platform === 'win32' ? 'ai-porter.exe' : 'ai-porter'
-  try { return createRequire(import.meta.url).resolve(`@ai-porter/${process.platform}-${process.arch}/${exe}`) } catch { return null }
+  const exe = process.platform === 'win32' ? 'anyowl.exe' : 'anyowl'
+  try { return createRequire(import.meta.url).resolve(`@anyowl/${process.platform}-${process.arch}/${exe}`) } catch { return null }
 }
 
 async function start(exe) {
@@ -40,7 +40,7 @@ async function start(exe) {
 /** Where the token is kept: a file only this person can read. */
 function file(app) {
   const name = app.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'app'
-  const at = join(process.platform === 'win32' && process.env.APPDATA || process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), name, 'ai-porter.token')
+  const at = join(process.platform === 'win32' && process.env.APPDATA || process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), name, 'anyowl.token')
   return {
     get: () => readFile(at, 'utf8').then(s => s.trim(), () => null),
     async set(token) {
@@ -53,18 +53,18 @@ function file(app) {
 }
 
 const say = ({ app, check, open, opened }) => console.error(opened
-  ? `ai-porter asks you in your browser whether ${app} may use your AI. Its code is ${check}.`
-  : `Open ai-porter's page (run "ai-porter page" on this computer) and allow ${app}. Its code is ${check}.`)
+  ? `anyowl asks you in your browser whether ${app} may use your AI. Its code is ${check}.`
+  : `Open AnyOwl's page (run "anyowl page" on this computer) and allow ${app}. Its code is ${check}.`)
 
 /**
- * Connects this program with the person's ai-porter. The first time, the person is asked; after that it goes by itself.
+ * Connects this program with the person's AnyOwl. The first time, the person is asked; after that it goes by itself.
  */
 export async function connect({ app, about, needs, exe, keep = file(app), onAsk = say, signal } = {}) {
   if (!app) throw new TypeError('connect needs { app: "The name of your app" }')
   let at = await find()
   const own = exe ?? brought()
   if (!at && own) at = await start(own)
-  if (!at) throw new PorterError({ code: 'not_running', message: 'ai-porter is not running on this computer.', fix: 'Start it, or get it at https://github.com/limulidae/ai-porter' })
+  if (!at) throw new OwlError({ code: 'not_running', message: 'AnyOwl is not running on this computer.', fix: 'Start it, or get it at https://github.com/limulidae/anyowl' })
 
   const call = async (method, path, body, token) => {
     let r
@@ -72,10 +72,10 @@ export async function connect({ app, about, needs, exe, keep = file(app), onAsk 
       r = await fetch(at + path, { method, headers: { 'Accept-Language': Intl.DateTimeFormat().resolvedOptions().locale, ...(body && { 'Content-Type': 'application/json' }), ...(token && { Authorization: 'Bearer ' + token }) }, body: body && JSON.stringify(body), signal })
     } catch (e) {
       if (signal?.aborted) throw signal.reason
-      throw new PorterError({ code: 'not_running', message: 'ai-porter does not answer any more.', fix: 'Start it again.', said: String(e.cause ?? e) })
+      throw new OwlError({ code: 'not_running', message: 'AnyOwl does not answer any more.', fix: 'Start it again.', said: String(e.cause ?? e) })
     }
     if (r.status === 204) return null
-    if (!r.ok) throw new PorterError(await r.json().catch(() => ({})))
+    if (!r.ok) throw new OwlError(await r.json().catch(() => ({})))
     return r
   }
   const json = async (...a) => { const r = await call(...a); return r && r.json() }
@@ -87,7 +87,7 @@ export async function connect({ app, about, needs, exe, keep = file(app), onAsk 
     for (;;) {
       const v = await json('GET', `/v1/connect/${asked.id}?wait=25`)
       if (v.status === 'yes') return v.token
-      if (v.status === 'no') throw new PorterError({ code: 'refused', message: `The person did not allow ${app}.`, fix: 'Ask again only when they want it.' })
+      if (v.status === 'no') throw new OwlError({ code: 'refused', message: `The person did not allow ${app}.`, fix: 'Ask again only when they want it.' })
     }
   }
 
@@ -115,7 +115,7 @@ export async function connect({ app, about, needs, exe, keep = file(app), onAsk 
               if (e.type === 'done' || e.type === 'error') return
             }
           } catch (e) {
-            if (e instanceof PorterError && e.code !== 'not_running' || signal?.aborted) throw e
+            if (e instanceof OwlError && e.code !== 'not_running' || signal?.aborted) throw e
             if (++tries > 5) throw e
           }
           await wait(200 * 2 ** tries)
@@ -145,4 +145,4 @@ async function* lines(body) {
   }
 }
 
-export default { connect, PorterError }
+export default { connect, OwlError }

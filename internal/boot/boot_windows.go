@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"unsafe"
 
-	"github.com/limulidae/ai-porter/internal/keep"
+	"github.com/limulidae/anyowl/internal/keep"
 )
 
 var (
@@ -118,7 +118,7 @@ func Install(self string) (string, error) {
 		if changed, err := onPath(dir, true); err != nil {
 			note += "\nThe command is not on your PATH: " + err.Error()
 		} else if changed {
-			note += "\nThe command ai-porter works in terminals you open from now on."
+			note += "\nThe command " + keep.Name + " works in terminals you open from now on."
 		}
 	}
 	return note, nil
@@ -187,7 +187,7 @@ func writeAs(key, name, value string, kind uint32) error {
 
 const linkKey = `Software\Classes\` + keep.Name
 
-// Register has the system open ai-porter for addresses that begin with "ai-porter:", as the button of a website has.
+// Register has the system open AnyOwl for addresses that begin with "AnyOwl:", as the button of a website has.
 func Register(self string) error {
 	self = quiet(self)
 	return errors.Join(

@@ -1,4 +1,4 @@
-class PorterError(Exception):
+class OwlError(Exception):
     """Something that did not work, in words fit to be shown. Programs go by `code`."""
 
     def __init__(self, code="ai_failed", message="", fix="", said="", **_):

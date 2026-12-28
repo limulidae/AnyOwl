@@ -1,13 +1,13 @@
-"""For the server of a website: the door that the ai-porters of its people call at. Nobody's computer is called from here.
+"""For the server of a website: the door that the AnyOwls of its people call at. Nobody's computer is called from here.
 
-    from ai_porter.site import PorterSite
+    from anyowl.site import OwlSite
     from starlette.routing import WebSocketRoute
 
-    porter = PorterSite(app="Your site", url="https://your.site/porter")
-    app.router.routes.append(WebSocketRoute("/porter", porter))  # FastAPI, Starlette; porter is a plain ASGI app
+    owl = OwlSite(app="Your site", url="https://your.site/owl")
+    app.router.routes.append(WebSocketRoute("/owl", owl))  # FastAPI, Starlette; owl is a plain ASGI app
 
-    link = await porter.link("mei")               # a code and the address of a button, for the person signed in as mei
-    text = await porter.ai("mei").ask("Hello")    # answered by mei's own AI
+    link = await owl.link("mei")               # a code and the address of a button, for the person signed in as mei
+    text = await owl.ai("mei").ask("Hello")    # answered by mei's own AI
 
 The protocol is written down in spec/README.md, "The door of a website".
 
@@ -28,10 +28,10 @@ import uuid
 from typing import Any, AsyncIterator, Awaitable, Callable
 from urllib.parse import quote
 
-from .errors import PorterError
+from .errors import OwlError
 from .local import Answer
 
-__all__ = ["MemoryBus", "MemoryStore", "PorterError", "PorterSite"]
+__all__ = ["MemoryBus", "MemoryStore", "OwlError", "OwlSite"]
 
 _LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # None that is taken for another.
 
@@ -94,17 +94,17 @@ class MemoryBus:
         return off
 
 
-class PorterSite:
+class OwlSite:
     def __init__(self, app: str, url: str, about: str | None = None, needs: dict | None = None, store=None, bus=None, patience: float = 75):
         self.app, self.url, self.about, self.needs, self.patience = app, url, about, needs, patience
         self.store, self.bus = store or MemoryStore(), bus or MemoryBus()
         self.delay = getattr(self.bus, "delay", 0.3)
 
     async def _tell(self, channel: str, v: dict) -> None:
-        await _settled(self.bus.publish("porter:" + channel, json.dumps(v)))
+        await _settled(self.bus.publish("owl:" + channel, json.dumps(v)))
 
     async def _listen(self, channel: str, f: Callable[[dict], None]) -> Callable[[], Awaitable[None]]:
-        off = await _settled(self.bus.subscribe("porter:" + channel, lambda text: f(json.loads(text))))
+        off = await _settled(self.bus.subscribe("owl:" + channel, lambda text: f(json.loads(text))))
 
         async def end():
             await _settled(off())
@@ -115,7 +115,7 @@ class PorterSite:
         """An ASGI app of its own: mount it at the path of `url`."""
         if scope["type"] == "http":
             await send({"type": "http.response.start", "status": 426, "headers": [(b"content-type", b"text/plain")]})
-            await send({"type": "http.response.body", "body": b"ai-porter calls here, over a WebSocket."})
+            await send({"type": "http.response.body", "body": b"AnyOwl calls here, over a WebSocket."})
             return
         if scope["type"] != "websocket" or (await receive())["type"] != "websocket.connect":
             return
@@ -216,7 +216,7 @@ class PorterSite:
         code = "".join(secrets.choice(_LETTERS) for _ in range(10))
         await self.store.put_code(_digest(code), {"account": account, "name": name, "until": time.time() + 600})
         to = f"site={quote(self.url, safe='')}&code={code}"
-        return {"code": code, "check": code[:4], "site": self.url, "open": "ai-porter://link?" + to, "open_running": "http://127.0.0.1:7717/connect#" + to}
+        return {"code": code, "check": code[:4], "site": self.url, "open": "anyowl://link?" + to, "open_running": "http://127.0.0.1:7717/connect#" + to}
 
     async def status(self, account: str) -> dict:
         """Whether the person linked a computer, and what the one that would answer says of itself."""
@@ -243,7 +243,7 @@ class PorterSite:
 class _Follow:
     """Follows which of a person's computers are here."""
 
-    def __init__(self, site: PorterSite, account: str):
+    def __init__(self, site: OwlSite, account: str):
         self._site, self._account, self._all, self._news = site, account, {}, asyncio.Event()
 
     async def __aenter__(self):
@@ -276,7 +276,7 @@ class _Follow:
 
 
 class SiteAI:
-    def __init__(self, site: PorterSite, account: str):
+    def __init__(self, site: OwlSite, account: str):
         self._site, self._account = site, account
 
     async def events(self, text: str, **more) -> AsyncIterator[dict]:
@@ -303,7 +303,7 @@ class SiteAI:
                     if here:
                         lost = time.monotonic()
                     elif time.monotonic() - lost > site.patience:
-                        raise PorterError("computer_off", "Your computer is not connected.", "Turn it on and see that ai-porter runs there.")
+                        raise OwlError("computer_off", "Your computer is not connected.", "Turn it on and see that AnyOwl runs there.")
                     try:
                         e = await asyncio.wait_for(got.get(), 0.25)
                     except asyncio.TimeoutError:
@@ -311,7 +311,7 @@ class SiteAI:
                     if e["type"] in ("done", "error"):
                         over = True
                     if e["type"] == "error":
-                        raise PorterError(**e)
+                        raise OwlError(**e)
                     yield e
                     if over:
                         return

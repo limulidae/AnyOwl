@@ -1,7 +1,7 @@
 import type { Duplex } from 'node:stream'
 import type { IncomingMessage } from 'node:http'
 import type { About, AI, Needs } from './index.js'
-export { PorterError } from './index.js'
+export { OwlError } from './index.js'
 
 export interface Linked { account: string; computer: string; since: number }
 
@@ -45,4 +45,4 @@ export interface Site {
 
 export function memoryStore(): Store
 export function memoryBus(): Bus
-export function porterSite(options: { app: string; url: string; about?: string; needs?: Pick<Needs, 'web' | 'daily'>; store?: Store; bus?: Bus; patience?: number }): Site
+export function owlSite(options: { app: string; url: string; about?: string; needs?: Pick<Needs, 'web' | 'daily'>; store?: Store; bus?: Bus; patience?: number }): Site

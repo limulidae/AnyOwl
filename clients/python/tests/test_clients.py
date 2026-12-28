@@ -1,4 +1,4 @@
-"""Both halves of the package against a real ai-porter, with a stand-in for the AI. Needs Go, and pip install uvicorn websockets.
+"""Both halves of the package against a real AnyOwl, with a stand-in for the AI. Needs Go, and pip install uvicorn websockets.
 
     python -m unittest discover -s tests
 """
@@ -17,13 +17,13 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
-import ai_porter  # noqa: E402
-from ai_porter import PorterError  # noqa: E402
-from ai_porter.site import MemoryBus, MemoryStore, PorterSite  # noqa: E402
+import anyowl  # noqa: E402
+from anyowl import OwlError  # noqa: E402
+from anyowl.site import MemoryBus, MemoryStore, OwlSite  # noqa: E402
 
-ROOT, REPO = Path(tempfile.mkdtemp(prefix="porter-py-")), Path(__file__).parents[3]
-EXE = str(ROOT / ("ai-porter.exe" if os.name == "nt" else "ai-porter"))
-os.environ.update(AI_PORTER_HOME=str(ROOT / "home"), AI_PORTER_NO_BROWSER="1", XDG_CONFIG_HOME=str(ROOT / "config"), APPDATA=str(ROOT / "config"))
+ROOT, REPO = Path(tempfile.mkdtemp(prefix="owl-py-")), Path(__file__).parents[3]
+EXE = str(ROOT / ("anyowl.exe" if os.name == "nt" else "anyowl"))
+os.environ.update(ANYOWL_HOME=str(ROOT / "home"), ANYOWL_NO_BROWSER="1", XDG_CONFIG_HOME=str(ROOT / "config"), APPDATA=str(ROOT / "config"))
 
 
 class Person:
@@ -69,8 +69,8 @@ def linked(app, yes=True, **more):
 
     def go():
         try:
-            out.append(ai_porter.connect(app, exe=EXE, on_ask=asked.append, **more))
-        except PorterError as e:
+            out.append(anyowl.connect(app, exe=EXE, on_ask=asked.append, **more))
+        except OwlError as e:
             out.append(e)
 
     t = threading.Thread(target=go)
@@ -85,8 +85,8 @@ def linked(app, yes=True, **more):
 
 class Program(unittest.TestCase):
     def test_all(self):
-        with self.assertRaises(PorterError) as e:
-            ai_porter.connect("Notes")
+        with self.assertRaises(OwlError) as e:
+            anyowl.connect("Notes")
         self.assertEqual(e.exception.code, "not_running")
         ai = linked("Notes", needs={"web": True})
         said = ai.ask("Hi <<say Hello, Mei.>>")
@@ -99,7 +99,7 @@ class Program(unittest.TestCase):
         talk.ask("I am Mei <<say Hi.>>")
         self.assertEqual("".join(talk.stream("Who am I? <<say Mei.>>")), "Mei.")
         self.assertTrue(talk.id.startswith("c_"))
-        with self.assertRaises(PorterError) as e:
+        with self.assertRaises(OwlError) as e:
             ai.ask("x", web=True)
         self.assertEqual(e.exception.code, "not_allowed")
         self.assertTrue(e.exception.fix)
@@ -109,11 +109,11 @@ class Program(unittest.TestCase):
             break
         self.assertLess(time.monotonic() - began, 5)
         # Known the second time: nobody is asked.
-        self.assertEqual(ai_porter.connect("Notes", on_ask=lambda _: self.fail("asked twice")).status()["app"], "Notes")
+        self.assertEqual(anyowl.connect("Notes", on_ask=lambda _: self.fail("asked twice")).status()["app"], "Notes")
         if os.name != "nt":
-            self.assertEqual((ROOT / "config" / "notes" / "ai-porter.token").stat().st_mode & 0o777, 0o600)
+            self.assertEqual((ROOT / "config" / "notes" / "anyowl.token").stat().st_mode & 0o777, 0o600)
         ai.unlink()
-        with self.assertRaises(PorterError) as e:
+        with self.assertRaises(OwlError) as e:
             ai.ask("x")
         self.assertEqual(e.exception.code, "not_linked")
         self.assertEqual(linked("Nosy", yes=False).code, "refused")
@@ -166,20 +166,20 @@ class Site(unittest.IsolatedAsyncioTestCase):
             await asyncio.sleep(0.05)
 
     async def test_one(self):
-        site = PorterSite("Tea house", "http://localhost:9880/porter")
+        site = OwlSite("Tea house", "http://localhost:9880/owl")
         await self.serve([site], 9880)
         self.assertFalse((await site.status("mei"))["linked"])
         await self.link(site, "mei")
         ai = site.ai("mei")
         self.assertEqual(await ai.ask("<<say Green or black?>>"), "Green or black?")
-        with self.assertRaises(PorterError) as e:
+        with self.assertRaises(OwlError) as e:
             await ai.ask("x", folder="/tmp")
         self.assertEqual(e.exception.code, "not_allowed")
         # The line breaks in the middle; every word comes once.
         asyncio.get_running_loop().call_later(0.7, self.drop)
         self.assertEqual("".join([w async for w in ai.stream("<<wait 2>><<say 0123456789abcdefghij>>")]), "0123456789abcdefghij")
-        with self.assertRaises(PorterError) as e:
-            await PorterSite("x", site.url, patience=0.2).ai("tom").ask("x")
+        with self.assertRaises(OwlError) as e:
+            await OwlSite("x", site.url, patience=0.2).ai("tom").ask("x")
         self.assertEqual(e.exception.code, "computer_off")
         await site.unlink("mei")
         await asyncio.sleep(0.3)
@@ -189,7 +189,7 @@ class Site(unittest.IsolatedAsyncioTestCase):
 
     async def test_several_servers(self):
         store, shared = MemoryStore(), MemoryBus()
-        a, b = (PorterSite("Tea house", "http://localhost:9881/porter", store=store, bus=FarBus(shared)) for _ in "ab")
+        a, b = (OwlSite("Tea house", "http://localhost:9881/owl", store=store, bus=FarBus(shared)) for _ in "ab")
         await self.serve([a, b], 9881)
         await self.link(a, "tom")
         self.assertEqual(await b.ai("tom").ask("<<say From the other one.>>"), "From the other one.")

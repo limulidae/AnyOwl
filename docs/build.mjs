@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), out = process.argv[2] || join(root, 'site')
 const read = f => readFileSync(join(root, f), 'utf8')
-const repo = 'https://github.com/limulidae/ai-porter'
+const repo = 'https://github.com/limulidae/anyowl'
 const langs = { en: 'English', 'zh-TW': '中文' }
 const say = { en: { copy: 'Copy', copied: 'Copied', menu: 'Pages', other: '中文', edit: 'Change this page' }, 'zh-TW': { copy: '複製', copied: '已複製', menu: '目錄', other: 'English', edit: '修改這一頁' } }
 const nav = {
@@ -25,8 +25,8 @@ const adapters = readdirSync(join(root, 'adapters'), { withFileTypes: true }).fi
 const cell = s => String(s).replaceAll('|', '\\|')
 const made = {
   errors: {
-    en: () => `# Every error\n\nAn error has a \`code\` for your program, a \`message\` that says what happened, and a \`fix\` that says what to do. Both are fit to be shown to people; with \`lang\` you choose the language. The last column is the HTTP status at the local door.\n\n| \`code\` | \`message\` | \`fix\` | |\n| --- | --- | --- | --- |\n${errors.map(e => `| \`${e.code}\` | ${cell(e.en)} | ${cell(e.fixEn)} | ${e.status} |`).join('\n')}\n\nThe packages add three of their own: \`not_running\` (ai-porter is not running on this computer), \`refused\` (the person said no) and \`computer_off\` (none of the person's computers is connected to the site).`,
-    'zh-TW': () => `# 所有錯誤\n\n每個錯誤都有給程式看的 \`code\`、說發生什麼事的 \`message\`、說接下來怎麼辦的 \`fix\`。後兩個可以直接給人看，語言用 \`lang\` 選。最後一欄是本機的門回的 HTTP 狀態碼。\n\n| \`code\` | \`message\` | \`fix\` | |\n| --- | --- | --- | --- |\n${errors.map(e => `| \`${e.code}\` | ${cell(e.zh)} | ${cell(e.fixZh)} | ${e.status} |`).join('\n')}\n\n套件自己另外有三個：\`not_running\`（這台電腦的 ai-porter 沒有在跑）、\`refused\`（使用者拒絕）、\`computer_off\`（使用者沒有任何一台電腦連著這個網站）。`,
+    en: () => `# Every error\n\nAn error has a \`code\` for your program, a \`message\` that says what happened, and a \`fix\` that says what to do. Both are fit to be shown to people; with \`lang\` you choose the language. The last column is the HTTP status at the local door.\n\n| \`code\` | \`message\` | \`fix\` | |\n| --- | --- | --- | --- |\n${errors.map(e => `| \`${e.code}\` | ${cell(e.en)} | ${cell(e.fixEn)} | ${e.status} |`).join('\n')}\n\nThe packages add three of their own: \`not_running\` (AnyOwl is not running on this computer), \`refused\` (the person said no) and \`computer_off\` (none of the person's computers is connected to the site).`,
+    'zh-TW': () => `# 所有錯誤\n\n每個錯誤都有給程式看的 \`code\`、說發生什麼事的 \`message\`、說接下來怎麼辦的 \`fix\`。後兩個可以直接給人看，語言用 \`lang\` 選。最後一欄是本機的門回的 HTTP 狀態碼。\n\n| \`code\` | \`message\` | \`fix\` | |\n| --- | --- | --- | --- |\n${errors.map(e => `| \`${e.code}\` | ${cell(e.zh)} | ${cell(e.fixZh)} | ${e.status} |`).join('\n')}\n\n套件自己另外有三個：\`not_running\`（這台電腦的 AnyOwl 沒有在跑）、\`refused\`（使用者拒絕）、\`computer_off\`（使用者沒有任何一台電腦連著這個網站）。`,
   },
   ways: {
     en: () => ways('en'),
@@ -39,7 +39,7 @@ function ways(lang) {
   const heads = zh ? { subscription: '用已經付費的方案，透過官方的程式', local: '自己電腦上的開源模型', key: '用 API key，走官方 API' } : { subscription: 'A plan the person pays for, through the company’s own program', local: 'Open models on the person’s own computer', key: 'An API key, through the company’s own API' }
   const tried = zh ? { '': '還沒有', 'stand-in': '真的程式加假的 AI', real: '真帳號' } : { '': 'not yet', 'stand-in': 'the real program, a stand-in for the AI', real: 'a real account' }
   const top = zh ? '| AI | 官方文件 | 規定怎麼說 | 試過嗎 |' : '| AI | Official documentation | What the rules say | Tried with |'
-  const intro = zh ? '# 各種管道\n\nai-porter 只走正門：官方的程式、官方的 API，或在自己電腦上跑的模型。這張表從 adapter 直接產生，每一條規定都有人讀過原文，日期寫在後面。這不是法律意見；對外公開的網站請自己看原文，需要時問那家公司。' : '# Every way in\n\nai-porter goes by the front door alone: a company’s own program, its own API, or a model on the person’s computer. This table is made out of the adapters. Each rule was read where it stands, on the day given. It is no legal advice: for a public site read the original, and ask the company where it matters.'
+  const intro = zh ? '# 各種管道\n\nAnyOwl 只走正門：官方的程式、官方的 API，或在自己電腦上跑的模型。這張表從 adapter 直接產生，每一條規定都有人讀過原文，日期寫在後面。這不是法律意見；對外公開的網站請自己看原文，需要時問那家公司。' : '# Every way in\n\nAnyOwl goes by the front door alone: a company’s own program, its own API, or a model on the person’s computer. This table is made out of the adapters. Each rule was read where it stands, on the day given. It is no legal advice: for a public site read the original, and ask the company where it matters.'
   const row = a => `| **${a.name}**<br>${a.company} | [${new URL(a.official).host}](${a.official}) | ${a.terms?.says ? `${cell(zh && a.terms.saysZh || a.terms.says)} ${a.terms.clear ? '' : zh ? '**有不清楚的地方。** ' : '**Not clear in every point.** '}${a.terms.url ? `[${a.terms.read}](${a.terms.url})` : ''}` : '–'} | ${tried[a.tried || '']} |`
   return intro + '\n' + ['subscription', 'local', 'key'].map(w => `\n## ${heads[w]}\n\n${top}\n| --- | --- | --- | --- |\n${adapters.filter(a => a.way === w).sort((a, b) => a.name.localeCompare(b.name)).map(row).join('\n')}\n`).join('') + (zh ? '\n任何講 OpenAI 格式的服務，也可以在頁面上自己填網址加進來。少了哪一個？[加一個 adapter](' : '\nAny other service that speaks OpenAI’s format can be added on the page by its address. One is missing? [Add an adapter](') + repo + '/tree/main/adapters).'
 }
@@ -189,13 +189,13 @@ for (const p of Object.values(pages)) {
 <html lang="${p.lang}">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(p.name === 'index' ? 'ai-porter' : p.title + ' · ai-porter')}</title>
+<title>${esc(p.name === 'index' ? 'AnyOwl' : p.title + ' · AnyOwl')}</title>
 <meta name="description" content="${esc(p.html.replace(/<h1.*?<\/h1>/s, '').replace(/<[^>]+>/g, '').trim().slice(0, 150).replace(/\s+/g, ' '))}">
 <link rel="icon" href="../icon.svg">
 <link rel="stylesheet" href="../docs.css">
 <link rel="alternate" hreflang="${other}" href="../${at(other, p.name)}">
 <script src="../docs.js" defer></script>
-<header><a class="mark" href="./"><img src="../icon.svg" alt="" width="24" height="24">ai-porter</a><button type="button" class="menu" aria-expanded="false" aria-controls="nav">${words.menu}</button><span class="end"><a href="${repo}">GitHub</a><a href="../${at(other, p.name)}" lang="${other}" hreflang="${other}">${words.other}</a></span></header>
+<header><a class="mark" href="./"><img src="../icon.svg" alt="" width="24" height="24">AnyOwl</a><button type="button" class="menu" aria-expanded="false" aria-controls="nav">${words.menu}</button><span class="end"><a href="${repo}">GitHub</a><a href="../${at(other, p.name)}" lang="${other}" hreflang="${other}">${words.other}</a></span></header>
 <div class="whole">
 <nav id="nav">${nav[p.lang].map(([t, l]) => `<b>${esc(t)}</b>${l.map(([n, w]) => `<a href="${to(n)}"${n === p.name ? ' aria-current="page"' : ''}>${esc(w)}</a>`).join('')}`).join('')}</nav>
 <main>
@@ -215,6 +215,6 @@ cpSync(join(root, 'internal/web/page/icon.svg'), join(out, 'icon.svg'))
 if (existsSync(join(root, 'docs/images'))) cpSync(join(root, 'docs/images'), join(out, 'images'), { recursive: true })
 cpSync(join(root, 'llms.txt'), join(out, 'llms.txt'))
 for (const f of readdirSync(join(root, 'spec')).filter(f => f.endsWith('.json'))) cpSync(join(root, 'spec', f), join(out, 'spec', f))
-writeFileSync(join(out, 'index.html'), `<!doctype html><meta charset="utf-8"><title>ai-porter</title><script>location.replace(/^zh/i.test(navigator.language) ? 'zh-TW/' : 'en/')</script><a href="en/">English</a> <a href="zh-TW/">中文</a>\n`)
+writeFileSync(join(out, 'index.html'), `<!doctype html><meta charset="utf-8"><title>AnyOwl</title><script>location.replace(/^zh/i.test(navigator.language) ? 'zh-TW/' : 'en/')</script><a href="en/">English</a> <a href="zh-TW/">中文</a>\n`)
 writeFileSync(join(out, '.nojekyll'), '')
 console.log(`${Object.keys(pages).length} pages in ${out}`)

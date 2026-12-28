@@ -5,7 +5,7 @@ import { WebSocketServer } from 'ws'
 
 const codes = new Map(), tokens = new Map(), lines = new Map(), answers = new Map()
 
-new WebSocketServer({ port: 3000, path: '/porter' }).on('connection', line => {
+new WebSocketServer({ port: 3000, path: '/owl' }).on('connection', line => {
   let account
   const say = m => line.send(JSON.stringify(m))
   line.on('message', data => {
@@ -22,5 +22,5 @@ export const ask = (account, text, words) => { const id = randomBytes(9).toStrin
 // Try it: link with the code this prints, and it asks as soon as your computer is there.
 const code = randomBytes(5).toString('hex').toUpperCase()
 codes.set(code, 'mei@example.com')
-console.log(`ai-porter link http://localhost:3000/porter ${code}`)
+console.log(`anyowl link http://localhost:3000/owl ${code}`)
 const wait = setInterval(() => { if (lines.size) { clearInterval(wait); ask('mei@example.com', process.argv[2] || 'Say hello', words => process.stdout.write(words)) } }, 200)

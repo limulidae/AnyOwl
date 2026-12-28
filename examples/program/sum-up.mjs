@@ -1,6 +1,6 @@
 // Sums up a text file with the AI you already have: node sum-up.mjs notes.txt
 import { readFile } from 'node:fs/promises'
-import { connect } from 'ai-porter'
+import { connect } from 'anyowl'
 
 const ai = await connect({ app: 'Sum up', about: 'Sums up text files you give it' })
 const text = await readFile(process.argv[2], 'utf8')

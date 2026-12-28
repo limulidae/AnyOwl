@@ -1,14 +1,14 @@
 #!/bin/sh
-# Installs ai-porter on Linux or a Mac, for you alone; nothing asks for an administrator.
-#   curl -fsSL https://raw.githubusercontent.com/limulidae/ai-porter/main/install.sh | sh
-# It puts one file into ~/.local/bin, has it start when you sign in, and opens its page. `ai-porter uninstall` takes it all out.
+# Installs AnyOwl on Linux or a Mac, for you alone; nothing asks for an administrator.
+#   curl -fsSL https://raw.githubusercontent.com/limulidae/anyowl/main/install.sh | sh
+# It puts one file into ~/.local/bin, has it start when you sign in, and opens its page. `anyowl uninstall` takes it all out.
 set -eu
 
 main() {
-  from=${AI_PORTER_FROM:-https://github.com/limulidae/ai-porter/releases/latest/download}
-  to=${AI_PORTER_BIN:-$HOME/.local/bin}
+  from=${ANYOWL_FROM:-https://github.com/limulidae/anyowl/releases/latest/download}
+  to=${ANYOWL_BIN:-$HOME/.local/bin}
   say() { printf '%s\n' "$*" >&2; }
-  fail() { say "ai-porter: $*"; exit 1; }
+  fail() { say "AnyOwl: $*"; exit 1; }
 
   case $(uname -s) in
     Linux) os=linux ;;
@@ -23,7 +23,7 @@ main() {
   # A terminal under Rosetta says the wrong thing.
   if [ $os = darwin ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" = 1 ]; then arch=arm64; fi
 
-  file=ai-porter-$os-$arch.tar.gz
+  file=anyowl-$os-$arch.tar.gz
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
   get() {
@@ -38,17 +38,17 @@ main() {
   have=$( (sha256sum "$tmp/$file" 2>/dev/null || shasum -a 256 "$tmp/$file") | cut -d' ' -f1)
   [ -n "$want" ] && [ "$want" = "$have" ] || fail "what arrived is not what was published. Nothing was installed."
 
-  tar -xzf "$tmp/$file" -C "$tmp" ai-porter
+  tar -xzf "$tmp/$file" -C "$tmp" anyowl
   mkdir -p "$to"
   # In one step, so that a running one is not written over.
-  mv "$tmp/ai-porter" "$to/.ai-porter.new" && chmod 755 "$to/.ai-porter.new" && mv "$to/.ai-porter.new" "$to/ai-porter"
-  "$to/ai-porter" install
+  mv "$tmp/anyowl" "$to/.anyowl.new" && chmod 755 "$to/.anyowl.new" && mv "$to/.anyowl.new" "$to/anyowl"
+  "$to/anyowl" install
 
   case ":$PATH:" in
     *":$to:"*) ;;
     *) say "To use the command, add this to your shell's profile:  export PATH=\"$to:\$PATH\"" ;;
   esac
-  [ -n "${AI_PORTER_NO_BROWSER:-}" ] || "$to/ai-porter" open
+  [ -n "${ANYOWL_NO_BROWSER:-}" ] || "$to/anyowl" open
 }
 
 main

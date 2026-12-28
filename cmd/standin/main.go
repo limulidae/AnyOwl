@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/limulidae/ai-porter/internal/standin"
+	"github.com/limulidae/anyowl/internal/standin"
 )
 
 func main() { log.Fatal(http.ListenAndServe(os.Args[1], &standin.Server{})) }

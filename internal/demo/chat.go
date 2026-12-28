@@ -7,12 +7,12 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/limulidae/ai-porter/examples"
+	"github.com/limulidae/anyowl/examples"
 )
 
-// Chat is a whole small site around the door: one page, one person, everything on this computer. porter is where the person's own
-// ai-porter is; door is where it finds this site.
-func (s *Site) Chat(porter, door string) http.Handler {
+// Chat is a whole small site around the door: one page, one person, everything on this computer. owl is where the person's own
+// AnyOwl is; door is where it finds this site.
+func (s *Site) Chat(owl, door string) http.Handler {
 	const me = "you@demo"
 	m := http.NewServeMux()
 	give := func(w http.ResponseWriter, v any) {
@@ -21,13 +21,13 @@ func (s *Site) Chat(porter, door string) http.Handler {
 	}
 	files, _ := fs.Sub(examples.Files, "chat-site/public")
 	m.Handle("GET /", http.FileServerFS(files))
-	m.Handle("GET /porter", s)
+	m.Handle("GET /owl", s)
 	m.HandleFunc("GET /api/me", func(w http.ResponseWriter, _ *http.Request) {
 		give(w, map[string]any{"linked": s.Linked(me), "status": s.Status(me)})
 	})
 	m.HandleFunc("POST /api/link", func(w http.ResponseWriter, _ *http.Request) {
 		code := s.Code(me)
-		give(w, map[string]any{"code": code, "site": door, "open": porter + "/connect#site=" + url.QueryEscape(door) + "&code=" + code})
+		give(w, map[string]any{"code": code, "site": door, "open": owl + "/connect#site=" + url.QueryEscape(door) + "&code=" + code})
 	})
 	m.HandleFunc("POST /api/ask", func(w http.ResponseWriter, r *http.Request) {
 		var in struct{ ID, Text, After, Lang string }

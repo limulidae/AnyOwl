@@ -12,18 +12,18 @@ import (
 	"strings"
 	"time"
 
-	"github.com/limulidae/ai-porter/internal/ws"
+	"github.com/limulidae/anyowl/internal/ws"
 )
 
 //go:embed cases/*.json errors.json messages.schema.json http.openapi.json
 var Files embed.FS
 
 type step struct {
-	Porter map[string]any
-	Site   map[string]any
-	Line   string
-	Do     string
-	Shows  string
+	Owl   map[string]any
+	Site  map[string]any
+	Line  string
+	Do    string
+	Shows string
 }
 
 // Person does at the site what a case asks for.
@@ -35,7 +35,7 @@ type Person struct {
 	Patience time.Duration
 }
 
-// Play plays every case against a site's door, in the porter's part. It tells of each case as it ends.
+// Play plays every case against a site's door, in the owl's part. It tells of each case as it ends.
 func Play(ctx context.Context, door, code string, person Person, tell func(name string, err error)) {
 	if person.Patience == 0 {
 		person.Patience = 2 * time.Minute
@@ -103,8 +103,8 @@ func play(ctx context.Context, door string, steps []step, known map[string]strin
 			case <-time.After(15 * time.Second):
 				return at("the site did not close the line")
 			}
-		case s.Porter != nil:
-			b, _ := json.Marshal(fill(s.Porter, known))
+		case s.Owl != nil:
+			b, _ := json.Marshal(fill(s.Owl, known))
 			if err := c.Send(b); err != nil {
 				return at("the site has closed the line")
 			}

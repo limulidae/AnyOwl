@@ -13,9 +13,9 @@ import (
 // Open shows an address in the person's browser.
 func Open(address string) error {
 	if !strings.HasPrefix(address, "http://127.0.0.1:") {
-		return errors.New("only ai-porter's own page")
+		return errors.New("only AnyOwl's own page")
 	}
-	if os.Getenv("AI_PORTER_NO_BROWSER") != "" {
+	if os.Getenv("ANYOWL_NO_BROWSER") != "" {
 		return errors.New("no browser is wanted")
 	}
 	return open(address)

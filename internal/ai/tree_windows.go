@@ -30,7 +30,7 @@ const (
 	processSuspendCarry = 0x0800
 )
 
-// tree is a job object: whatever the program starts belongs to it, and goes with it, also when ai-porter itself is ended.
+// tree is a job object: whatever the program starts belongs to it, and goes with it, also when AnyOwl itself is ended.
 type tree struct {
 	job uintptr
 	mu  sync.Mutex

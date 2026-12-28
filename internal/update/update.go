@@ -1,4 +1,4 @@
-// Package update brings newer adapters without a new ai-porter. What comes is signed by those who make ai-porter, holds no code, and can
+// Package update brings newer adapters without a new AnyOwl. What comes is signed by those who make AnyOwl, holds no code, and can
 // be taken back.
 package update
 
@@ -16,15 +16,15 @@ import (
 	"slices"
 	"time"
 
-	"github.com/limulidae/ai-porter/internal/ai"
-	"github.com/limulidae/ai-porter/internal/keep"
+	"github.com/limulidae/anyowl/internal/ai"
+	"github.com/limulidae/anyowl/internal/keep"
 )
 
 // PublicKey checks the signature. Without one nothing is ever fetched. The other half is with the maintainers alone.
 var PublicKey = ""
 
 // From is where the newest bundle is.
-var From = "https://github.com/limulidae/ai-porter/releases/download/adapters/adapters.json"
+var From = "https://github.com/limulidae/anyowl/releases/download/adapters/adapters.json"
 
 const most = 4 << 20
 
@@ -56,7 +56,7 @@ func Open(b []byte) (Bundle, []ai.Spec, error) {
 	var out Bundle
 	key, err := base64.StdEncoding.DecodeString(PublicKey)
 	if err != nil || len(key) != ed25519.PublicKeySize {
-		return out, nil, errors.New("this ai-porter takes no updates of its adapters")
+		return out, nil, errors.New("this AnyOwl takes no updates of its adapters")
 	}
 	if err := json.Unmarshal(b, &s); err != nil {
 		return out, nil, errors.New("what came is not a bundle of adapters")
@@ -73,7 +73,7 @@ func Open(b []byte) (Bundle, []ai.Spec, error) {
 	for _, one := range out.Adapters {
 		spec, err := ai.Parse(one)
 		if err != nil {
-			return out, nil, fmt.Errorf("made for a newer ai-porter: %w", err)
+			return out, nil, fmt.Errorf("made for a newer AnyOwl: %w", err)
 		}
 		specs = append(specs, spec)
 	}
@@ -128,7 +128,7 @@ func (a Adapters) Now() (map[string][]ai.Spec, State) {
 // Fetch looks for newer ones and puts them in use. It says whether there were any.
 func (a Adapters) Fetch(ctx context.Context) (bool, error) {
 	if PublicKey == "" {
-		return false, errors.New("this ai-porter takes no updates of its adapters")
+		return false, errors.New("this AnyOwl takes no updates of its adapters")
 	}
 	ctx, end := context.WithTimeout(ctx, 30*time.Second)
 	defer end()

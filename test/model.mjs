@@ -1,4 +1,4 @@
-// Asks a real open model through a real ai-porter. Needs a running Ollama with a model in it. node test/model.mjs
+// Asks a real open model through a real AnyOwl. Needs a running Ollama with a model in it. node test/model.mjs
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync } from 'node:fs'
@@ -6,19 +6,19 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 
-const root = mkdtempSync(join(tmpdir(), 'porter-model-')), exe = join(root, 'ai-porter.exe')
-process.env.AI_PORTER_HOME = join(root, 'home')
-process.env.AI_PORTER_NO_BROWSER = '1'
+const root = mkdtempSync(join(tmpdir(), 'owl-model-')), exe = join(root, 'anyowl.exe')
+process.env.ANYOWL_HOME = join(root, 'home')
+process.env.ANYOWL_NO_BROWSER = '1'
 execFileSync('go', ['build', '-o', exe, '.'], { stdio: 'inherit' })
 execFileSync(exe, ['start'], { stdio: 'inherit' })
-const { default: porter } = await import('../clients/js/index.js')
+const { default: anyowl } = await import('../clients/js/index.js')
 const base = 'http://127.0.0.1:' + JSON.parse(readFileSync(join(root, 'home', 'daemon.json'))).port
 const ticket = /ticket=([^&\s]+)/.exec(execFileSync(exe, ['page'], { encoding: 'utf8' }))[1]
 const { key } = await (await fetch(base + '/ui/enter', { method: 'POST', body: JSON.stringify({ ticket }) })).json()
 const person = async (method, path, body) => (await fetch(base + path, { method, headers: { 'X-Page-Key': key }, body: body && JSON.stringify(body) }))
 try {
   let token = null
-  const linking = porter.connect({ app: 'Test', onAsk: () => {}, keep: { get: async () => token, set: async t => { token = t } } })
+  const linking = anyowl.connect({ app: 'Test', onAsk: () => {}, keep: { get: async () => token, set: async t => { token = t } } })
   for (let link; !link; await wait(100)) {
     const s = await (await person('GET', '/ui/state?rev=-1')).json()
     if (link = s.links[0]) assert.equal((await person('POST', '/ui/links/' + link.id, { yes: true, rights: { most: 50 } })).status, 204)

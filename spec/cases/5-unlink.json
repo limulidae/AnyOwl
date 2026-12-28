@@ -1,9 +1,10 @@
 [
   { "line": "opens" },
-  { "porter": { "type": "hello", "protocol": 1, "version": "0", "token": "$token" } },
+  { "owl": { "type": "hello", "protocol": 1, "version": "0", "token": "$token" } },
   { "site": { "type": "welcome" } },
-  { "porter": { "type": "bye" } },
+  { "owl": { "type": "bye" } },
+  { "line": "closed" },
   { "line": "opens" },
-  { "porter": { "type": "hello", "protocol": 1, "version": "0", "token": "$token" } },
+  { "owl": { "type": "hello", "protocol": 1, "version": "0", "token": "$token" } },
   { "site": { "type": "refused" } }
 ]

@@ -1,15 +1,15 @@
-# ai-porter
+# AnyOwl
 
 > A small program on a person's computer that lets apps and websites be answered by the AI that person already has: their Claude or ChatGPT plan through the company's own program, their API keys, or open models. An app asks in one way and never sees an account, a key or a login.
 
 First decide which of the two you are connecting:
 
-- **Website**: runs on a server, its users sit elsewhere. It offers a WebSocket at `/porter`; each user's ai-porter dials out to it. Needs a server process that stays alive, not a function that ends after seconds.
-- **Program**: runs on the user's own computer. It asks over HTTP at 127.0.0.1, at the port in `~/.ai-porter/daemon.json`.
+- **Website**: runs on a server, its users sit elsewhere. It offers a WebSocket at `/owl`; each user's AnyOwl dials out to it. Needs a server process that stays alive, not a function that ends after seconds.
+- **Program**: runs on the user's own computer. It asks over HTTP at 127.0.0.1, at the port in `~/.anyowl/daemon.json`.
 
 Rules that hold for both:
 
-- JavaScript: `ai-porter` and `ai-porter/site`. Python: `ai_porter` and `ai_porter.site`. Not on npm or PyPI yet: install from a clone, `npm install ./clients/js` or `pip install ./clients/python`. In any other language copy the example; it needs no package.
+- JavaScript: `anyowl` and `anyowl/site`. Python: `anyowl` and `anyowl.site`. Not on npm or PyPI yet: install from a clone, `npm install ./clients/js` or `pip install ./clients/python`. In any other language copy the example; it needs no package.
 - Give each question an `id` that you keep, so that a retry is the same question.
 - Show an error's `message` and `fix` to the person as they are. Branch on `code`.
 - Ask for rights only when the app cannot work without them. Words need none. A website can never have folders or commands.
@@ -19,34 +19,34 @@ Rules that hold for both:
 
 Rules for a website:
 
-- Link codes: at least 8 letters and digits, good once, for ten minutes, made for the signed-in user. Show the first four beside the button; ai-porter shows the same four.
+- Link codes: at least 8 letters and digits, good once, for ten minutes, made for the signed-in user. Show the first four beside the button; AnyOwl shows the same four.
 - The token is made by the site, 32 or more random characters. Store only its SHA-256.
 - Lines break. Keep questions that have no `done` or `error`, and ask them again with the same `id` and `seen` after `welcome`. Wait 75 seconds before saying that the computer is off.
-- Check the result: `ai-porter check-site https://your.site/porter CODE` plays a computer and lists what is wrong.
+- Check the result: `anyowl check-site https://your.site/owl CODE` plays a computer and lists what is wrong.
 
 ## Documentation
 
-- [A website in five minutes](https://raw.githubusercontent.com/limulidae/ai-porter/main/docs/en/website.md)
-- [A program in five minutes](https://raw.githubusercontent.com/limulidae/ai-porter/main/docs/en/program.md)
-- [The protocol in full](https://raw.githubusercontent.com/limulidae/ai-porter/main/spec/README.md)
-- [Errors](https://raw.githubusercontent.com/limulidae/ai-porter/main/spec/errors.json)
-- [OpenAPI of the local door](https://raw.githubusercontent.com/limulidae/ai-porter/main/spec/http.openapi.json)
-- [Schema of every message](https://raw.githubusercontent.com/limulidae/ai-porter/main/spec/messages.schema.json)
+- [A website in five minutes](https://raw.githubusercontent.com/limulidae/anyowl/main/docs/en/website.md)
+- [A program in five minutes](https://raw.githubusercontent.com/limulidae/anyowl/main/docs/en/program.md)
+- [The protocol in full](https://raw.githubusercontent.com/limulidae/anyowl/main/spec/README.md)
+- [Errors](https://raw.githubusercontent.com/limulidae/anyowl/main/spec/errors.json)
+- [OpenAPI of the local door](https://raw.githubusercontent.com/limulidae/anyowl/main/spec/http.openapi.json)
+- [Schema of every message](https://raw.githubusercontent.com/limulidae/anyowl/main/spec/messages.schema.json)
 
 ## Whole examples to copy
 
 Websites, all doing the same:
 
-- [Node, with the package](https://raw.githubusercontent.com/limulidae/ai-porter/main/examples/chat-site/server.js)
-- [Node, no package, as short as it gets](https://raw.githubusercontent.com/limulidae/ai-porter/main/examples/smallest-site/server.js)
-- [PHP](https://raw.githubusercontent.com/limulidae/ai-porter/main/examples/php-site/server.php)
-- [C#](https://raw.githubusercontent.com/limulidae/ai-porter/main/examples/csharp-site/Program.cs)
-- [Java](https://raw.githubusercontent.com/limulidae/ai-porter/main/examples/java-site/Server.java)
-- [Go](https://raw.githubusercontent.com/limulidae/ai-porter/main/examples/go-site/main.go)
+- [Node, with the package](https://raw.githubusercontent.com/limulidae/anyowl/main/examples/chat-site/server.js)
+- [Node, no package, as short as it gets](https://raw.githubusercontent.com/limulidae/anyowl/main/examples/smallest-site/server.js)
+- [PHP](https://raw.githubusercontent.com/limulidae/anyowl/main/examples/php-site/server.php)
+- [C#](https://raw.githubusercontent.com/limulidae/anyowl/main/examples/csharp-site/Program.cs)
+- [Java](https://raw.githubusercontent.com/limulidae/anyowl/main/examples/java-site/Server.java)
+- [Go](https://raw.githubusercontent.com/limulidae/anyowl/main/examples/go-site/main.go)
 
 Programs:
 
-- [PHP](https://raw.githubusercontent.com/limulidae/ai-porter/main/examples/program/sum-up.php)
-- [C#](https://raw.githubusercontent.com/limulidae/ai-porter/main/examples/program/csharp/Program.cs)
-- [Java](https://raw.githubusercontent.com/limulidae/ai-porter/main/examples/program/SumUp.java)
-- [Go](https://raw.githubusercontent.com/limulidae/ai-porter/main/examples/program/sum-up.go)
+- [PHP](https://raw.githubusercontent.com/limulidae/anyowl/main/examples/program/sum-up.php)
+- [C#](https://raw.githubusercontent.com/limulidae/anyowl/main/examples/program/csharp/Program.cs)
+- [Java](https://raw.githubusercontent.com/limulidae/anyowl/main/examples/program/SumUp.java)
+- [Go](https://raw.githubusercontent.com/limulidae/anyowl/main/examples/program/sum-up.go)

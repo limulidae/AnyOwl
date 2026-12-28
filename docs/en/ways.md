@@ -1,6 +1,6 @@
 # Every way in
 
-ai-porter goes by the front door alone: a company’s own program, its own API, or a model on the person’s computer. This table is made out of the adapters. Each rule was read where it stands, on the day given. It is no legal advice: for a public site read the original, and ask the company where it matters.
+AnyOwl goes by the front door alone: a company’s own program, its own API, or a model on the person’s computer. This table is made out of the adapters. Each rule was read where it stands, on the day given. It is no legal advice: for a public site read the original, and ask the company where it matters.
 
 ## A plan the person pays for, through the company’s own program
 
@@ -56,4 +56,4 @@ ai-porter goes by the front door alone: a company’s own program, its own API, 
 | **Vercel AI Gateway**<br>Vercel | [vercel.com](https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions) | For your own or your company's internal use, from 16. You pay with credits bought beforehand; Vercel passes your questions on to other companies, whose own rules apply too. [2026-12-28](https://vercel.com/legal/ai-product-terms) | not yet |
 | **Z.ai API**<br>Z.ai | [docs.z.ai](https://docs.z.ai/api-reference/llm/chat-completion) | API keys are made for use from other programs. Keep the key to yourself; you pay Z.ai beforehand, and it is not refunded. Z.ai says it does not train on what business users of the API send. [2026-12-28](https://docs.z.ai/legal-agreement/terms-of-use) | not yet |
 
-Any other service that speaks OpenAI’s format can be added on the page by its address. One is missing? [Add an adapter](https://github.com/limulidae/ai-porter/tree/main/adapters).
+Any other service that speaks OpenAI’s format can be added on the page by its address. One is missing? [Add an adapter](https://github.com/limulidae/anyowl/tree/main/adapters).

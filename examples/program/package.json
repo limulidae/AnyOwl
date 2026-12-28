@@ -2,5 +2,5 @@
   "name": "sum-up",
   "private": true,
   "type": "module",
-  "dependencies": { "ai-porter": "file:../../clients/js" }
+  "dependencies": { "anyowl": "file:../../clients/js" }
 }

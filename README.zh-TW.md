@@ -1,10 +1,10 @@
 <img src="internal/web/page/icon.svg" width="56" alt="">
 
-# ai-porter
+# AnyOwl
 
 **借出去的是 AI，其他什麼都沒有。**
 
-有了 ai-porter，任何 app 或網站都能由使用者自己的 AI 來回答：他付費的 Claude 或 ChatGPT 方案、他的 API key，或他電腦上的開源模型。它是一個在背景執行的小程式，瀏覽器裡有一個頁面，由使用者決定誰能用什麼。
+有了 AnyOwl，任何 app 或網站都能由使用者自己的 AI 來回答：他付費的 Claude 或 ChatGPT 方案、他的 API key，或他電腦上的開源模型。它是一個在背景執行的小程式，瀏覽器裡有一個頁面，由使用者決定誰能用什麼。
 
 [English](README.md) · [文件](docs/zh-TW/index.md) · [安裝](#安裝) · [串接你的 app](#串接你的-app)
 
@@ -12,7 +12,7 @@
 
 ## 給使用者
 
-- **由你的 AI 在你的電腦上回答。** 執行的是原封不動的 Claude Code 和 Codex，用你在裡面的登入。ai-porter 從不讀那份登入。
+- **由你的 AI 在你的電腦上回答。** 執行的是原封不動的 Claude Code 和 Codex，用你在裡面的登入。AnyOwl 從不讀那份登入。
 - **app 拿到的是文字。** 搜尋網路、某個資料夾、執行指令，由你一個一個 app 決定。網站永遠拿不到資料夾和指令。
 - **用多少由你定。** 一天幾個問題、幾個 token，或方案要留多少給自己。
 - **什麼都看得到。** 每個問題、做了什麼、用了多少。按一下就停，按一下就斷開。
@@ -20,9 +20,9 @@
 ## 給開發者
 
 ```js
-import porter from 'ai-porter'
+import anyowl from 'anyowl'
 
-const ai = await porter.connect({ app: 'Notes' })
+const ai = await anyowl.connect({ app: 'Notes' })
 console.log(await ai.ask('用芬蘭話打個招呼'))
 ```
 
@@ -34,16 +34,16 @@ console.log(await ai.ask('用芬蘭話打個招呼'))
 
 ## 安裝
 
-> 目前還沒有正式釋出，請先這樣裝：`git clone https://github.com/limulidae/ai-porter && cd ai-porter && go build . && ./ai-porter install`（需要 Go 1.24）。下面兩行等釋出後才能用。
+> 目前還沒有正式釋出，請先這樣裝：`git clone https://github.com/limulidae/anyowl && cd AnyOwl && go build . && ./anyowl install`（需要 Go 1.24）。下面兩行等釋出後才能用。
 
 ```powershell
-irm https://raw.githubusercontent.com/limulidae/ai-porter/main/install.ps1 | iex    # Windows
+irm https://raw.githubusercontent.com/limulidae/anyowl/main/install.ps1 | iex    # Windows
 ```
 ```sh
-curl -fsSL https://raw.githubusercontent.com/limulidae/ai-porter/main/install.sh | sh    # Mac 和 Linux
+curl -fsSL https://raw.githubusercontent.com/limulidae/anyowl/main/install.sh | sh    # Mac 和 Linux
 ```
 
-一個大約 10 MB 的檔案，不需要系統管理員，也不用裝別的。`ai-porter uninstall` 就能移除。[更多](docs/zh-TW/use.md)
+一個大約 10 MB 的檔案，不需要系統管理員，也不用裝別的。`anyowl uninstall` 就能移除。[更多](docs/zh-TW/use.md)
 
 ## 串接你的 app
 
@@ -51,7 +51,7 @@ curl -fsSL https://raw.githubusercontent.com/limulidae/ai-porter/main/install.sh
 - [五分鐘串好一個程式](docs/zh-TW/program.md)
 - [讓寫程式的 AI 替你串](docs/zh-TW/agents.md)
 
-想先看看：`ai-porter demo` 會打開一個小聊天網站，按一下就連好。
+想先看看：`anyowl demo` 會打開一個小聊天網站，按一下就連好。
 
 ## 支援哪些 AI
 

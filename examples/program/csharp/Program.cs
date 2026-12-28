@@ -1,4 +1,4 @@
-// Sums up a text file with the AI you already have, through the ai-porter on this computer.
+// Sums up a text file with the AI you already have, through the AnyOwl on this computer.
 // From examples/program: dotnet run --project csharp -- notes.txt
 using System.Net.Http.Headers;
 using System.Text;
@@ -10,7 +10,7 @@ const string app = "Sum up"; // The name of your program, as the person sees it 
 Console.OutputEncoding = new UTF8Encoding(false);
 using var http = new HttpClient(new SocketsHttpHandler { UseProxy = false }) { Timeout = Timeout.InfiniteTimeSpan };
 var settings = OperatingSystem.IsWindows() ? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData) : Folder("XDG_CONFIG_HOME", ".config");
-var tokenFile = Path.Combine(settings, app, "ai-porter.token");
+var tokenFile = Path.Combine(settings, app, "anyowl.token");
 try
 {
     if (args.Length != 1) throw new Problem("Which file shall I sum up?", "dotnet run --project csharp -- notes.txt");
@@ -25,7 +25,7 @@ try
 catch (Problem p) { Console.Error.WriteLine($"{p.Message} {p.Fix}"); }
 catch (HttpRequestException) // It has written down no port, or nobody answers there.
 {
-    Console.Error.WriteLine("ai-porter is not running on this computer. Start it, then try again.");
+    Console.Error.WriteLine("AnyOwl is not running on this computer. Start it, then try again.");
 }
 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Console.Error.WriteLine(e.Message); }
 return 1;
@@ -54,7 +54,7 @@ async Task SumUp(string text, string token)
                 throw new Problem(e);
         }
     }
-    throw new Problem("ai-porter stopped before the answer was complete.", "Try again.");
+    throw new Problem("AnyOwl stopped before the answer was complete.", "Try again.");
 }
 
 // Asks the person whether this program may use their AI, and keeps the token for the next time.
@@ -62,7 +62,7 @@ async Task<string> Connect()
 {
     using var asked = await Send(HttpMethod.Post, "/v1/connect", new { app, about = "Sums up a text file" });
     var link = await Read(asked);
-    Console.Error.WriteLine((bool)link["opened"]! ? "ai-porter has opened a page in your browser. Say yes there." : $"Open ai-porter's page and say yes there: {link["open"]}");
+    Console.Error.WriteLine((bool)link["opened"]! ? "AnyOwl has opened a page in your browser. Say yes there." : $"Open AnyOwl's page and say yes there: {link["open"]}");
     Console.Error.WriteLine($"It shows the same four letters: {link["check"]}\n");
     while (true)
     {
@@ -90,10 +90,10 @@ async Task<HttpResponseMessage> Send(HttpMethod method, string path, object? bod
 
 async Task<JsonNode> Read(HttpResponseMessage answer) => JsonNode.Parse(await answer.Content.ReadAsStringAsync())!;
 
-// The porter writes its port down while it runs. It is 7717, unless another program had that first.
+// The owl writes its port down while it runs. It is 7717, unless another program had that first.
 int Port()
 {
-    var file = Path.Combine(Folder("AI_PORTER_HOME", ".ai-porter"), "daemon.json");
+    var file = Path.Combine(Folder("ANYOWL_HOME", ".anyowl"), "daemon.json");
     return File.Exists(file) ? (int)JsonNode.Parse(File.ReadAllText(file))!["port"]! : throw new HttpRequestException();
 }
 
