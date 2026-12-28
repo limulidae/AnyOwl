@@ -2,7 +2,7 @@
 // runs in. node test/install.mjs
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -105,7 +105,7 @@ if (existsSync('/usr/bin/xdg-open') || win || mac) await step('a website\'s butt
   }
   const r = win ? spawnSync('powershell', ['-NoProfile', '-Command', `Start-Process '${at}'`], open) : mac ? spawnSync('open', [at], open) : spawnSync('sh', ['-c', `xvfb-run -a dbus-run-session -- sh -c 'xdg-open "${at}"; sleep 25' 2>&1`], open)
   try { await until('the site was called', () => came, 40) } catch (e) {
-    const more = mac ? run('sh', ['-c', 'ps -axo command | grep -iE "safari|osascript|anyowl" | grep -v grep; ls ~/Applications']) : ''
+    const more = mac ? run('sh', ['-c', 'ps -axo command | grep -iE "safari|osascript|anyowl" | grep -v grep; ls ~/Applications /Applications']) : ''
     throw new Error(e.message + '\n' + (r.stdout || '') + (r.stderr || '') + more)
   } finally { site.close(); site.closeAllConnections() }
 })
@@ -118,9 +118,53 @@ await step('is taken out, and leaves nothing that starts', async () => {
     if (left !== 'False') throw new Error(left)
     if (path() !== '%USERPROFILE%\\some tools;C:\\other') throw new Error(path())
   } else {
-    const left = [mac && join(homedir(), 'Library/LaunchAgents/dev.anyowl.plist'), mac && join(homedir(), 'Applications/anyowl.app'), join(homedir(), '.config/systemd/user/anyowl.service'), join(homedir(), '.local/share/applications/anyowl.desktop')].filter(f => f && existsSync(f))
+    const left = [mac && join(homedir(), 'Library/LaunchAgents/dev.anyowl.plist'), mac && '/Applications/AnyOwl.app', join(homedir(), 'Applications/AnyOwl.app'), join(homedir(), '.config/systemd/user/anyowl.service'), join(homedir(), '.local/share/applications/anyowl.desktop')].filter(f => f && existsSync(f))
     if (left.length || run('sh', ['-c', 'pgrep -x anyowl || true']).trim()) throw new Error('left: ' + left)
   }
   return said
+})
+// The same for somebody who never sees a terminal: a file that is opened, and the lists where the system shows its programs.
+const uninstall = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\AnyOwl', menu = win && join(process.env.APPDATA, 'Microsoft\\Windows\\Start Menu\\Programs\\AnyOwl.url')
+const app = '/Applications/AnyOwl.app'
+if (win || mac) {
+  if (mac) run('sh', ['pack/mac.sh', '0.0.1-test'])
+  const opened = async () => {
+    if (win) {
+      copyFileSync('dist/AnyOwl-Setup.exe', join(process.env.TEMP, 'AnyOwl-Setup (1).exe')) // As a browser calls the second one.
+      const r = spawnSync(join(process.env.TEMP, 'AnyOwl-Setup (1).exe'), [], { env, timeout: 60_000 })
+      if (r.status !== 0) throw new Error(`it ended with ${r.status} ${r.error ?? ''}`)
+    } else {
+      run('sh', ['-c', 'rm -rf /tmp/got && mkdir /tmp/got && ditto -x -k dist/AnyOwl-Mac.zip /tmp/got && codesign --verify --strict "/tmp/got/Install AnyOwl.app" && open -W --env ANYOWL_NO_BROWSER=1 "/tmp/got/Install AnyOwl.app"'])
+    }
+    await until('it runs', alive)
+  }
+  await step('is installed by opening the file', async () => {
+    await opened()
+    if (win) {
+      const seen = ps(`$e = Get-ItemProperty ${uninstall}; $v = (Get-Item '${exe}').VersionInfo; Add-Type -AssemblyName System.Drawing; $i = [Drawing.Icon]::ExtractAssociatedIcon('${exe}').ToBitmap().GetPixel(16, 26).Name; "$($e.DisplayName) $($e.DisplayVersion)|$($v.ProductName) $($v.ProductVersion)|$i"`)
+      if (!seen.startsWith('AnyOwl 0.0.1-test|AnyOwl 0.0.1-test|ff') || !existsSync(menu)) throw new Error(seen + existsSync(menu))
+      return seen
+    }
+    if (!existsSync(app)) throw new Error('it is not among the applications')
+  })
+  await step('is opened again, and replaces the one that runs', opened)
+  await step('is removed the way the system does it, and keeps what the person chose', async () => {
+    if (win) ps(`Start-Process -Wait -FilePath cmd -ArgumentList ('/c ' + (Get-ItemProperty ${uninstall}).QuietUninstallString)`)
+    else run('mv', [app, join(homedir(), '.Trash/AnyOwl.app')])
+    await until('the program is gone', () => !existsSync(exe) && !alive(), 100)
+    if (win && (existsSync(menu) || ps(`Test-Path ${uninstall}`) !== 'False')) throw new Error('it is still in a list')
+    if (mac && existsSync(join(homedir(), 'Library/LaunchAgents/dev.anyowl.plist'))) throw new Error('it would start again')
+    if (!existsSync(join(homedir(), '.anyowl', 'state.json'))) throw new Error('nothing is left of it: ' + readdirSync(join(homedir(), '.anyowl')))
+  })
+  await step('is installed once more', opened)
+} else await step('is installed once more', () => { install(); if (!alive()) throw new Error('it does not run') })
+await step('is removed on its page, with all it remembers', async () => {
+  const ui = await page()
+  await ui('POST', '/ui/leave', { all: true })
+  await until('the program is gone', () => !existsSync(exe), 20)
+  if (win) await until('its folder is gone', () => !existsSync(join(exe, '..')), 15)
+  await until('what it remembered is gone', () => !existsSync(join(homedir(), '.anyowl')), 10)
+  const runs = win ? ps('Get-Process anyowl* | Select-Object -Expand Path') : run('sh', ['-c', 'pgrep -x anyowl || true']).trim()
+  if (runs || mac && existsSync(app)) throw new Error('left: ' + runs)
 })
 process.exit(failed ? 1 : 0)

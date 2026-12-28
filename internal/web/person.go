@@ -202,6 +202,14 @@ func (s *Server) page(m *http.ServeMux) {
 		s.d.Shelf.Look(r.Context(), r.PathValue("id"))
 		w.WriteHeader(http.StatusNoContent)
 	}))
+	m.HandleFunc("POST /ui/leave", mine(func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ All bool }
+		if read(w, r, 1<<10, &in) != nil {
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+		go s.Leave(in.All)
+	}))
 	m.HandleFunc("POST /ui/folder", mine(s.chooseFolder))
 	m.HandleFunc("POST /ui/ai/{id}/setup", mine(s.setUp))
 	m.HandleFunc("DELETE /ui/ai/{id}/setup", mine(s.setUpEnd))

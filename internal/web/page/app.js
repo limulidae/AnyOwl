@@ -132,8 +132,18 @@ function settings() {
       h('div', { class: 'actions' },
         S.adapters.can && pressing('newer', t('settings.fetch_now'), async () => { const v = await call('POST', '/ui/adapters', {}); say(v.new ? t('settings.fetched') : t('settings.newest')) }, 'small'),
         S.adapters.serial > 0 && pressing('back', t('settings.fetch_back'), () => call('POST', '/ui/adapters', { back: true }), 'small'),
-        button(t('settings.others'), () => act('others', async () => { await call('DELETE', '/ui/browsers'); say(t('settings.others_done')) }), 'small')),
+        button(t('settings.others'), () => act('others', async () => { await call('DELETE', '/ui/browsers'); say(t('settings.others_done')) }), 'small'),
+        button(t('leave'), leaving, 'small danger')),
       h('p', { class: 'note' }, `AnyOwl ${S.version}`)))
+}
+
+// leaving removes AnyOwl itself.
+let left = false
+function leaving() {
+  let all = false
+  dialog = () => h('div', {}, h('h2', {}, t('leave.title')), h('p', {}, t('leave.words')), sw(t('leave.all'), all, v => { all = v; draw() }),
+    h('div', { class: 'actions' }, button(t('leave'), () => act('leave', async () => { await call('POST', '/ui/leave', { all }); left = true; dialog = null }), 'danger'), button(t('cancel'), shut)))
+  draw()
 }
 
 // The whole
@@ -164,6 +174,7 @@ function draw() {
 const alone = (...kids) => h('main', { class: 'alone' }, h('section', { class: 'card' }, h('span', { class: 'logo big', 'aria-hidden': 'true' }), kids, languages()))
 
 function whole() {
+  if (left) return h('main', { class: 'alone' }, h('section', { class: 'card' }, h('span', { class: 'logo big', 'aria-hidden': 'true' }), h('h1', {}, t('leave.done')), h('p', {}, t('leave.close'))))
   if (barred && elsewhere) return alone(h('h1', {}, t('alone.elsewhere')), h('p', {}, t('alone.close')))
   if (barred) return alone(h('h1', {}, t('alone.unknown')), h('p', {}, t('alone.why')), wake())
   if (!S) return away ? alone(h('h1', {}, t('home.away')), wake()) : h('main', { class: 'alone' })
@@ -205,7 +216,7 @@ async function follow() {
       count = v.going.length
       draw()
     } catch {
-      if (barred) return
+      if (barred || left) return
       away = true
       rev = -1
       draw()

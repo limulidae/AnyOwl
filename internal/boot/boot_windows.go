@@ -98,6 +98,9 @@ func Detach(self string, args ...string) error {
 
 // quiet is this same program built without a window, beside it: what starts by itself must not flash a black one.
 func quiet(self string) string {
+	if Windowless != "" {
+		return self
+	}
 	q := strings.TrimSuffix(self, ".exe") + "w.exe"
 	if _, err := os.Stat(q); err == nil {
 		return q
@@ -107,6 +110,9 @@ func quiet(self string) string {
 
 // Install has the daemon start when the person signs in, and starts it.
 func Install(self string) (string, error) {
+	if Packaged() {
+		return "is running, and Windows starts it when you sign in", Detach(self, "run")
+	}
 	self = quiet(self)
 	if err := write(runKey, keep.Name, `"`+self+`" run`); err != nil {
 		return "", err
@@ -191,8 +197,12 @@ const linkKey = `Software\Classes\` + keep.Name
 
 // Register has the system open AnyOwl for addresses that begin with "AnyOwl:", as the button of a website has.
 func Register(self string) error {
+	if Packaged() {
+		return nil
+	}
 	self = quiet(self)
 	return errors.Join(
+		list(self),
 		write(linkKey, "", "URL:"+keep.Name),
 		write(linkKey, "URL Protocol", ""),
 		write(linkKey+`\DefaultIcon`, "", `"`+self+`",0`),
@@ -201,7 +211,11 @@ func Register(self string) error {
 }
 
 // Uninstall takes out what Install and Register put in.
-func Uninstall() {
+func Uninstall(bool) {
+	if Packaged() {
+		return
+	}
+	unlist()
 	_, _, _ = regDelTree.Call(uintptr(syscall.HKEY_CURRENT_USER), wide(linkKey))
 	_, _, _ = regDelValue.Call(uintptr(syscall.HKEY_CURRENT_USER), wide(runKey), wide(keep.Name))
 	if self, err := Self(); err == nil {
@@ -210,6 +224,9 @@ func Uninstall() {
 }
 
 func Installed() bool {
+	if Packaged() {
+		return true
+	}
 	var h syscall.Handle
 	p, _ := syscall.UTF16PtrFromString(runKey)
 	if syscall.RegOpenKeyEx(syscall.HKEY_CURRENT_USER, p, 0, syscall.KEY_READ, &h) != nil {
@@ -231,8 +248,12 @@ func End(pid int) error {
 
 // RemoveSelf deletes the program once it has ended: a running one cannot be.
 func RemoveSelf(self string) error {
+	if Packaged() {
+		return ShowApps()
+	}
 	dir := filepath.Dir(self)
-	files := `"` + self + `" "` + strings.TrimSuffix(self, ".exe") + `w.exe"`
+	name := strings.TrimSuffix(strings.TrimSuffix(self, ".exe"), "w")
+	files := `"` + name + `.exe" "` + name + `w.exe"`
 	if filepath.Base(dir) == keep.Name {
 		files += ` "` + filepath.Join(dir, "LICENSE") + `"`
 	}

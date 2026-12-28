@@ -20,6 +20,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -52,6 +53,13 @@ const help = `AnyOwl lets your apps use the AI you already have. You decide what
 
 func main() {
 	boot.Console()
+	if len(os.Args) == 1 && boot.Downloaded() {
+		if err := setUp(); err != nil {
+			boot.Tell("AnyOwl could not be installed.\n\n" + err.Error())
+			os.Exit(1)
+		}
+		return
+	}
 	if err := command(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, "AnyOwl: "+strings.TrimPrefix(err.Error(), "AnyOwl: "))
 		os.Exit(1)
@@ -153,10 +161,17 @@ func command(args []string) error {
 	case "install":
 		return install()
 	case "uninstall":
-		if len(args) > 1 || len(args) == 1 && args[0] != "--all" {
+		all := len(args) == 1 && args[0] == "--all"
+		if len(args) == 1 && args[0] == "--ask" { // From the list of apps in Windows.
+			yes, known := boot.Ask("Also delete your connections, API keys and history?\n\nIf you press No, they are here again when you install AnyOwl again.")
+			if !known {
+				return nil
+			}
+			all = yes
+		} else if len(args) > 0 && !all {
 			return errors.New("use: anyowl uninstall [--all]")
 		}
-		return uninstall(len(args) == 1)
+		return uninstall(all)
 	case "version", "--version", "-v":
 		fmt.Println(keep.Name, keep.Version)
 		return nil
@@ -593,6 +608,8 @@ func install() error {
 	}
 	if err := boot.Register(self); err != nil {
 		note += "\nThe AnyOwl button on websites may not work: " + err.Error()
+	} else {
+		_ = keep.WriteFile(filepath.Join(home(), "installed"), nil)
 	}
 	fmt.Println("AnyOwl " + note)
 	fmt.Println("Open the AnyOwl page with: " + myself())
@@ -604,11 +621,34 @@ func install() error {
 	return nil
 }
 
-func uninstall(all bool) error {
-	boot.Uninstall()
+// setUp is what happens when a person opens the file that they downloaded: it puts AnyOwl into its place, starts it and opens the page.
+func setUp() error {
 	if err := stop(); err != nil {
 		return err
 	}
+	at, err := boot.Settle()
+	if err != nil {
+		return err
+	}
+	for _, do := range []string{"install", "open"} {
+		if out, err := boot.Quiet(at, do).CombinedOutput(); err != nil {
+			return errors.New(keep.Clip(strings.TrimSpace(string(out)), 600))
+		}
+	}
+	return nil
+}
+
+func uninstall(all bool) error {
+	boot.Uninstall(false)
+	if err := stop(); err != nil {
+		return err
+	}
+	return takeOut(all)
+}
+
+// takeOut deletes the program itself. Nothing of it runs any more, or it is the last thing that it does.
+func takeOut(all bool) error {
+	_ = os.Remove(filepath.Join(home(), "installed"))
 	if all {
 		if err := os.RemoveAll(home()); err != nil {
 			return err
@@ -660,6 +700,7 @@ func run() error {
 	if !ok {
 		return errors.New("AnyOwl is already running")
 	}
+	free = sync.OnceFunc(free)
 	defer free()
 	k, err := keep.Open(dir)
 	if err != nil {
@@ -689,6 +730,15 @@ func run() error {
 	lines := line.New(ctx, k, d)
 	s := web.New(k, d, lines, at, end)
 	s.Newer = newer
+	left := make(chan bool, 1)
+	s.Leave = func(all bool) {
+		select {
+		case left <- all:
+		default:
+		}
+		end()
+	}
+	go thrown(ctx, s.Leave)
 	go look(ctx, k, s)
 	if err := web.Key(k); err != nil {
 		return err
@@ -717,5 +767,28 @@ func run() error {
 	last, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	_ = server.Shutdown(last)
+	select {
+	case all := <-left:
+		_ = os.Remove(filepath.Join(dir, "daemon.json"))
+		free()
+		boot.Uninstall(true)
+		return takeOut(all)
+	default:
+	}
 	return nil
+}
+
+// thrown ends AnyOwl on a Mac once the person has put the application into the Bin: that is how a program is removed there.
+func thrown(ctx context.Context, leave func(all bool)) {
+	for missed := 0; missed < 6; missed++ {
+		select {
+		case <-time.After(10 * time.Second):
+		case <-ctx.Done():
+			return
+		}
+		if _, err := os.Stat(filepath.Join(home(), "installed")); err != nil || !boot.Gone() {
+			missed = -1
+		}
+	}
+	leave(false)
 }

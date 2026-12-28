@@ -81,7 +81,8 @@ type Server struct {
 	port     int
 	tickets  map[string]ticket
 	setups   setups
-	choosing sync.Mutex // One window for choosing a folder is enough.
+	choosing sync.Mutex     // One window for choosing a folder is enough.
+	Leave    func(all bool) // Removes AnyOwl from this computer, with all it remembers or without.
 	Newer    update.Adapters
 	Proof    string // By this a program knows that it is this daemon that answers, and not something else on its port.
 }

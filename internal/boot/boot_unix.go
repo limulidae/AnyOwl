@@ -222,9 +222,19 @@ func desktop() string {
 
 const services = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 
+// applet is where the application is on a Mac: where the others are, if this person may put one there.
 func applet() string {
 	h, _ := os.UserHomeDir()
-	return filepath.Join(h, "Applications", keep.Name+".app")
+	mine, all := filepath.Join(h, "Applications", keep.Title+".app"), filepath.Join("/Applications", keep.Title+".app")
+	if _, err := os.Stat(mine); err == nil || syscall.Access("/Applications", 2) != nil {
+		return mine
+	}
+	return all
+}
+
+// picture is where a Linux desktop looks for the icon.
+func picture() string {
+	return filepath.Join(filepath.Dir(filepath.Dir(desktop())), "icons", "hicolor", "256x256", "apps", keep.Name+".png")
 }
 
 // Register has the system open AnyOwl for addresses that begin with "AnyOwl:", as the button of a website has.
@@ -239,13 +249,15 @@ func Register(self string) error {
 		if strings.ContainsAny(exe, " \t\"'\\><~|&;$*?#()`") {
 			quoted = `"` + exe + `"`
 		}
-		text := "[Desktop Entry]\nType=Application\nName=" + keep.Title + "\nComment=Lets apps use your own AI, as far as you allow\nExec=" + quoted + " link %u\nTerminal=false\nMimeType=x-scheme-handler/" + keep.Name + ";\n"
+		text := "[Desktop Entry]\nType=Application\nName=" + keep.Title + "\nComment=Lets apps use your own AI, as far as you allow\nExec=" + quoted + " link %u\nIcon=" + keep.Name + "\nTerminal=false\nCategories=Utility;\nMimeType=x-scheme-handler/" + keep.Name + ";\n"
 		if err := os.MkdirAll(filepath.Dir(desktop()), 0o755); err != nil {
 			return err
 		}
 		if err := os.WriteFile(desktop(), []byte(text), 0o644); err != nil {
 			return err
 		}
+		_ = os.MkdirAll(filepath.Dir(picture()), 0o755)
+		_ = os.WriteFile(picture(), owl, 0o644)
 		return run("xdg-mime", "default", filepath.Base(desktop()), "x-scheme-handler/"+keep.Name)
 	}
 	// On a Mac only an application is given addresses. This is the smallest there is: three lines of AppleScript, made here by the
@@ -264,8 +276,14 @@ on open location address
 end open location
 `
 	plist := filepath.Join(at, "Contents", "Info.plist")
+	if err := run("/usr/bin/osacompile", "-o", at, "-e", script); err != nil {
+		return err
+	}
+	// Newer systems put their own icon in twice.
+	_ = os.Remove(filepath.Join(at, "Contents", "Resources", "Assets.car"))
+	_ = run("/usr/bin/plutil", "-remove", "CFBundleIconName", plist)
 	return errors.Join(
-		run("/usr/bin/osacompile", "-o", at, "-e", script),
+		os.WriteFile(filepath.Join(at, "Contents", "Resources", "applet.icns"), owl, 0o644),
 		run("/usr/bin/plutil", "-replace", "CFBundleIdentifier", "-string", label, plist),
 		run("/usr/bin/plutil", "-replace", "LSUIElement", "-bool", "true", plist),
 		run("/usr/bin/plutil", "-replace", "CFBundleURLTypes", "-json", `[{"CFBundleURLName":"`+keep.Title+`","CFBundleURLSchemes":["`+keep.Name+`"]}]`, plist),
@@ -283,6 +301,7 @@ func unregister() {
 		return
 	}
 	_ = os.Remove(desktop())
+	_ = os.Remove(picture())
 	forgetButton()
 }
 
@@ -305,16 +324,22 @@ func forgetButton() {
 	}
 }
 
-// Uninstall takes out what Install and Register put in, and stops the daemon.
-func Uninstall() {
+// Uninstall takes out what Install and Register put in, and stops the daemon, unless it is the daemon itself that asks.
+func Uninstall(itself bool) {
 	unregister()
 	if runtime.GOOS == "darwin" {
-		_ = run("/bin/launchctl", "bootout", fmt.Sprintf("gui/%d/%s", os.Getuid(), label))
+		if !itself {
+			_ = run("/bin/launchctl", "bootout", fmt.Sprintf("gui/%d/%s", os.Getuid(), label))
+		}
 		_ = os.Remove(agent())
 		return
 	}
 	if _, err := os.Stat(unit()); err == nil {
-		_ = run("systemctl", "--user", "disable", "--now", keep.Name)
+		how := []string{"--user", "disable", "--now", keep.Name}
+		if itself {
+			how = []string{"--user", "disable", keep.Name}
+		}
+		_ = run("systemctl", how...)
 		_ = os.Remove(unit())
 		_ = run("systemctl", "--user", "daemon-reload")
 	}
