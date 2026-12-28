@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/big"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -52,6 +53,8 @@ type Rights struct {
 	Commands string   `json:"commands"`
 	Folders  []Folder `json:"folders"`
 	Most     int      `json:"most"`
+	Share    int      `json:"share,omitempty"`  // Percent of the plan after which this app is not answered; 0 for all of it.
+	Tokens   int64    `json:"tokens,omitempty"` // Tokens a day; 0 for no limit.
 	Web      bool     `json:"web"`
 }
 
@@ -80,8 +83,9 @@ type App struct {
 
 // Used counts one day's questions.
 type Used struct {
-	Count int    `json:"count"`
-	Day   string `json:"day"`
+	Count  int    `json:"count"`
+	Tokens int64  `json:"tokens,omitempty"`
+	Day    string `json:"day"`
 }
 
 // AI is what the person set for one AI.
@@ -232,6 +236,20 @@ func WriteFile(path string, b []byte) error {
 	}
 }
 
+// Code is a secret for people: n letters and digits, none of which is taken for another.
+func Code(n int) string {
+	const letters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+	b := make([]byte, n)
+	for i := range b {
+		k, err := rand.Int(rand.Reader, big.NewInt(int64(len(letters))))
+		if err != nil {
+			panic(err)
+		}
+		b[i] = letters[k.Int64()]
+	}
+	return string(b)
+}
+
 // Random gives n random bytes as text that fits in an address.
 func Random(n int) string {
 	b := make([]byte, n)
@@ -350,6 +368,27 @@ func (a App) UsedToday() int {
 		return a.Used.Count
 	}
 	return 0
+}
+
+// TokensToday is how much an app used since midnight, as far as its AIs said.
+func (a App) TokensToday() int64 {
+	if a.Used.Day == today() {
+		return a.Used.Tokens
+	}
+	return 0
+}
+
+// Spend adds what an answer took.
+func (k *Keeper) Spend(id string, tokens int64) {
+	if tokens <= 0 {
+		return
+	}
+	_ = k.Change(id, func(a *App) {
+		if d := today(); a.Used.Day != d {
+			a.Used = Used{Day: d}
+		}
+		a.Used.Tokens += tokens
+	})
 }
 
 // Count takes one of today's questions. False when there is none left.

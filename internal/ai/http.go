@@ -241,7 +241,7 @@ func (c remote) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks H
 		return c.hear(v, &got, hooks)
 	})
 	got.Text = strings.TrimSpace(got.Text)
-	if t != nil {
+	if t != nil && !got.whole {
 		return got, stopped(t)
 	}
 	if got.Text == "" {
@@ -259,7 +259,7 @@ func OpenAI() Driver {
 				h.Set("Authorization", "Bearer "+key)
 			}
 		},
-		body: func(_ Spec, job Job) any {
+		body: func(s Spec, job Job) any {
 			messages := []any{map[string]any{"role": "system", "content": instruction(job)}}
 			for _, p := range job.Past {
 				messages = append(messages, map[string]any{"role": "user", "content": p.Text}, map[string]any{"role": "assistant", "content": p.Answer})
@@ -272,11 +272,18 @@ func OpenAI() Driver {
 				}
 				content = append(parts, map[string]any{"type": "text", "text": job.Text})
 			}
-			return map[string]any{"model": job.Model, "stream": true, "messages": append(messages, map[string]any{"role": "user", "content": content})}
+			out := map[string]any{"model": job.Model, "stream": true, "messages": append(messages, map[string]any{"role": "user", "content": content})}
+			if s.Count {
+				out["stream_options"] = map[string]any{"include_usage": true}
+			}
+			return out
 		},
 		hear: func(v any, got *Result, hooks Hooks) (bool, *Trouble) {
 			if m := words(at(v, "model")); m != "" {
 				got.Model = m
+			}
+			if n := number(v, "usage.prompt_tokens"); n > 0 {
+				got.Used = Tokens{n, number(v, "usage.completion_tokens")}
 			}
 			if w, ok := at(v, "choices.0.delta.content").(string); ok && w != "" {
 				got.Text += w
@@ -290,7 +297,9 @@ func OpenAI() Driver {
 			case "content_filter":
 				return true, &Trouble{Down, "the model's owner held the answer back"}
 			}
-			return true, nil
+			// The count comes after the last word.
+			got.whole = true
+			return false, nil
 		},
 	}
 }
@@ -327,12 +336,14 @@ func Anthropic() Driver {
 				if m := words(at(v, "message.model")); m != "" {
 					got.Model = m
 				}
+				got.Used.In = number(v, "message.usage.input_tokens+message.usage.cache_creation_input_tokens+message.usage.cache_read_input_tokens")
 			case "content_block_delta":
 				if w, ok := at(v, "delta.text").(string); ok {
 					got.Text += w
 					hooks.Said(w)
 				}
 			case "message_delta":
+				got.Used.Out = number(v, "usage.output_tokens")
 				switch words(at(v, "delta.stop_reason")) {
 				case "max_tokens":
 					return true, &Trouble{Down, "the answer was cut off: it grew longer than was asked for"}

@@ -90,6 +90,14 @@ type Result struct {
 	Model   string
 	Session string // The program's own name for the conversation.
 	Text    string
+	Used    Tokens
+	whole   bool // The last word was heard; what may still come is the count.
+}
+
+// Tokens is how much an answer took, where the AI says so.
+type Tokens struct {
+	In  int64 `json:"in"`
+	Out int64 `json:"out"`
 }
 
 // Model is one the person can choose.

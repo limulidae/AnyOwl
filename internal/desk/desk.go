@@ -61,6 +61,7 @@ type Event struct {
 	OK           *bool           `json:"ok,omitempty"`
 	Said         string          `json:"said,omitempty"`
 	Text         string          `json:"text,omitempty"`
+	Used         *ai.Tokens      `json:"used,omitempty"`
 	What         string          `json:"what,omitempty"`
 }
 
@@ -723,6 +724,17 @@ func (d *Desk) run(r *Run) Event {
 	if code != "" {
 		return no(code, said)
 	}
+	if most := now.Rights.Tokens; most > 0 && now.TokensToday() >= most {
+		return no(DailyLimit, fmt.Sprintf("%d tokens", most))
+	}
+	if share := now.Rights.Share; share > 0 {
+		// The person keeps the rest of the plan for themself.
+		left := slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return d.Shelf.used(id) >= float64(share) })
+		if len(left) == 0 {
+			return no(ShareUsed, fmt.Sprintf("%d%% of %s", share, d.Shelf.spec(ids[0]).Name))
+		}
+		ids = left
+	}
 	if !d.k.Count(now.ID) {
 		return no(DailyLimit, fmt.Sprint(now.Rights.Most))
 	}
@@ -770,6 +782,7 @@ func (d *Desk) run(r *Run) Event {
 		}
 		r.add(Event{Type: "moving", AI: ids[i+1], Name: d.Shelf.spec(ids[i+1]).Name, Said: bad.Words})
 	}
+	d.k.Spend(now.ID, got.Used.In+got.Used.Out)
 	r.mu.Lock()
 	id, isLate := r.ai, late
 	r.mu.Unlock()
@@ -780,6 +793,9 @@ func (d *Desk) run(r *Run) Event {
 		return no(bad.Code, bad.Words)
 	}
 	e := Event{Type: "done", AI: id, Model: got.Model, Name: d.Shelf.spec(id).Name, Text: got.Text}
+	if got.Used != (ai.Tokens{}) {
+		e.Used = &got.Used
+	}
 	if len(q.Schema) > 0 {
 		j, ok := object(got.Text)
 		if !ok {

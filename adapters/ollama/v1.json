@@ -7,7 +7,8 @@
   "speaks": "openai",
   "official": "https://docs.ollama.com/api/openai-compatibility",
   "terms": {
-    "says": "Open models that run on your own computer. Each model has its own licence.",
+    "says": "Open models that run on your own computer. Each model has its own licence. The models that Ollama runs in its own cloud are a service with rules of its own.",
+    "saysZh": "在你自己電腦上跑的開源模型，每個模型有自己的授權。Ollama 雲端代跑的模型是另一項服務，有自己的規定。",
     "url": "https://ollama.com/terms",
     "clear": true,
     "read": "2026-12-28"
@@ -23,5 +24,6 @@
     "windows": "irm https://ollama.com/install.ps1 | iex",
     "mac": "curl -fsSL https://ollama.com/install.sh | sh",
     "linux": "curl -fsSL https://ollama.com/install.sh | sh"
-  }
+  },
+  "count": true
 }

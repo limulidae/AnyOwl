@@ -8,6 +8,7 @@
   "official": "https://platform.openai.com/docs/api-reference/chat",
   "terms": {
     "says": "API keys are made for use from other programs. The key is yours alone: OpenAI does not allow keys to be sold or handed on. You pay OpenAI for each question.",
+    "saysZh": "API key 本來就是給其他程式用的。這把 key 只屬於你：OpenAI 不允許買賣或轉交。每個問題由你付費給 OpenAI。",
     "url": "https://openai.com/policies/services-agreement/",
     "clear": true,
     "read": "2026-12-28"
@@ -19,5 +20,6 @@
     "continue": true
   },
   "address": "https://api.openai.com/v1",
-  "keyPage": "https://platform.openai.com/api-keys"
+  "keyPage": "https://platform.openai.com/api-keys",
+  "count": true
 }

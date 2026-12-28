@@ -172,6 +172,9 @@ func TestWords(t *testing.T) {
 				t.Errorf("not told as it was written: %q", heard.said)
 			}
 		}
+		if got.Used.In == 0 || got.Used.Out == 0 {
+			t.Errorf("it is not known what it took: %+v", got.Used)
+		}
 		if got.Model == "" && b.ai == "claude" {
 			t.Error("no model named")
 		}
@@ -340,10 +343,17 @@ func TestStopIsAtOnce(t *testing.T) {
 		ctx, stop := context.WithCancel(context.Background())
 		defer stop()
 		done := make(chan *Trouble, 1)
-		go func() { _, bad := b.c.Run(ctx, b.specs, b.set, job, (&told{}).hooks(true)); done <- bad }()
+		heard := &told{}
+		go func() {
+			got, bad := b.c.Run(ctx, b.specs, b.set, job, heard.hooks(true))
+			if ctx.Err() == nil {
+				t.Logf("it ended by itself: %+v %v", got, bad)
+			}
+			done <- bad
+		}()
 		for i := 0; !b.there(beat); i++ {
-			if i > 300 {
-				t.Fatal("it never began")
+			if i > 200 {
+				t.Fatalf("it never began: %+v", heard)
 			}
 			time.Sleep(100 * time.Millisecond)
 		}

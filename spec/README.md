@@ -57,7 +57,7 @@ What happens is told in events. Each has the question's `id` and a number `n` th
 | `doing` | It did something in the folder or on the web: `what`, `ok` |
 | `waiting` | The person is being asked for something: `what` |
 | `moving` | The first AI's allowance is used up, and the person has allowed another to take over: `ai`, `name` |
-| `done` | `text`, and `json` where a schema was given; `ai`, `name`, `model`, `ms`; `conversation`; `did`, the list of what it did |
+| `done` | `text`, and `json` where a schema was given; `ai`, `name`, `model`, `ms`; `conversation`; `did`, the list of what it did; `used`, the tokens it took (`in`, `out`), where the AI says so |
 | `error` | `code`, `message`, `fix` and sometimes `said`, the AI's own words |
 
 `message` says what happened and `fix` what to do next, both fit to be shown to people. Programs go by `code`; all codes are in `errors.json`.
@@ -129,7 +129,7 @@ With `"stream": true` the answer is one event to a line (`application/x-ndjson`)
 
 | | |
 | --- | --- |
-| `GET /v1/status` | `ready`, `paused`, `left` (questions left today), `rights`, `ai` |
+| `GET /v1/status` | `ready`, `paused`, `left` (questions left today), `rights` (with `share`, the percent of the plan this app may use, and `tokens`, how many a day, where the person set them), `ai` |
 | `GET /v1/ask/{id}?stream=1&seen=4` | A question asked before |
 | `DELETE /v1/ask/{id}` | Stop it. Answers when nothing of it runs any more. A stop that arrives before its question holds too. |
 | `POST /v1/stop` | Stop all of this app's questions |
@@ -153,6 +153,8 @@ http://127.0.0.1:7717/connect#site=https://your.site/porter&code=K7M2PQRS
 ```
 
 or have them type `ai-porter link your.site K7M2PQRS`.
+
+Show the first four characters of the code beside the button, large. The porter shows the same four before the person says yes: seen on both sides, it is your page that asked and not somebody who sent them a link.
 
 ```
 porter ▶ { "type": "hello", "protocol": 1, "version": "…", "code": "K7M2PQRS" }

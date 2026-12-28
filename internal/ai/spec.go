@@ -51,14 +51,16 @@ type Spec struct {
 	KeyPage string   `json:"keyPage,omitempty"`
 	Offers  []string `json:"offers,omitempty"` // Models to offer when the AI keeps no list.
 	Most    int      `json:"most,omitempty"`   // The longest answer asked for, where a number must be given.
+	Count   bool     `json:"count,omitempty"`  // It is asked to say how many tokens an answer took. Some refuse to be asked.
 }
 
 // Terms is what the owner of the AI says about its use through another program, in one line, and where it says so.
 type Terms struct {
-	Says  string `json:"says"`
-	URL   string `json:"url"`
-	Clear bool   `json:"clear"`
-	Read  string `json:"read"` // The day it was read.
+	Says   string `json:"says"`
+	SaysZH string `json:"saysZh,omitempty"`
+	URL    string `json:"url"`
+	Clear  bool   `json:"clear"`
+	Read   string `json:"read"` // The day it was read.
 }
 
 // Can is what an app may ask of an AI. What is not said here is refused in plain words, never quietly left out.
@@ -371,4 +373,14 @@ func System() string {
 		return "mac"
 	}
 	return runtime.GOOS
+}
+
+// Tells says what an AI tells about its own use: how much of the plan is gone, and how many tokens an answer took. A limit can only
+// be held where the AI tells.
+func (s Spec) Tells() (plan, tokens bool) {
+	for _, r := range s.Read {
+		plan = plan || r.Is == "plan"
+		tokens = tokens || r.Is == "done" && r.Get["in"] != ""
+	}
+	return plan, tokens || s.Speaks != "cli"
 }

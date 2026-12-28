@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -17,7 +18,7 @@ type Shelf struct {
 	drivers map[string]ai.Driver
 	finder  ai.Finder
 	mu      sync.Mutex
-	plans   map[string]ai.Plan
+	plans   map[string]map[string]ai.Plan // By AI, then by kind: a plan may have a limit for hours and one for the week.
 	specs   map[string][]ai.Spec
 	states  map[string]ai.State
 	looking map[string]chan struct{}
@@ -32,7 +33,7 @@ func NewShelf(k *keep.Keeper, specs map[string][]ai.Spec, changed func()) *Shelf
 		drivers: map[string]ai.Driver{"anthropic": ai.Anthropic(), "cli": &ai.CLI{Finder: f}, "openai": ai.OpenAI()},
 		k:       k,
 		looking: map[string]chan struct{}{},
-		plans:   map[string]ai.Plan{},
+		plans:   map[string]map[string]ai.Plan{},
 		specs:   specs,
 		states:  map[string]ai.State{},
 	}
@@ -141,17 +142,35 @@ func (s *Shelf) Ready(id string) bool {
 	return st.Found && st.SignedIn && st.Trouble == nil && !s.k.AI(id).Off
 }
 
-// Plan is what an AI last said of the person's allowance.
-func (s *Shelf) Plan(id string) (ai.Plan, bool) {
+// Plans is what an AI last said of the person's allowance, without what has started anew since.
+func (s *Shelf) Plans(id string) []ai.Plan {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	p, ok := s.plans[id]
-	return p, ok
+	out := []ai.Plan{}
+	for _, p := range s.plans[id] {
+		if p.Resets.IsZero() || time.Now().Before(p.Resets) {
+			out = append(out, p)
+		}
+	}
+	slices.SortFunc(out, func(a, b ai.Plan) int { return strings.Compare(a.Kind, b.Kind) })
+	return out
+}
+
+// used is how much of the plan is gone, in percent, by the limit that is nearest; -1 when nothing is known.
+func (s *Shelf) used(id string) float64 {
+	most := -1.0
+	for _, p := range s.Plans(id) {
+		most = max(most, p.Used*100)
+	}
+	return most
 }
 
 func (s *Shelf) notePlan(id string, p ai.Plan) {
 	s.mu.Lock()
-	s.plans[id] = p
+	if s.plans[id] == nil {
+		s.plans[id] = map[string]ai.Plan{}
+	}
+	s.plans[id][p.Kind] = p
 	s.mu.Unlock()
 	s.changed()
 }

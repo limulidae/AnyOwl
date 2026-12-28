@@ -8,6 +8,7 @@
   "official": "https://code.claude.com/docs/en/headless",
   "terms": {
     "says": "You may sign in to the unmodified Claude Code with your own plan. Anthropic does not let developers route requests through their users' plans, so a public website should ask Anthropic first.",
+    "saysZh": "你可以用自己的方案登入官方原版的 Claude Code。Anthropic 不允許開發者把請求轉走使用者的方案，所以對外公開的網站應該先問過 Anthropic。",
     "url": "https://code.claude.com/docs/en/legal-and-compliance",
     "clear": false,
     "read": "2026-12-28"
@@ -105,7 +106,7 @@
     { "when": { "type": "control_request", "request.subtype": ["hook_callback", "mcp_message", "elicitation"] }, "is": "unknown", "get": { "id": "request_id" } },
     { "when": { "type": "rate_limit_event" }, "is": "plan", "get": { "kind": "rate_limit_info.rateLimitType", "status": "rate_limit_info.status", "used": "rate_limit_info.utilization", "resets": "rate_limit_info.resetsAt" } },
     { "when": { "type": "result" }, "is": "session", "get": { "id": "session_id" } },
-    { "when": { "type": "result" }, "is": "done", "get": { "text": "result", "failed": "is_error", "ok": "subtype", "words": "errors" } }
+    { "when": { "type": "result" }, "is": "done", "get": { "text": "result", "failed": "is_error", "ok": "subtype", "words": "errors", "in": "usage.input_tokens+usage.cache_creation_input_tokens+usage.cache_read_input_tokens", "out": "usage.output_tokens" } }
   ],
   "reply": {
     "yes": { "type": "control_response", "response": { "subtype": "success", "request_id": "{{id}}", "response": { "behavior": "allow", "updatedInput": "{{input}}" } } },

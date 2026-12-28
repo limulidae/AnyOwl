@@ -27,6 +27,7 @@ const (
 	NotAllowed = "not_allowed"
 	NotLinked  = "not_linked"
 	Paused     = "paused"
+	ShareUsed  = "share_used_up"
 	TookLong   = "took_too_long"
 	Unknown    = "not_found"
 )
@@ -48,6 +49,7 @@ var Errors = []Meaning{
 	{NotLinked, http.StatusUnauthorized, "This app is not linked here, or was unlinked.", "Connect again.", "這個 app 還沒連上，或已經被斷開。", "再連一次。"},
 	{ai.SignedOut, http.StatusServiceUnavailable, "The person is not signed in to this AI.", "They sign in on the management page.", "使用者還沒登入這個 AI。", "請使用者在管理頁登入。"},
 	{Paused, http.StatusServiceUnavailable, "The person has paused this.", "They can go on from the management page.", "使用者按了暫停。", "使用者可以在管理頁恢復。"},
+	{ShareUsed, http.StatusTooManyRequests, "This app may use the plan only up to a point, and that is reached.", "It goes on when the plan starts anew. The person can raise the share.", "使用者只讓這個 app 用到方案的一部分，現在到了。", "方案重新計算後就能繼續。使用者可以調高比例。"},
 	{ai.Stopped, http.StatusConflict, "The question was stopped.", "Nothing to do: the app or the person stopped it.", "這個問題被停掉了。", "不用處理：是 app 或使用者停的。"},
 	{TookLong, http.StatusGatewayTimeout, "The answer took longer than allowed.", "Ask for less at once, or give `minutes`.", "回答超過了時間上限。", "一次問少一點，或設定 `minutes`。"},
 }

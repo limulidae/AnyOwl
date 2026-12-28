@@ -30,6 +30,18 @@ func at(v any, path string) any {
 	return v
 }
 
+// number adds up what stands at one or more paths: "usage.input_tokens+usage.cache_read_input_tokens".
+func number(v any, paths string) int64 {
+	var n float64
+	for _, p := range strings.Split(paths, "+") {
+		if p != "" {
+			f, _ := at(v, p).(float64)
+			n += f
+		}
+	}
+	return int64(n)
+}
+
 func words(v any) string {
 	switch x := v.(type) {
 	case string:

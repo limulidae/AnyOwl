@@ -627,6 +627,7 @@ func (r *run) hear(rule Rule, line any) {
 			r.bad = why(words(get("words")))
 		case "done":
 			r.done = true
+			r.got.Used = Tokens{number(v, rule.Get["in"]), number(v, rule.Get["out"])}
 			if s := strings.TrimSpace(words(get("text"))); s != "" {
 				r.got.Text = s
 			}

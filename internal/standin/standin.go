@@ -356,5 +356,8 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request, body []byte) {
 		}
 	}
 	send(map[string]any{}, "stop")
+	if strings.Contains(string(body), "include_usage") {
+		_, _ = io.WriteString(w, `data: {"choices":[],"model":"","usage":{"prompt_tokens":90,"completion_tokens":10}}`+"\n\n")
+	}
 	_, _ = io.WriteString(w, "data: [DONE]\n\n")
 }

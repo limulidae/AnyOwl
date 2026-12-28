@@ -8,6 +8,7 @@
   "official": "https://lmstudio.ai/docs/developer/openai-compat",
   "terms": {
     "says": "Free for your own and your company's internal use, through the server it offers for that. Each model has its own licence.",
+    "saysZh": "你自己和公司內部都能免費使用，透過它提供的本機伺服器。每個模型有自己的授權。",
     "url": "https://lmstudio.ai/app-terms",
     "clear": true,
     "read": "2026-12-28"
@@ -18,5 +19,6 @@
     "stream": true,
     "continue": true
   },
-  "address": "http://127.0.0.1:1234/v1"
+  "address": "http://127.0.0.1:1234/v1",
+  "count": true
 }
