@@ -121,7 +121,7 @@ pre { background: var(--sunk); border-radius: 9px; padding: 11px 13px; white-spa
 
 /* Home: what is connected to what */
 .home .say h1 { font-size: 30px; letter-spacing: -.022em; text-wrap: balance }
-.home .say .lead { margin: 6px 0 0; font-size: 16px }
+.home .say .lead { margin: 6px 0 0; font-size: 16px } .home .say .lead.one { max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .hub { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 210px minmax(0, 1fr); align-items: start; margin-top: 18px; padding: 26px; border-radius: 24px; border: 1px solid var(--line);
   background: radial-gradient(circle at 50% 50%, var(--glow), transparent 46%), radial-gradient(var(--speck) 1px, transparent 1.4px) 0 0 / 20px 20px, var(--paper); box-shadow: var(--shadow) }
 .side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; position: relative; align-content: start }

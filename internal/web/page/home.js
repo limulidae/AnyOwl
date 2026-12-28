@@ -71,7 +71,7 @@ function home() {
   const mood = asleep ? 'asleep' : news ? 'happy' : asked || trying.length || mine.some(doing) ? 'busy' : looking ? 'looks' : 'awake'
   const [head, lead] = headline(mine, good, news, asked, looking)
   return h('div', { class: 'home' },
-    won && S.apps.some(a => a.id === won) ? wonCard() : h('div', { class: 'say', role: 'status', key: 'say' }, h('h1', {}, head), away ? wake() : lead && h('p', { class: 'lead' }, lead)),
+    won && S.apps.some(a => a.id === won) ? wonCard() : h('div', { class: 'say', role: 'status', key: 'say' }, h('h1', {}, head), away ? wake() : lead && h('p', { class: 'lead' + (asked ? ' one' : '') }, lead)),
     !mine.length && !searched.length && !S.apps.length && !asleep ? h('section', { class: 'hub start', key: 'start' },
       h('div', { class: 'nest ' + mood }, owl(mood)), looking ? null : addWays())
     : h('section', { class: 'hub' + (asleep ? ' asleep' : ''), key: 'hub', inert: away },

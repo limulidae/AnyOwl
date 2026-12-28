@@ -20,7 +20,8 @@ let secret = null       // A key just made: shown once.
 // The words of the page, by language, from words/. What one of them lacks is said in English. {name} stands for what is put in.
 const words = {}
 const text = key => words[lang].page[key] ?? words.en.page[key]
-const t = (key, put = {}) => text(key).replace(/\{(\w+)\}/g, (_, k) => typeof put[k] === 'number' ? number(put[k]) : put[k])
+// Around a name there is a space, for one like AnyOwl. Between two Chinese words there is none.
+const t = (key, put = {}) => text(key).replace(/\{(\w+)\}/g, (_, k) => typeof put[k] === 'number' ? number(put[k]) : put[k]).replace(/(\p{Script=Han}) (?=\p{Script=Han})/gu, '$1')
 const parts = (key, put) => text(key).split(/\{(\w+)\}/).map((x, i) => i % 2 ? put[x] : x)
 const list = names => new Intl.ListFormat(lang).format(names)
 

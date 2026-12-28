@@ -39,6 +39,7 @@ button.plain { background: none; border: 0; color: var(--soft); font-size: 14px;
 #text { flex: 1; min-width: 0; resize: none; border: 1px solid var(--line); background: var(--paper); border-radius: 14px; padding: 11px 16px; max-height: 180px; field-sizing: content }
 #send { min-width: 84px; min-height: 48px }
 #link { grid-row: 2; margin: auto; padding: 20px; max-width: 470px; text-align: center }
+.hello p, #link p { text-wrap: balance }
 #link h1 { font-size: 28px; line-height: 1.25; letter-spacing: -.02em; text-wrap: balance }
 #link p { color: var(--soft); margin-top: 10px }
 .tag { display: inline-block; margin-top: 26px; border: 1.5px dashed var(--main); border-radius: 14px; padding: 9px 26px 11px }
