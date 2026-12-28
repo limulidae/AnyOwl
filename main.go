@@ -1,0 +1,412 @@
+// ai-porter lets any app use the AI its person already has, as far as that person allows.
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strconv"
+	"syscall"
+	"time"
+
+	"github.com/limulidae/ai-porter/adapters"
+	"github.com/limulidae/ai-porter/internal/ai"
+	"github.com/limulidae/ai-porter/internal/boot"
+	"github.com/limulidae/ai-porter/internal/desk"
+	"github.com/limulidae/ai-porter/internal/keep"
+	"github.com/limulidae/ai-porter/internal/line"
+	"github.com/limulidae/ai-porter/internal/web"
+)
+
+const help = `ai-porter lets your apps use the AI you already have, as far as you allow.
+
+  ai-porter                    open your page (and start ai-porter when it is not running)
+  ai-porter link <site> <code> link a site with the code it showed you
+  ai-porter status             what runs, which AIs were found, what is linked
+  ai-porter page               print an address that opens your page, for another browser or an SSH tunnel
+  ai-porter restart | stop
+  ai-porter install            start with this computer, for you alone
+  ai-porter uninstall [--all]  take it out; --all also deletes what you linked and the log
+  ai-porter version
+`
+
+func main() {
+	boot.Console()
+	if err := command(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, "ai-porter: "+err.Error())
+		os.Exit(1)
+	}
+}
+
+func command(args []string) error {
+	name := ""
+	if len(args) > 0 {
+		name, args = args[0], args[1:]
+	}
+	switch name {
+	case "run":
+		return run()
+	case "", "open":
+		return show("")
+	case "link":
+		if len(args) != 2 {
+			return errors.New("use: ai-porter link <site> <code>")
+		}
+		return show("&site=" + url.QueryEscape(args[0]) + "&code=" + url.QueryEscape(args[1]))
+	case "page":
+		if err := ensure(); err != nil {
+			return err
+		}
+		at, err := page("")
+		if err != nil {
+			return err
+		}
+		fmt.Println(at)
+		fmt.Printf("\nGood once, for five minutes. From another computer, first run there:\n  ssh -L %s:127.0.0.1:%s <this computer>\n", port(), port())
+		return nil
+	case "status":
+		return status()
+	case "stop":
+		return stop()
+	case "restart":
+		if err := stop(); err != nil {
+			return err
+		}
+		return ensure()
+	case "install":
+		return install()
+	case "uninstall":
+		return uninstall(len(args) > 0 && args[0] == "--all")
+	case "version", "--version", "-v":
+		fmt.Println(keep.Name, keep.Version)
+		return nil
+	case "help", "--help", "-h":
+		fmt.Print(help)
+		return nil
+	}
+	return errors.New("there is no " + name + "; see ai-porter help")
+}
+
+// here is the file by which the command finds the daemon.
+type here struct {
+	PID     int    `json:"pid"`
+	Port    int    `json:"port"`
+	Version string `json:"version"`
+}
+
+func home() string {
+	d, err := keep.Home()
+	if err != nil {
+		return "."
+	}
+	return d
+}
+
+func found() (here, bool) {
+	var h here
+	b, err := os.ReadFile(filepath.Join(home(), "daemon.json"))
+	return h, err == nil && json.Unmarshal(b, &h) == nil && h.Port > 0
+}
+
+func port() string {
+	h, _ := found()
+	return strconv.Itoa(h.Port)
+}
+
+var near = &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{Proxy: nil}}
+
+// alive asks the daemon itself: a file left behind, or another program on its port, is not it.
+func alive() bool {
+	h, ok := found()
+	if !ok {
+		return false
+	}
+	r, err := near.Get(fmt.Sprintf("http://127.0.0.1:%d/v1", h.Port))
+	if err != nil {
+		return false
+	}
+	defer r.Body.Close()
+	var v struct{ Name string }
+	return json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&v) == nil && v.Name == keep.Name
+}
+
+func ensure() error {
+	if alive() {
+		return nil
+	}
+	self, err := boot.Self()
+	if err != nil {
+		return err
+	}
+	if err := boot.Detach(self, "run"); err != nil {
+		return err
+	}
+	return settle()
+}
+
+func settle() error {
+	for range 100 {
+		if alive() {
+			return nil
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	return errors.New("it did not start; see what it says with: ai-porter run")
+}
+
+func call(method, path string, out any) error {
+	h, ok := found()
+	if !ok {
+		return errors.New("it is not running")
+	}
+	key, err := os.ReadFile(filepath.Join(home(), "command.key"))
+	if err != nil {
+		return err
+	}
+	r, err := http.NewRequest(method, fmt.Sprintf("http://127.0.0.1:%d%s", h.Port, path), nil)
+	if err != nil {
+		return err
+	}
+	r.Header.Set("X-Command-Key", string(bytes.TrimSpace(key)))
+	a, err := near.Do(r)
+	if err != nil {
+		return err
+	}
+	defer a.Body.Close()
+	if a.StatusCode != 200 {
+		return fmt.Errorf("it answered %d", a.StatusCode)
+	}
+	return json.NewDecoder(a.Body).Decode(out)
+}
+
+func page(more string) (string, error) {
+	var t struct{ Ticket string }
+	if err := call("POST", "/command/ticket", &t); err != nil {
+		return "", err
+	}
+	return "http://127.0.0.1:" + port() + "/#ticket=" + t.Ticket + more, nil
+}
+
+func show(more string) error {
+	if err := ensure(); err != nil {
+		return err
+	}
+	at, err := page(more)
+	if err != nil {
+		return err
+	}
+	if boot.Open(at) != nil {
+		fmt.Println("Open this in a browser on this computer (good once, for five minutes):\n  " + at)
+		fmt.Printf("From another computer, first run there: ssh -L %s:127.0.0.1:%s <this computer>\n", port(), port())
+		return nil
+	}
+	fmt.Println("Your page is open in the browser: http://127.0.0.1:" + port())
+	return nil
+}
+
+func status() error {
+	if !alive() {
+		fmt.Println("ai-porter is not running. Start it with: ai-porter")
+		return nil
+	}
+	var s struct {
+		AI []struct {
+			Name  string
+			Off   bool
+			Ready bool
+			State ai.State
+			Way   string
+		}
+		Apps []struct {
+			Kind   string
+			Line   *line.State
+			Name   string
+			Paused bool
+			Rights keep.Rights
+			Today  int
+		}
+		Version string
+	}
+	if err := call("GET", "/command/status", &s); err != nil {
+		return err
+	}
+	fmt.Printf("ai-porter %s runs at http://127.0.0.1:%s\n\nAI\n", s.Version, port())
+	for _, a := range s.AI {
+		if !a.State.Found && a.Way != "subscription" || a.Way == "key" && !a.State.SignedIn {
+			continue
+		}
+		say := "ready"
+		switch {
+		case !a.State.Found:
+			say = "not on this computer"
+		case a.Off:
+			say = "switched off"
+		case a.State.Trouble != nil:
+			say = a.State.Trouble.Words
+		case !a.State.SignedIn:
+			say = "not signed in"
+		}
+		adapter := ""
+		if a.State.Version != "" && a.State.Fit != ai.FitNone {
+			adapter = fmt.Sprintf(", adapter v%d (%s)", a.State.Adapter, a.State.Fit)
+		}
+		fmt.Printf("  %-14s %-10s %s%s\n", a.Name, a.State.Version, say, adapter)
+	}
+	fmt.Println("\nApps")
+	if len(s.Apps) == 0 {
+		fmt.Println("  none yet")
+	}
+	for _, a := range s.Apps {
+		how := "on this computer"
+		if a.Line != nil {
+			how = map[bool]string{false: "not connected", true: "connected"}[a.Line.On]
+		}
+		if a.Paused {
+			how += ", paused"
+		}
+		fmt.Printf("  %-24s %s, %d of %d today\n", a.Name, how, a.Today, a.Rights.Most)
+	}
+	return nil
+}
+
+func stop() error {
+	h, ok := found()
+	if !ok || !alive() {
+		return nil
+	}
+	if err := boot.End(h.PID); err != nil {
+		return err
+	}
+	for range 100 {
+		if !alive() {
+			return nil
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	return errors.New("it does not stop")
+}
+
+func install() error {
+	self, err := boot.Self()
+	if err != nil {
+		return err
+	}
+	k, err := keep.Open(home())
+	if err != nil {
+		return err
+	}
+	// Started at sign-in it is given a shorter PATH than this terminal has.
+	var paths []string
+	for _, p := range filepath.SplitList(os.Getenv("PATH")) {
+		if filepath.IsAbs(p) {
+			paths = append(paths, p)
+		}
+	}
+	if err := stop(); err != nil {
+		return err
+	}
+	if err := k.SetPaths(paths); err != nil {
+		return err
+	}
+	note, err := boot.Install(self)
+	if err != nil {
+		return err
+	}
+	if err := settle(); err != nil {
+		return err
+	}
+	fmt.Println("ai-porter " + note)
+	return nil
+}
+
+func uninstall(all bool) error {
+	boot.Uninstall()
+	if err := stop(); err != nil {
+		return err
+	}
+	if all {
+		if err := os.RemoveAll(home()); err != nil {
+			return err
+		}
+	}
+	self, err := boot.Self()
+	if err != nil {
+		return err
+	}
+	if err := boot.RemoveSelf(self); err != nil {
+		return err
+	}
+	fmt.Println("ai-porter is taken out.")
+	if !all {
+		fmt.Println("What you linked and the log are still in " + home() + "; delete that folder to forget them too.")
+	}
+	return nil
+}
+
+// run is the daemon.
+func run() error {
+	dir := home()
+	k, err := keep.Open(dir)
+	if err != nil {
+		return err
+	}
+	free, ok := boot.Lock(dir)
+	if !ok {
+		return errors.New("it is running already")
+	}
+	defer free()
+	specs, wrong := ai.Load(adapters.Files)
+	for _, w := range wrong {
+		fmt.Fprintln(os.Stderr, "ai-porter: an adapter is left out:", w)
+	}
+	// Its own place when that is free; another when it is not, and the file says which.
+	var l net.Listener
+	for p := keep.Port; p < keep.Port+20; p++ {
+		if l, err = net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(p)); err == nil {
+			break
+		}
+	}
+	if err != nil {
+		return err
+	}
+	at := l.Addr().(*net.TCPAddr).Port
+	ctx, end := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer end()
+	d := desk.New(k, specs)
+	d.Clean()
+	lines := line.New(ctx, k, d)
+	s := web.New(k, d, lines, at)
+	if err := web.Key(k); err != nil {
+		return err
+	}
+	b, _ := json.Marshal(here{PID: os.Getpid(), Port: at, Version: keep.Version})
+	if err := keep.WriteFile(filepath.Join(dir, "daemon.json"), b); err != nil {
+		return err
+	}
+	defer os.Remove(filepath.Join(dir, "daemon.json"))
+	server := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
+	go d.Shelf.LookAll(ctx)
+	lines.OpenAll()
+	fmt.Printf("ai-porter %s at http://127.0.0.1:%d\n", keep.Version, at)
+	failed := make(chan error, 1)
+	go func() { failed <- server.Serve(l) }()
+	select {
+	case err := <-failed:
+		return err
+	case <-ctx.Done():
+	}
+	d.Halt()
+	last, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	_ = server.Shutdown(last)
+	return nil
+}

@@ -1,0 +1,206 @@
+//go:build !windows
+
+package boot
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/limulidae/ai-porter/internal/keep"
+)
+
+// Lock lets one copy run in a folder. The system lets go of it when the program ends, however it ends.
+func Lock(dir string) (func(), bool) {
+	f, err := os.OpenFile(filepath.Join(dir, "lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, false
+	}
+	if syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) != nil {
+		f.Close()
+		return nil, false
+	}
+	return func() { f.Close() }, true
+}
+
+// HasScreen tells whether a window can be opened here.
+func HasScreen() bool {
+	if runtime.GOOS == "darwin" {
+		return os.Getenv("SSH_CONNECTION") == ""
+	}
+	return os.Getenv("DISPLAY") != "" || os.Getenv("WAYLAND_DISPLAY") != ""
+}
+
+func open(address string) error {
+	if !HasScreen() {
+		return errors.New("no screen")
+	}
+	if runtime.GOOS == "darwin" {
+		return start("/usr/bin/open", address)
+	}
+	return start("xdg-open", address)
+}
+
+// Terminal runs a command in a window the person sees.
+func Terminal(command string, path []string) error {
+	if !HasScreen() {
+		return errors.New("no screen")
+	}
+	f, err := os.CreateTemp("", keep.Name+"-*.command")
+	if err != nil {
+		return err
+	}
+	script := fmt.Sprintf("#!/bin/bash\nrm -f \"$0\"\nexport PATH=%s\necho\necho '$ '%s\necho\n%s\necho\nread -n 1 -s -r -p 'Done. Press any key to close.'\n", quote(strings.Join(path, ":")), quote(command), command)
+	if _, err = f.WriteString(script); err == nil {
+		err = f.Chmod(0o700)
+	}
+	f.Close()
+	if err != nil {
+		return err
+	}
+	if runtime.GOOS == "darwin" {
+		return start("/usr/bin/open", "-a", "Terminal", f.Name())
+	}
+	for _, t := range [][]string{{"x-terminal-emulator", "-e"}, {"gnome-terminal", "--"}, {"konsole", "-e"}, {"xfce4-terminal", "-x"}, {"xterm", "-e"}} {
+		if p, err := exec.LookPath(t[0]); err == nil {
+			return start(p, append(t[1:], "bash", f.Name())...)
+		}
+	}
+	_ = os.Remove(f.Name())
+	return errors.New("no terminal")
+}
+
+func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
+
+// Detach starts the daemon so that it stays when the terminal is closed.
+func Detach(self string, args ...string) error {
+	c := exec.Command(self, args...)
+	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	c.Dir = "/"
+	return c.Start()
+}
+
+const label = "dev." + keep.Name
+
+func agent() string {
+	h, _ := os.UserHomeDir()
+	return filepath.Join(h, "Library", "LaunchAgents", label+".plist")
+}
+
+func unit() string {
+	h, _ := os.UserHomeDir()
+	if x := os.Getenv("XDG_CONFIG_HOME"); x != "" {
+		return filepath.Join(x, "systemd", "user", keep.Name+".service")
+	}
+	return filepath.Join(h, ".config", "systemd", "user", keep.Name+".service")
+}
+
+func run(name string, args ...string) error {
+	out, err := exec.Command(name, args...).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("%s %s: %w: %s", name, strings.Join(args, " "), err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+func hasSystemd() bool {
+	return exec.Command("systemctl", "--user", "show-environment").Run() == nil
+}
+
+// Install has the daemon start when the person signs in, and starts it. It gives a line on what it did.
+func Install(self string) (string, error) {
+	if runtime.GOOS == "darwin" {
+		esc := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(self)
+		plist := `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>Label</key><string>` + label + `</string>
+<key>ProgramArguments</key><array><string>` + esc + `</string><string>run</string></array>
+<key>RunAtLoad</key><true/>
+<key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+<key>ThrottleInterval</key><integer>30</integer>
+<key>ProcessType</key><string>Interactive</string>
+</dict></plist>
+`
+		if err := os.MkdirAll(filepath.Dir(agent()), 0o755); err != nil {
+			return "", err
+		}
+		if err := os.WriteFile(agent(), []byte(plist), 0o644); err != nil {
+			return "", err
+		}
+		me := fmt.Sprintf("gui/%d", os.Getuid())
+		_ = run("/bin/launchctl", "bootout", me+"/"+label)
+		var err error
+		// What was there before takes a moment to go.
+		for range 20 {
+			if err = run("/bin/launchctl", "bootstrap", me, agent()); err == nil {
+				return "starts when you sign in (" + agent() + ")", nil
+			}
+			time.Sleep(250 * time.Millisecond)
+		}
+		if e := Detach(self, "run"); e != nil {
+			return "", e
+		}
+		return "runs now; it will start by itself when you next sign in to the desktop", nil
+	}
+	if !hasSystemd() {
+		if err := Detach(self, "run"); err != nil {
+			return "", err
+		}
+		return "runs now, but this system has no systemd for users: start `" + keep.Name + "` again after a restart", nil
+	}
+	text := "[Unit]\nDescription=" + keep.Name + ": lets apps use your own AI, as far as you allow\nAfter=network-online.target\nStartLimitIntervalSec=300\nStartLimitBurst=5\n\n[Service]\nExecStart=\"" + strings.ReplaceAll(self, `"`, `\"`) + "\" run\nRestart=on-failure\nRestartSec=5\n\n[Install]\nWantedBy=default.target\n"
+	if err := os.MkdirAll(filepath.Dir(unit()), 0o755); err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(unit(), []byte(text), 0o644); err != nil {
+		return "", err
+	}
+	if err := errors.Join(run("systemctl", "--user", "daemon-reload"), run("systemctl", "--user", "enable", keep.Name), run("systemctl", "--user", "restart", keep.Name)); err != nil {
+		return "", err
+	}
+	note := "starts when you sign in (" + unit() + ")"
+	if !HasScreen() {
+		note += "\nOn a server it stops when you sign out, unless you once run: loginctl enable-linger"
+	}
+	return note, nil
+}
+
+// Uninstall takes out what Install put in, and stops the daemon.
+func Uninstall() {
+	if runtime.GOOS == "darwin" {
+		_ = run("/bin/launchctl", "bootout", fmt.Sprintf("gui/%d/%s", os.Getuid(), label))
+		_ = os.Remove(agent())
+		return
+	}
+	if _, err := os.Stat(unit()); err == nil {
+		_ = run("systemctl", "--user", "disable", "--now", keep.Name)
+		_ = os.Remove(unit())
+		_ = run("systemctl", "--user", "daemon-reload")
+	}
+}
+
+// Installed tells whether it starts by itself.
+func Installed() bool {
+	at := unit()
+	if runtime.GOOS == "darwin" {
+		at = agent()
+	}
+	_, err := os.Stat(at)
+	return err == nil
+}
+
+// End asks a process to stop.
+func End(pid int) error { return syscall.Kill(pid, syscall.SIGTERM) }
+
+// RemoveSelf deletes the program.
+func RemoveSelf(self string) error { return os.Remove(self) }
+
+// Console is for Windows, where a program without a window has no way to speak to the terminal it was started from.
+func Console() {}
