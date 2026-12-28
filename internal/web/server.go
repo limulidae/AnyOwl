@@ -1,0 +1,498 @@
+// Package web is the door for programs on this computer, and the person's own page. Both answer this computer alone.
+package web
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"crypto/subtle"
+	"embed"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/limulidae/ai-porter/internal/desk"
+	"github.com/limulidae/ai-porter/internal/keep"
+	"github.com/limulidae/ai-porter/internal/line"
+)
+
+//go:embed page
+var files embed.FS
+
+const (
+	cookie     = "ai-porter"
+	usualDaily = 300
+	mostDaily  = 100_000
+	linkWaits  = 15 * time.Minute
+	linksMost  = 8
+)
+
+// Link is an app that waits for the person's yes.
+type Link struct {
+	About   string     `json:"about"`
+	Account string     `json:"account,omitempty"`
+	App     string     `json:"app"`
+	At      time.Time  `json:"at"`
+	Check   string     `json:"check,omitempty"` // Shown by the app and on the page: the same in both, or it is another app that asks.
+	ID      string     `json:"id"`
+	Kind    string     `json:"kind"`
+	More    string     `json:"more,omitempty"` // The app that is linked already and asks for more.
+	Needs   line.Needs `json:"needs"`
+	Site    string     `json:"site,omitempty"`
+
+	answer string // "", "yes" or "no"
+	done   chan struct{}
+	token  string
+	wait   *line.Waiting
+}
+
+type Server struct {
+	d       *desk.Desk
+	k       *keep.Keeper
+	l       *line.Lines
+	mu      sync.Mutex
+	links   map[string]*Link
+	port    int
+	tickets map[string]time.Time
+}
+
+func New(k *keep.Keeper, d *desk.Desk, l *line.Lines, port int) *Server {
+	return &Server{d: d, k: k, l: l, links: map[string]*Link{}, port: port, tickets: map[string]time.Time{}}
+}
+
+func (s *Server) Handler() http.Handler {
+	m := http.NewServeMux()
+	// What anyone here may know: that it is this, and which version.
+	m.HandleFunc("GET /v1", func(w http.ResponseWriter, r *http.Request) {
+		give(w, 200, map[string]any{"name": keep.Name, "version": keep.Version, "protocol": keep.Protocol})
+	})
+	m.HandleFunc("POST /v1/connect", s.connect)
+	m.HandleFunc("GET /v1/connect/{id}", s.connected)
+	m.HandleFunc("GET /v1/status", s.app(s.status))
+	m.HandleFunc("POST /v1/ask", s.app(s.ask))
+	m.HandleFunc("GET /v1/ask/{id}", s.app(s.asked))
+	m.HandleFunc("DELETE /v1/ask/{id}", s.app(func(w http.ResponseWriter, r *http.Request, a keep.App) {
+		give(w, 200, map[string]any{"stopped": s.d.Stop(a.ID, r.PathValue("id"))})
+	}))
+	m.HandleFunc("POST /v1/stop", s.app(func(w http.ResponseWriter, _ *http.Request, a keep.App) {
+		give(w, 200, map[string]any{"stopped": s.d.StopApp(a.ID)})
+	}))
+	m.HandleFunc("DELETE /v1/conversations/{id}", s.app(func(w http.ResponseWriter, r *http.Request, a keep.App) {
+		if s.k.DropTalk(a.ID, r.PathValue("id")) != nil {
+			refuse(w, r, desk.Unknown, "")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	m.HandleFunc("DELETE /v1/connection", s.app(func(w http.ResponseWriter, _ *http.Request, a keep.App) {
+		s.cut(a.ID)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	m.HandleFunc("POST /openai/v1/chat/completions", s.app(s.chat))
+	m.HandleFunc("GET /openai/v1/models", s.app(s.models))
+	s.page(m)
+	return s.guard(m)
+}
+
+// guard lets in only what was meant for this address: a page of some site that had its name point here is not.
+func (s *Server) guard(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Cache-Control", "no-store")
+		h.Set("Cross-Origin-Resource-Policy", "same-origin")
+		h.Set("Cross-Origin-Opener-Policy", "same-origin")
+		h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'")
+		if !ownHost(r.Host) {
+			http.Error(w, "this address answers its own computer only", http.StatusForbidden)
+			return
+		}
+		origin := r.Header.Get("Origin")
+		door := strings.HasPrefix(r.URL.Path, "/v1") || strings.HasPrefix(r.URL.Path, "/openai/")
+		switch {
+		case door && (origin != "" || r.Header.Get("Sec-Fetch-Site") != "" && r.Header.Get("Sec-Fetch-Site") != "none"):
+			// Programs do not say where they come from; web pages do. A site links the other way round.
+			refuse(w, r, desk.NotAllowed, "web pages cannot ask here; a site opens a door of its own")
+			return
+		case !door && r.Method != "GET" && r.Method != "HEAD" && origin != "" && origin != "http://"+r.Host:
+			http.Error(w, "not from another site", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func ownHost(host string) bool {
+	h, _, err := net.SplitHostPort(host)
+	if err != nil {
+		h = strings.Trim(host, "[]")
+	}
+	return h == "127.0.0.1" || h == "localhost" || h == "::1" || h == keep.Name+".localhost"
+}
+
+func give(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	e := json.NewEncoder(w)
+	e.SetEscapeHTML(false)
+	_ = e.Encode(v)
+}
+
+func refuse(w http.ResponseWriter, r *http.Request, code, said string) {
+	give(w, desk.Mean(code).Status, desk.Say(code, said, r.Header.Get("Accept-Language")))
+}
+
+// read takes a JSON body. A word it does not know is an error: a right that was misspelled must not pass for one that was not asked for.
+func read(w http.ResponseWriter, r *http.Request, most int64, v any) error {
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, most))
+	d.DisallowUnknownFields()
+	if err := d.Decode(v); err != nil {
+		var big *http.MaxBytesError
+		if errors.As(err, &big) {
+			return errors.New("the body is too long")
+		}
+		return errors.New(strings.TrimPrefix(err.Error(), "json: "))
+	}
+	return nil
+}
+
+const bodyMost = 32 << 20
+
+func (s *Server) app(f func(http.ResponseWriter, *http.Request, keep.App)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		a, ok := s.who(r)
+		if !ok {
+			refuse(w, r, desk.NotLinked, "")
+			return
+		}
+		f(w, r, a)
+	}
+}
+
+func (s *Server) who(r *http.Request) (keep.App, bool) {
+	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok || token == "" {
+		return keep.App{}, false
+	}
+	return s.k.ByToken(strings.TrimSpace(token))
+}
+
+// Linking
+
+func (s *Server) connect(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		About string     `json:"about"`
+		App   string     `json:"app"`
+		Needs line.Needs `json:"needs"`
+	}
+	if err := read(w, r, 64<<10, &in); err != nil {
+		refuse(w, r, desk.BadRequest, err.Error())
+		return
+	}
+	in.App, in.About = line.Line(in.App, 60), line.Line(in.About, 200)
+	if in.App == "" {
+		refuse(w, r, desk.BadRequest, "app is empty")
+		return
+	}
+	if !slices.Contains([]string{"", keep.CommandsNo, keep.CommandsAsk, keep.CommandsBox, keep.CommandsYes}, in.Needs.Commands) || in.Needs.Daily < 0 || len(in.Needs.Folders) > 50 {
+		refuse(w, r, desk.BadRequest, "needs: commands is no, ask, box or yes; daily is a number")
+		return
+	}
+	k := &Link{About: in.About, App: in.App, Check: check(), Kind: keep.Local, Needs: in.Needs}
+	if a, ok := s.who(r); ok {
+		// It asks for more than it has. What it has goes on meanwhile.
+		k.App, k.More = a.Name, a.ID
+	}
+	if !s.addLink(k) {
+		refuse(w, r, desk.Busy, "other apps are waiting to be linked")
+		return
+	}
+	give(w, http.StatusAccepted, map[string]any{"status": "waiting", "id": k.ID, "check": k.Check, "open": fmt.Sprintf("http://127.0.0.1:%d/#link=%s", s.port, k.ID)})
+}
+
+// check is short enough to compare at a glance.
+func check() string {
+	const letters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+	h := sha256.Sum256([]byte(keep.Random(16)))
+	out := make([]byte, 4)
+	for i := range out {
+		out[i] = letters[int(h[i])%len(letters)]
+	}
+	return string(out)
+}
+
+func (s *Server) addLink(k *Link) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	waiting := 0
+	for id, o := range s.links {
+		if time.Since(o.At) > linkWaits {
+			s.end(o, "no")
+			delete(s.links, id)
+		} else if o.answer == "" {
+			waiting++
+		}
+	}
+	if waiting >= linksMost {
+		return false
+	}
+	k.ID, k.At, k.done = "l_"+keep.Random(9), time.Now(), make(chan struct{})
+	s.links[k.ID] = k
+	s.d.Changed()
+	return true
+}
+
+func (s *Server) end(k *Link, answer string) {
+	if k.answer != "" {
+		return
+	}
+	k.answer = answer
+	close(k.done)
+	if answer == "no" && k.wait != nil {
+		go k.wait.No()
+	}
+}
+
+func (s *Server) connected(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	k := s.links[r.PathValue("id")]
+	s.mu.Unlock()
+	if k == nil || k.Kind != keep.Local {
+		refuse(w, r, desk.Unknown, "nobody waits under this id; connect again")
+		return
+	}
+	if n, _ := strconv.Atoi(r.URL.Query().Get("wait")); n > 0 {
+		select {
+		case <-k.done:
+		case <-time.After(time.Duration(min(n, 50)) * time.Second):
+		case <-r.Context().Done():
+			return
+		}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	switch k.answer {
+	case "yes":
+		out := map[string]any{"status": "yes"}
+		if k.token != "" {
+			// Given once. Whoever comes later with the same id gets nothing.
+			out["token"] = k.token
+			k.token = ""
+		}
+		delete(s.links, k.ID)
+		give(w, 200, out)
+	case "no":
+		delete(s.links, k.ID)
+		give(w, 200, map[string]any{"status": "no"})
+	default:
+		give(w, 200, map[string]any{"status": "waiting"})
+	}
+}
+
+func (s *Server) cut(id string) {
+	a, ok := s.k.App(id)
+	if !ok {
+		return
+	}
+	_ = s.k.Drop(id)
+	if a.Kind == keep.Site {
+		s.l.Close(id)
+	}
+	s.d.StopApp(id)
+	s.d.Changed()
+}
+
+// Asking
+
+func (s *Server) status(w http.ResponseWriter, _ *http.Request, a keep.App) {
+	ais := s.d.Shelf.For(a)
+	paused := a.Paused || s.k.Settings().Paused
+	ready := slices.ContainsFunc(ais, func(b desk.About) bool { return b.Ready }) && !paused
+	give(w, 200, map[string]any{"app": a.Name, "ready": ready, "paused": paused, "left": max(0, a.Rights.Most-a.UsedToday()), "rights": rights(a.Rights), "ai": ais})
+}
+
+func rights(r keep.Rights) map[string]any {
+	c := r.Commands
+	if c == "" {
+		c = keep.CommandsNo
+	}
+	return map[string]any{"commands": c, "daily": r.Most, "folders": r.Folders, "web": r.Web}
+}
+
+func (s *Server) ask(w http.ResponseWriter, r *http.Request, a keep.App) {
+	var in struct {
+		desk.Question
+		Stream bool `json:"stream"`
+	}
+	if err := read(w, r, bodyMost, &in); err != nil {
+		refuse(w, r, desk.BadRequest, err.Error())
+		return
+	}
+	if in.Lang == "" {
+		in.Lang = r.Header.Get("Accept-Language")
+	}
+	run, bad := s.d.Ask(a, in.Question)
+	if bad != nil {
+		give(w, desk.Mean(bad.Code).Status, bad)
+		return
+	}
+	s.follow(w, r, run, in.Stream, in.Seen)
+}
+
+func (s *Server) asked(w http.ResponseWriter, r *http.Request, a keep.App) {
+	run := s.d.Find(a.ID, r.PathValue("id"))
+	if run == nil {
+		refuse(w, r, desk.Unknown, "question "+r.PathValue("id"))
+		return
+	}
+	seen, _ := strconv.Atoi(r.URL.Query().Get("seen"))
+	s.follow(w, r, run, r.URL.Query().Get("stream") != "", seen)
+}
+
+// follow gives the answer when it is there, or everything on the way to it, a line of JSON to an event. Hanging up stops nothing: the
+// question can be found again by its id.
+func (s *Server) follow(w http.ResponseWriter, r *http.Request, run *desk.Run, stream bool, n int) {
+	if !stream {
+		if e, ok := run.Wait(r.Context()); ok {
+			status := 200
+			if e.Type == "error" {
+				status = desk.Mean(e.Code).Status
+			}
+			give(w, status, e)
+		}
+		return
+	}
+	w.Header().Set("Content-Type", "application/x-ndjson; charset=utf-8")
+	out := http.NewResponseController(w)
+	_ = out.Flush()
+	for {
+		got := run.After(r.Context(), n)
+		if got == nil {
+			return
+		}
+		var b bytes.Buffer
+		e := json.NewEncoder(&b)
+		e.SetEscapeHTML(false)
+		for _, one := range got {
+			_ = e.Encode(one)
+			n = one.N
+		}
+		if _, err := w.Write(b.Bytes()); err != nil {
+			return
+		}
+		_ = out.Flush()
+	}
+}
+
+// The person's page
+
+// Ticket is good once, for a minute: `ai-porter` opens the page with it, and the browser keeps a cookie from then on.
+func (s *Server) Ticket() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for t, until := range s.tickets {
+		if time.Now().After(until) {
+			delete(s.tickets, t)
+		}
+	}
+	t := keep.Random(24)
+	s.tickets[t] = time.Now().Add(5 * time.Minute)
+	return t
+}
+
+func digest(s string) string {
+	d := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(d[:])
+}
+
+// The secrets behind the page: one in a file, for the command; one in the browsers' cookies, of which only a digest is kept.
+
+func (s *Server) commandKey() string {
+	b, _ := os.ReadFile(filepath.Join(s.k.Dir, "command.key"))
+	return strings.TrimSpace(string(b))
+}
+
+func (s *Server) cookies() []string {
+	b, _ := os.ReadFile(filepath.Join(s.k.Dir, "browsers"))
+	return strings.Fields(string(b))
+}
+
+func (s *Server) person(r *http.Request) bool {
+	c, err := r.Cookie(cookie)
+	if err != nil {
+		return false
+	}
+	d := digest(c.Value)
+	ok := false
+	for _, k := range s.cookies() {
+		ok = subtle.ConstantTimeCompare([]byte(k), []byte(d)) == 1 || ok
+	}
+	return ok
+}
+
+func (s *Server) enter(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Ticket string `json:"ticket"`
+	}
+	if read(w, r, 1<<10, &in) != nil {
+		give(w, 400, map[string]any{"code": "ticket"})
+		return
+	}
+	s.mu.Lock()
+	until, ok := s.tickets[in.Ticket]
+	delete(s.tickets, in.Ticket)
+	s.mu.Unlock()
+	if !ok || time.Now().After(until) {
+		give(w, 403, map[string]any{"code": "ticket"})
+		return
+	}
+	value := keep.Random(32)
+	all := append(s.cookies(), digest(value))
+	if len(all) > 20 {
+		all = all[len(all)-20:]
+	}
+	if err := keep.WriteFile(filepath.Join(s.k.Dir, "browsers"), []byte(strings.Join(all, "\n"))); err != nil {
+		give(w, 500, map[string]any{"code": "disk"})
+		return
+	}
+	http.SetCookie(w, &http.Cookie{HttpOnly: true, MaxAge: 400 * 86400, Name: cookie, Path: "/ui", SameSite: http.SameSiteStrictMode, Value: value})
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) static(w http.ResponseWriter, r *http.Request) {
+	name := strings.TrimPrefix(r.URL.Path, "/")
+	if name == "" || name == "connect" {
+		name = "index.html"
+	}
+	b, err := fs.ReadFile(files, "page/"+name)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	kinds := map[string]string{".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml"}
+	w.Header().Set("Content-Type", kinds[filepath.Ext(name)]+"; charset=utf-8")
+	_, _ = io.Copy(w, bytes.NewReader(b))
+}
+
+// Key makes the file by which the command proves that it may open the page: whoever can read it is the person.
+func Key(k *keep.Keeper) error {
+	return keep.WriteFile(filepath.Join(k.Dir, "command.key"), []byte(keep.Random(32)))
+}
+
+func (s *Server) command(r *http.Request) bool {
+	key := s.commandKey()
+	return key != "" && subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Command-Key")), []byte(key)) == 1
+}

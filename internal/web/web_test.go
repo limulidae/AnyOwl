@@ -1,0 +1,458 @@
+package web
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/limulidae/ai-porter/adapters"
+	"github.com/limulidae/ai-porter/internal/ai"
+	"github.com/limulidae/ai-porter/internal/demo"
+	"github.com/limulidae/ai-porter/internal/desk"
+	"github.com/limulidae/ai-porter/internal/keep"
+	"github.com/limulidae/ai-porter/internal/line"
+	"github.com/limulidae/ai-porter/internal/standin"
+)
+
+// house is the whole of ai-porter with a stand-in for the AI.
+type house struct {
+	t      *testing.T
+	ai     *standin.Server
+	at     string
+	cookie *http.Cookie
+	d      *desk.Desk
+	k      *keep.Keeper
+	s      *Server
+}
+
+func newHouse(t *testing.T) *house {
+	t.Helper()
+	k, err := keep.Open(filepath.Join(t.TempDir(), "keep"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := &house{t: t, ai: &standin.Server{}, k: k}
+	model := httptest.NewServer(h.ai)
+	t.Cleanup(model.Close)
+	all, _ := ai.Load(adapters.Files)
+	h.d = desk.New(k, map[string][]ai.Spec{"ollama": all["ollama"], "lmstudio": all["lmstudio"]})
+	_ = k.SetAI("ollama", keep.AI{Address: model.URL + "/v1"})
+	_ = k.SetAI("lmstudio", keep.AI{Address: "http://127.0.0.1:1/v1"})
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, end := context.WithCancel(context.Background())
+	port := l.Addr().(*net.TCPAddr).Port
+	h.s = New(k, h.d, line.New(ctx, k, h.d), port)
+	srv := &http.Server{Handler: h.s.Handler()}
+	go func() { _ = srv.Serve(l) }()
+	h.at = "http://" + l.Addr().String()
+	t.Cleanup(func() { end(); h.d.Halt(); _ = srv.Close() })
+	r := h.do("POST", "/ui/enter", `{"ticket":"`+h.s.Ticket()+`"}`, nil)
+	for _, c := range r.Cookies() {
+		h.cookie = c
+	}
+	if h.cookie == nil {
+		t.Fatal("no cookie")
+	}
+	return h
+}
+
+func (h *house) do(method, path, body string, head map[string]string) *http.Response {
+	h.t.Helper()
+	req, err := http.NewRequest(method, h.at+path, strings.NewReader(body))
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	for n, v := range head {
+		if n == "Host" {
+			req.Host = v
+		}
+		req.Header.Set(n, v)
+	}
+	if h.cookie != nil && strings.HasPrefix(path, "/ui") {
+		req.AddCookie(h.cookie)
+	}
+	r, err := http.DefaultTransport.RoundTrip(req)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	h.t.Cleanup(func() { r.Body.Close() })
+	return r
+}
+
+func (h *house) json(method, path, body, token string) (int, map[string]any) {
+	h.t.Helper()
+	head := map[string]string{}
+	if token != "" {
+		head["Authorization"] = "Bearer " + token
+	}
+	r := h.do(method, path, body, head)
+	var v map[string]any
+	b, _ := io.ReadAll(r.Body)
+	_ = json.Unmarshal(b, &v)
+	return r.StatusCode, v
+}
+
+// app links a program the way a program does, with the person saying yes to these rights.
+func (h *house) app(needs, rights string) string {
+	h.t.Helper()
+	code, v := h.json("POST", "/v1/connect", `{"app":"Notes","needs":`+needs+`}`, "")
+	if code != 202 || v["check"] == "" {
+		h.t.Fatal(code, v)
+	}
+	id := v["id"].(string)
+	if _, w := h.json("GET", "/v1/connect/"+id, "", ""); w["status"] != "waiting" {
+		h.t.Fatal(w)
+	}
+	if code, w := h.json("POST", "/ui/links/"+id, `{"yes":true,"rights":`+rights+`}`, ""); code != 204 {
+		h.t.Fatal(code, w)
+	}
+	_, w := h.json("GET", "/v1/connect/"+id+"?wait=5", "", "")
+	token, _ := w["token"].(string)
+	if token == "" {
+		h.t.Fatal(w)
+	}
+	if code, _ := h.json("GET", "/v1/connect/"+id, "", ""); code != 404 {
+		h.t.Error("the token is given twice")
+	}
+	return token
+}
+
+func TestProgram(t *testing.T) {
+	h := newHouse(t)
+	token := h.app(`{}`, `{"most":3}`)
+	code, v := h.json("GET", "/v1/status", "", token)
+	if code != 200 || v["ready"] != false && v["ready"] != true {
+		t.Fatal(code, v)
+	}
+	code, v = h.json("POST", "/v1/ask", `{"text":"hello <<say Good day.>>"}`, token)
+	if code != 200 || v["text"] != "Good day." || v["ai"] != "ollama" || v["model"] != "stand-in-small" {
+		t.Fatal(code, v)
+	}
+	code, v = h.json("POST", "/v1/ask", `{"text":"x <<say Here: {\"a\":1} >>","schema":{"type":"object"}}`, token)
+	if j, _ := v["json"].(map[string]any); code != 200 || j["a"] != 1.0 {
+		t.Fatal(code, v)
+	}
+	// Streamed, with an id of its own; asked again, it is not asked of the AI again.
+	h.ai.Forget()
+	for range 2 {
+		r := h.do("POST", "/v1/ask", `{"id":"one","text":"<<say abcdefghij>>","stream":true}`, map[string]string{"Authorization": "Bearer " + token})
+		var types []string
+		words, n := "", 0.0
+		for s := bufio.NewScanner(r.Body); s.Scan(); {
+			var e map[string]any
+			_ = json.Unmarshal(s.Bytes(), &e)
+			types = append(types, e["type"].(string))
+			if e["type"] == "text" {
+				words += e["text"].(string)
+			}
+			if e["n"].(float64) != n+1 {
+				t.Error("events are not in order")
+			}
+			n++
+		}
+		if words != "abcdefghij" || types[0] != "start" || types[len(types)-1] != "done" {
+			t.Fatal(types, words)
+		}
+	}
+	if len(h.ai.Asked()) != 1 {
+		t.Error("asked of the AI twice")
+	}
+	if code, v = h.json("POST", "/v1/ask", `{"text":"x"}`, token); code != 429 || v["code"] != "daily_limit" || v["fix"] == "" {
+		t.Error(code, v)
+	}
+}
+
+func TestRefusals(t *testing.T) {
+	h := newHouse(t)
+	token := h.app(`{}`, `{"most":100}`)
+	dir := t.TempDir()
+	d, _ := json.Marshal(dir)
+	for body, want := range map[string]string{
+		`{"text":""}`:                               "bad_request",
+		`{"text":"x","wbe":true}`:                   "bad_request",
+		`{"text":"x","write":true}`:                 "bad_request",
+		`{"text":"x","model":"--help"}`:             "bad_request",
+		`{"text":"x","id":"a b"}`:                   "bad_request",
+		`{"text":"x","web":true}`:                   "not_allowed",
+		`{"text":"x","folder":` + string(d) + `}`:   "not_allowed",
+		`{"text":"x","after":"c_0123456789abcdef"}`: "not_found",
+		`{"text":"x","after":"../../state"}`:        "not_found",
+		`{"text":"x","ai":"nobody"}`:                "no_ai",
+		`{"text":"x","ai":"lmstudio"}`:              "no_ai",
+	} {
+		if _, v := h.json("POST", "/v1/ask", body, token); v["code"] != want || v["message"] == "" || v["fix"] == "" {
+			t.Errorf("%s: %v", body, v)
+		}
+	}
+	if len(h.ai.Asked()) != 0 {
+		t.Error("something was asked all the same")
+	}
+	if _, v := h.json("POST", "/v1/ask", `{"text":"x","lang":"zh-TW","web":true}`, token); !strings.Contains(v["message"].(string), "權限") {
+		t.Error(v)
+	}
+	if code, _ := h.json("POST", "/v1/ask", `{"text":"x"}`, "aip_wrong"); code != 401 {
+		t.Error("a wrong token was taken")
+	}
+	// Rights an app may have been given stay with what the AI can do.
+	web := h.app(`{"web":true}`, `{"most":100,"web":true,"folders":[{"path":`+string(d)+`}]}`)
+	for _, body := range []string{`{"text":"x","web":true}`, `{"text":"x","folder":` + string(d) + `}`} {
+		if _, v := h.json("POST", "/v1/ask", body, web); v["code"] != "cannot" {
+			t.Errorf("%s: %v", body, v)
+		}
+	}
+	if _, v := h.json("POST", "/v1/ask", `{"text":"x","write":true,"folder":`+string(d)+`}`, web); v["code"] != "not_allowed" {
+		t.Error("writing where only reading was given", v)
+	}
+	h.ai.Limit = true
+	if _, v := h.json("POST", "/v1/ask", `{"text":"x"}`, token); v["code"] != "limit_used_up" {
+		t.Error(v)
+	}
+}
+
+func TestDoorIsForThisComputer(t *testing.T) {
+	h := newHouse(t)
+	token := h.app(`{}`, `{"most":10}`)
+	auth := "Bearer " + token
+	for name, one := range map[string]struct {
+		path string
+		head map[string]string
+	}{
+		"a name that points here":      {"/v1/status", map[string]string{"Host": "evil.example", "Authorization": auth}},
+		"a page's request":             {"/v1/status", map[string]string{"Origin": "https://evil.example", "Authorization": auth}},
+		"a page without an origin":     {"/v1/status", map[string]string{"Sec-Fetch-Site": "cross-site", "Authorization": auth}},
+		"the page of another port":     {"/ui/state", map[string]string{"Sec-Fetch-Site": "same-site"}},
+		"the page, by a foreign name":  {"/", map[string]string{"Host": "evil.example:7717"}},
+		"the command without its key":  {"/command/status", nil},
+		"the command with a wrong key": {"/command/status", map[string]string{"X-Command-Key": "x"}},
+	} {
+		if r := h.do("GET", one.path, "", one.head); r.StatusCode != 403 && r.StatusCode != 401 {
+			t.Errorf("%s: %d", name, r.StatusCode)
+		}
+	}
+	if r := h.do("POST", "/ui/enter", `{"ticket":"x"}`, nil); r.StatusCode != 403 {
+		t.Error("a made-up ticket was taken")
+	}
+	// An app's token opens nothing of the person's.
+	cookie := h.cookie
+	h.cookie = nil
+	if code, _ := h.json("GET", "/ui/state", "", token); code != 401 {
+		t.Error("an app sees the page")
+	}
+	h.cookie = cookie
+	ticket := h.s.Ticket()
+	h.do("POST", "/ui/enter", `{"ticket":"`+ticket+`"}`, nil)
+	if r := h.do("POST", "/ui/enter", `{"ticket":"`+ticket+`"}`, nil); r.StatusCode != 403 {
+		t.Error("a ticket is good twice")
+	}
+	b, _ := io.ReadAll(h.do("GET", "/ui/state?rev=-1", "", nil).Body)
+	if bytes.Contains(b, []byte(token)) || bytes.Contains(b, []byte(`"token"`)) {
+		t.Error("the page is given tokens")
+	}
+	kept, _ := os.ReadFile(filepath.Join(h.k.Dir, "state.json"))
+	if bytes.Contains(kept, []byte(token)) {
+		t.Error("a token is kept as it is")
+	}
+}
+
+func TestOnlyFoldersThatAreNarrow(t *testing.T) {
+	h := newHouse(t)
+	home, _ := os.UserHomeDir()
+	for _, bad := range []string{home, filepath.Dir(home), "/", "x", filepath.Join(t.TempDir(), "none"), h.k.Dir, filepath.Dir(h.k.Dir), filepath.Join(home, ".ssh")} {
+		if _, err := h.k.CheckFolder(bad); err == nil {
+			t.Errorf("%s was taken", bad)
+		}
+	}
+}
+
+func TestStopAndEarlyStop(t *testing.T) {
+	h := newHouse(t)
+	token := h.app(`{}`, `{"most":10}`)
+	auth := map[string]string{"Authorization": "Bearer " + token}
+	r := h.do("POST", "/v1/ask", `{"id":"slow","text":"<<wait 30>> <<say abcdefgh>>","stream":true}`, auth)
+	s := bufio.NewScanner(r.Body)
+	s.Scan()
+	began := time.Now()
+	if _, v := h.json("DELETE", "/v1/ask/slow", "", token); v["stopped"] != true {
+		t.Fatal(v)
+	}
+	last := ""
+	for s.Scan() {
+		last = s.Text()
+	}
+	if !strings.Contains(last, `"stopped"`) || time.Since(began) > 2*time.Second {
+		t.Error(last, time.Since(began))
+	}
+	h.ai.Forget()
+	h.json("DELETE", "/v1/ask/early", "", token)
+	if _, v := h.json("POST", "/v1/ask", `{"id":"early","text":"x"}`, token); v["code"] != "stopped" || len(h.ai.Asked()) > 0 {
+		t.Error("a stop that came first did not hold", v)
+	}
+}
+
+func TestConversation(t *testing.T) {
+	h := newHouse(t)
+	token, other := h.app(`{}`, `{"most":10}`), h.app(`{}`, `{"most":10}`)
+	_, v := h.json("POST", "/v1/ask", `{"text":"I am Mei <<say Hi Mei.>>","system":"Be kind","remember":true}`, token)
+	c, _ := v["conversation"].(string)
+	if c == "" {
+		t.Fatal(v)
+	}
+	h.ai.Forget()
+	_, v = h.json("POST", "/v1/ask", `{"text":"Who am I? <<say Mei.>>","after":"`+c+`"}`, token)
+	if v["text"] != "Mei." || v["conversation"] != c {
+		t.Fatal(v)
+	}
+	if b := h.ai.Asked()[0].Body; !strings.Contains(b, "I am Mei") || !strings.Contains(b, "Hi Mei.") || !strings.Contains(b, "Be kind") {
+		t.Error("what was said before is not there", b)
+	}
+	if _, v = h.json("POST", "/v1/ask", `{"text":"x","after":"`+c+`"}`, other); v["code"] != "not_found" {
+		t.Error("another app goes on with it", v)
+	}
+	if code, _ := h.json("DELETE", "/v1/conversations/"+c, "", token); code != 204 {
+		t.Error(code)
+	}
+}
+
+func TestMovingOnOnlyWhenThePersonWantsIt(t *testing.T) {
+	h := newHouse(t)
+	second := &standin.Server{}
+	m := httptest.NewServer(second)
+	defer m.Close()
+	_ = h.k.SetAI("lmstudio", keep.AI{Address: m.URL + "/v1"})
+	_ = h.k.Set(keep.Settings{Order: []string{"ollama", "lmstudio"}})
+	token := h.app(`{}`, `{"most":10}`)
+	h.ai.Limit = true
+	if _, v := h.json("POST", "/v1/ask", `{"text":"x"}`, token); v["code"] != "limit_used_up" || len(second.Asked()) != 0 {
+		t.Error("it moved on by itself", v)
+	}
+	_ = h.k.Set(keep.Settings{MoveOn: true, Order: []string{"ollama", "lmstudio"}})
+	if _, v := h.json("POST", "/v1/ask", `{"text":"x"}`, token); v["ai"] != "lmstudio" {
+		t.Error(v)
+	}
+}
+
+func TestOpenAIFormat(t *testing.T) {
+	h := newHouse(t)
+	_, v := h.json("POST", "/ui/apps", `{"name":"Old program"}`, "")
+	token := v["token"].(string)
+	h.d.Shelf.LookAll(context.Background())
+	code, v := h.json("GET", "/openai/v1/models", "", token)
+	if b, _ := json.Marshal(v); code != 200 || !strings.Contains(string(b), "ollama/stand-in-large") {
+		t.Fatal(code, v)
+	}
+	body := `{"model":"ollama/stand-in-large","messages":[{"role":"system","content":"Be brief"},{"role":"user","content":"a"},{"role":"assistant","content":"b"},{"role":"user","content":[{"type":"text","text":"c <<say Good.>>"}]}]`
+	code, v = h.json("POST", "/openai/v1/chat/completions", body+`}`, token)
+	if b, _ := json.Marshal(v); code != 200 || !strings.Contains(string(b), `"content":"Good."`) {
+		t.Fatal(code, v)
+	}
+	if a := h.ai.Asked(); a[len(a)-1].Model != "stand-in-large" || !strings.Contains(a[len(a)-1].Body, "Be brief") {
+		t.Error("model or system did not arrive")
+	}
+	r := h.do("POST", "/openai/v1/chat/completions", body+`,"stream":true}`, map[string]string{"Authorization": "Bearer " + token})
+	b, _ := io.ReadAll(r.Body)
+	if !strings.HasSuffix(string(b), "data: [DONE]\n\n") || !strings.Contains(string(b), `"content":"Good"`) {
+		t.Error(string(b))
+	}
+	code, v = h.json("POST", "/openai/v1/chat/completions", `{"messages":[{"role":"user","content":"x"}],"tools":[{}]}`, token)
+	if e, _ := v["error"].(map[string]any); code != 422 || e["code"] != "cannot" {
+		t.Error(code, v)
+	}
+}
+
+func TestSite(t *testing.T) {
+	h := newHouse(t)
+	site := demo.NewSite("Tea house")
+	site.Web = true
+	web := httptest.NewServer(site)
+	defer web.Close()
+	at, _ := json.Marshal(web.URL + "/porter")
+	if _, v := h.json("POST", "/ui/knock", `{"site":`+string(at)+`,"code":"wrong"}`, ""); v["code"] != "site_code" {
+		t.Error(v)
+	}
+	code := site.Code("mei@example.com")
+	_, v := h.json("POST", "/ui/knock", `{"site":`+string(at)+`,"code":"`+code+`"}`, "")
+	id, _ := v["id"].(string)
+	if id == "" {
+		t.Fatal(v)
+	}
+	b, _ := io.ReadAll(h.do("GET", "/ui/state?rev=-1", "", nil).Body)
+	if !strings.Contains(string(b), "mei@example.com") || !strings.Contains(string(b), "Tea house") {
+		t.Error("the person does not see whose account it is")
+	}
+	// Even a page that sends folders along gives a site none.
+	if code, v := h.json("POST", "/ui/links/"+id, `{"yes":true,"rights":{"most":50,"commands":"yes","folders":[{"path":"`+filepath.ToSlash(t.TempDir())+`","write":true}]}}`, ""); code != 204 {
+		t.Fatal(code, v)
+	}
+	if a := h.k.Apps()[0]; len(a.Rights.Folders) > 0 || a.Rights.Commands != "no" || a.Rights.Web {
+		t.Error("a site has more than words", a.Rights)
+	}
+	ctx, end := context.WithTimeout(context.Background(), 20*time.Second)
+	defer end()
+	all := func(a *demo.Asked) (words string, last map[string]any) {
+		for {
+			select {
+			case e := <-a.Events:
+				if e["type"] == "text" {
+					words += e["text"].(string)
+				}
+				if e["type"] == "done" || e["type"] == "error" {
+					return words, e
+				}
+			case <-ctx.Done():
+				t.Fatal("no answer; so far: " + words)
+			}
+		}
+	}
+	a, err := site.Ask(ctx, "mei@example.com", map[string]any{"text": "<<say Green or black?>>"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if words, last := all(a); words != "Green or black?" || last["text"] != "Green or black?" {
+		t.Error(words, last)
+	}
+	a, _ = site.Ask(ctx, "mei@example.com", map[string]any{"text": "x", "folder": "/tmp", "id": "f"})
+	if _, last := all(a); last["code"] != "not_allowed" {
+		t.Error(last)
+	}
+	// The line breaks in the middle of an answer. Every word arrives once, and the AI is asked once.
+	h.ai.Forget()
+	a, _ = site.Ask(ctx, "mei@example.com", map[string]any{"text": "<<wait 2>><<say 0123456789abcdefghij>>"})
+	time.Sleep(700 * time.Millisecond)
+	site.Break()
+	if words, last := all(a); words != "0123456789abcdefghij" || last["type"] != "done" {
+		t.Error(words, last)
+	}
+	if n := len(h.ai.Asked()); n != 1 {
+		t.Errorf("asked of the AI %d times", n)
+	}
+	// Cut at home: the site is told, and does not know the computer any more.
+	h.json("DELETE", "/ui/apps/"+h.k.Apps()[0].ID, "", "")
+	time.Sleep(200 * time.Millisecond)
+	if site.Status("mei@example.com") != nil || len(h.k.Apps()) != 0 {
+		t.Error("it is still linked")
+	}
+}
+
+func TestDoorAddress(t *testing.T) {
+	for in, want := range map[string]string{
+		"your.site": "wss://your.site/porter", "https://your.site": "wss://your.site/porter", "https://your.site/a/b": "wss://your.site/a/b", "http://localhost:3000": "ws://localhost:3000/porter",
+		"http://your.site": "", "https://10.0.0.1": "", "https://router": "", "file:///x": "", "https://a:b@your.site": "", "https://127.0.0.1:9/x": "wss://127.0.0.1:9/x",
+	} {
+		if got, _ := line.Door(in); got != want {
+			t.Errorf("%s: %q", in, got)
+		}
+	}
+}

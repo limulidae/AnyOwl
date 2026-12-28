@@ -1,0 +1,525 @@
+package web
+
+import (
+	"context"
+	"net/http"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/limulidae/ai-porter/internal/ai"
+	"github.com/limulidae/ai-porter/internal/boot"
+	"github.com/limulidae/ai-porter/internal/keep"
+	"github.com/limulidae/ai-porter/internal/line"
+)
+
+// page is what the person's own page asks for. Every call but the static files and `enter` needs the cookie.
+func (s *Server) page(m *http.ServeMux) {
+	mine := func(f func(http.ResponseWriter, *http.Request)) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			// SameSite keeps the cookie from other sites; this keeps out those that are only on another port of this computer.
+			if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" || !s.person(r) {
+				give(w, http.StatusUnauthorized, map[string]any{"code": "person"})
+				return
+			}
+			f(w, r)
+		}
+	}
+	m.HandleFunc("GET /", s.static)
+	m.HandleFunc("POST /ui/enter", s.enter)
+	m.HandleFunc("POST /command/ticket", func(w http.ResponseWriter, r *http.Request) {
+		if !s.command(r) {
+			http.Error(w, "no", http.StatusForbidden)
+			return
+		}
+		give(w, 200, map[string]any{"ticket": s.Ticket()})
+	})
+	m.HandleFunc("GET /command/status", func(w http.ResponseWriter, r *http.Request) {
+		if !s.command(r) {
+			http.Error(w, "no", http.StatusForbidden)
+			return
+		}
+		give(w, 200, s.everything())
+	})
+	m.HandleFunc("GET /ui/state", mine(s.state))
+	m.HandleFunc("GET /ui/log", mine(func(w http.ResponseWriter, _ *http.Request) { give(w, 200, s.k.Log(200)) }))
+	m.HandleFunc("DELETE /ui/log", mine(func(w http.ResponseWriter, _ *http.Request) {
+		s.k.ClearLog()
+		s.d.Changed()
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	m.HandleFunc("POST /ui/knock", mine(s.knock))
+	m.HandleFunc("POST /ui/links/{id}", mine(s.answerLink))
+	m.HandleFunc("POST /ui/apps", mine(s.newKey))
+	m.HandleFunc("PATCH /ui/apps/{id}", mine(s.changeApp))
+	m.HandleFunc("DELETE /ui/apps/{id}", mine(func(w http.ResponseWriter, r *http.Request) {
+		s.cut(r.PathValue("id"))
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	m.HandleFunc("POST /ui/wishes/{id}", mine(func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ Yes, All bool }
+		if err := read(w, r, 1<<10, &in); err != nil {
+			bad(w, "request")
+			return
+		}
+		if !s.d.Answer(r.PathValue("id"), in.Yes, in.All) {
+			give(w, 404, map[string]any{"code": "wish_over"})
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	m.HandleFunc("POST /ui/stop", mine(func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ App, ID string }
+		if err := read(w, r, 1<<10, &in); err != nil {
+			bad(w, "request")
+			return
+		}
+		if in.ID != "" {
+			s.d.Stop(in.App, in.ID)
+		} else {
+			s.d.StopApp(in.App)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	m.HandleFunc("PATCH /ui/settings", mine(s.settings))
+	m.HandleFunc("PATCH /ui/ai/{id}", mine(s.changeAI))
+	m.HandleFunc("POST /ui/ai/{id}/look", mine(func(w http.ResponseWriter, r *http.Request) {
+		s.d.Shelf.Look(r.Context(), r.PathValue("id"))
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	m.HandleFunc("POST /ui/ai/{id}/terminal", mine(s.terminal))
+	m.HandleFunc("POST /ui/ai/{id}/try", mine(s.try))
+}
+
+func bad(w http.ResponseWriter, code string) { give(w, 400, map[string]any{"code": code}) }
+
+// AppView is an app as the page shows it.
+type AppView struct {
+	keep.App
+	Line  *line.State `json:"line,omitempty"`
+	Today int         `json:"today"`
+}
+
+// AIView is an AI as the page shows it.
+type AIView struct {
+	Address  string   `json:"address,omitempty"`
+	Can      ai.Can   `json:"can"`
+	Company  string   `json:"company"`
+	HasKey   bool     `json:"hasKey"`
+	ID       string   `json:"id"`
+	Install  string   `json:"install,omitempty"`
+	KeyPage  string   `json:"keyPage,omitempty"`
+	Looked   bool     `json:"looked"`
+	Name     string   `json:"name"`
+	Off      bool     `json:"off"`
+	Official string   `json:"official"`
+	Plan     *ai.Plan `json:"plan,omitempty"`
+	Ready    bool     `json:"ready"`
+	SignIn   string   `json:"signIn,omitempty"`
+	State    ai.State `json:"state"`
+	Terms    ai.Terms `json:"terms"`
+	Tried    string   `json:"tried"`
+	Way      string   `json:"way"`
+}
+
+func (s *Server) everything() map[string]any {
+	apps := []AppView{}
+	for _, a := range s.k.Apps() {
+		v := AppView{App: a, Today: a.UsedToday()}
+		v.Token, v.Secret = "", ""
+		if v.Rights.Commands == "" {
+			v.Rights.Commands = keep.CommandsNo
+		}
+		if a.Kind == keep.Site {
+			st := s.l.State(a.ID)
+			v.Line = &st
+		}
+		apps = append(apps, v)
+	}
+	ais := []AIView{}
+	for _, id := range s.d.Shelf.IDs() {
+		specs, st, set := s.d.Shelf.Specs(id), s.d.Shelf.State(id), s.k.AI(id)
+		if len(specs) == 0 {
+			continue
+		}
+		spec := specs[0]
+		for _, one := range specs {
+			if one.Adapter == st.Adapter {
+				spec = one
+			}
+		}
+		v := AIView{Address: set.Address, Can: spec.Can, Company: spec.Company, HasKey: s.k.Key(id) != "", ID: id, Install: spec.Install[ai.System()], KeyPage: spec.KeyPage, Looked: s.d.Shelf.Looked(id), Name: spec.Name, Off: set.Off, Official: spec.Official, Ready: s.d.Shelf.Ready(id), SignIn: spec.SignIn, State: st, Terms: spec.Terms, Tried: spec.Tried, Way: spec.Way}
+		if v.Address == "" {
+			v.Address = spec.Address
+		}
+		if p, ok := s.d.Shelf.Plan(id); ok {
+			v.Plan = &p
+		}
+		ais = append(ais, v)
+	}
+	links := []Link{}
+	s.mu.Lock()
+	for _, l := range s.links {
+		if l.answer == "" && time.Since(l.At) < linkWaits {
+			links = append(links, *l)
+		}
+	}
+	s.mu.Unlock()
+	slices.SortFunc(links, func(a, b Link) int { return a.At.Compare(b.At) })
+	return map[string]any{
+		"ai": ais, "apps": apps, "going": s.d.Going(), "links": links, "mended": s.k.Mended, "name": keep.Name, "port": s.port, "settings": s.k.Settings(),
+		"screen": boot.HasScreen(), "system": ai.System(), "version": keep.Version, "wishes": s.d.Wishes(),
+	}
+}
+
+// state answers at once when the page is behind, and otherwise when something changes.
+func (s *Server) state(w http.ResponseWriter, r *http.Request) {
+	seen, _ := strconv.Atoi(r.URL.Query().Get("rev"))
+	rev, more := s.d.Rev()
+	if seen == rev {
+		select {
+		case <-more:
+			time.Sleep(60 * time.Millisecond) // Changes come in groups.
+		case <-time.After(25 * time.Second):
+		case <-r.Context().Done():
+			return
+		}
+		rev, _ = s.d.Rev()
+	}
+	out := s.everything()
+	out["rev"] = rev
+	give(w, 200, out)
+}
+
+func (s *Server) knock(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Site, Code string }
+	if err := read(w, r, 4<<10, &in); err != nil {
+		bad(w, "request")
+		return
+	}
+	wait, err := s.l.Knock(r.Context(), in.Site, in.Code)
+	if err != nil {
+		bad(w, err.Error())
+		return
+	}
+	k := &Link{About: wait.About, Account: wait.Account, App: wait.App, Kind: keep.Site, Needs: wait.Needs, Site: wait.Site, wait: wait}
+	if !s.addLink(k) {
+		wait.No()
+		bad(w, "links_many")
+		return
+	}
+	give(w, 200, map[string]any{"id": k.ID})
+}
+
+// rightsFrom holds what the page sends to what there is.
+func (s *Server) rightsFrom(in keep.Rights, kind string) (keep.Rights, string) {
+	if !slices.Contains([]string{keep.CommandsNo, keep.CommandsAsk, keep.CommandsBox, keep.CommandsYes}, in.Commands) {
+		in.Commands = keep.CommandsNo
+	}
+	in.Most = max(1, min(mostDaily, in.Most))
+	folders := []keep.Folder{}
+	for _, f := range in.Folders {
+		real, err := s.k.CheckFolder(f.Path)
+		if err != nil {
+			return in, err.Error()
+		}
+		folders = append(folders, keep.Folder{Path: real, Write: f.Write})
+	}
+	in.Folders = folders
+	if kind == keep.Site || len(folders) == 0 {
+		in.Commands = keep.CommandsNo
+	}
+	if kind == keep.Site {
+		in.Folders = nil
+	}
+	return in, ""
+}
+
+func (s *Server) answerLink(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		AI     string      `json:"ai"`
+		Rights keep.Rights `json:"rights"`
+		Yes    bool        `json:"yes"`
+	}
+	if err := read(w, r, 256<<10, &in); err != nil {
+		bad(w, "request")
+		return
+	}
+	s.mu.Lock()
+	k := s.links[r.PathValue("id")]
+	open := k != nil && k.answer == ""
+	if open && !in.Yes {
+		s.end(k, "no")
+	}
+	s.mu.Unlock()
+	if !open {
+		give(w, 404, map[string]any{"code": "link_over"})
+		return
+	}
+	defer s.d.Changed()
+	if !in.Yes {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	given, wrong := s.rightsFrom(in.Rights, k.Kind)
+	if wrong != "" {
+		bad(w, wrong)
+		return
+	}
+	token := ""
+	switch {
+	case k.More != "":
+		if s.k.Change(k.More, func(a *keep.App) { a.Rights = given }) != nil {
+			give(w, 404, map[string]any{"code": "link_over"})
+			return
+		}
+	case k.Kind == keep.Site:
+		a, err := s.l.Yes(k.wait, given)
+		if err != nil {
+			s.mu.Lock()
+			s.end(k, "no")
+			s.mu.Unlock()
+			bad(w, err.Error())
+			return
+		}
+		_ = s.k.Change(a.ID, func(a *keep.App) { a.AI = in.AI })
+	default:
+		var err error
+		if _, token, err = s.k.Add(keep.App{About: k.About, AI: in.AI, Kind: keep.Local, Name: k.App, Rights: given}); err != nil {
+			bad(w, "disk")
+			return
+		}
+	}
+	s.mu.Lock()
+	k.token = token
+	s.end(k, "yes")
+	if k.Kind == keep.Site {
+		delete(s.links, k.ID)
+	}
+	s.mu.Unlock()
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// newKey links a program that cannot ask by itself: the person pastes the address and this key into its settings.
+func (s *Server) newKey(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Name string }
+	if err := read(w, r, 4<<10, &in); err != nil {
+		bad(w, "request")
+		return
+	}
+	name := line.Line(in.Name, 60)
+	if name == "" {
+		bad(w, "name")
+		return
+	}
+	a, token, err := s.k.Add(keep.App{Kind: keep.Local, Name: name, Rights: keep.Rights{Commands: keep.CommandsNo, Most: usualDaily}})
+	if err != nil {
+		bad(w, "disk")
+		return
+	}
+	s.d.Changed()
+	give(w, 200, map[string]any{"id": a.ID, "token": token})
+}
+
+func (s *Server) changeApp(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		AI     *string      `json:"ai"`
+		Model  *string      `json:"model"`
+		Name   *string      `json:"name"`
+		Paused *bool        `json:"paused"`
+		Rights *keep.Rights `json:"rights"`
+	}
+	if err := read(w, r, 256<<10, &in); err != nil {
+		bad(w, "request")
+		return
+	}
+	id := r.PathValue("id")
+	a, ok := s.k.App(id)
+	if !ok {
+		give(w, 404, map[string]any{"code": "app_gone"})
+		return
+	}
+	var given keep.Rights
+	if in.Rights != nil {
+		var wrong string
+		if given, wrong = s.rightsFrom(*in.Rights, a.Kind); wrong != "" {
+			bad(w, wrong)
+			return
+		}
+	}
+	if err := s.k.Change(id, func(a *keep.App) {
+		if in.AI != nil {
+			a.AI, a.Model = *in.AI, ""
+		}
+		if in.Model != nil {
+			a.Model = *in.Model
+		}
+		if in.Name != nil && line.Line(*in.Name, 60) != "" {
+			a.Name = line.Line(*in.Name, 60)
+		}
+		if in.Paused != nil {
+			a.Paused = *in.Paused
+		}
+		if in.Rights != nil {
+			a.Rights = given
+		}
+	}); err != nil {
+		bad(w, "disk")
+		return
+	}
+	// A right taken back, or a pause, holds for what is under way too.
+	if in.Paused != nil && *in.Paused || in.Rights != nil && less(given, a.Rights) {
+		s.d.StopApp(id)
+	}
+	s.d.Changed()
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// less tells whether the new rights take anything away.
+func less(now, was keep.Rights) bool {
+	step := []string{keep.CommandsNo, "", keep.CommandsAsk, keep.CommandsBox, keep.CommandsYes}
+	if was.Web && !now.Web || slices.Index(step, now.Commands) < slices.Index(step, was.Commands) && was.Commands != "" {
+		return true
+	}
+	for _, f := range was.Folders {
+		if !slices.ContainsFunc(now.Folders, func(n keep.Folder) bool { return n.Path == f.Path && (n.Write || !f.Write) }) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Lang    *string   `json:"lang"`
+		MoveOn  *bool     `json:"moveOn"`
+		NoWords *bool     `json:"noWords"`
+		Order   *[]string `json:"order"`
+		Paused  *bool     `json:"paused"`
+	}
+	if err := read(w, r, 16<<10, &in); err != nil {
+		bad(w, "request")
+		return
+	}
+	n := s.k.Settings()
+	if in.Lang != nil {
+		n.Lang = *in.Lang
+	}
+	if in.MoveOn != nil {
+		n.MoveOn = *in.MoveOn
+	}
+	if in.NoWords != nil {
+		n.NoWords = *in.NoWords
+	}
+	if in.Order != nil {
+		n.Order = *in.Order
+	}
+	if in.Paused != nil {
+		n.Paused = *in.Paused
+	}
+	if s.k.Set(n) != nil {
+		bad(w, "disk")
+		return
+	}
+	if n.Paused {
+		s.d.StopApp("")
+	}
+	s.d.Changed()
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) changeAI(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Address *string `json:"address"`
+		Key     *string `json:"key"`
+		Off     *bool   `json:"off"`
+		Path    *string `json:"path"`
+	}
+	if err := read(w, r, 16<<10, &in); err != nil {
+		bad(w, "request")
+		return
+	}
+	id := r.PathValue("id")
+	if len(s.d.Shelf.Specs(id)) == 0 {
+		give(w, 404, map[string]any{"code": "ai_unknown"})
+		return
+	}
+	set := s.k.AI(id)
+	if in.Address != nil {
+		set.Address = line.Line(*in.Address, 300)
+	}
+	if in.Off != nil {
+		set.Off = *in.Off
+	}
+	if in.Path != nil {
+		// Only one of those it was found at: the page is no way to have any program run.
+		if *in.Path != "" && !slices.ContainsFunc(s.d.Shelf.State(id).Copies, func(c ai.Copy) bool { return c.Path == *in.Path }) {
+			bad(w, "request")
+			return
+		}
+		set.Path = *in.Path
+	}
+	if s.k.SetAI(id, set) != nil {
+		bad(w, "disk")
+		return
+	}
+	if in.Key != nil {
+		if s.k.SetKey(id, line.Line(*in.Key, 500)) != nil {
+			bad(w, "disk")
+			return
+		}
+	}
+	s.d.Shelf.Look(r.Context(), id)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// terminal opens a window in which the AI's own installer, or its own way to sign in, runs before the person's eyes. The words come from
+// the adapter, never from the request.
+func (s *Server) terminal(w http.ResponseWriter, r *http.Request) {
+	var in struct{ What string }
+	if err := read(w, r, 1<<10, &in); err != nil {
+		bad(w, "request")
+		return
+	}
+	id := r.PathValue("id")
+	specs := s.d.Shelf.Specs(id)
+	if len(specs) == 0 {
+		give(w, 404, map[string]any{"code": "ai_unknown"})
+		return
+	}
+	command := ""
+	switch in.What {
+	case "install":
+		command = specs[0].Install[ai.System()]
+	case "signin":
+		command = specs[0].SignIn
+	}
+	if command == "" {
+		bad(w, "request")
+		return
+	}
+	if err := boot.Terminal(command, s.d.Shelf.Folders()); err != nil {
+		bad(w, "no_screen")
+		return
+	}
+	// The person is at it now. Look again for a while, so that the page follows by itself.
+	go func() {
+		for range 100 {
+			time.Sleep(3 * time.Second)
+			st := s.d.Shelf.State(id)
+			if in.What == "install" && st.Found && st.Trouble == nil || in.What == "signin" && st.SignedIn {
+				return
+			}
+			s.d.Shelf.Look(context.Background(), id)
+		}
+	}()
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// try asks an AI one small thing, the whole way there and back. It uses a little of the person's allowance, so only the person can start it.
+func (s *Server) try(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	began := time.Now()
+	e := s.d.Try(r.Context(), id)
+	give(w, 200, map[string]any{"code": e.Code, "message": e.Message, "model": e.Model, "ms": time.Since(began).Milliseconds(), "said": e.Said, "text": e.Text})
+}
