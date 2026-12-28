@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -41,6 +42,31 @@ func (s *Server) page(m *http.ServeMux) {
 			return
 		}
 		give(w, 200, s.everything())
+	})
+	m.HandleFunc("POST /command/stop", func(w http.ResponseWriter, r *http.Request) {
+		if !s.command(r) {
+			http.Error(w, "no", http.StatusForbidden)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+		go s.quit()
+	})
+	// A browser that is not known came with a site's link. The page is opened for the person instead, in a browser that is let in.
+	m.HandleFunc("POST /ui/show", func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ Site, Code string }
+		if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" || read(w, r, 4<<10, &in) != nil {
+			give(w, http.StatusForbidden, map[string]any{"code": "person"})
+			return
+		}
+		more := ""
+		if in.Site != "" && in.Code != "" {
+			more = "&site=" + url.QueryEscape(in.Site) + "&code=" + url.QueryEscape(in.Code)
+		}
+		if !s.show(more) {
+			bad(w, "no_screen")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	})
 	m.HandleFunc("GET /ui/state", mine(s.state))
 	m.HandleFunc("GET /ui/log", mine(func(w http.ResponseWriter, _ *http.Request) { give(w, 200, s.k.Log(200)) }))

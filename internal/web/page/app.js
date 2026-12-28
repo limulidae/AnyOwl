@@ -5,6 +5,8 @@ let lang = 'en'
 let view = 'apps'
 let away = false        // ai-porter does not answer.
 let barred = false      // This browser has no cookie.
+let elsewhere = null    // Whether the page could be opened in a browser that has.
+let came = null         // The site and code that this browser came with.
 let toast = null
 let dialog = null       // What is asked in front of everything: a function that draws it.
 let past = null
@@ -21,7 +23,7 @@ const t = (en, zh) => lang === 'zh-TW' ? zh : en
 async function call(method, path, body) {
   const r = await fetch(path, { method, body: body === undefined ? undefined : JSON.stringify(body), headers: body === undefined ? {} : { 'Content-Type': 'application/json' } })
   const v = r.status === 204 ? {} : await r.json().catch(() => ({}))
-  if (r.status === 401 && v.code === 'person') { barred = true; draw() }
+  if (r.status === 401 && v.code === 'person' && !barred) letIn()
   if (!r.ok) throw Object.assign(new Error(v.code), { code: v.code })
   return v
 }
@@ -39,6 +41,15 @@ function say(text, bad) {
   toast = { text, bad }
   clearTimeout(toastTimer)
   toastTimer = setTimeout(() => { toast = null; draw() }, bad ? 9000 : 3500)
+  draw()
+}
+
+// letIn has ai-porter open the page itself: only it can let a browser in.
+async function letIn() {
+  barred = true
+  draw()
+  const r = await fetch('/ui/show', { method: 'POST', body: JSON.stringify(came || {}) }).catch(() => null)
+  elsewhere = !!r && r.ok
   draw()
 }
 
@@ -501,6 +512,7 @@ function draw() {
 }
 
 function whole() {
+  if (barred && elsewhere) return h('main', { class: 'alone' }, h('section', { class: 'card' }, h('h1', {}, 'ai-porter'), h('p', { class: 'well' }, icon('check'), t('This page has opened anew in your usual browser. Go on there; you can close this one.', '這一頁已在你平常用的瀏覽器重新打開，請到那邊繼續，這一頁可以關掉。')), languages()))
   if (barred) return h('main', { class: 'alone' }, h('section', { class: 'card' }, h('h1', {}, 'ai-porter'), h('p', {}, t('This browser is not known here yet. Run this on the computer that ai-porter runs on:', '這個瀏覽器還沒被認得。在執行 ai-porter 的那台電腦上執行：')), code('ai-porter'), h('p', { class: 'note' }, t('It opens this page and lets this browser in. That way no other program or website can use the page.', '它會打開這一頁，並讓這個瀏覽器進來。這樣別的程式和網站就用不了這一頁。')), languages()))
   if (!S) return h('main', { class: 'alone' }, h('p', { class: 'note' }, away ? t('ai-porter is not running. Start it with: ai-porter', 'ai-porter 沒有在執行。用這個指令啟動：ai-porter') : '…'))
   const waits = S.links.length + S.wishes.length
@@ -553,8 +565,9 @@ async function begin() {
   if (location.hash || location.pathname !== '/') window.history.replaceState(null, '', '/')
   draw()
   if (from.get('ticket')) await call('POST', '/ui/enter', { ticket: from.get('ticket') }).catch(e => { if (e.code === 'ticket') toast = { text: wrong('ticket'), bad: true } })
+  if (from.get('site') && from.get('code')) came = { site: from.get('site'), code: from.get('code') }
   follow()
-  if (from.get('site') && from.get('code')) knock(from.get('site'), from.get('code'))
+  if (came) knock(came.site, came.code)
 }
 addEventListener('hashchange', () => location.reload())
 begin()

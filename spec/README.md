@@ -90,10 +90,10 @@ Requests that come from a web page (with an `Origin`) are refused.
 POST /v1/connect
 { "app": "Notes", "about": "Sums up your notes", "needs": { "web": true } }
 
-202 { "status": "waiting", "id": "l_…", "check": "K7M2", "open": "http://127.0.0.1:7717/#link=l_…" }
+202 { "status": "waiting", "id": "l_…", "check": "K7M2", "opened": true, "open": "http://127.0.0.1:7717/" }
 ```
 
-Open `open` in the person's browser and show them `check`: the page shows the same four letters. Then wait:
+The porter opens its page in the person's browser. Show them `check`: the page shows the same four letters. When `opened` is false the computer has no screen; tell them to open the porter's page themselves, at `open`. Then wait:
 
 ```
 GET /v1/connect/l_…?wait=25
@@ -149,7 +149,13 @@ One WebSocket address, `/porter` unless you say otherwise. Each message is one J
 Make a code for the person who is signed in to your site: at least 8 letters and digits, good once, for ten minutes. Then show a button to
 
 ```
-http://127.0.0.1:7717/connect#site=https://your.site/porter&code=K7M2PQRS
+ai-porter://link?site=https%3A%2F%2Fyour.site%2Fporter&code=K7M2PQRS
+```
+
+It opens the porter wherever one is installed, running or not. Nothing happens on a computer that has none, so say beside it where to get one. This address does the same while the porter runs, without the browser asking first:
+
+```
+http://127.0.0.1:7717/connect#site=https%3A%2F%2Fyour.site%2Fporter&code=K7M2PQRS
 ```
 
 or have them type `ai-porter link your.site K7M2PQRS`.

@@ -35,7 +35,7 @@ const help = `ai-porter lets your apps use the AI you already have, as far as yo
   ai-porter demo               a small chat site on this computer, to try the whole way
   ai-porter status             what runs, which AIs were found, what is linked
   ai-porter page               print an address that opens your page, for another browser or an SSH tunnel
-  ai-porter restart | stop
+  ai-porter start | restart | stop
   ai-porter install            start with this computer, for you alone
   ai-porter uninstall [--all]  take it out; --all also deletes what you linked and the log
   ai-porter version
@@ -60,10 +60,20 @@ func command(args []string) error {
 	case "", "open":
 		return show("")
 	case "link":
-		if len(args) != 2 {
+		// The button of a website gives the whole address: ai-porter://link?site=…&code=…
+		if len(args) == 1 {
+			u, err := url.Parse(args[0])
+			if err != nil || u.Scheme != keep.Name || u.Host != "link" {
+				return errors.New("use: ai-porter link <site> <code>")
+			}
+			args = []string{u.Query().Get("site"), u.Query().Get("code")}
+		}
+		if len(args) != 2 || args[0] == "" || args[1] == "" {
 			return errors.New("use: ai-porter link <site> <code>")
 		}
 		return show("&site=" + url.QueryEscape(args[0]) + "&code=" + url.QueryEscape(args[1]))
+	case "start":
+		return ensure()
 	case "page":
 		if err := ensure(); err != nil {
 			return err
@@ -186,6 +196,9 @@ func call(method, path string, out any) error {
 		return err
 	}
 	defer a.Body.Close()
+	if a.StatusCode == http.StatusNoContent {
+		return nil
+	}
 	if a.StatusCode != 200 {
 		return fmt.Errorf("it answered %d", a.StatusCode)
 	}
@@ -308,8 +321,10 @@ func stop() error {
 	if !ok || !alive() {
 		return nil
 	}
-	if err := boot.End(h.PID); err != nil {
-		return err
+	if call("POST", "/command/stop", nil) != nil {
+		if err := boot.End(h.PID); err != nil {
+			return err
+		}
 	}
 	for range 100 {
 		if !alive() {
@@ -348,6 +363,9 @@ func install() error {
 	}
 	if err := settle(); err != nil {
 		return err
+	}
+	if err := boot.Register(self); err != nil {
+		note += "\nThe button of a website may not open it: " + err.Error()
 	}
 	fmt.Println("ai-porter " + note)
 	return nil
@@ -409,7 +427,7 @@ func run() error {
 	d := desk.New(k, specs)
 	d.Clean()
 	lines := line.New(ctx, k, d)
-	s := web.New(k, d, lines, at)
+	s := web.New(k, d, lines, at, end)
 	if err := web.Key(k); err != nil {
 		return err
 	}

@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"net/url"
 
 	"github.com/limulidae/ai-porter/examples"
 )
@@ -26,7 +27,7 @@ func (s *Site) Chat(porter, door string) http.Handler {
 	})
 	m.HandleFunc("POST /api/link", func(w http.ResponseWriter, _ *http.Request) {
 		code := s.Code(me)
-		give(w, map[string]any{"code": code, "site": door, "open": porter + "/connect#site=" + door + "&code=" + code})
+		give(w, map[string]any{"code": code, "site": door, "open": porter + "/connect#site=" + url.QueryEscape(door) + "&code=" + code})
 	})
 	m.HandleFunc("POST /api/ask", func(w http.ResponseWriter, r *http.Request) {
 		var in struct{ ID, Text, After, Lang string }

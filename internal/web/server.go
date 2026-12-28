@@ -22,6 +22,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/limulidae/ai-porter/internal/boot"
 	"github.com/limulidae/ai-porter/internal/desk"
 	"github.com/limulidae/ai-porter/internal/keep"
 	"github.com/limulidae/ai-porter/internal/line"
@@ -58,6 +59,8 @@ type Link struct {
 }
 
 type Server struct {
+	quit    func()
+	shown   time.Time // When it last opened the page by itself.
 	d       *desk.Desk
 	k       *keep.Keeper
 	l       *line.Lines
@@ -67,8 +70,8 @@ type Server struct {
 	tickets map[string]time.Time
 }
 
-func New(k *keep.Keeper, d *desk.Desk, l *line.Lines, port int) *Server {
-	return &Server{d: d, k: k, l: l, links: map[string]*Link{}, port: port, tickets: map[string]time.Time{}}
+func New(k *keep.Keeper, d *desk.Desk, l *line.Lines, port int, end func()) *Server {
+	return &Server{quit: end, d: d, k: k, l: l, links: map[string]*Link{}, port: port, tickets: map[string]time.Time{}}
 }
 
 func (s *Server) Handler() http.Handler {
@@ -220,7 +223,19 @@ func (s *Server) connect(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, desk.Busy, "other apps are waiting to be linked")
 		return
 	}
-	give(w, http.StatusAccepted, map[string]any{"status": "waiting", "id": k.ID, "check": k.Check, "open": fmt.Sprintf("http://127.0.0.1:%d/#link=%s", s.port, k.ID)})
+	give(w, http.StatusAccepted, map[string]any{"status": "waiting", "id": k.ID, "check": k.Check, "opened": s.show(""), "open": fmt.Sprintf("http://127.0.0.1:%d/", s.port)})
+}
+
+// show opens the page in the person's own browser and lets that browser in; false where there is no screen. Whoever may ask for it
+// gets nothing by it but that the person looks.
+func (s *Server) show(more string) bool {
+	s.mu.Lock()
+	soon := time.Since(s.shown) < 5*time.Second
+	if !soon {
+		s.shown = time.Now()
+	}
+	s.mu.Unlock()
+	return soon || boot.Open(fmt.Sprintf("http://127.0.0.1:%d/#ticket=%s%s", s.port, s.Ticket(), more)) == nil
 }
 
 func (s *Server) addLink(k *Link) bool {

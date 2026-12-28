@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 20
     # A newer push takes the place of an older one; but Macs are few, and one that was waited for goes on to its end.
     concurrency:
-      group: test-${{ matrix.os }}-${{ github.ref }}
+      group: test-${{ matrix.os }}-${{ github.ref }}-${{ github.event_name }}
       cancel-in-progress: ${{ !startsWith(matrix.os, 'macos') }}
     defaults:
       run:
@@ -69,7 +69,7 @@ jobs:
     timeout-minutes: 10
     # A newer push takes the place of an older one; but Macs are few, and one that was waited for goes on to its end.
     concurrency:
-      group: page-${{ matrix.os }}-${{ github.ref }}
+      group: page-${{ matrix.os }}-${{ github.ref }}-${{ github.event_name }}
       cancel-in-progress: ${{ !startsWith(matrix.os, 'macos') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

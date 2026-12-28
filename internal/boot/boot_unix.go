@@ -172,8 +172,77 @@ func Install(self string) (string, error) {
 	return note, nil
 }
 
-// Uninstall takes out what Install put in, and stops the daemon.
+func desktop() string {
+	h, _ := os.UserHomeDir()
+	if x := os.Getenv("XDG_DATA_HOME"); x != "" {
+		return filepath.Join(x, "applications", keep.Name+".desktop")
+	}
+	return filepath.Join(h, ".local", "share", "applications", keep.Name+".desktop")
+}
+
+const services = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+
+func applet() string {
+	h, _ := os.UserHomeDir()
+	return filepath.Join(h, "Applications", keep.Name+".app")
+}
+
+// Register has the system open ai-porter for addresses that begin with "ai-porter:", as the button of a website has.
+func Register(self string) error {
+	if runtime.GOOS != "darwin" {
+		if _, err := exec.LookPath("xdg-mime"); err != nil {
+			return nil // No desktop here.
+		}
+		exe := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "`", "\\`", "$", `\$`, "%", "%%").Replace(self)
+		text := "[Desktop Entry]\nType=Application\nName=" + keep.Name + "\nComment=Lets apps use your own AI, as far as you allow\nExec=\"" + exe + "\" link %u\nTerminal=false\nMimeType=x-scheme-handler/" + keep.Name + ";\n"
+		if err := os.MkdirAll(filepath.Dir(desktop()), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(desktop(), []byte(text), 0o644); err != nil {
+			return err
+		}
+		return run("xdg-mime", "default", filepath.Base(desktop()), "x-scheme-handler/"+keep.Name)
+	}
+	// On a Mac only an application is given addresses. This is the smallest there is: three lines of AppleScript, made here by the
+	// system's own tool.
+	at := applet()
+	_ = os.RemoveAll(at)
+	if err := os.MkdirAll(filepath.Dir(at), 0o755); err != nil {
+		return err
+	}
+	script := `property porter : "` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(self) + `"
+on run
+	do shell script quoted form of porter & " open >/dev/null 2>&1"
+end run
+on open location address
+	do shell script quoted form of porter & " link " & quoted form of address & " >/dev/null 2>&1"
+end open location
+`
+	plist := filepath.Join(at, "Contents", "Info.plist")
+	return errors.Join(
+		run("/usr/bin/osacompile", "-o", at, "-e", script),
+		run("/usr/bin/plutil", "-replace", "CFBundleIdentifier", "-string", label, plist),
+		run("/usr/bin/plutil", "-replace", "LSUIElement", "-bool", "true", plist),
+		run("/usr/bin/plutil", "-replace", "CFBundleURLTypes", "-json", `[{"CFBundleURLName":"`+keep.Name+`","CFBundleURLSchemes":["`+keep.Name+`"]}]`, plist),
+		run("/usr/bin/codesign", "--force", "--sign", "-", at),
+		run(services, "-f", at),
+	)
+}
+
+func unregister() {
+	if runtime.GOOS == "darwin" {
+		if _, err := os.Stat(applet()); err == nil {
+			_ = run(services, "-u", applet())
+			_ = os.RemoveAll(applet())
+		}
+		return
+	}
+	_ = os.Remove(desktop())
+}
+
+// Uninstall takes out what Install and Register put in, and stops the daemon.
 func Uninstall() {
+	unregister()
 	if runtime.GOOS == "darwin" {
 		_ = run("/bin/launchctl", "bootout", fmt.Sprintf("gui/%d/%s", os.Getuid(), label))
 		_ = os.Remove(agent())

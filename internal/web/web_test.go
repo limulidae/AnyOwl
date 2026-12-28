@@ -37,6 +37,7 @@ type house struct {
 
 func newHouse(t *testing.T) *house {
 	t.Helper()
+	t.Setenv("AI_PORTER_NO_BROWSER", "1")
 	k, err := keep.Open(filepath.Join(t.TempDir(), "keep"))
 	if err != nil {
 		t.Fatal(err)
@@ -54,7 +55,7 @@ func newHouse(t *testing.T) *house {
 	}
 	ctx, end := context.WithCancel(context.Background())
 	port := l.Addr().(*net.TCPAddr).Port
-	h.s = New(k, h.d, line.New(ctx, k, h.d), port)
+	h.s = New(k, h.d, line.New(ctx, k, h.d), port, end)
 	srv := &http.Server{Handler: h.s.Handler()}
 	go func() { _ = srv.Serve(l) }()
 	h.at = "http://" + l.Addr().String()

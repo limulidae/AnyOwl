@@ -21,6 +21,7 @@ var (
 	advapi        = syscall.NewLazyDLL("advapi32.dll")
 	regSetValue   = advapi.NewProc("RegSetKeyValueW")
 	regDelValue   = advapi.NewProc("RegDeleteKeyValueW")
+	regDelTree    = advapi.NewProc("RegDeleteTreeW")
 )
 
 const (
@@ -95,14 +96,8 @@ func Detach(self string, args ...string) error {
 
 // Install has the daemon start when the person signs in, and starts it.
 func Install(self string) (string, error) {
-	value := `"` + self + `" run`
-	data, err := syscall.UTF16FromString(value)
-	if err != nil {
+	if err := write(runKey, keep.Name, `"`+self+`" run`); err != nil {
 		return "", err
-	}
-	r, _, _ := regSetValue.Call(uintptr(syscall.HKEY_CURRENT_USER), wide(runKey), wide(keep.Name), syscall.REG_SZ, uintptr(unsafe.Pointer(&data[0])), uintptr(len(data)*2))
-	if r != 0 {
-		return "", syscall.Errno(r)
 	}
 	if err := Detach(self, "run"); err != nil {
 		return "", err
@@ -110,8 +105,33 @@ func Install(self string) (string, error) {
 	return `starts when you sign in (HKCU\` + runKey + ")", nil
 }
 
-// Uninstall takes out what Install put in.
+// write puts a text into the person's own part of the registry.
+func write(key, name, value string) error {
+	data, err := syscall.UTF16FromString(value)
+	if err != nil {
+		return err
+	}
+	if r, _, _ := regSetValue.Call(uintptr(syscall.HKEY_CURRENT_USER), wide(key), wide(name), syscall.REG_SZ, uintptr(unsafe.Pointer(&data[0])), uintptr(len(data)*2)); r != 0 {
+		return syscall.Errno(r)
+	}
+	return nil
+}
+
+const linkKey = `Software\Classes\` + keep.Name
+
+// Register has the system open ai-porter for addresses that begin with "ai-porter:", as the button of a website has.
+func Register(self string) error {
+	return errors.Join(
+		write(linkKey, "", "URL:"+keep.Name),
+		write(linkKey, "URL Protocol", ""),
+		write(linkKey+`\DefaultIcon`, "", `"`+self+`",0`),
+		write(linkKey+`\shell\open\command`, "", `"`+self+`" link "%1"`),
+	)
+}
+
+// Uninstall takes out what Install and Register put in.
 func Uninstall() {
+	_, _, _ = regDelTree.Call(uintptr(syscall.HKEY_CURRENT_USER), wide(linkKey))
 	_, _, _ = regDelValue.Call(uintptr(syscall.HKEY_CURRENT_USER), wide(runKey), wide(keep.Name))
 }
 
