@@ -777,6 +777,10 @@ func run() error {
 	case all := <-left:
 		_ = os.Remove(filepath.Join(dir, "daemon.json"))
 		free()
+		if boot.Packaged() && boot.Gone() {
+			boot.Next()
+			return nil
+		}
 		boot.Uninstall(true)
 		return takeOut(all)
 	default:
@@ -784,7 +788,7 @@ func run() error {
 	return nil
 }
 
-// thrown ends AnyOwl on a Mac once the person has put the application into the Bin: that is how a program is removed there.
+// thrown ends AnyOwl once the system has removed it: on a Mac by the person's putting it into the Bin, and as a package on Windows.
 func thrown(ctx context.Context, leave func(all bool)) {
 	for missed := 0; missed < 6; missed++ {
 		select {
@@ -792,7 +796,7 @@ func thrown(ctx context.Context, leave func(all bool)) {
 		case <-ctx.Done():
 			return
 		}
-		if _, err := os.Stat(filepath.Join(home(), "installed")); err != nil || !boot.Gone() {
+		if _, err := os.Stat(filepath.Join(home(), "installed")); err != nil && !boot.Packaged() || !boot.Gone() {
 			missed = -1
 		}
 	}

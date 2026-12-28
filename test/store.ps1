@@ -15,8 +15,10 @@ Export-Certificate -Cert $cert -FilePath "$env:TEMP\test.cer" | Out-Null
 Import-Certificate -FilePath "$env:TEMP\test.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
 $sign = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\signtool.exe" | Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1
 $file = (Get-ChildItem dist\*.msixbundle).FullName
-& $sign.FullName sign /fd SHA256 /sha1 $cert.Thumbprint $file
-if ($LASTEXITCODE) { throw 'it could not be signed' }
+foreach ($f in $file, (Get-ChildItem dist\newer\*.msixbundle).FullName) {
+  & $sign.FullName sign /fd SHA256 /sha1 $cert.Thumbprint $f
+  if ($LASTEXITCODE) { throw 'it could not be signed' }
+}
 $alias = "$env:LOCALAPPDATA\Microsoft\WindowsApps\anyowl.exe"
 # A program of the person's own, outside of the package, that says from where it was started and writes where programs keep their things.
 $bin = "$env:USERPROFILE\own"
@@ -60,9 +62,13 @@ Step 'Windows starts it at sign-in' {
   $k = Get-ChildItem "HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData\$((Get-AppxPackage AnyOwl.Test).PackageFamilyName)" -Recurse -ErrorAction SilentlyContinue
   ($k | Out-String).Trim()
 }
+Step 'is brought up to date while it runs, and goes on' {
+  Add-AppxPackage (Get-ChildItem dist\newer\*.msixbundle).FullName -ForceUpdateFromAnyVersion -DeferRegistrationWhenPackagesAreInUse:$false
+  Until 'the new one runs' { "$(cmd /c "`"$alias`" status 2>&1")" -match 'AnyOwl 0\.1\.1 runs at ' } 90
+}
 Step 'is removed by Windows, while it runs' {
   Get-AppxPackage AnyOwl.Test | Remove-AppxPackage
-  try { Until 'it is gone' { -not (Get-Process anyowl* -ErrorAction SilentlyContinue) -and -not (Test-Path $alias) } } catch {
+  try { Until 'it is gone' { -not (Get-Process anyowl* -ErrorAction SilentlyContinue) -and -not (Test-Path $alias) } 90 } catch {
     throw "$_`nalias: $(Test-Path $alias), package: $((Get-AppxPackage AnyOwl.Test).PackageFullName), $(Get-Process anyowl* | ForEach-Object { "$($_.Id) $($_.Path) there: $(Test-Path $_.Path)" })"
   }
 }

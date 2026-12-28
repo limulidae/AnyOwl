@@ -39,6 +39,16 @@ func Packaged() bool {
 	return r != notInOne
 }
 
+// fullName is what this very version is called among the packages.
+func fullName() string {
+	n := uint32(200)
+	b := make([]uint16, n)
+	if r, _, _ := packageName.Call(uintptr(unsafe.Pointer(&n)), uintptr(unsafe.Pointer(&b[0]))); r != 0 {
+		return ""
+	}
+	return syscall.UTF16ToString(b)
+}
+
 func place() string { return filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", keep.Name) }
 
 // Downloaded tells whether this is the file that a person downloaded and opened, and not yet the program in its place.
@@ -146,5 +156,25 @@ func ShowApps() error {
 	return exec.Command(filepath.Join(os.Getenv("SYSTEMROOT"), "explorer.exe"), "ms-settings:appsfeatures").Start()
 }
 
-// Gone tells whether the person has thrown the application away. On Windows nobody can while it runs.
-func Gone() bool { return false }
+// Gone tells whether this version has been removed while it runs. Windows does that only to a package, and leaves the program running.
+func Gone() bool {
+	name := fullName()
+	if !Packaged() || name == "" {
+		return false
+	}
+	var h syscall.Handle
+	at, _ := syscall.UTF16PtrFromString(`Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages\` + name)
+	err := syscall.RegOpenKeyEx(syscall.HKEY_CURRENT_USER, at, 0, syscall.KEY_READ, &h)
+	if err == nil {
+		_ = syscall.RegCloseKey(h)
+	}
+	return err == syscall.ERROR_FILE_NOT_FOUND
+}
+
+// Next starts the version that took the place of this one, if there is one: then it was not removed, but brought up to date.
+func Next() {
+	at := filepath.Join(os.Getenv("LOCALAPPDATA"), `Microsoft\WindowsApps`, keep.Name+".exe")
+	if _, err := os.Lstat(at); err == nil {
+		_ = Detach(at, "run")
+	}
+}

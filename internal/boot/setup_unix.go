@@ -60,6 +60,9 @@ func Ask(string) (yes, known bool) { return false, true }
 // ShowApps is for Windows.
 func ShowApps() error { return errors.New("only on Windows") }
 
+// Next is for Windows.
+func Next() {}
+
 // Gone tells whether the person has thrown the application away, as one removes a program on a Mac.
 func Gone() bool {
 	if runtime.GOOS != "darwin" || !Installed() {
