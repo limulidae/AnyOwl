@@ -112,7 +112,7 @@ try {
   await chat.locator('#send').click()
   await chat.locator('.answer').getByText('and the second.').waitFor()
   await chat.getByText('Ollama · stand-in-small').waitFor()
-  await chat.locator('#text').fill('Take your time <<wait 30>> <<say never>>')
+  await chat.locator('#text').fill('Which seeds go into the ground in March, how deep, how far apart, and what should stand beside them? My garden is small and faces west. <<wait 30>> <<say never>>')
   await chat.keyboard.press('Enter')
   await chat.locator('.answer.wait').waitFor()
   await tab('Apps')

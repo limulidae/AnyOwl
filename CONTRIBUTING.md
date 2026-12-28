@@ -10,7 +10,7 @@ Issues and pull requests are welcome. Before you start a large change, open an i
 
 ## Add an AI
 
-You need one JSON file and no code: [adapters/README.md](adapters/README.md). Then run `go test ./adapters ./internal/ai`. If you have an account for this AI, also run `anyowl check <ai>`. Say in the pull request whether you did this.
+You need one JSON file and no code: [adapters/README.md](adapters/README.md). Then run `go test ./adapters ./internal/ai`. If you have an account for this AI, also run `anyowl check <ai>`. If the AI can work in folders, also run `node test/real.mjs <ai>`. Say in the pull request whether you did this.
 
 ## Work on the program
 

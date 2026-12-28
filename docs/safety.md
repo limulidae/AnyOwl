@@ -19,6 +19,7 @@ AnyOwl makes one promise: you lend your AI, and nothing else.
 - **The Codex sandbox blocks writing, not reading.** Commands that Codex runs can read everything that you can read.
 - **On Linux and Mac, a command that hides very carefully can continue after a stop.** It would need a new session with an empty environment.
 - **Programs that run as you** can do everything that you can do. AnyOwl does not protect you from a program that you installed yourself.
+- **A key for a service in your own network can travel without encryption.** This happens only if you enter an address that starts with `http://`. For all other addresses, AnyOwl sends a key only over `https`.
 - **If you delete a conversation,** AnyOwl deletes its own part. The company's program may keep its own record, as it does when you use it yourself.
 
 ## Found a problem?
