@@ -63,7 +63,7 @@ The owl sends events. Each event has the question's `id` and a number `n` that g
 
 The `text` events are a preview of the answer. The `text` of `done` is the final answer. It contains the whole answer again, without spaces at the start and end. Show one or the other, not both.
 
-An answer is kept for 20 minutes. A question continues when the connection is lost. To end it, stop it. Only a question that you asked over HTTP without an `id` ends when you close the connection. Ask again with the same `id` and `seen`, and you get the rest. The question is asked again from the beginning only if the owl itself was restarted. Then `n` starts at 1 again, so accept a `done` or an `error` whatever its `n` is.
+An answer is kept for 20 minutes. If an app asks a lot, only its newest answers are kept: 200 of them, and 8 MB together. A question continues when the connection is lost. To end it, stop it. Only a question that you asked over HTTP without an `id` ends when you close the connection. Ask again with the same `id` and `seen`, and you get the rest. The question is asked again from the beginning only if the owl itself was restarted. Then `n` starts at 1 again, so accept a `done` or an `error` whatever its `n` is.
 
 ## What an AI can do
 

@@ -72,6 +72,7 @@ const (
 	waiting    = 30
 	keptFor    = 20 * time.Minute
 	keptMost   = 200
+	keptSize   = 8 << 20 // Of the answers of one app, all together.
 	usualTime  = 20
 	longest    = 240
 	answerIn   = 10 * time.Minute // How long the person is waited for before the answer is no.
@@ -110,6 +111,7 @@ type Run struct {
 	more     chan struct{} // Closed and made anew whenever something happened.
 	mu       sync.Mutex
 	pausedAt time.Time // Set while it waits for the person: their time does not count.
+	size     int       // About how much memory its events take.
 	spent    time.Duration
 	wishes   int
 }
@@ -249,26 +251,30 @@ func (d *Desk) Ask(a keep.App, q Question) (*Run, *Event) {
 func (d *Desk) sweep() {
 	now := time.Now()
 	type old struct {
-		at time.Time
-		k  string
+		at   time.Time
+		k    string
+		size int
 	}
 	done := map[string][]old{} // By app: one that asks a lot does not push out what another has yet to fetch.
 	for k, r := range d.runs {
 		r.mu.Lock()
-		ended := r.ended
+		ended, size := r.ended, r.size
 		r.mu.Unlock()
 		if !ended.IsZero() {
 			if now.Sub(ended) > keptFor {
 				delete(d.runs, k)
 			} else {
-				done[r.App.ID] = append(done[r.App.ID], old{ended, k})
+				done[r.App.ID] = append(done[r.App.ID], old{ended, k, size})
 			}
 		}
 	}
 	for _, l := range done {
-		slices.SortFunc(l, func(a, b old) int { return a.at.Compare(b.at) })
-		for i := 0; i < len(l)-keptMost; i++ {
-			delete(d.runs, l[i].k)
+		slices.SortFunc(l, func(a, b old) int { return b.at.Compare(a.at) })
+		size := 0
+		for i, o := range l {
+			if size += o.size; i >= keptMost || i > 0 && size > keptSize {
+				delete(d.runs, o.k)
+			}
 		}
 	}
 	for k, at := range d.stops {
@@ -338,6 +344,7 @@ func (r *Run) add(e Event) {
 	}
 	e.ID, e.N = r.Q.ID, len(r.events)+1
 	r.events = append(r.events, e)
+	r.size += 400 + len(e.Text) + len(e.JSON) + len(e.Said)
 	if e.last() {
 		r.ended = time.Now()
 	}
@@ -715,6 +722,11 @@ func (d *Desk) answer(r *Run) {
 	d.k.Note(line)
 	r.cancel()
 	r.add(last)
+	time.AfterFunc(keptFor+time.Second, func() { // Also when nobody asks any more.
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		d.sweep()
+	})
 	// The answer is kept for a while; the question is not needed any more, and may be large.
 	r.mu.Lock()
 	r.Q.Text, r.Q.System, r.Q.Images, r.Q.Schema = "", "", nil, nil

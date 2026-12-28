@@ -77,3 +77,25 @@ func TestErrorsAreWhole(t *testing.T) {
 		t.Error("an unknown code has no words")
 	}
 }
+
+// What an app asked for is kept for a while, but a chatty app does not fill the memory.
+func TestOldAnswersGo(t *testing.T) {
+	d := &Desk{runs: map[string]*Run{}, stops: map[string]time.Time{}}
+	put := func(app, id string, ago time.Duration, size int) {
+		d.runs[key(app, id)] = &Run{App: keep.App{ID: app}, Q: Question{ID: id}, ended: time.Now().Add(-ago), size: size}
+	}
+	put("big", "newest", time.Second, keptSize*2)
+	put("big", "older", time.Minute, 10)
+	put("small", "late", keptFor+time.Second, 10)
+	for i := range keptMost + 5 {
+		put("many", string(rune('a'+i)), time.Duration(i)*time.Second, 10)
+	}
+	d.runs[key("big", "running")] = &Run{App: keep.App{ID: "big"}}
+	d.sweep()
+	if d.Find("big", "newest") == nil || d.Find("big", "running") == nil || d.Find("big", "older") != nil || d.Find("small", "late") != nil || d.Find("many", "a") == nil {
+		t.Error("the wrong answers were kept")
+	}
+	if len(d.runs) != keptMost+2 {
+		t.Error(len(d.runs), "are kept")
+	}
+}
