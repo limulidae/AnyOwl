@@ -198,6 +198,20 @@ try {
     await again.goto(at + '&lang=en')
     await again.close()
     chat_ = chat
+    // Taken out and connected again while the chat is open: it goes on by itself, and so does one that AnyOwl has forgotten.
+    await card('Small talk').locator('button.open').click()
+    await dialog.getByRole('button', { name: say('remove') }).click()
+    await dialog.getByRole('button', { name: say('remove') }).click()
+    await chat.locator('#check').getByText(/^[A-Z2-9]{4}$/).waitFor()
+    await press(say('demo.try'))
+    await wants.getByRole('button', { name: say('link.allow'), exact: true }).click()
+    await page.locator('.won').getByRole('button', { name: say('done') }).click()
+    await chat.getByRole('heading', { name: 'Connected to your computer' }).waitFor()
+    for (const n of [1, 2]) {
+      await ask(chat, 'What is good about tea in the afternoon?')
+      await chat.locator('.answer:not(.wait):not(.bad)').getByText(first, { exact: false }).nth(n - 1).waitFor()
+      await chat.evaluate(() => { after = 'c_forgotten' })
+    }
   }
 
   // A program on this computer asks, and gets a folder less than it asked for.

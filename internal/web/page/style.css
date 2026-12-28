@@ -147,10 +147,10 @@ small.no { color: var(--bad) }
 .asking .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft) }
 .thing .who small { white-space: normal; overflow-wrap: anywhere; line-height: 1.4 }
 .whole-word { display: inline-block; max-width: 100% }
-.meters { display: grid; gap: 4px; padding: 0 9px 8px }
-.meter { display: grid; grid-template-columns: minmax(58px, auto) 1fr minmax(56px, auto); align-items: center; gap: 9px }
+.meters { display: grid; grid-template-columns: minmax(58px, auto) 1fr minmax(56px, auto); gap: 4px 9px; padding: 0 9px 8px }
+.meter { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center }
 .meter small { font-size: 12px } .meter small:nth-child(3) { text-align: right; font-variant-numeric: tabular-nums }
-.meter.whole { grid-template-columns: minmax(86px, auto) 1fr minmax(62px, auto) } .meter.whole small { font-size: 13px } .meter .resets { grid-column: 2 / -1; margin-top: -3px }
+.meter.whole { row-gap: 9px } .meter.whole small { font-size: 13px } .meter .resets { grid-column: 2 / -1; margin-top: -3px }
 .first { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--soft) }
 .first > span:first-child:not(.track) { margin: 0; white-space: nowrap } .first select { height: 32px; min-height: 32px; padding: 3px 30px 3px 10px; color: var(--ink); width: auto; background-position: right 7px center }
 @keyframes rise { from { opacity: 0; transform: translateY(8px) scale(.985) } }

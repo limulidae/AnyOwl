@@ -89,7 +89,14 @@ const add = (kind, text) => {
 async function ask(text) {
   document.querySelector('.hello')?.remove()
   add('mine', text)
-  const el = add('answer wait', ''), words = el.appendChild(document.createTextNode(''))
+  await answer(text, add('answer wait', ''))
+  going = null
+  draw()
+  $('text').focus()
+}
+
+async function answer(text, el) {
+  const words = el.appendChild(document.createTextNode(''))
   const id = going = crypto.randomUUID()
   draw()
   let last
@@ -114,15 +121,13 @@ async function ask(text) {
       }
     }
   } catch { last = null }
+  // AnyOwl has forgotten the conversation, after 60 days for example: the question begins a new one.
+  if (last?.code === 'not_found' && after) { after = ''; return answer(text, el) }
   el.classList.remove('wait')
   if (!last || last.type === 'error') {
-    if (last?.code === 'not_found') after = ''
     if (!last || last.code !== 'stopped') el.classList.add('bad')
     el.append(Object.assign(document.createElement(words.data ? 'small' : 'span'), { textContent: last ? [last.message, last.fix].filter(Boolean).join(' ') : w.lost }))
   }
-  going = null
-  draw()
-  $('text').focus()
 }
 
 $('ask').onsubmit = e => {
@@ -143,6 +148,7 @@ async function follow() {
       off = me.linked && !me.status ? off || Date.now() : 0
       if ((!me.linked || gone()) && (!code || Date.now() - code.at > 9 * 60e3)) code = { ...await api('link', {}), at: Date.now() }
       if (me.linked && !gone()) code = null
+      if (me.linked && was === false) { after = ''; $('talk').replaceChildren() } // A new link knows nothing of what was said before.
       if (was && !there && me.status && $('talk').children.length > 1) { dropped = true; setTimeout(() => { dropped = false; draw() }, 4000) }
       draw()
       if (me.linked && was === false) $('text').focus()
