@@ -25,7 +25,7 @@
       { "run": ["exec", "--help"], "has": ["--json", "--ignore-user-config", "--ignore-rules", "--no-subagents", "--web-search", "--ephemeral", "--sandbox", "--skip-git-repo-check", "resume"] },
       { "run": ["features", "list"], "has": ["shell_tool", "unified_exec"] }
     ],
-    "box": { "mac": "", "linux": "", "windows": "" }
+    "box": { "mac": {}, "linux": {}, "windows": {} }
   },
   "signIn": "codex login",
   "signedIn": { "run": ["login", "status"], "has": ["Logged in"] },

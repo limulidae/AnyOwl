@@ -405,6 +405,7 @@ func run() error {
 	case <-ctx.Done():
 	}
 	d.Halt()
+	k.Close()
 	last, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	_ = server.Shutdown(last)

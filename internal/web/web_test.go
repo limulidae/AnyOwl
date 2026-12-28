@@ -58,7 +58,7 @@ func newHouse(t *testing.T) *house {
 	srv := &http.Server{Handler: h.s.Handler()}
 	go func() { _ = srv.Serve(l) }()
 	h.at = "http://" + l.Addr().String()
-	t.Cleanup(func() { end(); h.d.Halt(); _ = srv.Close() })
+	t.Cleanup(func() { end(); h.d.Halt(); _ = srv.Close(); k.Close() })
 	r := h.do("POST", "/ui/enter", `{"ticket":"`+h.s.Ticket()+`"}`, nil)
 	for _, c := range r.Cookies() {
 		h.cookie = c

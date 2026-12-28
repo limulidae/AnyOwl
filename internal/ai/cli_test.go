@@ -290,7 +290,10 @@ func TestFolderAsk(t *testing.T) {
 func TestFolderBox(t *testing.T) {
 	each(t, func(t *testing.T, b *bench) {
 		h := b.c.hold(context.Background(), b.specs, b.set, b.c.copies(b.specs, b.set)[0])
-		if h.trouble != nil || !b.c.box(h.spec) || runtime.GOOS == "windows" {
+		if h.trouble != nil || b.c.box(h.spec) != "" || runtime.GOOS == "windows" {
+			if os.Getenv("AI_PORTER_TEST_BOX") != "" {
+				t.Fatal(b.c.box(h.spec))
+			}
 			t.Skip("no sandbox here")
 		}
 		job := b.job

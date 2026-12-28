@@ -81,8 +81,14 @@ type Program struct {
 	// Tested are the versions the whole test passed with. A newer one is used only after Check.
 	Tested []string `json:"tested"`
 	Check  []Probe  `json:"check"`
-	// Box names the programs the system needs for the sandbox, by system; "" for a system that needs none. One not named has no sandbox.
-	Box map[string]string `json:"box,omitempty"`
+	// Box says, by system, what the program's own sandbox needs there. A system not named has no sandbox.
+	Box map[string]Box `json:"box,omitempty"`
+}
+
+// Box is what a sandbox needs of the system: programs, and a command that works only where the system lets the sandbox work.
+type Box struct {
+	Needs []string `json:"needs,omitempty"`
+	Try   []string `json:"try,omitempty"`
 }
 
 // Probe runs the program for something it can say without its company, and looks at what it said.

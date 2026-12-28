@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -150,17 +151,29 @@ func (c *CLI) probe(ctx context.Context, command, env []string, p Probe) (bool, 
 	return true, ""
 }
 
-func (c *CLI) box(s Spec) bool {
-	need, ok := s.Program.Box[System()]
+// box says why the program's sandbox does not work on this computer, or "".
+func (c *CLI) box(s Spec) string {
+	box, ok := s.Program.Box[System()]
 	if !ok {
-		return false
+		return "there is none for this system"
 	}
-	for _, n := range strings.Fields(need) {
+	for _, n := range box.Needs {
 		if c.find([]string{n}) == nil {
-			return false
+			return "it needs " + strings.Join(box.Needs, " and ")
 		}
 	}
-	return true
+	if len(box.Try) > 0 {
+		at := c.find(box.Try[:1])
+		if at == nil {
+			return "it needs " + box.Try[0]
+		}
+		ctx, end := context.WithTimeout(context.Background(), 5*time.Second)
+		defer end()
+		if err := exec.CommandContext(ctx, at[0][0], append(slices.Clone(at[0][1:]), box.Try[1:]...)...).Run(); err != nil {
+			return "the system does not let it work; this command shows it: " + strings.Join(box.Try, " ")
+		}
+	}
+	return ""
 }
 
 // Look asks a program what it is and whether someone is signed in. It is asked in its own words and always left to end by
@@ -184,7 +197,7 @@ func (c *CLI) Look(ctx context.Context, specs []Spec, set Set) State {
 	if first.trouble != nil {
 		return s
 	}
-	s.Adapter, s.Box = first.spec.Adapter, c.box(first.spec)
+	s.Adapter, s.Box = first.spec.Adapter, c.box(first.spec) == ""
 	env := c.environment(set, "")
 	s.SignedIn, _ = c.probe(ctx, first.command, env, *first.spec.SignedIn)
 	if m := first.spec.Models; m != nil {
@@ -361,8 +374,11 @@ func (r *run) able() *Trouble {
 		return &Trouble{Cannot, name + " reads files by running commands, and this app may not run any"}
 	case job.Commands != keep.CommandsNo && !slices.Contains(can.Commands, job.Commands):
 		return &Trouble{Cannot, fmt.Sprintf("%s cannot be held to commands %q; it can be held to: %s", name, job.Commands, strings.Join(can.Commands, ", "))}
-	case job.Commands == keep.CommandsBox && !r.c.box(r.h.spec):
-		return &Trouble{Cannot, name + " has no sandbox on this computer"}
+	}
+	if job.Commands == keep.CommandsBox {
+		if why := r.c.box(r.h.spec); why != "" {
+			return &Trouble{Cannot, name + " has no sandbox on this computer: " + why}
+		}
 	}
 	return nil
 }

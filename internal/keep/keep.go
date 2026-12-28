@@ -624,6 +624,16 @@ func (k *Keeper) Log(most int) []Done {
 	return out
 }
 
+// Close lets go of the log's file. What is noted after it opens it again.
+func (k *Keeper) Close() {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.file != nil {
+		_ = k.file.Close()
+		k.file = nil
+	}
+}
+
 // ClearLog empties the log, on the disk too.
 func (k *Keeper) ClearLog() {
 	k.mu.Lock()

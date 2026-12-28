@@ -27,7 +27,10 @@
         "has": ["--restricted", "--strict-mcp-config", "--setting-sources", "--tools", "--input-format", "--output-format", "--include-partial-messages", "--permission-mode", "--disable-slash-commands", "--no-session-persistence", "--resume", "--settings"]
       }
     ],
-    "box": { "mac": "", "linux": "bwrap socat" }
+    "box": {
+      "mac": {},
+      "linux": { "needs": ["bwrap", "socat"], "try": ["bwrap", "--dev-bind", "/", "/", "--unshare-user", "unshare", "--user", "--map-root-user", "true"] }
+    }
   },
   "signIn": "claude auth login",
   "signedIn": { "run": ["auth", "status"], "json": { "loggedIn": true } },
