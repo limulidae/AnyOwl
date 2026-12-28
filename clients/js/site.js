@@ -1,0 +1,208 @@
+// For the server of a website: the door that the ai-porters of its people call at. Nobody's computer is called from here.
+// The protocol is written down in spec/README.md, "The door of a website".
+//
+// A server may be many: the line to a person's computer ends in one of them, and the question may come up in another. So the two
+// never meet but over a `bus`. In one server that is a map of functions; between several it is Redis or whatever they share.
+import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto'
+import { AI, PorterError } from './answer.js'
+import { upgrade } from './ws.js'
+
+export { PorterError }
+
+const digest = s => createHash('sha256').update(String(s)).digest('hex')
+const letters = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789' // None that is taken for another.
+const code = n => Array.from({ length: n }, () => letters[randomInt(letters.length)]).join('')
+const wait = ms => new Promise(r => setTimeout(r, ms))
+
+/** Keeps codes and links in memory: to try it out, and as the shape of a store of your own. */
+export function memoryStore() {
+  const codes = new Map(), tokens = new Map()
+  return {
+    async putCode(digest, link) { codes.set(digest, link) },
+    async takeCode(digest) { const l = codes.get(digest); codes.delete(digest); return l },
+    async putToken(digest, link) { tokens.set(digest, link) },
+    async getToken(digest) { return tokens.get(digest) },
+    async dropToken(digest) { tokens.delete(digest) },
+    async listTokens(account) { return [...tokens].filter(([, l]) => l.account === account).map(([digest, l]) => ({ digest, ...l })) },
+  }
+}
+
+/** The bus of a server that is one. */
+export function memoryBus() {
+  const all = new Map()
+  return {
+    delay: 0,
+    publish(channel, text) { for (const f of [...(all.get(channel) ?? [])]) f(text) },
+    subscribe(channel, f) {
+      if (!all.has(channel)) all.set(channel, new Set())
+      all.get(channel).add(f)
+      return () => { all.get(channel)?.delete(f); if (!all.get(channel)?.size) all.delete(channel) }
+    },
+  }
+}
+
+export function porterSite({ app, about, needs, url, store = memoryStore(), bus = memoryBus(), patience = 75_000 }) {
+  if (!app || !url) throw new TypeError('porterSite needs { app: "Your site", url: "https://your.site/porter" }')
+  const delay = bus.delay ?? 300 // How long the other servers have to say which computers they hold.
+  const lines = new Set()
+  const tell = (channel, v) => bus.publish('porter:' + channel, JSON.stringify(v))
+  const listen = (channel, f) => {
+    const off = bus.subscribe('porter:' + channel, text => f(JSON.parse(text)))
+    return () => Promise.resolve(off).then(f => f?.())
+  }
+
+  /** One line, from hello to the end. `line` has send(text) and close(code), and tells on('message') and on('close'). */
+  function accept(line) {
+    let link = null, me = null, turn = Promise.resolve(), over = false
+    const offs = []
+    const say = v => { if (!over) line.send(JSON.stringify(v)) }
+    const late = setTimeout(() => { if (!me && !link) line.close(1002) }, 10_000)
+    late.unref?.()
+    const here = () => { if (me?.status) tell('at:' + me.account, { key: me.key, computer: me.computer, since: me.since, status: me.status }) }
+
+    async function first(m) {
+      if (link) {
+        if (m.type !== 'agree') return line.close(1002)
+        const token = randomBytes(32).toString('base64url')
+        await store.putToken(digest(token), { account: link.account, computer: String(m.computer || '').slice(0, 100), since: Date.now() })
+        say({ type: 'linked', token })
+        return line.close(1000)
+      }
+      if (m.type !== 'hello') return line.close(1002)
+      if (m.code) {
+        const l = await store.takeCode(digest(String(m.code).toUpperCase()))
+        if (!l || l.until < Date.now()) { say({ type: 'refused' }); return line.close(1000) }
+        link = l
+        return say({ type: 'who', app, about, needs, account: l.name || l.account })
+      }
+      const key = digest(m.token || ''), l = await store.getToken(key)
+      if (over) return
+      if (!l) { say({ type: 'refused' }); return line.close(1000) }
+      me = { account: l.account, computer: l.computer, key, since: `${Date.now()}-${randomInt(1e9)}`, status: null }
+      // What is said to this computer, from whichever server; and the question who is here.
+      offs.push(listen('to:' + key, m => { say(m); if (m.type === 'bye') line.close(1000) }), listen('who:' + me.account, here))
+      say({ type: 'welcome' })
+    }
+
+    async function hear(m) {
+      if (!me) return first(m)
+      if (m.type === 'status') { me.status = m; return here() }
+      if (m.type === 'bye') return store.dropToken(me.key)
+      if (typeof m.id === 'string') tell('from:' + m.id, { ...m, key: me.key })
+    }
+
+    lines.add(line)
+    line.on('message', text => {
+      let m
+      try { m = JSON.parse(text) } catch { return line.close(1003) }
+      turn = turn.then(() => hear(m)).catch(() => line.close(1011))
+    })
+    line.on('close', () => {
+      over = true
+      clearTimeout(late)
+      lines.delete(line)
+      for (const off of offs) off()
+      if (me) tell('at:' + me.account, { key: me.key, since: me.since, status: null })
+    })
+  }
+
+  /** Follows which of a person's computers are here. `now` gives the one to ask. */
+  function follow(account) {
+    const all = new Map()
+    let wake = () => {}
+    const off = listen('at:' + account, v => {
+      if (v.status) all.set(v.key, v)
+      else if (all.get(v.key)?.since === v.since) all.delete(v.key) // Not a line that came after it.
+      wake()
+    })
+    const now = key => [...all.values()].filter(l => !key || l.key === key).sort((a, b) => b.status.ready - a.status.ready || (b.since > a.since ? 1 : -1))[0]
+    return { off, now, news: ms => Promise.race([new Promise(r => { wake = r }), wait(ms)]), ask: () => tell('who:' + account, {}) }
+  }
+
+  return {
+    accept,
+
+    /** For Node: server.on('upgrade', (req, socket, head) => site.upgrade(req, socket, head)). False when it was not for this door. */
+    upgrade(req, socket, head) {
+      if (new URL(req.url, 'http://x').pathname !== new URL(url).pathname) return false
+      const line = upgrade(req, socket, head)
+      if (line) accept(line)
+      return true
+    },
+
+    /** A code for the person who is signed in, good once and for ten minutes. `name` is how they know their account. */
+    async link(account, { name } = {}) {
+      const all = code(10)
+      await store.putCode(digest(all), { account, name, until: Date.now() + 10 * 60_000 })
+      const to = `site=${encodeURIComponent(url)}&code=${all}`
+      return { code: all, check: all.slice(0, 4), site: url, open: 'ai-porter://link?' + to, openRunning: 'http://127.0.0.1:7717/connect#' + to }
+    },
+
+    /** Whether the person linked a computer, and what the one that would answer says of itself. */
+    async status(account) {
+      const f = follow(account)
+      try {
+        await f.ask()
+        for (const end = Date.now() + delay; !f.now()?.status.ready && Date.now() < end;) await f.news(end - Date.now())
+        const l = f.now()
+        return { linked: !!l || (await store.listTokens(account)).length > 0, on: !!l, ready: !!l?.status.ready, computer: l?.computer, ai: l?.status.ai ?? [], left: l?.status.left ?? 0 }
+      } finally { f.off() }
+    },
+
+    /** The person's own AI. */
+    ai: account => new AI(question => {
+      const id = question.id ?? randomUUID(), got = []
+      let wake = () => {}, stopped = false, to = null, ended = () => {}
+      const end = new Promise(r => { ended = r })
+      const come = e => { got.push(e); wake() }
+      return {
+        async stop() {
+          stopped = true
+          if (to) tell('to:' + to.key, { type: 'stop', id })
+          else come({ type: 'error', code: 'stopped', message: 'The question was stopped.' })
+          await Promise.race([end, wait(10_000)])
+        },
+        events: (async function* () {
+          const f = follow(account)
+          let seen = 0
+          const off = listen('from:' + id, ({ key, ...e }) => {
+            if (key !== to?.key || e.n <= seen) return
+            seen = e.n ?? seen
+            come(e)
+          })
+          try {
+            await f.ask()
+            const began = Date.now()
+            for (let lost = began; ;) {
+              while (got.length) {
+                const e = got.shift()
+                yield e
+                if (e.type === 'done' || e.type === 'error') return
+              }
+              // Asked of one computer, it stays with that one; when its line comes back, it goes on from what was seen.
+              const l = f.now(to?.key)
+              if (l && l.since !== to?.since && (l.status.ready || to || Date.now() - began >= delay)) {
+                to = l
+                tell('to:' + l.key, stopped ? { type: 'stop', id } : { ...question, type: 'ask', id, seen })
+              }
+              if (l) lost = Date.now()
+              else if (Date.now() - lost > patience) throw new PorterError({ code: 'computer_off', message: 'Your computer is not connected.', fix: 'Turn it on and see that ai-porter runs there.' })
+              if (!got.length) await Promise.race([new Promise(r => { wake = r }), f.news(to ? 1000 : Math.max(20, Math.min(1000, delay)))])
+            }
+          } finally { off(); f.off(); ended() }
+        })(),
+      }
+    }),
+
+    /** Forgets all of a person's computers. */
+    async unlink(account) {
+      for (const t of await store.listTokens(account)) {
+        await store.dropToken(t.digest)
+        tell('to:' + t.digest, { type: 'bye' })
+      }
+    },
+
+    /** Before this server ends: the porters call again right away, at whatever takes its place. */
+    close() { for (const l of [...lines]) l.close(1012) },
+  }
+}
