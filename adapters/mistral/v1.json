@@ -1,0 +1,24 @@
+{
+  "ai": "mistral",
+  "adapter": 1,
+  "name": "Mistral API",
+  "company": "Mistral AI",
+  "way": "key",
+  "speaks": "openai",
+  "official": "https://docs.mistral.ai/api/endpoint/chat",
+  "terms": {
+    "says": "The API is for business customers only; keys may not be bought, sold or handed on. Mistral may train on what you send unless you have opted out where that is offered. You pay Mistral for each question.",
+    "saysZh": "這個 API 只提供給商業客戶，key 不能買賣或轉交。除非你在可以選擇的地方關掉，Mistral 可能會拿你送出的內容訓練模型。每個問題由你付費給 Mistral。",
+    "url": "https://legal.mistral.ai/terms/commercial-terms-of-service",
+    "clear": true,
+    "read": "2026-12-28"
+  },
+  "tried": "",
+  "can": {
+    "images": true,
+    "stream": true,
+    "continue": true
+  },
+  "address": "https://api.mistral.ai/v1",
+  "keyPage": "https://console.mistral.ai/api-keys"
+}

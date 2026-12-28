@@ -1,0 +1,26 @@
+{
+  "ai": "cohere",
+  "adapter": 1,
+  "name": "Cohere API",
+  "company": "Cohere",
+  "way": "key",
+  "speaks": "openai",
+  "official": "https://docs.cohere.com/docs/compatibility-api",
+  "terms": {
+    "says": "For business use only, not personal or household use; the key may not be shared. Cohere may use what you send to improve what it offers, and it may not be used from China, Hong Kong, Macau, Russia and some other places.",
+    "saysZh": "只限商業用途，不能用於個人或家庭用途，key 也不能分享。Cohere 可能會用你送出的內容改進產品；中國、香港、澳門、俄羅斯等地不能使用。",
+    "url": "https://cohere.com/saas-agreement",
+    "clear": true,
+    "read": "2026-12-28"
+  },
+  "tried": "",
+  "can": {
+    "stream": true,
+    "continue": true
+  },
+  "address": "https://api.cohere.ai/compatibility/v1",
+  "keyPage": "https://dashboard.cohere.com/api-keys",
+  "offers": [
+    "command-a-plus-05-2026"
+  ]
+}

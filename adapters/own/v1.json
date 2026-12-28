@@ -1,0 +1,23 @@
+{
+  "ai": "own",
+  "adapter": 1,
+  "name": "Another service",
+  "company": "its owner",
+  "way": "key",
+  "speaks": "openai",
+  "official": "https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/",
+  "terms": {
+    "says": "Any service that speaks OpenAI's format, by the address its owner gave you: a company's own gateway, or a provider that is not in this list. Its owner's rules hold.",
+    "saysZh": "任何講 OpenAI 格式的服務，用它的擁有者給你的網址：公司自己的閘道，或這份清單裡沒有的供應商。照它自己的規定。",
+    "url": "https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/",
+    "clear": true,
+    "read": "2026-12-28"
+  },
+  "tried": "stand-in",
+  "can": {
+    "images": true,
+    "stream": true,
+    "continue": true
+  },
+  "place": "https://ai.example.com/v1"
+}

@@ -1,0 +1,24 @@
+{
+  "ai": "vercel",
+  "adapter": 1,
+  "name": "Vercel AI Gateway",
+  "company": "Vercel",
+  "way": "key",
+  "speaks": "openai",
+  "official": "https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions",
+  "terms": {
+    "says": "For your own or your company's internal use, from 16. You pay with credits bought beforehand; Vercel passes your questions on to other companies, whose own rules apply too.",
+    "saysZh": "供你個人或公司內部使用，要滿 16 歲。費用從預先購買的點數扣；Vercel 會把你的問題轉給其他公司，也要遵守那些公司的規定。",
+    "url": "https://vercel.com/legal/ai-product-terms",
+    "clear": true,
+    "read": "2026-12-28"
+  },
+  "tried": "",
+  "can": {
+    "images": true,
+    "stream": true,
+    "continue": true
+  },
+  "address": "https://ai-gateway.vercel.sh/v1",
+  "keyPage": "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys&title=AI+Gateway+API+Keys"
+}

@@ -1,0 +1,25 @@
+{
+  "ai": "deepinfra",
+  "adapter": 1,
+  "name": "DeepInfra",
+  "company": "DeepInfra",
+  "way": "key",
+  "speaks": "openai",
+  "official": "https://docs.deepinfra.com/api-reference/chat-completions/openai-chat-completions",
+  "terms": {
+    "says": "API keys are made for use from other programs. The key may not be shared or access resold. DeepInfra does not train on what you send, and you pay it for what you use.",
+    "saysZh": "API key 本來就是給其他程式用的。key 不能分享，也不能轉售。DeepInfra 不會拿你送出的內容訓練模型，用多少由你付費。",
+    "url": "https://deepinfra.com/terms",
+    "clear": true,
+    "read": "2026-12-28"
+  },
+  "tried": "",
+  "can": {
+    "images": true,
+    "stream": true,
+    "continue": true
+  },
+  "address": "https://api.deepinfra.com/v1",
+  "keyPage": "https://deepinfra.com/dash/keys",
+  "count": true
+}

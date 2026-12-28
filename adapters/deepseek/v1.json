@@ -1,0 +1,25 @@
+{
+  "ai": "deepseek",
+  "adapter": 1,
+  "name": "DeepSeek API",
+  "company": "DeepSeek",
+  "way": "key",
+  "speaks": "openai",
+  "official": "https://api-docs.deepseek.com/api/create-chat-completion",
+  "terms": {
+    "says": "API keys are made for use from other programs. The key is yours alone and may not be shared. You pay DeepSeek from a balance; the law of mainland China applies.",
+    "saysZh": "API key 本來就是給其他程式用的。這把 key 只能你自己用，不能分享。費用從你在 DeepSeek 的餘額扣，適用中國大陸法律。",
+    "url": "https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html",
+    "clear": true,
+    "read": "2026-12-28"
+  },
+  "tried": "",
+  "can": {
+    "images": true,
+    "stream": true,
+    "continue": true
+  },
+  "address": "https://api.deepseek.com",
+  "keyPage": "https://platform.deepseek.com/api_keys",
+  "count": true
+}

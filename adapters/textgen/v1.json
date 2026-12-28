@@ -1,0 +1,23 @@
+{
+  "ai": "textgen",
+  "adapter": 1,
+  "name": "TextGen (text-generation-webui)",
+  "company": "TextGen",
+  "way": "local",
+  "speaks": "openai",
+  "official": "https://github.com/oobabooga/textgen/wiki/12-%E2%80%90-OpenAI-API",
+  "terms": {
+    "says": "Free and open source (AGPL 3.0), and it runs on your own computer. Each model has its own licence.",
+    "saysZh": "免費的開源軟體（AGPL 3.0），在你自己的電腦上執行。每個模型有自己的授權。",
+    "url": "https://github.com/oobabooga/textgen",
+    "clear": true,
+    "read": "2026-12-28"
+  },
+  "tried": "",
+  "can": {
+    "images": true,
+    "stream": true,
+    "continue": true
+  },
+  "address": "http://127.0.0.1:5000/v1"
+}

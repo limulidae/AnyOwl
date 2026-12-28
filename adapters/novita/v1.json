@@ -1,0 +1,25 @@
+{
+  "ai": "novita",
+  "adapter": 1,
+  "name": "Novita AI",
+  "company": "Novita AI",
+  "way": "key",
+  "speaks": "openai",
+  "official": "https://docs.novita.ai/guides/llm-api",
+  "terms": {
+    "says": "API keys are made for use from other programs. Only from 18; what you pay Novita is not refunded. It does not train on what you send, but models run by other companies follow those companies' rules.",
+    "saysZh": "API key 本來就是給其他程式用的。要滿 18 歲，付給 Novita 的費用不退。它不會拿你送出的內容訓練模型，但由其他公司執行的模型要看那些公司的規定。",
+    "url": "https://novita.ai/legal/terms-of-service",
+    "clear": true,
+    "read": "2026-12-28"
+  },
+  "tried": "",
+  "can": {
+    "images": true,
+    "stream": true,
+    "continue": true
+  },
+  "address": "https://api.novita.ai/openai/v1",
+  "keyPage": "https://novita.ai/settings/key-management",
+  "count": true
+}

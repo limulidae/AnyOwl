@@ -1,0 +1,26 @@
+{
+  "ai": "localai",
+  "adapter": 1,
+  "name": "LocalAI",
+  "company": "LocalAI",
+  "way": "local",
+  "speaks": "openai",
+  "official": "https://localai.io/docs/index.print.html",
+  "terms": {
+    "says": "Free and open source (MIT), and it runs on your own computer. Each model has its own licence.",
+    "saysZh": "免費的開源軟體（MIT），在你自己的電腦上執行。每個模型有自己的授權。",
+    "url": "https://github.com/mudler/LocalAI",
+    "clear": true,
+    "read": "2026-12-28"
+  },
+  "tried": "",
+  "can": {
+    "stream": true,
+    "continue": true
+  },
+  "address": "http://127.0.0.1:8080/v1",
+  "install": {
+    "mac": "curl -sSL https://localai.io/install.sh | sh",
+    "linux": "curl -sSL https://localai.io/install.sh | sh"
+  }
+}

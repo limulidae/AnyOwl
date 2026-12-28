@@ -1,0 +1,22 @@
+{
+  "ai": "docker-model-runner",
+  "adapter": 1,
+  "name": "Docker Model Runner",
+  "company": "Docker",
+  "way": "local",
+  "speaks": "openai",
+  "official": "https://docs.docker.com/ai/model-runner/api-reference/",
+  "terms": {
+    "says": "It runs on your own computer. Docker Desktop, which it comes with, is free for yourself, for teaching and for small companies; companies from 250 people or 10 million US dollars a year, and governments, need a paid plan. Each model has its own licence.",
+    "saysZh": "在你自己的電腦上執行。它所屬的 Docker Desktop 對個人、教學和小公司免費；員工達 250 人或年營收達 1,000 萬美元的公司，以及政府單位，需要付費方案。每個模型有自己的授權。",
+    "url": "https://docs.docker.com/subscription/desktop-license/",
+    "clear": true,
+    "read": "2026-12-28"
+  },
+  "tried": "",
+  "can": {
+    "stream": true,
+    "continue": true
+  },
+  "address": "http://127.0.0.1:12434/engines/v1"
+}

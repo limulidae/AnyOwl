@@ -1,0 +1,25 @@
+{
+  "ai": "groq",
+  "adapter": 1,
+  "name": "Groq API",
+  "company": "Groq",
+  "way": "key",
+  "speaks": "openai",
+  "official": "https://console.groq.com/docs/openai",
+  "terms": {
+    "says": "For developers and companies, not for consumers, and only from 18; access may not be resold. Groq does not train on what you send.",
+    "saysZh": "給開發者和公司使用，不是給一般消費者，而且要滿 18 歲，也不能轉售。Groq 不會拿你送出的內容訓練模型。",
+    "url": "https://console.groq.com/docs/legal/services-agreement",
+    "clear": true,
+    "read": "2026-12-28"
+  },
+  "tried": "",
+  "can": {
+    "images": true,
+    "stream": true,
+    "continue": true
+  },
+  "address": "https://api.groq.com/openai/v1",
+  "keyPage": "https://console.groq.com/keys",
+  "count": true
+}

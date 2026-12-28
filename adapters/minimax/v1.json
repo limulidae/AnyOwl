@@ -1,0 +1,25 @@
+{
+  "ai": "minimax",
+  "adapter": 1,
+  "name": "MiniMax API",
+  "company": "MiniMax",
+  "way": "key",
+  "speaks": "openai",
+  "official": "https://platform.minimax.io/docs/api-reference/text-openai-api",
+  "terms": {
+    "says": "API keys are made for use from other programs. It is for your own products and projects and may not be resold. MiniMax may use what you send and the answers to improve its services; you pay it for what you use.",
+    "saysZh": "API key 本來就是給其他程式用的。只能用在你自己的產品或專案，不能轉售。MiniMax 可能會用你送出的內容和回答來改進服務，用多少由你付多少。",
+    "url": "https://platform.minimax.io/protocol/terms-of-service",
+    "clear": true,
+    "read": "2026-12-28"
+  },
+  "tried": "",
+  "can": {
+    "images": true,
+    "stream": true,
+    "continue": true
+  },
+  "address": "https://api.minimax.io/v1",
+  "keyPage": "https://platform.minimax.io/user-center/basic-information/interface-key",
+  "count": true
+}

@@ -1,0 +1,25 @@
+{
+  "ai": "moonshot",
+  "adapter": 1,
+  "name": "Kimi API",
+  "company": "Moonshot AI",
+  "way": "key",
+  "speaks": "openai",
+  "official": "https://platform.kimi.ai/docs/api/chat",
+  "terms": {
+    "says": "API keys are made for use from other programs. The key is yours alone and may not be sold or handed on. Moonshot AI may use what you send to improve its services, and you pay it for each question.",
+    "saysZh": "API key 本來就是給其他程式用的。這把 key 只屬於你，不能買賣或轉交。Moonshot AI 可能會用你送出的內容改進服務，每個問題由你付費。",
+    "url": "https://platform.kimi.ai/docs/agreement/modeluse",
+    "clear": true,
+    "read": "2026-12-28"
+  },
+  "tried": "",
+  "can": {
+    "images": true,
+    "stream": true,
+    "continue": true
+  },
+  "address": "https://api.moonshot.ai/v1",
+  "keyPage": "https://platform.kimi.ai/console/api-keys",
+  "count": true
+}
