@@ -211,7 +211,7 @@
     "state.asking": "正在回答",
     "state.connected": "已連線",
     "state.connecting": "連線中",
-    "state.linked": "已連上",
+    "state.linked": "已連線",
     "state.paused": "暫停中",
     "stop": "停止",
     "time.instant": "不到一秒",

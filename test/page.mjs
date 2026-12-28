@@ -20,7 +20,7 @@ execFileSync('go', ['build', '-o', join(root, 'standin.exe'), './cmd/standin'], 
 const run = [spawn(join(root, 'standin.exe'), ['127.0.0.1:9797',
   'What changed today?', '<<say Two files, both about the login.>>',
   'tea in the afternoon?', '<<say It is warm, it is a reason to stop, and it asks nothing of you. A cup at four is a small wall between the first half of the day and the second.>>',
-  'Which seeds', '<<wait 30>> <<say never>>'], { stdio: 'inherit' })]
+  'Which seeds', '<<wait 30>> <<say Peas and broad beans, five centimetres deep. Lettuce grows well beside them.>>'], { stdio: 'inherit' })]
 const owl = (...args) => execFileSync(exe, args, { env, encoding: 'utf8' })
 const [english, chinese] = ['en', 'zh-TW'].map(l => JSON.parse(readFileSync(`internal/web/page/words/${l}.json`, 'utf8')))
 const say = (key, put = {}) => english.page[key].replace(/\{(\w+)\}/g, (_, k) => put[k])

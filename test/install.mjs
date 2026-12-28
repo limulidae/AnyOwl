@@ -35,7 +35,7 @@ const step = async (name, f) => {
 const install = () => win ? run('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', "Get-Content -Raw install.ps1 | iex"]) : run('sh', ['-c', 'cat install.sh | sh'])
 const path = () => ps("(Get-Item HKCU:\\Environment).GetValue('Path', '', 'DoNotExpandEnvironmentNames')")
 
-run('bash', ['build.sh', '0.0.1-test'], { env: { ...env, TARGETS: `${os}/${arch}` } })
+run('bash', ['build.sh', '0.0.1-test'], { env: { ...env, TARGETS: `${os}/${arch}` }, timeout: 300_000 })
 if (win) ps("Set-ItemProperty HKCU:\\Environment Path '%USERPROFILE%\\some tools;C:\\other' -Type ExpandString")
 
 await step('refuses a download that was changed', () => {
