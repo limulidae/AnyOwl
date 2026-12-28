@@ -8,7 +8,7 @@
 | `winget/` | `winget install limulidae.AnyOwl` | a draft of what WinGet wants, with the checksums still to be filled in |
 | `anyowl-*.tar.gz`, `anyowl-*.zip` | `install.sh`, `install.ps1` | `build.sh` |
 
-Nothing here is sent anywhere by itself.
+Nothing here is sent anywhere by itself: see [Releases](../CONTRIBUTING.md#releases).
 
 **Windows without the Store.** The file for a double click is AnyOwl itself. Outside of its folder it copies itself to `%LOCALAPPDATA%\Programs\anyowl`, starts, and opens the page. It needs no administrator. No company has signed it, so Windows may show "Windows protected your PC"; then it takes **More info** and **Run anyway**. The package in the Store is signed by Microsoft and has no such question.
 

@@ -46,7 +46,9 @@ const noWindow = () => {
 const install = () => win ? run('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', "Get-Content -Raw install.ps1 | iex"]) : run('sh', ['-c', 'cat install.sh | sh'])
 const path = () => ps("(Get-Item HKCU:\\Environment).GetValue('Path', '', 'DoNotExpandEnvironmentNames')")
 
-run('bash', ['build.sh', '0.0.1-test'], { env: { ...env, TARGETS: `${os}/${arch}` }, timeout: 300_000 })
+// MADE is the version of files that are in dist/ already.
+const version = process.env.MADE || '0.0.1-test'
+if (!process.env.MADE) run('bash', ['build.sh', version], { env: { ...env, TARGETS: `${os}/${arch}` }, timeout: 300_000 })
 if (win) ps("Set-ItemProperty HKCU:\\Environment Path '%USERPROFILE%\\some tools;C:\\other' -Type ExpandString")
 
 await step('refuses a download that was changed', () => {
@@ -138,7 +140,7 @@ await step('is taken out, and leaves nothing that starts', async () => {
 const menu = win && join(process.env.APPDATA, 'Microsoft\\Windows\\Start Menu\\Programs\\AnyOwl.url')
 const app = '/Applications/AnyOwl.app', setup = arch === 'amd64' ? 'dist/AnyOwl-Setup.exe' : 'dist/AnyOwl-Setup-arm64.exe'
 if (win || mac) {
-  if (mac) run('sh', ['pack/mac.sh', '0.0.1-test'])
+  if (mac && !process.env.MADE) run('sh', ['pack/mac.sh', version])
   const opened = async () => {
     if (win) {
       copyFileSync(setup, join(process.env.TEMP, 'AnyOwl-Setup (1).exe')) // As a browser calls the second one.
@@ -153,7 +155,7 @@ if (win || mac) {
     await opened()
     if (win) {
       const seen = ps(`$e = Get-ItemProperty ${uninstall}; $v = (Get-Item '${exe}').VersionInfo; Add-Type -AssemblyName System.Drawing; $i = [Drawing.Icon]::ExtractAssociatedIcon('${exe}').ToBitmap().GetPixel(16, 26).Name; "$($e.DisplayName) $($e.DisplayVersion)|$($v.ProductName) $($v.ProductVersion)|$i"`)
-      if (!seen.startsWith('AnyOwl 0.0.1-test|AnyOwl 0.0.1-test|ff') || !existsSync(menu)) throw new Error(seen + existsSync(menu))
+      if (!seen.startsWith(`AnyOwl ${version}|AnyOwl ${version}|ff`) || !existsSync(menu)) throw new Error(seen + existsSync(menu))
       noWindow()
       return seen
     }

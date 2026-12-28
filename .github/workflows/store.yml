@@ -4,7 +4,8 @@ name: store
 on:
   workflow_dispatch:
   push:
-    paths: [pack/**, internal/boot/**, main.go, build.sh, test/store.ps1, .github/workflows/store.yml]
+    branches: ["**"]
+    paths: [VERSION, pack/**, internal/boot/**, main.go, build.sh, test/store.ps1, .github/workflows/store.yml]
 
 permissions:
   contents: read

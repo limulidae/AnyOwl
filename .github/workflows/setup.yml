@@ -5,6 +5,7 @@ name: setup
 on:
   workflow_dispatch:
   push:
+    branches: ["**"]
     paths: [internal/web/setup.go, internal/boot/**, test/setup.mjs, .github/workflows/setup.yml]
 
 permissions:

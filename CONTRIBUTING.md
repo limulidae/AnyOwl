@@ -39,4 +39,18 @@ Some tests try to attack through an AI. They use the real Claude Code and Codex 
 
 If you change the protocol, change `spec/README.md`, the schemas, both packages and `docs` in the same pull request.
 
+## Releases
+
+**Only the owner of AnyOwl decides that there is a release, and its version number.** Nobody else picks a number, writes it into `VERSION`, pushes a tag or publishes anything, not even as a test. This holds for coding agents too.
+
+A push to `main` only runs the tests. When the owner has decided:
+
+1. The number goes into `VERSION`, and the texts stop saying that there is no release yet. This is one commit on `main`.
+2. When `test`, `store` and `apple` have passed for this commit, it gets the tag `v` and the number.
+3. The workflow `release` compares the tag with `VERSION`, makes the files, installs them on every system, and publishes them only if the owner has switched this on and approves it.
+
+To rehearse this, start `release` by hand. It does the same and publishes nothing.
+
+## Language
+
 Everything in this repository is written in simple English. Only the AnyOwl page is translated. Its texts are in `internal/web/page/words/`, with one file for each language.
