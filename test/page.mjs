@@ -175,5 +175,5 @@ try {
   for (const p of run) p.kill()
 }
 // For somebody who cannot fetch the pictures any other way: they are written into the log.
-if (process.env.PRINT_PICTURES) for (const f of readdirSync(pictures)) console.log(`PICTURE ${f} ${readFileSync(join(pictures, f)).toString('base64')}`)
+if (process.env.PRINT_PICTURES) for (const f of readdirSync(pictures)) await new Promise(r => process.stdout.write(`PICTURE ${f} ${readFileSync(join(pictures, f)).toString('base64')}\n`, r))
 process.exit(failed ? 1 : 0)

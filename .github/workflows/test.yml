@@ -56,6 +56,9 @@ jobs:
       - run: go vet ./...
       - name: Everything but the real programs
         run: go test $(go list ./... | grep -v internal/ai$)
+      - name: The JavaScript package
+        run: node --test
+        working-directory: clients/js
       - name: The real programs, attacked
         run: go test -v ./internal/ai
 
