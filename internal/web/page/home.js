@@ -119,7 +119,7 @@ function appState(a) {
   if (a.kind !== 'site' || l.on) return ['good', t('state.connected')]
   return l.trouble === 'site_cut' ? ['bad', t('state.cut')] : ['wait', t('state.connecting')]
 }
-const whereOf = a => a.kind !== 'site' || a.open ? t('app.local') : `${host(a.site)} · ${a.account}`
+const whereOf = a => a.kind !== 'site' || a.open ? t('app.local') : [host(a.site), h('span', { class: 'account' }, a.account)]
 
 function appCard(a) {
   const id = 'app ' + a.id, now = S.going.filter(g => g.app === a.id), l = a.line || {}
@@ -127,7 +127,7 @@ function appCard(a) {
   return h('article', { class: 'thing app' + (isFresh(id) ? ' fresh' : '') + (linked(a) && !a.paused ? '' : ' none'), key: a.id, 'data-at': id },
     h('button', { class: 'open', onclick: () => sheet(() => appSheet(a.id)) },
       h('span', { class: 'face' }, [...a.name][0]?.toUpperCase()),
-      h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, whereOf(a).split(' · ').map((x, i) => h('span', { class: 'whole-word' }, i ? '\u00a0· ' + x : x)))),
+      h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, whereOf(a))),
       light(...appState(a))),
     now.map(g => h('div', { class: 'asking', key: g.id }, h('span', { class: 'title' }, g.title || t('log.private')), button(t('stop'), () => act(g.id, () => call('POST', '/ui/stop', { app: a.id, id: g.id })), 'small'))),
     down && h('div', { class: 'next' }, h('p', {}, cut ? t('app.cut') : wrong(l.trouble)), h('div', {}, cut ? button(t('remove'), () => removeApp(a), 'small') : button(t('state.again'), () => act('again ' + a.id, () => call('POST', `/ui/apps/${a.id}/again`)), 'small'))),

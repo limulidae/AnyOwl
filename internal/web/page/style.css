@@ -142,6 +142,7 @@ pre { background: var(--sunk); border-radius: 9px; padding: 11px 13px; white-spa
 small.yes { color: var(--good); font-weight: 600; display: inline-flex; gap: 5px; align-items: center } small.yes .icon { width: 16px; height: 16px }
 small.no { color: var(--bad) }
 .thing .does:not(:has(button, .button)) { min-height: 0; padding-top: 0 }
+.account::before { content: ' · ' } .thing .account { display: block } .thing .account::before { content: none }
 .thing .clock { font-variant-numeric: tabular-nums; min-width: 3.4em; text-align: left }
 .asking { display: flex; align-items: center; gap: 10px; padding: 0 9px 8px; font-size: 13px }
 .asking .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft) }
