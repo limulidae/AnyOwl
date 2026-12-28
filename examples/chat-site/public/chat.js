@@ -15,7 +15,8 @@ const w = {
   hello_how: 'This page is the app. What you write goes to AnyOwl on your computer, and your own AI answers it.',
   back: 'Connected again',
   off: 'Connection lost. Waiting for your computer…',
-  wait: 'Waiting for your computer',
+  wait: 'No AI is ready on your computer',
+  paused: 'AnyOwl is paused on your computer',
   busy: 'is answering',
   say: 'Write a message',
   send: 'Send',
@@ -39,11 +40,11 @@ function draw() {
   const s = me.status, first = s && s.ai.find(a => a.ready)
   $('link').hidden = me.linked && !gone()
   $('ask').hidden = $('talk').hidden = !me.linked
-  const how = !me.linked ? '' : s && s.ready ? dropped ? 'on back' : 'on' : 'lost'
+  const how = !me.linked ? '' : s && s.ready ? dropped ? 'on back' : 'on' : s && s.paused ? 'paused' : 'lost'
   $('who').className = how + (going && s ? ' busy' : '')
   $('who').hidden = !me.linked
   $('ai').textContent = first ? first.name : 'AI'
-  $('how').textContent = !me.linked ? '' : s && s.ready ? going ? `${first.name} ${w.busy}` : dropped ? w.back : '' : s ? w.wait : w.off
+  $('how').textContent = !me.linked ? '' : s && s.ready ? going ? `${first.name} ${w.busy}` : dropped ? w.back : '' : s ? s.paused ? w.paused : w.wait : w.off
   if (code) {
     $('check').textContent = code.code.slice(0, 4).toUpperCase()
     $('open').href = code.open

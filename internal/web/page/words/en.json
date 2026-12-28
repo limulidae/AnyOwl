@@ -223,6 +223,7 @@
     "pause_all": "Pause all",
     "plan.anew": "resets {when}",
     "plan.five_hour": "5 hours",
+    "plan.read": "Read {ago}. This uses none of your plan.",
     "plan.seven_day": "1 week",
     "plan.seven_day_opus": "1 week, Opus",
     "plan.seven_day_sonnet": "1 week, Sonnet",

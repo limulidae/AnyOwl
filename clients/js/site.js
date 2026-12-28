@@ -164,7 +164,7 @@ export function owlSite({ app, about, needs, url, store = memoryStore(), bus = m
         await f.ask()
         for (const end = Date.now() + delay; !f.now()?.status.ready && Date.now() < end;) await f.news(end - Date.now())
         const l = f.now()
-        return { linked: !!l || (await store.listTokens(account)).length > 0, on: !!l, ready: !!l?.status.ready, computer: l?.computer, ai: l?.status.ai ?? [], left: l?.status.left ?? 0 }
+        return { linked: !!l || (await store.listTokens(account)).length > 0, on: !!l, ready: !!l?.status.ready, paused: !!l?.status.paused, computer: l?.computer, ai: l?.status.ai ?? [], left: l?.status.left ?? 0 }
       } finally { f.off() }
     },
 

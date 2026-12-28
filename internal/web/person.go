@@ -293,6 +293,7 @@ type AIView struct {
 	Off      bool      `json:"off"`
 	Official string    `json:"official"`
 	Plans    []ai.Plan `json:"plans"`
+	Measured time.Time `json:"measured"`
 	Tells    Tells     `json:"tells"`
 	Ready    bool      `json:"ready"`
 	Reads    bool      `json:"reads,omitempty"` // Its sandbox keeps commands from changing things, not from reading them.
@@ -350,7 +351,7 @@ func (s *Server) everything() map[string]any {
 			v.Reads = spec.Program.Box[ai.System()].Reads
 		}
 		v.SignIn, _ = s.d.Shelf.SignIn(id)
-		v.Plans = s.d.Shelf.Plans(id)
+		v.Plans, v.Measured = s.d.Shelf.Plans(id), s.d.Shelf.Measured(id)
 		_, v.Tells.Tokens = spec.Tells()
 		v.Tells.Plan, v.Looking = s.d.Shelf.Tells(id), s.d.Shelf.Looking(id)
 		ais = append(ais, v)

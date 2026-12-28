@@ -37,7 +37,7 @@ export interface Site {
   upgrade(req: IncomingMessage, socket: Duplex, head: Buffer): boolean
   accept(line: Line): void
   link(account: string, more?: { name?: string }): Promise<{ code: string; check: string; site: string; open: string; openRunning: string }>
-  status(account: string): Promise<{ linked: boolean; on: boolean; ready: boolean; computer?: string; ai: About[]; left: number }>
+  status(account: string): Promise<{ linked: boolean; on: boolean; ready: boolean; paused: boolean; computer?: string; ai: About[]; left: number }>
   ai(account: string): AI
   /** Stops a question by its `id`. You can call it from any request or server. */
   stop(account: string, id: string): void

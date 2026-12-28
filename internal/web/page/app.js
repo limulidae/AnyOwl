@@ -374,6 +374,7 @@ function aiRow(a, i, all) {
         h('span', { class: 'state' }, dot(kind), words), icon(on ? 'up' : 'down')),
       step(a)),
     a.plans.filter(p => p.used >= 0).length > 0 && h('div', { class: 'plans' }, a.plans.filter(p => p.used >= 0).map(p => h('div', { class: 'plan' }, h('span', {}, kindOf(p.kind)), h('span', { class: 'bar' + (p.used >= .9 ? ' full' : ''), fill: Math.min(100, p.used * 100) + '%' }), h('b', {}, Math.round(p.used * 100) + '%'), new Date(p.resets) > new Date() && h('small', {}, t('plan.anew', { when: when(p.resets) }))))),
+    a.plans.length > 0 && h('p', { class: 'note' }, t('plan.read', { ago: ago(a.measured) })),
     on && aiMore(a))
 }
 

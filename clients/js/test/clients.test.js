@@ -136,7 +136,7 @@ const link = async (s, account) => {
 test('a site is answered by the person\'s own computer, through a broken line too', async t => {
   const { sites: [s], move, end } = await site()
   t.after(end)
-  assert.deepEqual(await s.status('mei'), { linked: false, on: false, ready: false, computer: undefined, ai: [], left: 0 })
+  assert.deepEqual(await s.status('mei'), { linked: false, on: false, ready: false, paused: false, computer: undefined, ai: [], left: 0 })
   const l = await link(s, 'mei')
   await assert.rejects(person('POST', '/ui/knock', { site: l.site, code: l.code }), /site_code/)
   const ai = s.ai('mei')

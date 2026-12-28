@@ -222,6 +222,7 @@
     "pause_all": "全部暫停",
     "plan.anew": "重算：{when}",
     "plan.five_hour": "5 小時",
+    "plan.read": "{ago}讀到的。查這個不會用掉你的方案。",
     "plan.seven_day": "一週",
     "plan.seven_day_opus": "一週（Opus）",
     "plan.seven_day_sonnet": "一週（Sonnet）",

@@ -57,11 +57,11 @@ async for words in owl.ai("mei").stream("Hello"):
 <!-- tabs -->
 ```js Node
 const s = await owl.status('mei')
-const show = !s.linked ? 'button' : !s.on ? 'your computer is off' : !s.ready ? 'no AI is ready' : 'chat'
+const show = !s.linked ? 'button' : !s.on ? 'your computer is off' : s.paused ? 'you paused AnyOwl' : !s.ready ? 'no AI is ready' : 'chat'
 ```
 ```python Python
 s = await owl.status("mei")
-show = "button" if not s["linked"] else "your computer is off" if not s["on"] else "no AI is ready" if not s["ready"] else "chat"
+show = "button" if not s["linked"] else "your computer is off" if not s["on"] else "you paused AnyOwl" if s["paused"] else "no AI is ready" if not s["ready"] else "chat"
 ```
 <!-- /tabs -->
 

@@ -166,6 +166,7 @@ type Models struct {
 
 // Usage is how a program says how much of the person's plan is used, without asking an AI.
 type Usage struct {
+	From string            `json:"from"` // An older version would take what it is told for a question.
 	Args []string          `json:"args"`
 	Say  []json.RawMessage `json:"say"`
 	When map[string]any    `json:"when"`

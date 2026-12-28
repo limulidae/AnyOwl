@@ -14,7 +14,7 @@ header b { font-size: 17px; letter-spacing: -.01em }
 #who.busy .chain i { opacity: 1; animation: pass .7s linear infinite }
 @keyframes pass { to { left: 20px } }
 #how { margin-left: auto; font-size: 13px; color: var(--soft); overflow: hidden; text-overflow: ellipsis }
-#who.lost #how { color: var(--main) } #who.back #how { color: var(--good) }
+#who.lost #how, #who.paused #how { color: var(--main) } #who.back #how { color: var(--good) }
 button, textarea { font: inherit; color: inherit }
 button { cursor: pointer }
 button.plain { background: none; border: 0; color: var(--soft); font-size: 14px; padding: 8px }
@@ -48,4 +48,4 @@ details { margin-top: 26px; font-size: 14px; color: var(--soft); text-align: lef
 summary { cursor: pointer; text-align: center }
 pre { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 10px 13px; margin-top: 8px; overflow-x: auto; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0s !important } }
-@media (max-width: 560px) { #how { display: none } #who.lost #how, #who.back #how { display: block } #who.lost .chain, #who.lost > span:not(.chain):not(#how) { display: none } }
+@media (max-width: 560px) { #how { display: none } #who.lost #how, #who.paused #how, #who.back #how { display: block } #who:is(.lost, .paused, .back) > span { display: none } }

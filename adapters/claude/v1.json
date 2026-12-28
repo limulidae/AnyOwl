@@ -71,6 +71,7 @@
     { "if": "!keep", "add": ["--no-session-persistence"] },
     { "if": "continue", "add": ["--resume", "{{session}}"] },
     { "if": "model", "add": ["--model", "{{model}}"] },
+    { "if": "!model", "add": ["--model", "default"] },
     { "if": "effort", "add": ["--effort", "{{effort}}"] },
     { "if": "instruction !folder", "add": ["--system-prompt-file", "{{file_instruction}}"] },
     { "if": "instruction folder", "add": ["--append-system-prompt-file", "{{file_instruction}}"] },
@@ -129,6 +130,7 @@
     "usual": "default"
   },
   "usage": {
+    "from": "2.1.273",
     "args": ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence"],
     "say": [{ "type": "user", "message": { "role": "user", "content": "/usage" } }],
     "when": { "type": "assistant" },

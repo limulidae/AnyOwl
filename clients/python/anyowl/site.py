@@ -221,7 +221,7 @@ class OwlSite:
 
     async def status(self, account: str) -> dict:
         """Whether the person linked a computer, and what the one that would answer says of itself: `linked`, `on` (it is connected now),
-        `ready` (it can answer), `computer` (its name), `ai` (what can answer, with `can`) and `left` (questions left today)."""
+        `ready` (it can answer), `paused` (the person paused it), `computer` (its name), `ai` (what can answer, with `can`) and `left` (questions left today)."""
         async with _Follow(self, account) as f:
             end = time.monotonic() + self.delay
             while not (f.now() and f.now()["status"]["ready"]) and (left := end - time.monotonic()) > 0:
@@ -229,7 +229,7 @@ class OwlSite:
             await asyncio.sleep(0)
             here = f.now()
         s = here["status"] if here else {}
-        return {"linked": bool(here) or bool(await self.store.list_tokens(account)), "on": bool(here), "ready": bool(s.get("ready")), "computer": here and here["computer"], "ai": s.get("ai", []), "left": s.get("left", 0)}
+        return {"linked": bool(here) or bool(await self.store.list_tokens(account)), "on": bool(here), "ready": bool(s.get("ready")), "paused": bool(s.get("paused")), "computer": here and here["computer"], "ai": s.get("ai", []), "left": s.get("left", 0)}
 
     def ai(self, account: str) -> "SiteAI":
         """The person's own AI."""

@@ -158,22 +158,25 @@ func (s *Shelf) Looking(id string) bool {
 	return s.looking[id] != nil && !s.looking[id].quiet
 }
 
-// Watch looks again and again while the person has the page open, so that what they start, install or end shows there by itself. It
+// Watch looks again and again while the person has the page open, so that what they start, install or end shows there by itself, and
+// once a minute while apps are connected, so that these can use an AI that was started after AnyOwl. It
 // looks only where that costs nothing: at programs that were not there yet, and at addresses of this computer.
 func (s *Shelf) Watch(ctx context.Context, seen func() bool) {
-	for {
+	for last := time.Now(); ; {
 		select {
 		case <-time.After(4 * time.Second):
 		case <-ctx.Done():
 			return
 		}
-		if !seen() {
+		open := seen()
+		if !open && (time.Since(last) < time.Minute || len(s.k.Apps()) == 0) {
 			continue
 		}
+		last = time.Now()
 		var all sync.WaitGroup
 		for _, id := range s.IDs() {
 			st, spec := s.State(id), s.spec(id)
-			if s.Ready(id) && spec.Usage != nil && s.unmeasured(id) {
+			if open && s.Ready(id) && spec.Usage != nil && s.unmeasured(id) {
 				go s.Measure(id)
 			}
 			gone := false
@@ -245,6 +248,13 @@ func (s *Shelf) Plans(id string) []ai.Plan {
 		}
 	}
 	return out
+}
+
+// Measured is when an AI last said how much of the plan is used.
+func (s *Shelf) Measured(id string) time.Time {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.plans[id].at
 }
 
 // Used is how much of the plan is gone, in percent, by the limit that is nearest. Not known when the AI did not say.

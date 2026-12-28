@@ -255,8 +255,9 @@ try {
   // Everything pauses, and the site is told.
   await tab(say('home'))
   await page.getByRole('button', { name: say('pause_all') }).click()
-  await site.getByText('Waiting for your computer').waitFor()
+  await site.getByText('AnyOwl is paused').waitFor()
   await shot('23-paused')
+  await shot('23-site-paused', site)
   await page.locator('header').getByRole('button', { name: say('go_on') }).click()
 
   // The key for a program that speaks OpenAI's format, and the way a missing program is installed.
@@ -278,8 +279,8 @@ try {
   await shot('25-service')
   await page.getByRole('button', { name: say('service.save') }).click()
   await page.locator('li.ai', { hasText: 'Any other service' }).getByText('Ready').waitFor()
-  const install = page.getByRole('button', { name: /^(Install|Sign in)$/ }).first()
-  await install.click()
+  const setUp = page.getByRole('button', { name: /^(Install|Sign in)$/ }).first()
+  await setUp.click()
   await shot('26-install')
   await page.locator('dialog').getByRole('button', { name: 'Close' }).last().click()
 

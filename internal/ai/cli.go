@@ -237,7 +237,7 @@ func (c *CLI) Usage(ctx context.Context, specs []Spec, set Set) []Plan {
 		return out
 	}
 	h := c.hold(ctx, specs, set, all[0])
-	if h.trouble != nil || h.spec.Usage == nil {
+	if h.trouble != nil || h.spec.Usage == nil || h.spec.Usage.From != "" && Compare(h.version, h.spec.Usage.From) < 0 {
 		return out
 	}
 	u := h.spec.Usage
