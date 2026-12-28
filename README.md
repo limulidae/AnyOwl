@@ -53,7 +53,7 @@ AnyOwl is one file of about 13 MB. You do not need administrator rights, and you
 - [Connect a program in five minutes](docs/program.md)
 - [Let your coding agent do it](docs/agents.md)
 
-To try AnyOwl before you write code, run `anyowl demo`. It opens a small chat website that you can connect with a few clicks.
+To try AnyOwl before you write code, press **Try the small chat** on its page. It is a small website that comes with AnyOwl, and you connect it with one click.
 
 ## Supported AIs
 

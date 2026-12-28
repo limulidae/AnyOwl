@@ -1,0 +1,26 @@
+#!/usr/bin/env node
+// Plays Claude Code for the test of the page: a program that somebody installs and signs in to, with a plan. It has nothing to do with
+// the real one but the lines it writes. The real one is tried in internal/ai.
+import { createInterface } from 'node:readline'
+import { existsSync } from 'node:fs'
+
+const args = process.argv.slice(2), say = v => console.log(JSON.stringify(v)), wait = ms => new Promise(r => setTimeout(r, ms))
+await wait(250)
+if (args[0] === '--version') console.log('2.1.358 (Claude Code)')
+else if (args[0] === '--help') console.log('--restricted --strict-mcp-config --setting-sources --tools --input-format --output-format --include-partial-messages --permission-mode --disable-slash-commands --no-session-persistence --resume --settings')
+else if (args[0] === 'auth') say({ loggedIn: !existsSync(import.meta.dirname + '/signed-out') })
+else for await (const line of createInterface({ input: process.stdin })) {
+  const m = JSON.parse(line)
+  if (m.type === 'control_request') { say({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response: { models: [['default', 'Default', 'claude-opus-5-6'], ['opus', 'Opus', 'claude-opus-5-6'], ['sonnet', 'Sonnet', 'claude-sonnet-5-6'], ['haiku', 'Haiku', 'claude-haiku-5-5']].map(([value, displayName, resolvedModel]) => ({ value, displayName, resolvedModel })) } } }); continue }
+  const text = JSON.stringify(m.message.content)
+  if (text.includes('/usage')) {
+    const limit = (kind, percent, hours) => ({ kind, percent, resets_at: new Date(Date.now() + hours * 36e5).toISOString(), scope: null })
+    say({ type: 'assistant', message: { content: [] }, usage_report: { rate_limits: { limits: [limit('session', 18, 3), limit('weekly_all', 42, 60)] } } })
+    continue
+  }
+  const long = text.includes('seeds'), words = text.includes('hello') ? 'Hello! It is good to meet you.' : long ? 'Peas and broad beans go in first, five centimetres deep. Lettuce grows well beside them, and a west wall keeps them warm in the evening.' : 'It is warm, it is a reason to stop, and it asks nothing of you.'
+  await wait(700)
+  say({ type: 'stream_event', event: { type: 'message_start', message: { model: 'claude-opus-5-6' } }, parent_tool_use_id: null })
+  for (const w of words.split(/(?<= )/)) { say({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: w } }, parent_tool_use_id: null }); await wait(long ? 260 : 40) }
+  say({ type: 'result', subtype: 'success', is_error: false, result: words, session_id: 'pretend', usage: { input_tokens: 90, output_tokens: 40 } })
+}

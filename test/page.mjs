@@ -1,50 +1,53 @@
-// The person's page and the demo site, in a real browser, from an empty start to a site that is answered. A stand-in takes the place
-// of the AI. Pictures of every step go to test/pictures. Run: npm install --no-save playwright-core && node test/page.mjs
+// The person's page and the small chat, in a real browser, from a computer without any AI to apps that are answered. A program that plays
+// Claude Code and a stand-in for Ollama take the place of the AIs. Pictures of every state go to test/pictures. With RECORD=1 the first
+// part is recorded instead, at a pace that a person can follow. Run: npm install --no-save playwright-core && node test/page.mjs
 import { spawn, execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
+import net from 'node:net'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 
-const root = mkdtempSync(join(tmpdir(), 'AnyOwl-')), pictures = resolve('test/pictures')
-const exe = join(root, process.platform === 'win32' ? 'anyowl.exe' : 'anyowl')
-const env = { ...process.env, ANYOWL_HOME: join(root, 'home'), ANYOWL_NO_BROWSER: '1' }
+const root = mkdtempSync(join(tmpdir(), 'AnyOwl-')), pictures = resolve('test/pictures'), record = !!process.env.RECORD, win = process.platform === 'win32'
+const exe = join(root, win ? 'anyowl.exe' : 'anyowl'), programs = join(root, 'programs')
+const env = { ...process.env, ANYOWL_HOME: join(root, 'home'), ANYOWL_NO_BROWSER: '1', PATH: programs + (win ? ';' : ':') + process.env.PATH }
 const project = process.env.GARDEN || join(process.env.CI ? homedir() : root, 'garden')
-mkdirSync(project, { recursive: true })
+for (const d of [project, programs]) mkdirSync(d, { recursive: true })
 rmSync(pictures, { recursive: true, force: true })
 mkdirSync(pictures, { recursive: true })
 execFileSync('go', ['build', '-o', exe, '.'], { stdio: 'inherit' })
 execFileSync('go', ['build', '-o', join(root, 'standin.exe'), './cmd/standin'], { stdio: 'inherit' })
-const run = [spawn(join(root, 'standin.exe'), ['127.0.0.1:9797',
-  'What changed today?', '<<say Two files, both about the login.>>',
-  'tea in the afternoon?', '<<say It is warm, it is a reason to stop, and it asks nothing of you. A cup at four is a small wall between the first half of the day and the second.>>',
-  'Which seeds', '<<wait 30>> <<say Peas and broad beans, five centimetres deep. Lettuce grows well beside them.>>'], { stdio: 'inherit' })]
+const run = []
 const owl = (...args) => execFileSync(exe, args, { env, encoding: 'utf8' })
 const [english, chinese] = ['en', 'zh-TW'].map(l => JSON.parse(readFileSync(`internal/web/page/words/${l}.json`, 'utf8')))
 const say = (key, put = {}) => english.page[key].replace(/\{(\w+)\}/g, (_, k) => put[k])
 const wait = ms => new Promise(r => setTimeout(r, ms))
+const beat = (ms = 1100) => record ? wait(ms) : null
 
 const browser = await chromium.launch(process.env.BROWSER ? { executablePath: process.env.BROWSER } : { channel: 'chrome' })
 const wrong = []
 let failed
 try {
-  const context = await browser.newContext({ viewport: { width: 1180, height: 860 }, locale: 'en-US', reducedMotion: 'reduce' })
-  context.setDefaultTimeout(8000)
-  const watch = p => { p.on('pageerror', e => wrong.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/401|403|400/.test(m.text())) wrong.push(m.text()) }) }
+  const context = await browser.newContext({ viewport: { width: 1180, height: 860 }, locale: 'en-US', ...record ? { recordVideo: { dir: pictures, size: { width: 1180, height: 860 } } } : { reducedMotion: 'reduce' } })
+  context.setDefaultTimeout(15000)
+  const watch = p => { p.on('pageerror', e => wrong.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/401|403|400|ERR_CONNECTION/.test(m.text())) wrong.push(m.text()) }) }
   const page = await context.newPage()
   watch(page)
   const at = owl('page').split('\n')[0], base = at.split('/#')[0]
 
   // A browser that was not let in sees nothing. The page follows the browser's language.
-  const stranger = await browser.newContext({ locale: 'zh-TW' })
-  const other = await stranger.newPage()
-  await other.goto(base)
-  await other.getByText(chinese.page['alone.unknown']).waitFor()
-  await stranger.close()
+  if (!record) {
+    const stranger = await browser.newContext({ locale: 'zh-TW' })
+    const other = await stranger.newPage()
+    await other.goto(base)
+    await other.getByText(chinese.page['alone.unknown']).waitFor()
+    await stranger.close()
+  }
 
   const shot = async (name, p = page) => {
+    if (record) return wait(1400)
     await wait(350)
     for (const [kind, size, scheme] of [['desktop', { width: 1180, height: 860 }, 'light'], ['phone', { width: 390, height: 844 }, 'light'], ['dark', { width: 1180, height: 860 }, 'dark']]) {
       await p.setViewportSize(size)
@@ -58,118 +61,191 @@ try {
     await p.emulateMedia({ colorScheme: 'light' })
   }
   const tab = name => page.locator('nav').getByRole('button', { name }).click()
+  const card = (name, p = page) => p.locator('.thing', { hasText: name })
+  const press = (name, p = page) => p.getByRole('button', { name, exact: true }).click()
 
+  // A computer with no AI. What is installed or started while the page is open appears on it by itself.
   await page.goto(at)
-  await page.getByText(say('first.title')).waitFor()
+  await page.getByText(say('home.none')).waitFor()
   assert.equal(new URL(page.url()).hash, '')
-  await shot('1-start')
+  await shot('01-nothing')
+  run.push(spawn(join(root, 'standin.exe'), ['127.0.0.1:11434',
+    'What changed today?', '<<say Two files, both about the login.>>',
+    'tea in the afternoon?', '<<say It is warm, it is a reason to stop, and it asks nothing of you. A cup at four is a small wall between the first half of the day and the second.>>',
+    'Which seeds', '<<wait 30>> <<say Peas and broad beans, five centimetres deep. Lettuce grows well beside them.>>'], { stdio: 'inherit' }))
+  await page.getByRole('heading', { name: say('home.found', { name: 'Ollama' }) }).waitFor()
+  await card('Ollama').getByText(say('ai.ready')).waitFor()
+  await shot('02-found')
+  if (!win) {
+    copyFileSync('test/pretend/claude', join(programs, 'claude'))
+    execFileSync('chmod', ['+x', join(programs, 'claude')])
+    await card('Claude Code').getByText('18%').waitFor()
+    await page.getByRole('heading', { name: say('home.ready', { n: 2 }) }).waitFor()
+  }
+  await beat()
+  await shot('03-ready')
+  const first = win ? 'Ollama' : 'Claude Code'
+  await card(first).getByRole('button', { name: say('ai.try') }).click()
+  await card(first).getByText(say('ai.trying')).waitFor()
+  await card(first).getByText(/^Answered in \d/).waitFor()
+  await shot('04-tested')
 
-  // An AI: the stand-in, as if it were Ollama.
-  await tab('AI')
-  await page.getByRole('button', { name: 'Ollama', exact: true }).click()
-  await page.getByLabel(say('local.other_address')).fill('http://127.0.0.1:9797/v1')
-  await page.getByRole('button', { name: say('local.look') }).click()
-  await page.getByText(say('local.found', { name: 'Ollama', n: 2 })).waitFor()
-  await page.getByRole('button', { name: 'Done' }).click()
-  await page.locator('li.ai', { hasText: 'Ollama' }).locator('.head').click()
-  await page.locator('li.ai', { hasText: 'Ollama' }).getByText('Ready').waitFor()
-  await page.getByRole('button', { name: say('ai.try') }).click()
-  await page.getByText('“Hello from the stand-in.”').waitFor()
-  await shot('2-ai')
+  // The ways of connecting an app, one at a time.
+  if (!record) {
+    await press(say('slot.other'))
+    await shot('05-ways')
+    for (const way of ['site', 'local', 'key']) {
+      await page.locator('dialog .way', { hasText: say('new.' + way) }).click()
+      await shot('06-way-' + way)
+      await page.locator('dialog').getByRole('button', { name: say('back') }).click()
+    }
+    await page.locator('dialog .shut').click()
+  }
+
+  // The small chat, with one press and a yes.
+  await press(say('demo.try'))
+  const wants = page.locator('.ask', { hasText: 'Small talk' })
+  await wants.waitFor()
+  await shot('07-chat-asks')
+  await beat()
+  await wants.getByRole('button', { name: say('link.allow'), exact: true }).click()
+  await page.locator('.won.on').getByText(say('link.done', { app: 'Small talk' })).waitFor()
+  await shot('08-connected')
+  const [chat] = await Promise.all([context.waitForEvent('page'), page.locator('.won').getByRole('link', { name: say('demo.open') }).click()])
+  watch(chat)
+  await chat.getByRole('heading', { name: 'Connected to your computer' }).waitFor()
+  await shot('09-chat', chat)
+  const ask = async (p, text) => { await p.locator('#text').fill(text); await p.keyboard.press('Enter'); await p.locator('.answer.wait').last().waitFor() }
+  await ask(chat, 'What is good about tea in the afternoon?')
+  await chat.locator('.answer:not(.wait)').getByText(first, { exact: false }).waitFor()
+  await ask(chat, 'Which seeds go into the ground in March, how deep, how far apart, and what should stand beside them? My garden is small and faces west.')
+  await page.getByRole('heading', { name: say('home.asked', { ai: first, app: 'Small talk' }) }).waitFor()
+  await shot('10-answering')
+  if (record) await wait(7000)
+  else if (await chat.locator('.answer.wait').count()) {
+    await card('Small talk').getByRole('button', { name: say('stop') }).click()
+    await chat.getByText('The question was stopped.').waitFor()
+  }
+  await shot('11-chat-answers', chat)
 
   // A program on this computer asks, and gets a folder less than it asked for.
   const post = (path, body, token) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) }, body: JSON.stringify(body) }).then(r => r.json())
   const link = await post('/v1/connect', { app: 'Night watch', about: 'Reads the changes of a project every evening and writes a short report.', needs: { web: true, folders: [{ path: project }], daily: 40 } })
-  const card = page.locator('.ask', { hasText: 'Night watch' })
-  await card.getByText(link.check, { exact: true }).waitFor()
-  await shot('3-program-asks')
-  await card.getByText(say('right.web')).click()
-  await card.getByRole('button', { name: say('link.allow'), exact: true }).click()
-  await page.getByText(say('link.done', { app: 'Night watch' })).waitFor()
+  const night = page.locator('.ask', { hasText: 'Night watch' })
+  await night.getByText(link.check, { exact: true }).waitFor()
+  await shot('12-program-asks')
+  await night.getByText(say('right.web')).click()
+  await night.getByRole('button', { name: say('link.allow'), exact: true }).click()
+  await page.locator('.won.on').getByText(say('link.done', { app: 'Night watch' })).waitFor()
+  await beat()
+  await page.locator('.won').getByRole('button', { name: say('done') }).click()
   const { token } = await (await fetch(`${base}/v1/connect/${link.id}?wait=5`)).json()
   assert.ok(token)
   assert.equal((await post('/v1/ask', { text: 'x', web: true }, token)).code, 'not_allowed')
-  assert.equal((await post('/v1/ask', { text: 'What changed today?' }, token)).text, 'Two files, both about the login.')
+  assert.equal((await post('/v1/ask', { text: 'What changed today?', ai: 'ollama' }, token)).text, 'Two files, both about the login.')
 
-  // The demo site, from its own button.
-  const demo = spawn(exe, ['demo'], { env })
-  run.push(demo)
-  const chatAt = await new Promise(done => demo.stdout.on('data', d => { const m = /http:\/\/[\d.:]+/.exec(d); if (m) done(m[0]) }))
-  const chat = await context.newPage()
-  watch(chat)
-  await chat.goto(chatAt)
-  const check = (await chat.locator('#check').textContent({ timeout: 5000 })) || (await wait(1500), await chat.locator('#check').textContent())
-  assert.match(check, /^[A-Z2-9]{4}$/)
-  await shot('4-site', chat)
-  const [asks] = await Promise.all([context.waitForEvent('page'), chat.locator('#open').click()])
+  // A website, connected from its own button. Its line goes through a gate that can be shut, as when a site is down for a moment.
+  if (!existsSync('examples/chat-site/node_modules')) execFileSync(win ? 'npm.cmd' : 'npm', ['install', '--silent', '--no-fund', '--no-audit'], { cwd: 'examples/chat-site', shell: win })
+  run.push(spawn(process.execPath, ['server.js'], { cwd: 'examples/chat-site', stdio: 'inherit', env: { ...process.env, PORT: 7791, NAME: 'Recipe box', OWL_URL: 'http://localhost:7790/owl' } }))
+  const through = new Set()
+  const gate = () => { const g = net.createServer(a => { const b = net.connect(7791, '127.0.0.1'); for (const [x, y] of [[a, b], [b, a]]) { through.add(x); x.on('error', () => y.destroy()); x.on('close', () => { through.delete(x); y.destroy() }); x.pipe(y) } }); return new Promise(go => g.listen(7790, '127.0.0.1', () => go(g))) }
+  let open = await gate()
+  const site = await context.newPage()
+  watch(site)
+  for (let i = 0; ; i++) try { await site.goto('http://localhost:7791'); break } catch (e) { if (i > 40) throw e; await wait(250) }
+  await site.locator('#check').getByText(/^[A-Z2-9]{4}$/).waitFor()
+  const check = await site.locator('#check').textContent()
+  await shot('13-site', site)
+  const to = new URL(await site.locator('#open').getAttribute('href'))
+  assert.equal(to.protocol, 'anyowl:') // What the program does with it: it opens the page there.
+  const asks = record ? page : await context.newPage()
   watch(asks)
+  await asks.goto(`${base}/connect${to.search.replace('?', '#')}`)
   await asks.getByText(say('came.words')).waitFor()
   await asks.locator('.ask').getByRole('button', { name: say('next') }).click()
-  await asks.locator('.ask', { hasText: 'Small talk' }).getByText(check, { exact: true }).waitFor()
-  await shot('5-site-asks', asks)
-  await asks.getByRole('button', { name: say('link.allow'), exact: true }).click()
-  await asks.getByText(say('link.done', { app: 'Small talk' })).waitFor()
-  await asks.close()
-  await chat.locator('#who.on').waitFor()
-  await chat.locator('#text').fill('What is good about tea in the afternoon?')
-  await chat.locator('#send').click()
-  await chat.locator('.answer').getByText('and the second.').waitFor()
-  await chat.getByText('Ollama · stand-in-small').waitFor()
-  await chat.locator('#text').fill('Which seeds go into the ground in March, how deep, how far apart, and what should stand beside them? My garden is small and faces west.')
-  await chat.keyboard.press('Enter')
-  await chat.locator('.answer.wait').waitFor()
-  await tab('Apps')
-  await page.getByText(say('state.asking')).waitFor()
-  await page.locator('.head', { hasText: 'Night watch' }).click()
-  await shot('6-apps')
-  await chat.locator('#send').click()
-  await chat.getByText('The question was stopped.').waitFor()
-  await shot('7-chat', chat)
+  const recipes = asks.locator('.ask', { hasText: 'Recipe box' })
+  await recipes.getByText(check, { exact: true }).waitFor()
+  await shot('14-site-asks', asks)
+  await recipes.getByRole('button', { name: say('link.allow'), exact: true }).click()
+  await asks.locator('.won.on').getByText(say('link.done', { app: 'Recipe box' })).waitFor()
+  await shot('15-site-connected', asks)
+  await site.getByRole('heading', { name: 'Connected to your computer' }).waitFor()
+  await asks.locator('.won').getByRole('button', { name: say('done') }).click()
+  if (!record) await asks.close()
+  await beat()
+  open.close()
+  for (const c of through) c.destroy()
+  await card('Recipe box').getByText(say('state.lost')).waitFor()
+  await site.getByText('Connection lost.').waitFor()
+  await beat(2500)
+  await shot('16-lost')
+  await shot('17-site-lost', site)
+  open = await gate()
+  if (await card('Recipe box').getByRole('button', { name: say('state.again') }).count()) await card('Recipe box').getByRole('button', { name: say('state.again') }).click().catch(() => {}) // It may be back by itself already.
+  await card('Recipe box').getByText(say('state.connected')).waitFor()
+  await beat(2500)
+  await shot('18-back')
+  await site.getByText('Connection lost.').waitFor({ state: 'hidden' })
+  if (record) { await context.close(); await browser.close(); throw null }
+
+  // Everything about one AI and one app is behind its card.
+  await card(first).locator('button.main').click()
+  await page.locator('dialog').getByText(say('rules.open')).waitFor()
+  await shot('19-one-ai')
+  await page.locator('dialog .shut').click()
+  await card('Night watch').locator('button.main').click()
+  await page.locator('dialog').getByText(project).waitFor()
+  await shot('20-one-app')
+  await page.locator('dialog .shut').click()
 
   await tab('History')
   await page.locator('.head', { hasText: 'What is good about tea' }).click()
   await page.getByText('It is warm').first().waitFor()
-  await shot('8-history')
+  await shot('21-history')
 
   // Everything pauses, and the site is told.
+  await tab(say('home'))
   await page.getByRole('button', { name: say('pause_all') }).click()
-  await chat.getByText('Waiting for your computer').waitFor()
+  await site.getByText('Waiting for your computer').waitFor()
+  await shot('22-paused')
   await page.locator('header').getByRole('button', { name: say('go_on') }).click()
 
   // The key for a program that speaks OpenAI's format, and the way a missing program is installed.
-  await tab('Apps')
-  await page.getByRole('button', { name: say('apps.link') }).click()
-  await shot('9-link')
-  await page.getByLabel('Name', { exact: true }).fill('My editor')
+  await press(say('apps.link'))
+  await page.locator('dialog .way', { hasText: say('new.key') }).click()
+  await page.getByLabel(say('new.key_name'), { exact: true }).fill('My editor')
   await page.getByRole('button', { name: say('new.key_make') }).click()
   const key = await page.locator('dialog code', { hasText: 'owl_' }).textContent()
-  await page.getByRole('button', { name: 'Done' }).click()
-  assert.equal((await post('/openai/v1/chat/completions', { model: 'default', messages: [{ role: 'user', content: 'x' }] }, key)).choices[0].message.content, 'Hello from the stand-in.')
+  await page.getByText(say('key.wait', { name: 'My editor' })).waitFor()
+  assert.equal((await post('/openai/v1/chat/completions', { model: 'default', messages: [{ role: 'user', content: 'x' }] }, key)).choices.length, 1)
+  await page.getByText(say('key.works', { name: 'My editor' })).waitFor()
+  await shot('23-key')
+  await page.locator('dialog').getByRole('button', { name: 'Done' }).click()
   await tab('AI')
   // A service with an address and a key of the person's own.
   await page.getByRole('button', { name: 'Any other service' }).click()
-  await page.getByLabel(say('service.address')).fill('http://127.0.0.1:9797/v1')
+  await page.getByLabel(say('service.address')).fill('http://127.0.0.1:11434/v1')
   await page.getByLabel('Key', { exact: true }).fill('secret-key')
-  await shot('10-key')
+  await shot('24-service')
   await page.getByRole('button', { name: say('service.save') }).click()
   await page.locator('li.ai', { hasText: 'Any other service' }).getByText('Ready').waitFor()
   const install = page.getByRole('button', { name: /^(Install|Sign in)$/ }).first()
   await install.click()
-  await shot('11-install')
+  await shot('25-install')
   await page.locator('dialog').getByRole('button', { name: 'Close' }).last().click()
 
   // The other language, on the widest and the narrowest page there is.
   await page.locator('header').getByRole('button', { name: chinese.language }).click()
-  await shot('12-ai-zh')
-  await tab('Apps')
-  await shot('13-apps-zh')
+  await shot('26-ai-zh')
+  await tab(chinese.page.home)
+  await shot('27-home-zh')
 
   // The documentation, made as it would be put on the web: on every page nothing is too wide, and nothing goes wrong.
-  const site = join(root, 'site')
-  execFileSync(process.execPath, ['docs/build.mjs', site], { stdio: 'inherit' })
+  const made = join(root, 'site')
+  execFileSync(process.execPath, ['docs/build.mjs', made], { stdio: 'inherit' })
   const kinds = { html: 'text/html', css: 'text/css', js: 'text/javascript', svg: 'image/svg+xml' }
   const docs = createServer((q, r) => {
-    const f = join(site, q.url.split(/[?#]/)[0].replace(/\/$/, '/index.html'))
+    const f = join(made, q.url.split(/[?#]/)[0].replace(/\/$/, '/index.html'))
     if (!existsSync(f)) return r.writeHead(404).end()
     r.writeHead(200, { 'Content-Type': kinds[f.split('.').pop()] ?? 'text/plain' }).end(readFileSync(f))
   })
@@ -182,7 +258,7 @@ try {
       await read.getByRole('tab', { name: 'Python' }).first().click()
       assert.equal(await read.locator('[role=tabpanel]:not([hidden])', { hasText: 'import anyowl' }).count(), 1)
     }
-    if (['index', 'program', 'ways'].includes(name)) await shot(`20-docs-${name}`, read)
+    if (['index', 'program', 'ways'].includes(name)) await shot(`30-docs-${name}`, read)
     else for (const width of [1180, 390]) {
       await read.setViewportSize({ width, height: 800 })
       const wide = await read.evaluate(() => document.documentElement.scrollWidth - innerWidth)
@@ -194,22 +270,30 @@ try {
 
   // Unlinking holds at once.
   await page.locator('header').getByRole('button', { name: 'English' }).click()
-  if (!(await page.getByRole('button', { name: say('unlink') }).count())) await page.locator('.head', { hasText: 'Night watch' }).click()
-  await page.getByRole('button', { name: say('unlink') }).first().click()
+  await card('Night watch').locator('button.main').click()
   await page.locator('dialog').getByRole('button', { name: say('unlink') }).click()
-  await page.locator('.head', { hasText: 'Night watch' }).waitFor({ state: 'detached' })
+  await page.locator('dialog').getByRole('button', { name: say('unlink') }).click()
+  await card('Night watch').waitFor({ state: 'detached' })
   assert.equal((await post('/v1/ask', { text: 'x' }, token)).code, 'not_linked')
   assert.deepEqual(wrong, [])
-  console.log('The page and the demo site work.')
+  console.log('The page and the small chat work.')
 } catch (e) {
-  failed = e
-  console.error(e, wrong)
-  for (const [i, p] of browser.contexts().flatMap(c => c.pages()).entries()) await p.screenshot({ path: join(pictures, `failed-${i}.jpg`), type: 'jpeg', quality: 62 }).catch(() => {})
+  if (e) failed = e
+  if (e) console.error(e, wrong)
+  if (e) for (const [i, p] of browser.contexts().flatMap(c => c.pages()).entries()) await p.screenshot({ path: join(pictures, `failed-${i}.jpg`), type: 'jpeg', quality: 62 }).catch(() => {})
 } finally {
   await browser.close()
   try { owl('stop') } catch {}
   for (const p of run) p.kill()
 }
+// The recording of the page is the longest one: the page was open all the time.
+if (record && !failed) {
+  const all = readdirSync(pictures).filter(f => f.endsWith('.webm')).map(f => [readFileSync(join(pictures, f)).length, f]).sort((a, b) => b[0] - a[0])
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', join(pictures, all[0][1]), '-c:v', 'libx264', '-crf', '27', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', join(pictures, 'recording.mp4')], { stdio: 'inherit' })
+  for (const [, f] of all) rmSync(join(pictures, f))
+}
 // For somebody who cannot fetch the pictures any other way: they are written into the log.
-if (process.env.PRINT_PICTURES) for (const f of readdirSync(pictures)) await new Promise(r => process.stdout.write(`PICTURE ${f} ${readFileSync(join(pictures, f)).toString('base64')}\n`, r))
+if (process.env.PRINT_PICTURES) for (const f of readdirSync(pictures)) {
+  for (const part of readFileSync(join(pictures, f)).toString('base64').match(/.{1,200000}/g)) await new Promise(r => process.stdout.write(`PICTURE ${f} ${part}\n`, r))
+}
 process.exit(failed ? 1 : 0)

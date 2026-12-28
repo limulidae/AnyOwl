@@ -65,7 +65,7 @@ show = "button" if not s["linked"] else "your computer is off" if not s["on"] el
 ```
 <!-- /tabs -->
 
-You can try this before you write any code. `anyowl demo` runs a small chat website that comes with AnyOwl. You can connect it with a few clicks.
+You can try this before you write any code. On the AnyOwl page, press **Try the small chat**. It is a small website that comes with AnyOwl, and it is connected the same way as yours will be.
 
 ## A complete website to copy
 

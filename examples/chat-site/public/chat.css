@@ -1,12 +1,20 @@
-:root { --bg: #faf7f8; --paper: #fff; --ink: #251a21; --soft: #7a6a73; --line: #ece2e7; --main: #a4265c; --mine: #f6e3eb; color-scheme: light dark }
-@media (prefers-color-scheme: dark) { :root { --bg: #171115; --paper: #211920; --ink: #f3eaef; --soft: #a99aa3; --line: #372b33; --main: #f07fae; --mine: #43202f } }
+:root { --bg: #faf7f8; --paper: #fff; --ink: #251a21; --soft: #7a6a73; --line: #ece2e7; --main: #a4265c; --mine: #f6e3eb; --good: #2c9a62; color-scheme: light dark }
+@media (prefers-color-scheme: dark) { :root { --bg: #171115; --paper: #211920; --ink: #f3eaef; --soft: #a99aa3; --line: #372b33; --main: #f07fae; --mine: #43202f; --good: #55c98f } }
 * { box-sizing: border-box; margin: 0 }
 body { background: var(--bg); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", "PingFang TC", "Microsoft JhengHei UI", "Noto Sans TC", sans-serif; height: 100dvh; display: grid; grid-template-rows: auto 1fr auto }
 [hidden] { display: none !important }
 header { display: flex; align-items: center; gap: 14px; padding: 14px 20px; max-width: 760px; width: 100%; margin: auto }
 header b { font-size: 17px; letter-spacing: -.01em }
-#who { color: var(--soft); font-size: 14px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-#who.on::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 4px; background: #2c9a62; margin-right: 7px }
+/* Which way a message goes: this site, AnyOwl on the person's computer, their AI. The line is green while it is there. */
+#who { color: var(--soft); font-size: 14px; flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; white-space: nowrap }
+#who.on { color: var(--ink) }
+.chain { position: relative; flex: none; width: 26px; height: 2px; border-radius: 1px; background: repeating-linear-gradient(90deg, var(--soft) 0 3px, transparent 3px 7px) }
+#who.on .chain { background: var(--good) }
+.chain i { position: absolute; width: 7px; height: 7px; border-radius: 50%; top: -2.5px; left: 0; background: var(--good); opacity: 0 }
+#who.busy .chain i { opacity: 1; animation: pass .7s linear infinite }
+@keyframes pass { to { left: 20px } }
+#how { margin-left: auto; font-size: 13px; color: var(--soft); overflow: hidden; text-overflow: ellipsis }
+#who.lost #how { color: var(--main) } #who.back #how { color: var(--good) }
 button, textarea { font: inherit; color: inherit }
 button { cursor: pointer }
 button.plain { background: none; border: 0; color: var(--soft); font-size: 14px; padding: 8px }
@@ -20,7 +28,12 @@ button.plain { background: none; border: 0; color: var(--soft); font-size: 14px;
 @keyframes blink { 50% { opacity: 0 } }
 .answer small { display: block; color: var(--soft); font-size: 13px; margin-top: 4px }
 .answer.bad { color: var(--main) }
-.hello { margin: auto; text-align: center; color: var(--soft); max-width: 34ch }
+.hello { margin: auto; text-align: center; color: var(--soft); max-width: 40ch; white-space: normal }
+.hello h1 { font-size: 24px; letter-spacing: -.02em; color: var(--ink); margin: 16px 0 6px }
+.seal { display: grid; place-items: center; width: 64px; height: 64px; margin: auto; border-radius: 50%; background: var(--good); animation: stamp .5s cubic-bezier(.2, 1.7, .4, 1) }
+.seal svg { width: 34px; height: 34px; fill: none; stroke: var(--bg); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 24; animation: tick .45s .15s ease-out both }
+@keyframes stamp { from { transform: scale(.4); opacity: 0 } }
+@keyframes tick { from { stroke-dashoffset: 24 } }
 #ask { display: flex; gap: 10px; align-items: flex-end; padding: 10px 20px calc(18px + env(safe-area-inset-bottom)); max-width: 760px; width: 100%; margin: auto }
 #text { flex: 1; min-width: 0; resize: none; border: 1px solid var(--line); background: var(--paper); border-radius: 14px; padding: 11px 16px; max-height: 180px; field-sizing: content }
 #send { min-width: 84px; min-height: 48px }
@@ -34,4 +47,5 @@ button.plain { background: none; border: 0; color: var(--soft); font-size: 14px;
 details { margin-top: 26px; font-size: 14px; color: var(--soft); text-align: left }
 summary { cursor: pointer; text-align: center }
 pre { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 10px 13px; margin-top: 8px; overflow-x: auto; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace }
-@media (prefers-reduced-motion: reduce) { .answer.wait::after { animation: none } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0s !important } }
+@media (max-width: 560px) { #how { display: none } #who.lost #how, #who.back #how { display: block } #who.lost .chain, #who.lost > span:not(.chain):not(#how) { display: none } }

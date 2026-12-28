@@ -11,15 +11,18 @@ const w = {
   open: 'Open AnyOwl',
   nothing: 'Nothing happens?',
   command: 'Start AnyOwl, or run this in a terminal:',
-  hello: 'You are connected. Say something.',
-  off: 'Your computer is not connected',
+  hello: 'Connected to your computer',
+  hello_how: 'What you write here goes to AnyOwl on your computer. Your own AI answers it.',
+  back: 'Connected again',
+  off: 'Connection lost. Waiting for your computer…',
   wait: 'Waiting for your computer',
+  busy: 'is answering',
   say: 'Write a message',
   send: 'Send',
   stop: 'Stop',
   lost: 'The connection to this site was lost. Try again.',
 }
-let me = null, code = null, after = '', going = null, off = 0
+let me = null, code = null, after = '', going = null, off = 0, dropped = false
 
 const api = async (path, body) => {
   const r = await fetch('/api/' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {})
@@ -35,14 +38,25 @@ function draw() {
   const s = me.status, first = s && s.ai.find(a => a.ready)
   $('link').hidden = me.linked && !gone()
   $('ask').hidden = $('talk').hidden = !me.linked
-  $('who').className = s && s.ready ? 'on' : ''
-  $('who').textContent = !me.linked ? '' : s ? s.ready ? first.name : w.wait : w.off
+  const how = !me.linked ? '' : s && s.ready ? dropped ? 'on back' : 'on' : 'lost'
+  $('who').className = how + (going && s ? ' busy' : '')
+  $('who').hidden = !me.linked
+  $('ai').textContent = first ? first.name : 'AI'
+  $('how').textContent = !me.linked ? '' : s && s.ready ? going ? `${first.name} ${w.busy}` : dropped ? w.back : '' : s ? w.wait : w.off
   if (code) {
     $('check').textContent = code.code.slice(0, 4).toUpperCase()
     $('open').href = code.open
     $('command').textContent = `anyowl link ${code.site} ${code.code}`
   }
-  if (me.linked && !$('talk').children.length) add('hello', w.hello)
+  if (me.linked && !$('talk').children.length) hello()
+}
+
+// hello is the moment the computer is there.
+function hello() {
+  const el = add('hello', '')
+  el.innerHTML = '<span class="seal"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><h1></h1><p></p>'
+  el.querySelector('h1').textContent = w.hello
+  el.querySelector('p').textContent = w.hello_how
 }
 
 // After 30 seconds without the computer, the page offers to connect another one.
@@ -109,15 +123,16 @@ $('text').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isCompos
 async function follow() {
   for (;;) {
     try {
-      const was = me && me.linked
+      const was = me && me.linked, there = me && me.status
       me = await api('me')
       off = me.linked && !me.status ? off || Date.now() : 0
       if ((!me.linked || gone()) && (!code || Date.now() - code.at > 9 * 60e3)) code = { ...await api('link', {}), at: Date.now() }
       if (me.linked && !gone()) code = null
+      if (was && !there && me.status && $('talk').children.length > 1) { dropped = true; setTimeout(() => { dropped = false; draw() }, 4000) }
       draw()
       if (me.linked && was === false) $('text').focus()
     } catch { /* The server does not answer at the moment. */ }
-    await new Promise(r => setTimeout(r, me && me.status && me.status.ready ? 5000 : 1000))
+    await new Promise(r => setTimeout(r, me && me.status && me.status.ready ? 2000 : 700))
   }
 }
 draw()

@@ -67,7 +67,7 @@ anyowl                       open the page (and start AnyOwl if it is not runnin
 anyowl status                show if AnyOwl runs, your AIs and your apps
 anyowl check claude          test an AI with three short questions
 anyowl link SITE CODE        connect a website with the code it shows
-anyowl demo                  run a small chat website to try AnyOwl
+anyowl demo                  open the small chat, to try AnyOwl
 anyowl page                  print an address that opens the page in another browser
 anyowl check-site SITE CODE  for developers: test the AnyOwl connection of a website
 anyowl start | restart | stop

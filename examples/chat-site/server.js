@@ -9,7 +9,7 @@ import { owlSite } from 'anyowl/site'
 
 const port = process.env.PORT || 7789
 const owl = owlSite({
-  app: 'Small talk',
+  app: process.env.NAME || 'Small talk',
   about: 'A small chat, to show how it is done.',
   url: process.env.OWL_URL || `http://127.0.0.1:${port}/owl`, // On a public site: https://your.site/owl
 })
