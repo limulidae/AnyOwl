@@ -11,8 +11,8 @@ function Until($what, $do, $seconds = 30) {
   throw "not within $seconds seconds: $what"
 }
 $cert = New-SelfSignedCertificate -Type Custom -Subject 'CN=AnyOwl Test' -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My -TextExtension '2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}'
-Export-Certificate $cert -FilePath "$env:TEMP\test.cer" | Out-Null
-Import-Certificate "$env:TEMP\test.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+Export-Certificate -Cert $cert -FilePath "$env:TEMP\test.cer" | Out-Null
+Import-Certificate -FilePath "$env:TEMP\test.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
 $sign = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\signtool.exe" | Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1
 $file = (Get-ChildItem dist\*.msixbundle).FullName
 & $sign.FullName sign /fd SHA256 /sha1 $cert.Thumbprint $file
