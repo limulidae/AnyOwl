@@ -201,7 +201,12 @@ func Register(self string) error {
 			return nil // No desktop here.
 		}
 		exe := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "`", "\\`", "$", `\$`, "%", "%%").Replace(self)
-		text := "[Desktop Entry]\nType=Application\nName=" + keep.Name + "\nComment=Lets apps use your own AI, as far as you allow\nExec=\"" + exe + "\" link %u\nTerminal=false\nMimeType=x-scheme-handler/" + keep.Name + ";\n"
+		// Without quotes where they are not needed: xdg-open, where there is no desktop to do it, takes them for a part of the name.
+		quoted := exe
+		if strings.ContainsAny(exe, " \t\"'\\><~|&;$*?#()`") {
+			quoted = `"` + exe + `"`
+		}
+		text := "[Desktop Entry]\nType=Application\nName=" + keep.Name + "\nComment=Lets apps use your own AI, as far as you allow\nExec=" + quoted + " link %u\nTerminal=false\nMimeType=x-scheme-handler/" + keep.Name + ";\n"
 		if err := os.MkdirAll(filepath.Dir(desktop()), 0o755); err != nil {
 			return err
 		}
