@@ -81,7 +81,10 @@ if (existsSync('/usr/bin/xdg-open') || win || mac) await step('a website\'s butt
     run('xdg-mime', ['default', 'test-browser.desktop', 'x-scheme-handler/http'])
   }
   const r = win ? spawnSync('powershell', ['-NoProfile', '-Command', `Start-Process '${at}'`], open) : mac ? spawnSync('open', [at], open) : spawnSync('sh', ['-c', `xvfb-run -a dbus-run-session -- sh -c 'xdg-open "${at}"; sleep 25' 2>&1`], open)
-  try { await until('the site was called', () => came, 40) } catch (e) { throw new Error(e.message + '\n' + (r.stdout || '') + (r.stderr || '')) } finally { site.close(); site.closeAllConnections() }
+  try { await until('the site was called', () => came, 40) } catch (e) {
+    const more = mac ? run('sh', ['-c', 'ps -axo command | grep -iE "safari|osascript|anyowl" | grep -v grep; ls ~/Applications']) : ''
+    throw new Error(e.message + '\n' + (r.stdout || '') + (r.stderr || '') + more)
+  } finally { site.close(); site.closeAllConnections() }
 })
 await step('is taken out, and leaves nothing that starts', async () => {
   const said = run(exe, ['uninstall', '--all'])

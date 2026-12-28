@@ -160,7 +160,8 @@ jobs:
       - name: Ollama, by the command that the page shows
         run: |
           eval "$(node -p "require('./adapters/ollama/v1.json').install.linux")"
-          for _ in $(seq 30); do ollama list && break; sleep 1; done
+          for _ in $(seq 10); do ollama list && break; sleep 1; done
+          ollama list || { (ollama serve >/tmp/ollama.log 2>&1 &); sleep 3; }
           ollama pull qwen2.5:1.5b
       - run: node test/model.mjs
 

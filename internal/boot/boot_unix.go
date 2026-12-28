@@ -43,8 +43,19 @@ func open(address string) error {
 	}
 	if runtime.GOOS == "darwin" {
 		// Said to the system by way of a pipe: anyone on this computer can read what a program is started with.
+		// It is all in the pipe before osascript starts, since this process may end right after.
+		r, w, err := os.Pipe()
+		if err != nil {
+			return err
+		}
+		defer r.Close()
+		_, err = w.WriteString(`open location "` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(address) + `"`)
+		w.Close()
+		if err != nil {
+			return err
+		}
 		c := exec.Command("/usr/bin/osascript", "-")
-		c.Stdin = strings.NewReader(`open location "` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(address) + `"`)
+		c.Stdin = r
 		if err := c.Start(); err != nil {
 			return err
 		}
