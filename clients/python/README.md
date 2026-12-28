@@ -32,9 +32,10 @@ What needs more than words is asked for once, and the person decides: `connect(a
 
 ```python
 from ai_porter.site import PorterSite
+from starlette.routing import WebSocketRoute
 
 porter = PorterSite(app="Your site", url="https://your.site/porter")
-app.mount("/porter", porter)                      # FastAPI, Starlette, or any other ASGI server
+app.router.routes.append(WebSocketRoute("/porter", porter))  # FastAPI, Starlette; porter is a plain ASGI app
 
 link = await porter.link("mei")                   # link["open"] for a button; show link["check"] beside it
 text = await porter.ai("mei").ask("Hello")        # answered at mei's home, by mei's AI

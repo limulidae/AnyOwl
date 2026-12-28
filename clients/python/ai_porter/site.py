@@ -1,9 +1,10 @@
 """For the server of a website: the door that the ai-porters of its people call at. Nobody's computer is called from here.
 
     from ai_porter.site import PorterSite
+    from starlette.routing import WebSocketRoute
 
     porter = PorterSite(app="Your site", url="https://your.site/porter")
-    app.mount("/porter", porter)                  # FastAPI, Starlette, or any other ASGI server
+    app.router.routes.append(WebSocketRoute("/porter", porter))  # FastAPI, Starlette; porter is a plain ASGI app
 
     link = await porter.link("mei")               # a code and the address of a button, for the person signed in as mei
     text = await porter.ai("mei").ask("Hello")    # answered by mei's own AI

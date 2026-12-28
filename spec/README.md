@@ -57,7 +57,7 @@ What happens is told in events. Each has the question's `id` and a number `n` th
 | `doing` | It did something in the folder or on the web: `what`, `ok` |
 | `waiting` | The person is being asked for something: `what` |
 | `moving` | The first AI's allowance is used up before it said a word, and the person has allowed another to take over: `ai`, `name` |
-| `done` | `text`, and `json` where a schema was given; `ai`, `name`, `model`, `ms`; `conversation`; `did`, the list of what it did; `used`, the tokens it took (`in`, `out`), where the AI says so |
+| `done` | `text`, and `json` where a schema was given; `ai`, `name`, `model`, `ms`; `conversation`; `did`, the list of what it did, each with `tool`, `what` and `ok`; `used`, the tokens it took (`in`, `out`), where the AI says so |
 | `error` | `code`, `message`, `fix` and sometimes `said`, what exactly was wrong. The words of an AI's company are told to programs on the same computer only: they may name an account. One that was refused before it began has `n` 0. |
 
 `message` says what happened and `fix` what to do next, both fit to be shown to people. Programs go by `code`; all codes are in `errors.json`.
