@@ -108,7 +108,7 @@ function logRow(d) {
       d.answer && [h('h3', {}, t('log.answered')), h('pre', {}, d.answer)],
       d.code && d.code !== 'stopped' && h('div', { class: 'careful' }, failed(d.code), mend(d)),
       !d.text && !d.answer && !d.code && h('p', { class: 'note' }, t('log.no_words')),
-      h('p', { class: 'note' }, [d.ai && nameOf(d.ai), took(d.ms), (d.in || d.out) && t('log.tokens', { n: (d.in || 0) + (d.out || 0) }), d.said].filter(Boolean).join(' · '))))
+      h('p', { class: 'note' }, [d.ai && nameOf(d.ai), d.ms > 99 && took(d.ms), (d.in || d.out) && t('log.tokens', { n: (d.in || 0) + (d.out || 0) }), d.said].filter(Boolean).join(' · '))))
 }
 
 const log = () => h('div', {},

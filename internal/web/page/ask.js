@@ -47,26 +47,30 @@ const apart = r => S.ai.filter(a => a.can.folders && a.reads && (r.ai ? a.id ===
 function gives(r, before) {
   const has = before && before.rights, held = f => has && (has.folders || []).some(x => x.path === f.path && x.write === f.write)
   const line = (ic, words, new_, kind) => h('li', { class: kind || '' }, icon(ic), h('span', {}, words, has && new_ && h('i', { class: 'new' }, t('gives.new'))))
-  const who = S.ai.find(a => a.id === r.ai) || S.ai.find(ready), most = number(Number(r.most) || 1)
   const run = r.folders.length ? r.commands : 'no'
   return h('ul', { class: 'gives' },
     line('chat', t('gives.ask')),
     r.web && line('site', t('gives.web'), has && !has.web),
     r.folders.map(f => line('folder', parts(f.write ? 'gives.write' : 'gives.read', { folder: path(f.path) }), !held(f))),
     run !== 'no' && line('run', run === 'ask' ? t('gives.commands_ask') : run === 'yes' ? t('gives.commands_yes') : apart(r).length ? t('gives.commands_box_reads', { ais: list(apart(r)) }) : t('gives.commands_box'), has && has.commands !== run, run === 'yes' || run === 'box' && apart(r).length ? 'risk' : ''),
-    run === 'no' && line('shield', r.folders.length ? t('gives.no_others') : t('gives.no_files')),
-    line('plan', [who ? t(who.way === 'key' ? 'gives.paid' : 'gives.answers', { ai: [who.name, modelName(who, r.ai ? r.model || who.model : who.model)].filter(Boolean).join(' · '), n: most }) : t('gives.most', { n: most }),
-      Number(r.share) > 0 && ' ' + t('gives.share', { n: r.share }), Number(r.tokens) > 0 && ' ' + t('gives.tokens', { n: Number(r.tokens) })], false, who && who.way === 'key' ? 'risk' : ''))
+    run === 'no' && line('shield', r.folders.length ? t('gives.no_others') : t('gives.no_files')))
 }
 
-// allowed is those lines, with the form for changing them behind one button.
+// answers is who answers, and where it stops.
+function answers(r) {
+  const who = S.ai.find(a => a.id === r.ai) || S.ai.find(ready), n = number(Number(r.most) || 1)
+  const name = who && [who.name, modelName(who, r.ai ? r.model || who.model : who.model)].filter(Boolean).join(' · ')
+  return [who ? t(who.way === 'key' ? 'gives.paid' : 'gives.answers', { ai: name, n }) : t('gives.most', { n }), Number(r.share) > 0 && ' ' + t('gives.share', { n: r.share }), Number(r.tokens) > 0 && ' ' + t('gives.tokens', { n: Number(r.tokens) })]
+}
+
+// allowed is what an app may do, with the form for changing it behind one button.
 function allowed(key, r, kind, before) {
-  const open = 'rights ' + key, on = unfolded.has(open)
-  return [gives(r, before), on ? rightsForm(key, r, kind) : button(t('change'), () => { unfolded.add(open); draw() }, 'quiet small change')]
+  const open = 'rights ' + key, on = unfolded.has(open), who = S.ai.find(a => a.id === r.ai) || S.ai.find(ready)
+  return [gives(r, before), h('p', { class: 'answers' + (who && who.way === 'key' ? ' paid' : '') }, answers(r), !on && [' ', button(t('change'), () => { unfolded.add(open); draw() }, 'link')]), on && rightsForm(key, r, kind)]
 }
 
 function rightsForm(key, r, kind) {
-  const answers = r.ai ? S.ai.filter(a => a.id === r.ai) : S.ai.filter(ready), tells = answers.some(a => a.tells.plan)
+  const tells = (r.ai ? S.ai.filter(a => a.id === r.ai) : S.ai.filter(ready)).some(a => a.tells.plan)
   const first = S.ai.find(ready), who = r.ai ? S.ai.find(a => a.id === r.ai) : first
   const more = r.tokens > 0 || unfolded.has('limits ' + key)
   const typed = (k, more) => h('input', { type: 'number', value: r[k] || '', oninput: e => { r[k] = e.target.value; r.changed = true; draw() }, ...more })
@@ -111,7 +115,7 @@ function linkCard(l) {
   }
   return h('section', { class: 'card ask', key: l.id, 'aria-label': l.app },
     h('h2', {}, more ? t('link.more_title', { app: l.app }) : t('link.title', { app: l.app })),
-    h('p', { class: 'from' }, l.own ? t('demo.where') : site ? h('span', {}, parts('link.from_site', { site: h('b', {}, host(l.site)), account: h('b', {}, l.account) })) : t('app.local')),
+    !l.own && h('p', { class: 'from' }, site ? h('span', {}, parts('link.from_site', { site: h('b', {}, host(l.site)), account: h('b', {}, l.account) })) : t('app.local')),
     l.about && h('p', { class: 'quote' }, l.about),
     l.check && same(l.check, t('link.same_code', { app: l.app })),
     h('h3', {}, t('gives.title')),

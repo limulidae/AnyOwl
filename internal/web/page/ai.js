@@ -32,7 +32,7 @@ const setUp = (a, what) => act('setup ' + a.id, async () => {
   if (adding) { dialog = adding = null; view = 'home'; scrollTo(0, 0) }
 })
 const inWindow = (a, what) => act('window ' + a.id, async () => { await call('POST', `/ui/ai/${a.id}/terminal`, { what }); say(t('setup.window')) })
-const setButton = (a, what, words) => pressing('setup ' + a.id, words || t('ai.' + what), () => (a.asks || []).includes(what) ? call('POST', `/ui/ai/${a.id}/terminal`, { what }).then(() => say(t('setup.window'))) : setUp(a, what), 'main small')
+const setButton = (a, what, words, kind) => button(words || t('ai.' + what), () => (a.asks || []).includes(what) ? inWindow(a, what) : setUp(a, what), kind || 'main small', { disabled: busy.has('setup ' + a.id) || !!doing(a) })
 
 // next is what an AI that cannot answer needs: a sentence, and the button that does it.
 function next(a) {
@@ -66,7 +66,7 @@ function next(a) {
 function aiCard(a) {
   const [kind, words] = aiState(a), id = 'ai ' + a.id
   return h('article', { class: 'thing' + (isFresh(id) ? ' fresh' : '') + (ready(a) ? '' : ' none'), key: a.id, 'data-at': id },
-    h('button', { class: 'main', onclick: () => sheet(() => aiSheet(a.id)) },
+    h('button', { class: 'open', onclick: () => sheet(() => aiSheet(a.id)) },
       h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, [uses(a), ready(a) && modelName(a, a.model)].filter(Boolean).join(' · '))),
       light(kind, words)),
     ready(a) && a.plans.length > 0 && h('div', { class: 'meters' }, a.plans.map(p => meter(p))),
@@ -114,14 +114,13 @@ function aiSheet(id) {
       (a.way === 'local' || a.place) && h('form', { class: 'two', onsubmit: e => { e.preventDefault(); change('at', { address: e.target.elements.at.value }) } }, h('label', {}, h('span', {}, t('ai.address')), h('input', { name: 'at', type: 'text', class: 'mono', spellcheck: 'false', value: a.address })), h('button', { class: 'small' }, t('save'))),
       h('div', { class: 'actions' },
         pressing('look ' + id, t('ai.look'), () => call('POST', `/ui/ai/${id}/look`), 'small'),
-        s.found && a.update && setButtonPlain(a, 'update'),
+        s.found && a.update && setButton(a, 'update', '', 'small'),
         away_(t('ai.terms'), a.terms.url))),
     h('div', { class: 'actions' },
       a.way === 'key' && a.hasKey && button(t('ai.other_key'), () => keyFor(id)),
       yours(a) && !doing(a) && button(a.off ? t('ai.switch_on') : t('ai.switch_off'), () => change('off', { off: !a.off }), a.off ? 'main' : 'plain'),
       a.way === 'key' && a.hasKey && button(t('remove'), () => ask({ title: t('ai.remove_title', { name: a.name }), words: t('ai.remove_words'), yes: t('remove'), kind: 'danger', act: () => call('PATCH', '/ui/ai/' + id, { key: '' }) }), 'quiet danger')))
 }
-const setButtonPlain = (a, what) => pressing('setup ' + a.id, t('ai.' + what), () => setUp(a, what).then(() => { dialog = null }), 'small', !!doing(a))
 
 // Adding one: what does the person have already?
 const addAI = () => { adding = 'ai'; sheet(addAISheet) }
@@ -129,10 +128,9 @@ const back = (title, to, ai) => h('div', { class: 'back' }, button(icon('left'),
 const way = (ic, title, words, onclick, more) => h('button', { class: 'way', onclick, ...more }, icon(ic), h('span', {}, h('b', {}, title), h('small', {}, words)), icon('right'))
 
 function addAISheet() {
-  const to = x => () => { adding = x; draw() }
   if (adding === 'plan') return h('div', { key: 'plan' }, back(t('add.plan'), 'ai'),
     h('ul', { class: 'choices' }, S.ai.filter(a => a.way === 'subscription').map(a => h('li', { key: a.id },
-      h('span', { class: 'who' }, h('b', {}, a.plan || a.name), h('small', {}, a.plan ? t('add.through', { name: a.name, company: a.company }) : t('add.other_plans'))),
+      h('span', { class: 'who' }, h('b', {}, a.plan || a.name), h('small', {}, !a.plan ? t('add.other_plans') : a.state.found ? a.name : t('add.through', { name: a.name, company: a.company }))),
       ready(a) ? light('good', t('ai.ready')) : a.state.found ? button(t('add.see'), () => { adding = dialog = null; view = 'home'; draw() }, 'small') : a.install && setButton(a, 'install')))))
   if (adding === 'free') {
     const all = S.ai.filter(a => a.way === 'local'), known = ['ollama', 'lmstudio'], row = a => way('local', a.name, a.state.found ? t('add.found') : t('uses.local'), () => localFor(a.id), { key: a.id })
@@ -142,8 +140,11 @@ function addAISheet() {
       h('details', {}, h('summary', {}, t('add.others')), h('div', { class: 'ways' }, all.filter(a => !known.includes(a.id)).map(row))))
   }
   if (adding === 'key') return keyForm(null)
-  return h('div', { key: 'ai' }, h('h2', {}, t('add.title')),
-    h('div', { class: 'ways' }, way('plan', t('add.plan'), t('add.plan_words'), to('plan')), way('local', t('add.free'), t('add.free_how'), to('free')), way('key', t('add.key'), t('add.key_words'), to('key'))))
+  return h('div', { key: 'ai' }, h('h2', {}, t('add.title')), addWays())
+}
+function addWays() {
+  const to = x => () => { adding = x; sheet(addAISheet) }
+  return h('div', { class: 'ways' }, way('plan', t('add.plan'), t('add.plan_words'), to('plan')), way('local', t('add.free'), t('add.free_how'), to('free')), way('key', t('add.key'), t('add.key_words'), to('key')))
 }
 
 let chosen = ''
@@ -171,8 +172,8 @@ function keyForm(fixed) {
     a && h('form', { class: 'stack', key: a.id, onsubmit: save },
       a.place && h('label', {}, h('span', {}, t('ai.address')), h('input', { name: 'address', type: 'url', required: true, spellcheck: 'false', class: 'mono', placeholder: a.place, value: a.address || '' })),
       h('label', {}, h('span', {}, t('key')), h('input', { name: 'key', type: 'password', required: true, autocomplete: 'off', class: 'mono' })),
-      refused && h('p', { class: 'careful' }, a.state.trouble.code === 'not_signed_in' ? t('add.refused', { name: a.name }) : a.state.trouble.words),
-      h('p', { class: 'note' }, a.keyPage && [parts('add.key_where', { site: away_(host(a.keyPage), a.keyPage) }), ' '], t('add.key_note', { name: a.name })),
+      refused && h('p', { class: 'careful' }, a.state.trouble.code === 'not_signed_in' ? t('add.refused', { name: a.company || a.name }) : a.state.trouble.words),
+      h('p', { class: 'note' }, a.keyPage && [parts('add.key_where', { site: away_(host(a.keyPage), a.keyPage) }), ' '], t('add.key_note', { name: a.company || a.name })),
       h('div', { class: 'actions' }, h('button', { class: 'main', disabled: busy.has('key') }, busy.has('key') && h('span', { class: 'spin' }), t('add.save')), away_(t('ai.terms'), a.terms.url))))
 }
 

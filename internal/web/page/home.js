@@ -48,15 +48,17 @@ function home() {
   const lead = away ? null : S.settings.paused ? t('home.paused_how') : !good.length ? (looking ? '' : t(mine.length ? 'home.almost_how' : 'home.none_how')) : !S.apps.length ? t('home.no_apps') : ''
   return h('div', { class: 'home' },
     won && S.apps.some(a => a.id === won) ? wonCard() : h('div', { class: 'say', role: 'status', key: 'say' }, h('h1', {}, head), away ? wake() : lead && h('p', { class: 'lead' }, lead)),
-    h('section', { class: 'hub' + (asleep ? ' asleep' : '') },
+    !mine.length && !searched.length && !S.apps.length && !asleep ? h('section', { class: 'hub start', key: 'start' },
+      h('div', { class: 'nest ' + mood }, owl(mood)), looking ? null : addWays())
+    : h('section', { class: 'hub' + (asleep ? ' asleep' : ''), key: 'hub' },
       h('svg', { class: 'wires', 'aria-hidden': 'true' }, [...mine, ...searched].map(aiWire), S.apps.map(appWire)),
       h('div', { class: 'side ais' }, h('h2', {}, t('home.ais')),
         mine.map(aiCard),
         searched.length > 0 && h('div', { class: 'seek', key: 'seek' }, searched.map(a => h('span', { class: 'chip', key: a.id, 'data-at': 'ai ' + a.id }, h('span', { class: 'spin' }), a.name))),
         good.length > 1 && h('label', { class: 'first', key: 'first' }, h('span', {}, t('home.first')), pick(good[0].id, good.map(a => [a.id, a.name]), id => act('order', () => call('PATCH', '/ui/settings', { order: [id, ...S.ai.map(a => a.id).filter(x => x !== id)] })), t('home.first'))),
-        h('button', { class: mine.length || looking ? 'quiet small add' : 'main', key: 'add', onclick: addAI }, icon('plus'), t('add.title'))),
+        h('button', { class: 'quiet small add', key: 'add', onclick: addAI }, icon('plus'), t('add.title'))),
       h('div', { class: 'middle', 'data-at': 'owl' }, h('div', { class: 'nest ' + mood }, owl(mood)), h('b', {}, 'AnyOwl'), h('small', {}, t('home.here'))),
-      h('div', { class: 'side apps' }, h('h2', {}, t('home.your_apps')),
+      h('div', { class: 'side apps' }, (good.length > 0 || S.apps.length > 0) && h('h2', {}, t('home.your_apps')),
         S.apps.map(appCard),
         !S.apps.length && good.length > 0 && h('div', { class: 'slot', key: 'slot' }, h('p', {}, t('slot.words')), pressing('demo', t('demo.try'), tryDemo, 'main')),
         (good.length > 0 || S.apps.length > 0) && h('button', { class: 'quiet small add', key: 'add', onclick: addApp }, icon('plus'), t('new.title')))),
@@ -83,7 +85,7 @@ function appWire(a) {
 }
 
 function place() {
-  const hub = document.querySelector('.hub'), middle = hub && hub.querySelector('.nest')
+  const hub = document.querySelector('.hub:not(.start)'), middle = hub && hub.querySelector('.nest')
   if (!hub) return
   const all = hub.getBoundingClientRect(), o = middle.getBoundingClientRect(), narrow = innerWidth <= 760
   const svg = hub.querySelector('.wires')
@@ -123,7 +125,7 @@ function appCard(a) {
   const id = 'app ' + a.id, now = S.going.filter(g => g.app === a.id), l = a.line || {}
   const down = a.kind === 'site' && !l.on && l.trouble && !a.paused && !S.settings.paused, cut = l.trouble === 'site_cut'
   return h('article', { class: 'thing app' + (isFresh(id) ? ' fresh' : '') + (linked(a) && !a.paused ? '' : ' none'), key: a.id, 'data-at': id },
-    h('button', { class: 'main', onclick: () => sheet(() => appSheet(a.id)) },
+    h('button', { class: 'open', onclick: () => sheet(() => appSheet(a.id)) },
       h('span', { class: 'face' }, [...a.name][0]?.toUpperCase()),
       h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, whereOf(a))),
       light(...appState(a))),
@@ -131,7 +133,7 @@ function appCard(a) {
     down && h('div', { class: 'next' }, h('p', {}, cut ? t('app.cut') : wrong(l.trouble)), h('div', {}, cut ? button(t('remove'), () => removeApp(a), 'small') : button(t('state.again'), () => act('again ' + a.id, () => call('POST', `/ui/apps/${a.id}/again`)), 'small'))),
     a.paused && h('div', { class: 'next' }, h('div', {}, button(t('go_on'), () => pauseApp(a), 'main small'))),
     !down && !a.paused && !now.length && h('div', { class: 'does' },
-      a.open && l.on && h('a', { class: 'button small', href: a.open, target: 'small-talk' }, t('demo.open')),
+      a.open && l.on && h('a', { class: 'button small plain', href: a.open, target: 'small-talk' }, t('demo.open')),
       h('small', {}, new Date(a.last).getFullYear() > 2000 ? t('app.last', { ago: ago(a.last) }) : t('app.never'))))
 }
 
