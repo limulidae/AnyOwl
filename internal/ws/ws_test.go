@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -91,4 +92,26 @@ func TestSilenceIsTheEnd(t *testing.T) {
 	if !errors.As(err, &timeout) || !timeout.Timeout() || time.Since(began) > time.Second {
 		t.Error(err, time.Since(began))
 	}
+}
+
+// Whatever bytes come, reading ends, without a crash and without more memory than the bytes call for.
+func FuzzRead(f *testing.F) {
+	f.Add(frame(0x81, "one"))
+	f.Add(append(frame(0x01, "tw"), frame(0x80, "o")...))
+	f.Add(frame(0x88, "\x03\xe8bye"))
+	f.Add([]byte{0x81, 127, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff})
+	f.Fuzz(func(t *testing.T, sent []byte) {
+		here, there := net.Pipe()
+		go func() { _, _ = io.Copy(io.Discard, there) }()
+		go func() { _, _ = there.Write(sent); time.Sleep(time.Millisecond); there.Close() }()
+		c := start(here, bufio.NewReader(here), true)
+		defer c.Break()
+		for {
+			if b, err := c.Read(); err != nil {
+				return
+			} else if len(b) > len(sent) {
+				t.Fatal("more came out than went in")
+			}
+		}
+	})
 }

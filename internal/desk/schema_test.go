@@ -1,6 +1,7 @@
 package desk
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -64,4 +65,24 @@ func TestASlipInASchemaIsToldBeforeAsking(t *testing.T) {
 			t.Errorf("%s: %q, not %q", schema, got, want)
 		}
 	}
+}
+
+// Whatever schema an app sends and whatever an AI answers, the check ends soon and without a crash.
+func FuzzSchema(f *testing.F) {
+	f.Add(`{"type":"object","properties":{"a":{"$ref":"#/$defs/b"}},"$defs":{"b":{"enum":[1,null]}},"required":["a"]}`, `Sure: {"a":1}`)
+	f.Add(`{"anyOf":[{"$ref":"#"},{"items":{"pattern":"(a*)*b"}}],"minItems":-1}`, `[[["aaaa"]]]`)
+	f.Fuzz(func(t *testing.T, schema, said string) {
+		var root any
+		if json.Unmarshal([]byte(schema), &root) != nil {
+			return
+		}
+		begun := time.Now()
+		_ = sound(root, root, "schema")
+		if answer, _ := object(said); answer != nil {
+			_ = fits([]byte(schema), []byte(answer))
+		}
+		if d := time.Since(begun); d > 5*time.Second {
+			t.Fatal(d)
+		}
+	})
 }
