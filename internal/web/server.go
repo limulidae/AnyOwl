@@ -27,6 +27,7 @@ import (
 	"github.com/limulidae/ai-porter/internal/desk"
 	"github.com/limulidae/ai-porter/internal/keep"
 	"github.com/limulidae/ai-porter/internal/line"
+	"github.com/limulidae/ai-porter/internal/update"
 )
 
 //go:embed page
@@ -69,6 +70,7 @@ type Server struct {
 	links   map[string]*Link
 	port    int
 	tickets map[string]ticket
+	Newer   update.Adapters
 	Proof   string // By this a program knows that it is this daemon that answers, and not something else on its port.
 }
 

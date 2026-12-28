@@ -75,7 +75,12 @@ if (existsSync('/usr/bin/xdg-open') || win || mac) await step('a website\'s butt
   await new Promise(go => site.listen(0, '127.0.0.1', go))
   const at = `ai-porter://link?site=${encodeURIComponent(`http://127.0.0.1:${site.address().port}/porter`)}&code=ABCD123456`
   const open = { env: { ...process.env }, timeout: 30_000, encoding: 'utf8' }
-  const r = win ? spawnSync('powershell', ['-NoProfile', '-Command', `Start-Process '${at}'`], open) : mac ? spawnSync('open', [at], open) : spawnSync('sh', ['-c', `xvfb-run -a dbus-run-session -- sh -c 'xdg-settings set default-web-browser google-chrome.desktop; xdg-open "${at}"; sleep 25' 2>&1`], open)
+  if (!win && !mac) {
+    // A browser that asks nothing the first time it is opened.
+    writeFileSync(join(homedir(), '.local/share/applications/test-browser.desktop'), '[Desktop Entry]\nType=Application\nName=Test\nExec=google-chrome --no-first-run --no-default-browser-check --user-data-dir=/tmp/test-browser %U\nMimeType=x-scheme-handler/http;\n')
+    run('xdg-mime', ['default', 'test-browser.desktop', 'x-scheme-handler/http'])
+  }
+  const r = win ? spawnSync('powershell', ['-NoProfile', '-Command', `Start-Process '${at}'`], open) : mac ? spawnSync('open', [at], open) : spawnSync('sh', ['-c', `xvfb-run -a dbus-run-session -- sh -c 'xdg-open "${at}"; sleep 25' 2>&1`], open)
   try { await until('the site was called', () => came, 40) } catch (e) { throw new Error(e.message + '\n' + (r.stdout || '') + (r.stderr || '')) } finally { site.close(); site.closeAllConnections() }
 })
 await step('is taken out, and leaves nothing that starts', async () => {

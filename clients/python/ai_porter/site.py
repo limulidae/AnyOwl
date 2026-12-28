@@ -285,7 +285,7 @@ class SiteAI:
 
         def come(e):
             nonlocal seen
-            if to and e.pop("key") == to["key"] and e.get("n", seen + 1) > seen:
+            if to and e.pop("key") == to["key"] and (e.get("n", seen + 1) > seen or e["type"] in ("done", "error")):  # The end counts, whatever its number.
                 seen = e.get("n", seen)
                 got.put_nowait(e)
 

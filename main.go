@@ -29,6 +29,7 @@ import (
 	"github.com/limulidae/ai-porter/internal/desk"
 	"github.com/limulidae/ai-porter/internal/keep"
 	"github.com/limulidae/ai-porter/internal/line"
+	"github.com/limulidae/ai-porter/internal/update"
 	"github.com/limulidae/ai-porter/internal/web"
 	"github.com/limulidae/ai-porter/spec"
 )
@@ -508,6 +509,23 @@ func uninstall(all bool) error {
 	return nil
 }
 
+// look asks once a day whether there are newer adapters, unless the person does not want it or went back to the old ones.
+func look(ctx context.Context, k *keep.Keeper, s *web.Server) {
+	for wait := 2 * time.Minute; ; wait = 24 * time.Hour {
+		select {
+		case <-time.After(wait):
+		case <-ctx.Done():
+			return
+		}
+		if _, st := s.Newer.Now(); !st.Can || st.Back || k.Settings().NoFetch {
+			continue
+		}
+		if is, err := s.Newer.Fetch(ctx); err == nil && is {
+			s.UseAdapters(ctx)
+		}
+	}
+}
+
 // run is the daemon.
 func run() error {
 	dir := home()
@@ -524,6 +542,8 @@ func run() error {
 	for _, w := range wrong {
 		fmt.Fprintln(os.Stderr, "ai-porter: an adapter is left out:", w)
 	}
+	newer := update.Adapters{Dir: dir, BuiltIn: specs}
+	specs, _ = newer.Now()
 	// Its own place when that is free; another when it is not, and the file says which.
 	var l net.Listener
 	for p := keep.Port; p < keep.Port+20; p++ {
@@ -541,6 +561,8 @@ func run() error {
 	d.Clean()
 	lines := line.New(ctx, k, d)
 	s := web.New(k, d, lines, at, end)
+	s.Newer = newer
+	go look(ctx, k, s)
 	if err := web.Key(k); err != nil {
 		return err
 	}

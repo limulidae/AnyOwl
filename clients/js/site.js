@@ -167,7 +167,7 @@ export function porterSite({ app, about, needs, url, store = memoryStore(), bus 
           const f = follow(account)
           let seen = 0
           const off = listen('from:' + id, ({ key, ...e }) => {
-            if (key !== to?.key || e.n <= seen) return
+            if (key !== to?.key || e.n <= seen && e.type !== 'done' && e.type !== 'error') return // The end counts, whatever its number.
             seen = e.n ?? seen
             come(e)
           })

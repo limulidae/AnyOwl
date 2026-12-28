@@ -1,0 +1,81 @@
+# Every day: is there a new version of a program that an adapter is for? If so, everything that attacks the adapters runs with it. When all
+# passes, its number goes into `tested` in a pull request; when not, an issue says what broke.
+name: watch
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      new: ${{ steps.look.outputs.new }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: look
+        run: node .github/watch.mjs look >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: look
+    if: needs.look.outputs.new != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        one: ${{ fromJSON(needs.look.outputs.new) }}
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      PROGRAM: ${{ matrix.one.package }}@${{ matrix.one.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: The sandbox that Linux needs
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y -q bubblewrap socat
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          if [ -e /etc/apparmor.d/bwrap-userns-restrict ]; then sudo apparmor_parser -R /etc/apparmor.d/bwrap-userns-restrict; fi
+          echo AI_PORTER_TEST_BOX=must >> "$GITHUB_ENV"
+      - run: npm install --global --no-fund --no-audit "$PROGRAM"
+      - run: go test -v ./internal/ai
+
+  tell:
+    needs: [look, test]
+    if: always() && needs.look.outputs.new != '[]' && needs.look.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: node .github/watch.mjs tell
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEW: ${{ needs.look.outputs.new }}
+          PASSED: ${{ needs.test.result == 'success' }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

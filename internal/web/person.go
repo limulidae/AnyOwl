@@ -125,6 +125,28 @@ func (s *Server) page(m *http.ServeMux) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	m.HandleFunc("PATCH /ui/settings", mine(s.settings))
+	m.HandleFunc("POST /ui/adapters", mine(func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ Back bool }
+		if err := read(w, r, 1<<10, &in); err != nil {
+			bad(w, "request")
+			return
+		}
+		is := true
+		var err error
+		if in.Back {
+			err = s.Newer.Back()
+		} else {
+			is, err = s.Newer.Fetch(r.Context())
+		}
+		if err != nil {
+			give(w, 502, map[string]any{"code": "adapters", "words": err.Error()})
+			return
+		}
+		if is {
+			s.UseAdapters(context.Background())
+		}
+		give(w, 200, map[string]any{"new": is})
+	}))
 	m.HandleFunc("DELETE /ui/browsers", mine(func(w http.ResponseWriter, r *http.Request) {
 		// All but the one that asks.
 		if keep.WriteFile(filepath.Join(s.k.Dir, "browsers"), []byte(digest(r.Header.Get(pageKey)))) != nil {
@@ -140,6 +162,13 @@ func (s *Server) page(m *http.ServeMux) {
 	}))
 	m.HandleFunc("POST /ui/ai/{id}/terminal", mine(s.terminal))
 	m.HandleFunc("POST /ui/ai/{id}/try", mine(s.try))
+}
+
+// UseAdapters puts those in use that are there now.
+func (s *Server) UseAdapters(ctx context.Context) {
+	specs, _ := s.Newer.Now()
+	s.d.Shelf.Replace(specs)
+	go s.d.Shelf.LookAll(ctx)
 }
 
 func bad(w http.ResponseWriter, code string) { give(w, 400, map[string]any{"code": code}) }
@@ -231,8 +260,9 @@ func (s *Server) everything() map[string]any {
 	}
 	s.mu.Unlock()
 	slices.SortFunc(links, func(a, b Link) int { return a.At.Compare(b.At) })
+	_, newer := s.Newer.Now()
 	return map[string]any{
-		"ai": ais, "apps": apps, "going": s.d.Going(), "links": links, "mended": s.k.Mended, "name": keep.Name, "port": s.port, "settings": s.k.Settings(),
+		"adapters": newer, "ai": ais, "apps": apps, "going": s.d.Going(), "links": links, "mended": s.k.Mended, "name": keep.Name, "port": s.port, "settings": s.k.Settings(),
 		"screen": boot.HasScreen(), "system": ai.System(), "version": keep.Version, "wishes": s.d.Wishes(),
 	}
 }
@@ -461,6 +491,7 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Lang    *string   `json:"lang"`
 		MoveOn  *bool     `json:"moveOn"`
+		NoFetch *bool     `json:"noFetch"`
 		NoWords *bool     `json:"noWords"`
 		Order   *[]string `json:"order"`
 		Paused  *bool     `json:"paused"`
@@ -475,6 +506,9 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.MoveOn != nil {
 		n.MoveOn = *in.MoveOn
+	}
+	if in.NoFetch != nil {
+		n.NoFetch = *in.NoFetch
 	}
 	if in.NoWords != nil {
 		n.NoWords = *in.NoWords

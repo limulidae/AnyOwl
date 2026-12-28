@@ -12,7 +12,7 @@ An adapter uses what the AI's owner offers and documents for use from other prog
 
 An adapter never reads a login, a token or a cookie, never speaks a protocol that its owner has not documented, and never pretends to be another program. `official` names the page where the owner documents this way in. `terms` says in one line what the owner's rules mean for its use through another program, where that stands, and the day you read it. When the rules are unclear, `"clear": false`, and the line says what is unclear: the person sees it before they use it.
 
-Do not add an adapter without having read both pages.
+Do not add an adapter without having read both pages. When the rules forbid or discourage what an adapter does, there is no adapter: `"clear": false` is for silence and for words that can be read two ways. A program that is used with an API key is no `subscription`; add the API.
 
 ## Versions
 
@@ -107,25 +107,26 @@ If the last is not possible, there can be no adapter for this program yet.
 
 | | |
 | --- | --- |
-| `can` | What it can do: `stream`, `images`, `web`, `continue`, `folders`, `commands` (which of `ask`, `box`, `yes` it can be held to). What is not said here is refused, never left out in silence. |
+| `can` | What it can do: `stream`, `images`, `web`, `continue`, `folders`, `commands` (which of `ask`, `box`, `yes` it can be held to). What is not said here is refused, never left out in silence. `{}` is an adapter for answers in words. |
 | `program.names` | What it is called. `scripts`: where npm puts it on Windows. |
-| `program.box` | By system, what its sandbox needs: `needs` (programs), `try` (a command that works only where the system lets the sandbox work). A system not named has no sandbox. |
+| `program.box` | By system, what its sandbox needs: `needs` (programs), `try` (a command that works only where the system lets the sandbox work). `reads`: commands in it can still read everything the person can, and the person is told so. A system not named has no sandbox. |
 | `signIn` | What a person types to sign in |
-| `signedIn` | How it says whether somebody is: `run`, and `has` (words) or `json` (values). It must not ask the company. |
-| `install` | By system, the owner's own command, from the owner's own https address |
+| `signedIn` | How it says whether somebody is: `run`, and `has` (words) or `json` (values). It must not ask the company. A program that cannot say so without asking cannot have an adapter yet. |
+| `install` | By system, the owner's own command, from the owner's own https address. Where the owner has none for a system, leave that system out. |
+| `own` | For a program that adds files of the person's to every question though it is told not to: `env` (the variable that names its folder), `usual` (where that is, under the person's), `adds` (those files). Where one of them is there, the program gets a folder of its own under ai-porter's, and the person signs in there once more. `skills` and `sign`: where texts are kept that a question calls by name (`$name`), so that no app can call them. |
 | `lists` | Lists with conditions. `tools` is special: a program that names its tools at the start is ended when it has one that is not in it. |
 | `files` | Files written for one question, readable by nobody else |
 | `args` | The arguments |
 | `input` | `text`, or `lines` of JSON. `image`: how one image is written where `{{images}}` stands. `open`: the input stays open, for a program that asks. |
 | `switches` | For a program that lists its own features (`list`): those to turn off (`off`), those that must be there to be turned off (`must`), and the argument that does it (`flag`) |
-| `env` | Set for the program |
+| `env` | Set for the program with every question; `{{…}}` works here too. Not set for `check`, `signedIn` and `models`. |
 | `models` | How it lists its models without asking one: `args`, `say`, `when`, `each`, `id`, `title` |
 | `kinds` | Its tools, by what they do: `read`, `file` (changes one), `command`, `web` |
 | `reply` | For a program that asks: `yes`, `no`, `else` (anything else it wants), `stop` |
 
 ### Reading what it says
 
-Each rule in `read` has `when` (what the line must look like: a path and its value, one of several values, `"*"` for "is there", `null` for "is not"), and `is`, what it means:
+Each rule in `read` has `when` (what the line must look like: a path and its value, one of several values, `"*"` for "is there", `null` for "is not", `{"not": [...]}` for "is there, and none of these"), and `is`, what it means:
 
 | `is` | `get` |
 | --- | --- |
@@ -143,6 +144,12 @@ Each rule in `read` has `when` (what the line must look like: a path and its val
 | `fail` | `words` |
 
 With `each` the rule is for every member of a list, `where` picks among them, and a path that begins with `/` starts at the line again.
+
+A program should be ended by what it does not say in advance, too: a rule for every kind of thing it does, and one with `not` for the kinds that do not exist yet, so that a new version cannot do something unseen.
+
+With no folder given, the program runs in an empty folder that is new for each question; one that goes on with a conversation always runs in the same one.
+
+A program without an argument for instructions gets `{{instruction}}` at the beginning of its `input`. When it does not name its tools at the start, show in the test that it has none.
 
 ## Testing one
 

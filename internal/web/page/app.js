@@ -73,6 +73,7 @@ const wrong = code => ({
   folder_wide: t('That is too much: an app gets one project folder, not your home folder or the whole disk.', '範圍太大了：請給單一專案的資料夾，不要給整個家目錄或整顆硬碟。'),
   folder_secret: t('Keys and sign-ins are kept there. No app gets that folder.', '那裡放著金鑰和登入資料，不能給任何 app。'),
   no_screen: t('No window can be opened on this computer. Run the command in a terminal.', '這台電腦開不了視窗，請在終端機執行指令。'),
+  adapters: t('The newer adapters could not be fetched. What you have goes on working.', '抓不到新的 adapter，現有的照常使用。'),
   name: t('Give it a name.', '請取個名字。'),
   disk: t('It could not be saved. Is the disk full?', '存不進去，硬碟是不是滿了？'),
   ticket: t('That address was used already or is too old.', '這個網址用過了，或已經過期。'),
@@ -488,6 +489,10 @@ function ais() {
     mine.length > 0 && h('p', { class: 'lead' }, t('An app is answered by the first of these that is ready and can do what it asks, unless you chose one for it.', 'app 會由下面第一個可以用、又做得到的來回答，除非你替它指定了。')),
     mine.length > 0 && h('ul', { class: 'rows' }, mine.map(aiRow)),
     mine.length > 1 && h('div', { class: 'card slim' }, sw(t('When one is used up, go on with the next', '一個用完了，就換下一個'), S.settings.moveOn, v => act('moveOn', () => call('PATCH', '/ui/settings', { moveOn: v })), t('Off: the app is told that the limit is reached. The next one may be an API key that costs money.', '關著的時候，app 會收到「用量到上限」。下一個可能是要付費的 API key。'))),
+    S.adapters.can && h('div', { class: 'card slim' }, sw(t('Look for newer adapters every day', '每天看看有沒有新的 adapter'), !S.settings.noFetch, v => act('noFetch', () => call('PATCH', '/ui/settings', { noFetch: !v })),
+      S.adapters.serial ? t(`In use: those of ${S.adapters.made}. They are signed and hold no code.`, `目前用的是 ${S.adapters.made} 的版本。都有簽章，裡面沒有程式碼。`) : t('In use: those that came with this ai-porter.', '目前用的是這個版本內附的。')),
+      h('div', { class: 'actions' }, pressing('newer', t('Look now', '現在看'), async () => { const v = await call('POST', '/ui/adapters', {}); say(v.new ? t('Newer adapters are in use.', '換成新的 adapter 了。') : t('There are none newer.', '已經是最新的。')) }, 'small'),
+        S.adapters.serial > 0 && pressing('back', t('Go back to those that came along', '換回內附的'), () => call('POST', '/ui/adapters', { back: true }), 'small quiet'))),
     ['subscription', 'local', 'key'].map(w => {
       const some = rest.filter(a => a.way === w).sort((a, b) => (a.id === 'own') - (b.id === 'own'))
       return some.length > 0 && h('div', { key: w }, h('h2', { class: 'group' }, w === 'subscription' ? t('With a plan you pay for already', '用你已經付費的方案') : w === 'local' ? t('Open models on your own computer', '在自己電腦上跑的開源模型') : t('With an API key', '用 API key')),
