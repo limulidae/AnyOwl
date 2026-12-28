@@ -15,6 +15,7 @@ function make(v, svg) {
 }
 
 function change(el, v, svg) {
+  svg = svg || v.tag === 'svg'
   const was = el.was.props
   for (const [k, x] of Object.entries({ ...Object.fromEntries(Object.keys(was).map(k => [k, undefined])), ...v.props })) {
     if (k === 'key' || k === 'ready' || k === 'value' || k === 'checked') continue

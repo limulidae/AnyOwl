@@ -294,6 +294,6 @@ if (record && !failed) {
 }
 // For somebody who cannot fetch the pictures any other way: they are written into the log.
 if (process.env.PRINT_PICTURES) for (const f of readdirSync(pictures)) {
-  for (const part of readFileSync(join(pictures, f)).toString('base64').match(/.{1,200000}/g)) await new Promise(r => process.stdout.write(`PICTURE ${f} ${part}\n`, r))
+  for (const part of readFileSync(join(pictures, f)).toString('base64').match(/.{1,60000}/g)) await new Promise(r => process.stdout.write(`PICTURE ${f} ${part}\n`, r))
 }
 process.exit(failed ? 1 : 0)

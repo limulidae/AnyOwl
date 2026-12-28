@@ -55,7 +55,7 @@ function home() {
       h('div', { class: 'side ais' }, h('h2', {}, t('home.ais')),
         mine.map(aiCard),
         searched.length > 0 && h('div', { class: 'seek', key: 'seek' }, searched.map(a => h('span', { class: 'chip', key: a.id, 'data-at': 'ai ' + a.id }, h('span', { class: 'spin' }), a.name))),
-        !mine.length && !looking && S.ai.filter(a => a.way === 'subscription').map(a => h('article', { class: 'thing none', key: a.id }, h('div', { class: 'main' }, h('b', {}, a.name), h('small', {}, t('ai.not_here'))), step(a))),
+        !mine.length && !looking && S.ai.filter(a => a.way === 'subscription').map(a => h('article', { class: 'thing none bare', key: a.id }, h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, t('ai.not_here'))), step(a))),
         h('button', { class: 'quiet small add', key: 'add', onclick: () => go('ai') }, icon('plus'), t('home.add_ai'))),
       h('div', { class: 'middle', 'data-at': 'owl' }, h('div', { class: 'nest ' + mood }, owl(mood)), h('b', {}, 'AnyOwl'), h('small', {}, t('home.here'))),
       h('div', { class: 'side apps' }, h('h2', {}, t('home.your_apps')),

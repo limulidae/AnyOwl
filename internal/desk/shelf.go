@@ -145,7 +145,7 @@ func (s *Shelf) look(ctx context.Context, id string, quiet bool) ai.State {
 	if !quiet || !known || !reflect.DeepEqual(was, st) {
 		s.changed()
 	}
-	if st.SignedIn && !quiet {
+	if st.SignedIn && (!quiet || !was.SignedIn) {
 		go s.Measure(id)
 	}
 	return st
@@ -173,6 +173,9 @@ func (s *Shelf) Watch(ctx context.Context, seen func() bool) {
 		var all sync.WaitGroup
 		for _, id := range s.IDs() {
 			st, spec := s.State(id), s.spec(id)
+			if s.Ready(id) && spec.Usage != nil && s.unmeasured(id) {
+				go s.Measure(id)
+			}
 			gone := false
 			if st.Found && spec.Speaks == "cli" {
 				_, err := os.Stat(st.Path)
@@ -224,8 +227,9 @@ func (s *Shelf) Ready(id string) bool {
 }
 
 const (
-	planFresh = 2 * time.Minute // After this it is asked again before an app with a limit is answered.
-	planKnown = time.Hour       // For so long it is believed when it cannot be asked.
+	planFresh = 2 * time.Minute  // After this it is asked again before an app with a limit is answered.
+	planShown = 10 * time.Minute // After this it is asked again while the person has the page open.
+	planKnown = time.Hour        // For so long it is believed when it cannot be asked.
 )
 
 // Plans is what an AI last said of the person's plan, without what has started anew since.
@@ -262,6 +266,13 @@ func (s *Shelf) Tells(id string) bool {
 	defer s.mu.Unlock()
 	m, asked := s.plans[id]
 	return spec.Usage != nil && (!asked || len(m.plans) > 0)
+}
+
+// unmeasured tells whether it is a while ago that an AI said how much of the plan is used.
+func (s *Shelf) unmeasured(id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.asking[id] == nil && time.Since(s.plans[id].at) > planShown
 }
 
 // Measure asks an AI how much of the plan is used, unless it said so just now. It uses nothing up.

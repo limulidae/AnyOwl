@@ -153,6 +153,7 @@ pre { background: var(--sunk); border-radius: 9px; padding: 11px 13px; white-spa
 .thing { background: var(--paper); border: 1px solid var(--line); border-radius: 15px; padding: 5px; box-shadow: 0 1px 2px rgb(16 33 28 / .05), 0 10px 24px -18px rgb(16 33 28 / .35); transition: border-color .3s, box-shadow .3s; animation: rise .35s cubic-bezier(.2, .8, .3, 1) both }
 .thing:hover { border-color: color-mix(in srgb, var(--main) 45%, var(--line)) }
 .thing.none { box-shadow: none; background: color-mix(in srgb, var(--paper) 82%, var(--ground)) }
+.thing.bare { display: flex; align-items: center; gap: 12px; padding: 13px 14px }
 .thing .main { width: 100%; border: 0; background: none; color: inherit; filter: none; border-radius: 10px; padding: 8px 9px; gap: 11px; text-align: left; justify-content: flex-start; font-weight: 400; min-height: 52px; white-space: normal }
 .thing .main:hover { background: color-mix(in srgb, var(--sunk) 60%, transparent) }
 .thing .does { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 2px 9px 8px; min-height: 40px }
