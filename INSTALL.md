@@ -50,20 +50,23 @@ AnyOwl stops when you sign out. To prevent this, for example on a server, run `l
 
 This works today. You need [Git](https://git-scm.com) and [Go](https://go.dev/dl/) 1.24 or newer.
 
-<!-- tabs -->
-```powershell Windows
+**Windows** (PowerShell)
+
+```powershell
 git clone https://github.com/limulidae/AnyOwl
 cd AnyOwl
 go build -ldflags "-H windowsgui -X github.com/limulidae/AnyOwl/internal/boot.Windowless=yes" -o AnyOwl-Setup.exe .
 .\AnyOwl-Setup.exe
 ```
-```sh Mac and Linux
+
+**Mac and Linux**
+
+```sh
 git clone https://github.com/limulidae/AnyOwl
 cd AnyOwl
 go build -o anyowl .
 ./anyowl install && ./anyowl open
 ```
-<!-- /tabs -->
 
 ## A newer version
 
