@@ -62,6 +62,8 @@ Step 'Windows starts it at sign-in' {
 }
 Step 'is removed by Windows, while it runs' {
   Get-AppxPackage AnyOwl.Test | Remove-AppxPackage
-  Until 'it is gone' { -not (Get-Process anyowl* -ErrorAction SilentlyContinue) -and -not (Test-Path $alias) }
+  try { Until 'it is gone' { -not (Get-Process anyowl* -ErrorAction SilentlyContinue) -and -not (Test-Path $alias) } } catch {
+    throw "$_`nalias: $(Test-Path $alias), package: $((Get-AppxPackage AnyOwl.Test).PackageFullName), $(Get-Process anyowl* | ForEach-Object { "$($_.Id) $($_.Path) there: $(Test-Path $_.Path)" })"
+  }
 }
 if ($failed) { exit 1 }
