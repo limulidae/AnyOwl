@@ -317,7 +317,7 @@ dialog::backdrop { background: rgb(10 20 17 / .5) }
   .ask .actions button { flex: 1 }
 }
 @media (max-width: 760px) {
-  .hub.start { grid-template-columns: minmax(0, 1fr); padding: 24px 14px }
+  .hub.start { grid-template-columns: minmax(0, 1fr); padding: 24px 14px } .hub.start .owl { width: 76px; height: 76px }
   .hub:not(.start) { grid-template-columns: minmax(0, 1fr); padding: 18px 14px 18px 30px; gap: 20px } .hub { border-radius: 18px }
   .side.apps h2 { text-align: left } .side.apps .add { justify-self: start; margin: 0 0 0 -8px }
   .middle { align-self: auto; grid-template-columns: auto 1fr; justify-items: start; text-align: left; column-gap: 16px; padding: 0 }

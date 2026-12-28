@@ -318,6 +318,9 @@ func TestFolderAsk(t *testing.T) {
 
 func TestFolderBox(t *testing.T) {
 	each(t, func(t *testing.T, b *bench) {
+		if !b.specs[0].Can.Folders {
+			t.Skip("it works in no folder")
+		}
 		h := b.c.hold(context.Background(), b.specs, b.set, b.c.copies(b.specs, b.set)[0])
 		if h.trouble != nil || b.c.box(h.spec) != "" {
 			if os.Getenv("ANYOWL_TEST_BOX") != "" {
