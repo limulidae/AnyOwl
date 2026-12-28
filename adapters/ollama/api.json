@@ -11,7 +11,7 @@
     "clear": true,
     "read": "2026-12-28"
   },
-  "tried": "",
+  "tried": "real",
   "can": {
     "images": true,
     "stream": true,

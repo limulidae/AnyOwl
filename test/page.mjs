@@ -290,7 +290,7 @@ try {
     throw null
   }
 
-  // All of it at work, as it is shown in the README.
+  // All of it at work, as it is shown in docs/use.md.
   await ask(site, 'Which seeds go into the ground in March, how deep, and how far apart?')
   await card('Recipe box').getByText(say('state.asking')).waitFor()
   await shot('18-working', page, true)

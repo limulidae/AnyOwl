@@ -2,6 +2,11 @@
 
 People pay for Claude, ChatGPT and other AIs, or run open models at home. With AnyOwl, these AIs can answer your app. You do not pay for the AI, and you do not store any keys. Each person uses their own AI, and your app gets only the answers.
 
+```js
+const ai = await anyowl.connect({ app: 'Notes' })
+console.log(await ai.ask('Say hello in Finnish'))
+```
+
 <!-- cards -->
 [I'm building a website](website.md)
 Your server offers one WebSocket address. The person's computer connects to it.
@@ -9,11 +14,11 @@ Your server offers one WebSocket address. The person's computer connects to it.
 [I'm building a program](program.md)
 It runs on the person's own computer: a desktop app, a command line tool, a script or a local server.
 
-[I just want to use AnyOwl](use.md)
-Install it, connect an app, and decide what each app may do.
-
 [I use a coding agent](agents.md)
 Paste one prompt. The agent connects your app for you.
+
+[I just want to use AnyOwl](use.md)
+Install it, connect an app, and decide what each app may do.
 <!-- /cards -->
 
 ## How it works

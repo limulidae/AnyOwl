@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 564" role="img" aria-label="Install AnyOwl once, and any app can use the AI you have: Claude, ChatGPT, Ollama and 36 more on one side, all kinds of apps on the other, and AnyOwl on your computer between them. 1. Install AnyOwl. 2. Press Allow. 3. Use your AI.">
+<style>
+text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #eef5f1; text-anchor: middle }
+.title { font-size: 36px; font-weight: 700 } .head { font-size: 26px; font-weight: 600; fill: #aebcb5 } .chip { font-size: 27px; font-weight: 600 } .name { font-size: 34px; font-weight: 700 }
+.small { font-size: 24px; fill: #aebcb5 } .step { font-size: 27px; font-weight: 600; text-anchor: start } .n { font-size: 25px; font-weight: 700; fill: #0e1512 } .chip.on { fill: #6fd3ad }
+.page { fill: #17211c } .box { fill: #0e1512; stroke: #3a4b43; stroke-width: 2 } .more { fill: none; stroke: #6fd3ad; stroke-width: 2.5; stroke-dasharray: 7 6 }
+.wire { fill: none; stroke: #3f8a70; stroke-width: 5; stroke-linecap: round } .icon { fill: none; stroke: #eef5f1; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round } .icon.on { stroke: #6fd3ad }
+.ring { fill: #0e1512; stroke: #6fd3ad; stroke-width: 6 } .dot { fill: #6fd3ad } .rule { stroke: #3a4b43; stroke-width: 2 }
+</style>
+<rect class="page" width="800" height="564" rx="28"/>
+<text x="400" y="66" class="title">Install it once. Any app can use your AI.</text>
+<text x="139" y="146" class="head">The AI you have</text>
+<text x="660" y="146" class="head">Any app</text>
+<path d="M242 203C300 203 300 306 338 306" class="wire"/><rect x="36" y="176" width="206" height="54" rx="27" class="box"/><text x="139" y="212" class="chip">Claude</text>
+<path d="M242 271C300 271 300 306 338 306" class="wire"/><rect x="36" y="244" width="206" height="54" rx="27" class="box"/><text x="139" y="280" class="chip">ChatGPT</text>
+<path d="M242 339C300 339 300 306 338 306" class="wire"/><rect x="36" y="312" width="206" height="54" rx="27" class="box"/><text x="139" y="348" class="chip">Ollama</text>
+<path d="M242 407C300 407 300 306 338 306" class="wire"/><rect x="36" y="380" width="206" height="54" rx="27" class="more"/><text x="139" y="416" class="chip on">+ 36 more</text>
+<path d="M462 306C510 306 510 212 568 212" class="wire"/><rect x="568" y="172" width="80" height="80" rx="20" class="box"/><g transform="translate(581 185)" class="icon"><path d="M14 40l3-10L36 11l7 7L24 37z"/><path d="M32 15l7 7"/></g>
+<path d="M648 212h24" class="wire"/><rect x="672" y="172" width="80" height="80" rx="20" class="box"/><g transform="translate(685 185)" class="icon"><path d="M10 14h34v22H25l-9 8v-8h-6z"/><path d="M19 25h.1M27 25h.1M35 25h.1"/></g>
+<path d="M462 306C510 306 510 304 568 304" class="wire"/><rect x="568" y="264" width="80" height="80" rx="20" class="box"/><g transform="translate(581 277)" class="icon"><path d="M9 14h36v26H9z"/><path d="M10 15l17 14 17-14"/></g>
+<path d="M648 304h24" class="wire"/><rect x="672" y="264" width="80" height="80" rx="20" class="box"/><g transform="translate(685 277)" class="icon"><path d="M11 14h32v29H11zM11 23h32M19 10v7M35 10v7"/></g>
+<path d="M462 306C510 306 510 396 568 396" class="wire"/><rect x="568" y="356" width="80" height="80" rx="20" class="box"/><g transform="translate(581 369)" class="icon"><path d="M10 12h34v30H10z"/><path d="M10 37l11-11 8 8 5-5 10 9"/><circle cx="34" cy="21" r="3"/></g>
+<path d="M648 396h24" class="wire"/><rect x="672" y="356" width="80" height="80" rx="20" class="more"/><g transform="translate(685 369)" class="icon on"><path d="M27 15v24M15 27h24"/></g>
+<circle cx="400" cy="306" r="78" class="ring"/>
+<svg x="342" y="246" width="116" height="116" viewBox="0 0 32 32"><path d="M2.5 3.5C7 3.5 12.5 5 16 8.5 19.5 5 25 3.5 29.5 3.5 28.8 6.5 29 9.5 29 13v5c0 7.5-5.5 12.5-13 12.5S3 25.5 3 18v-5c0-3.5.2-6.5-.5-9.5Z" fill="#ffc83d"/><circle cx="10" cy="15.5" r="6" fill="#fff8e1"/><circle cx="22" cy="15.5" r="6" fill="#fff8e1"/><circle cx="10" cy="15.5" r="2.9" fill="#12332b"/><circle cx="22" cy="15.5" r="2.9" fill="#12332b"/><circle cx="11" cy="14.4" r="1" fill="#fff"/><circle cx="23" cy="14.4" r="1" fill="#fff"/><path d="M13.8 19.5h4.4L16 24Z" fill="#12332b" stroke="#12332b" stroke-width="1" stroke-linejoin="round"/>
+</svg>
+<text x="400" y="424" class="name">AnyOwl</text>
+<path d="M36 468h728" class="rule"/>
+<circle cx="57" cy="511" r="21" class="dot"/><text x="57" y="520" class="n">1</text><text x="90" y="520" class="step">Install AnyOwl</text>
+<circle cx="333" cy="511" r="21" class="dot"/><text x="333" y="520" class="n">2</text><text x="366" y="520" class="step">Press Allow</text>
+<circle cx="577" cy="511" r="21" class="dot"/><text x="577" y="520" class="n">3</text><text x="610" y="520" class="step">Use your AI</text>
+</svg>

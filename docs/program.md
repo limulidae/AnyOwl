@@ -4,7 +4,7 @@ This page is for every program that runs on the person's own computer.
 
 ## 1. Start AnyOwl
 
-[Install AnyOwl](use.md), and open its page with `anyowl`. Under AI, at least one AI should show "Ready".
+[Install AnyOwl](../INSTALL.md), and open its page with `anyowl`. Under AI, at least one AI should show "Ready".
 
 ## 2. Connect and ask
 

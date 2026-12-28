@@ -11,5 +11,5 @@ export function getAnyOwl({ userAgent = '', maxTouchPoints = 0 } = globalThis.na
   if (/Android|iPhone|iPad|Mobile/i.test(userAgent) || /Macintosh/.test(userAgent) && maxTouchPoints > 1) return ''
   if (/Windows/.test(userAgent)) return from + '/releases/latest/download/AnyOwl-Setup.exe'
   if (/Macintosh/.test(userAgent)) return from + '/releases/latest/download/AnyOwl-Mac.zip'
-  return from + '#install'
+  return from + '/blob/main/INSTALL.md#linux'
 }

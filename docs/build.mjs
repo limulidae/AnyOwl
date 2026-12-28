@@ -10,7 +10,7 @@ const repo = 'https://github.com/limulidae/AnyOwl'
 const nav = [
   ['Build', [['index', 'Start here'], ['website', 'A website'], ['program', 'A program'], ['agents', 'With a coding agent']]],
   ['Look up', [['reference', 'The protocol'], ['errors', 'All errors'], ['ways', 'Supported AIs']]],
-  ['Use', [['use', 'Install and use'], ['safety', 'Safety']]],
+  ['Use', [['install', 'Install'], ['use', 'Use AnyOwl'], ['safety', 'Safety']]],
 ]
 
 // Pages that are made out of what the program itself uses.
@@ -38,7 +38,7 @@ The packages add three codes of their own: \`not_running\` (AnyOwl is not runnin
   ways: () => {
     const heads = { subscription: 'With a plan the person already pays for', local: 'Open models on the person’s own computer', key: 'With an API key' }
     const tried = { '': 'not yet', 'stand-in': 'the real program and a simulated AI', real: 'a real account' }
-    const row = a => `| **${a.name}**<br>${a.company} | [${new URL(a.official).host}](${a.official}) | ${a.terms?.says ? `${cell(a.terms.says)} ${a.terms.clear ? '' : '**Not fully clear.** '}${a.terms.url ? `[${a.terms.read}](${a.terms.url})` : ''}` : '–'} | ${tried[a.tried || '']} |`
+    const row = a => `| **${a.name}**<br>${a.company} | [${new URL(a.official).host}](${a.official}) | ${a.terms?.says ? `${cell(a.terms.says)} ${a.terms.clear ? '' : '**Not fully clear.** '}${a.terms.url ? `[${a.terms.read}](${a.terms.url})` : ''}` : '–'} | ${a.way === 'local' && a.tried === 'real' ? 'a real model' : tried[a.tried || '']} |`
     return `# Supported AIs
 
 AnyOwl uses only official ways: a company’s own program, a company’s own API, or a model on the person’s computer. This table is made from the adapters. We read the rules of each company on the date shown. This is not legal advice. For a public website, read the original rules, and ask the company if something is important for you.
@@ -73,7 +73,7 @@ let page, ids, wanted = []
 function link(to) {
   if (/^(https?:|#|mailto:)/.test(to)) { if (to[0] === '#') wanted.push([page, page.name, to.slice(1)]); return to }
   const [file, id] = to.split('#')
-  const name = file === '../spec/README.md' ? 'reference' : file.replace(/\.md$/, '')
+  const name = file === '../spec/README.md' ? 'reference' : file === '../INSTALL.md' ? 'install' : file.replace(/\.md$/, '')
   if (!nav.some(([, l]) => l.some(([n]) => n === name))) throw new Error(`${page.name}: ${to} leads nowhere`)
   if (id) wanted.push([page, name, id])
   return (name === 'index' ? './' : name + '.html') + (id ? '#' + id : '')
@@ -176,7 +176,7 @@ mkdirSync(out, { recursive: true })
 const pages = {}
 let reference
 for (const [, list] of nav) for (const [name] of list) {
-  const file = name === 'reference' ? 'spec/README.md' : `docs/${name}.md`
+  const file = name === 'reference' ? 'spec/README.md' : name === 'install' ? 'INSTALL.md' : `docs/${name}.md`
   if (made[name]) writeFileSync(join(root, file), made[name]())
   const text = read(file)
   if (name === 'reference') reference = text

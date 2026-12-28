@@ -203,7 +203,7 @@ test('a website gives each person the file for their computer', async () => {
   const chrome = os => ({ userAgent: `Mozilla/5.0 (${os}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36`, maxTouchPoints: 0 })
   assert.match(getAnyOwl(chrome('Windows NT 10.0; Win64; x64')), /AnyOwl-Setup\.exe$/)
   assert.match(getAnyOwl(chrome('Macintosh; Intel Mac OS X 10_15_7')), /AnyOwl-Mac\.zip$/)
-  assert.match(getAnyOwl(chrome('X11; Linux x86_64')), /#install$/)
+  assert.match(getAnyOwl(chrome('X11; Linux x86_64')), /INSTALL\.md#linux$/)
   assert.equal(getAnyOwl({ ...chrome('Macintosh; Intel Mac OS X 10_15_7'), maxTouchPoints: 5 }), '')
   assert.equal(getAnyOwl(chrome('Linux; Android 16; Pixel 9')), '')
 })

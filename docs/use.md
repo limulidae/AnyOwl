@@ -2,41 +2,17 @@
 
 Do you pay for Claude or ChatGPT? With AnyOwl, your other apps can use that AI too. You do not pay twice, and the apps never see your sign-in. No plan? A key from an AI company works too, or a free AI that runs on your own computer.
 
+![The AnyOwl page: your AI on the left, your apps on the right, and AnyOwl on your computer between them](images/page.jpg)
+
 AnyOwl runs in the background. It has one page in your browser, and you decide everything there:
 
 - **An app gets only the answers.** It sees none of your files, unless you allow a folder. A website can never have one.
 - **You set the limits:** how many questions a day, and how much of your plan.
 - **You see what was asked,** and you can pause or remove an app at any time.
 
-## Install
+## Install, update, remove
 
-- **Windows:** download [AnyOwl-Setup.exe](https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-Setup.exe) and open it.
-- **Mac:** download [AnyOwl-Mac.zip](https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-Mac.zip) and open **Install AnyOwl** in it.
-- **Linux:** run this in a terminal: `curl -fsSL https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.sh | sh`
-
-> There is no release yet, so these files cannot be downloaded today. With Go 1.24 you can build AnyOwl yourself: `git clone https://github.com/limulidae/AnyOwl && cd AnyOwl && go build -o anyowl . && ./anyowl install`
-
-**Your computer may warn you.** No company has signed these files yet, so Windows and the Mac do not know who made them.
-
-- **Windows** says "Windows protected your PC". Press **More info**, then **Run anyway**.
-- **A Mac** says that it could not check the app. Press **Done**. Then open **System Settings**, **Privacy & Security**, and press **Open Anyway**.
-
-You do not need administrator rights, and nothing else has to be installed. AnyOwl goes into your own folder, starts when you sign in, and opens its page in your browser.
-
-**A newer version:** download and open the file again. Your apps stay connected.
-
-**Remove AnyOwl:** on its page, open **Settings**, **Advanced**, and press **Remove AnyOwl**. Or remove it like any other program: on Windows in **Settings**, **Apps**, on a Mac by moving AnyOwl from Applications to the Bin.
-
-**In a terminal** you can also install it with one line:
-
-<!-- tabs -->
-```powershell Windows
-irm https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.ps1 | iex
-```
-```sh Mac and Linux
-curl -fsSL https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.sh | sh
-```
-<!-- /tabs -->
+[How to do this on Windows, Mac and Linux](../INSTALL.md)
 
 ## Add your AI
 
@@ -75,8 +51,6 @@ On your own computer, run this command. Then open the address that `anyowl page`
 ```sh
 ssh -L 7717:127.0.0.1:7717 you@server
 ```
-
-On Linux, AnyOwl stops when you sign out. To prevent this, run `loginctl enable-linger` once.
 
 ## Two computers
 
