@@ -27,7 +27,15 @@ Step 'the command works' { Until 'the command is there' { Test-Path $alias } 10;
 Step 'is opened from the list of apps, and runs' {
   $family = (Get-AppxPackage AnyOwl.Test).PackageFamilyName
   Start-Process "shell:AppsFolder\$family!AnyOwl"
-  Until 'it runs' { "$(& $alias status 2>&1)" -match ' runs at ' }
+  try { Until 'it runs' { "$(& $alias status 2>&1)" -match ' runs at ' } } catch {
+    $more = Get-ChildItem -Force "$env:USERPROFILE\.anyowl" -ErrorAction SilentlyContinue | Out-String
+    $more += Get-Process anyowl* -ErrorAction SilentlyContinue | Out-String
+    $p = Start-Process $alias run -PassThru -NoNewWindow -RedirectStandardError "$env:TEMP\run.txt" -RedirectStandardOutput "$env:TEMP\said.txt"
+    Start-Sleep 5
+    $more += "run: ended $($p.HasExited) $($p.ExitCode) $(Get-Content -Raw "$env:TEMP\run.txt") $(Get-Content -Raw "$env:TEMP\said.txt") status: $(& $alias status 2>&1)"
+    $more += Get-WinEvent -LogName Application -MaxEvents 15 | Where-Object Message -match 'anyowl' | Format-List TimeCreated, Message | Out-String
+    throw "$_`n$more"
+  }
 }
 Step 'keeps its things in .anyowl of the person' { if (-not (Test-Path "$env:USERPROFILE\.anyowl\state.json")) { throw (Get-ChildItem -Force $env:USERPROFILE | Out-String) } }
 Step 'what it starts writes where the person sees it' {
