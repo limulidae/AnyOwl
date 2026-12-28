@@ -74,8 +74,8 @@ if (existsSync('/usr/bin/xdg-open') || win || mac) await step('a website\'s butt
   const site = createServer((q, r) => r.end()).on('upgrade', (q, s) => { came = q.url === '/porter'; s.destroy() })
   await new Promise(go => site.listen(0, '127.0.0.1', go))
   const at = `ai-porter://link?site=${encodeURIComponent(`http://127.0.0.1:${site.address().port}/porter`)}&code=ABCD123456`
-  const open = { env: { ...process.env }, timeout: 20_000, encoding: 'utf8' }
-  const r = win ? spawnSync('powershell', ['-NoProfile', '-Command', `Start-Process '${at}'`], open) : mac ? spawnSync('open', [at], open) : spawnSync('sh', ['-c', `xvfb-run -a sh -c 'xdg-open "${at}"; sleep 15' 2>&1`], open)
+  const open = { env: { ...process.env }, timeout: 30_000, encoding: 'utf8' }
+  const r = win ? spawnSync('powershell', ['-NoProfile', '-Command', `Start-Process '${at}'`], open) : mac ? spawnSync('open', [at], open) : spawnSync('sh', ['-c', `xvfb-run -a dbus-run-session -- sh -c 'xdg-settings set default-web-browser google-chrome.desktop; xdg-open "${at}"; sleep 25' 2>&1`], open)
   try { await until('the site was called', () => came, 40) } catch (e) { throw new Error(e.message + '\n' + (r.stdout || '') + (r.stderr || '')) } finally { site.close(); site.closeAllConnections() }
 })
 await step('is taken out, and leaves nothing that starts', async () => {

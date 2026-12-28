@@ -2,6 +2,7 @@ package desk
 
 import (
 	"context"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -26,7 +27,7 @@ type Shelf struct {
 }
 
 func NewShelf(k *keep.Keeper, specs map[string][]ai.Spec, changed func()) *Shelf {
-	f := ai.Finder{Paths: k.Paths}
+	f := ai.Finder{Apart: filepath.Join(k.Dir, "apart"), Paths: k.Paths}
 	return &Shelf{
 		finder:  f,
 		changed: changed,
@@ -84,6 +85,18 @@ func (s *Shelf) Replace(specs map[string][]ai.Spec) {
 func (s *Shelf) set(id string) ai.Set {
 	a := s.k.AI(id)
 	return ai.Set{Address: a.Address, Env: a.Env, Extra: a.Extra, Key: s.k.Key(id), Model: a.Model, Path: a.Path}
+}
+
+// SignIn is the command by which the person signs in to an AI, and whether that is for ai-porter alone.
+func (s *Shelf) SignIn(id string) (string, bool) {
+	specs := s.Specs(id)
+	if len(specs) == 0 {
+		return "", false
+	}
+	if c, ok := s.drivers[specs[0].Speaks].(*ai.CLI); ok {
+		return c.SignIn(specs[0], s.set(id))
+	}
+	return specs[0].SignIn, false
 }
 
 // Look finds out about one AI now, unless somebody is at it already: then it waits for them.

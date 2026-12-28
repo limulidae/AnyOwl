@@ -36,6 +36,7 @@ type Spec struct {
 	SignIn   string            `json:"signIn,omitempty"` // What the person types to sign in.
 	SignedIn *Probe            `json:"signedIn,omitempty"`
 	Install  map[string]string `json:"install,omitempty"`
+	Own      *Own              `json:"own,omitempty"`
 	Lists    map[string][]Part `json:"lists,omitempty"`
 	Switches *Switches         `json:"switches,omitempty"`
 	Env      map[string]string `json:"env,omitempty"` // Given to the program with every question.
@@ -92,6 +93,7 @@ type Program struct {
 type Box struct {
 	Needs []string `json:"needs,omitempty"`
 	Try   []string `json:"try,omitempty"`
+	Reads bool     `json:"reads,omitempty"` // Commands in it can still read everything the person can.
 }
 
 // Probe runs the program for something it can say without its company, and looks at what it said.
@@ -233,11 +235,23 @@ func (s Spec) Valid() error {
 		if s.Input == nil || (s.Input.Text == "") == (len(s.Input.Lines) == 0) {
 			no("input needs text or lines")
 		}
+		if s.Own != nil && (s.Own.Env == "" || s.Own.Usual == "" || !passed.MatchString(s.Own.Env)) {
+			no("own needs env, one that is passed on, and usual")
+		}
 		if s.SignedIn == nil || s.SignIn == "" {
 			no("signedIn and signIn are missing")
 		}
 		done := false
 		for _, r := range s.Read {
+			for _, m := range []map[string]any{r.When, r.Where} {
+				for _, w := range m {
+					if n, ok := w.(map[string]any); ok {
+						if _, list := n["not"].([]any); !list || len(n) != 1 {
+							no("read: what is not a value is {\"not\": [...]}")
+						}
+					}
+				}
+			}
 			if !slices.Contains(meanings, r.Is) {
 				no("read: %q is not a meaning", r.Is)
 			}

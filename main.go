@@ -4,6 +4,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -65,7 +66,7 @@ func command(args []string) error {
 	case "run":
 		return run()
 	case "", "open":
-		return show("")
+		return show("", "")
 	case "link":
 		// The button of a website gives the whole address: ai-porter://link?site=…&code=…
 		if len(args) == 1 {
@@ -78,14 +79,14 @@ func command(args []string) error {
 		if len(args) != 2 || args[0] == "" || args[1] == "" {
 			return errors.New("use: ai-porter link <site> <code>")
 		}
-		return show("&site=" + url.QueryEscape(args[0]) + "&code=" + url.QueryEscape(args[1]))
+		return show(args[0], args[1])
 	case "start":
 		return ensure()
 	case "page":
 		if err := ensure(); err != nil {
 			return err
 		}
-		at, err := page("")
+		at, err := page("", "")
 		if err != nil {
 			return err
 		}
@@ -128,6 +129,7 @@ func command(args []string) error {
 type here struct {
 	PID     int    `json:"pid"`
 	Port    int    `json:"port"`
+	Secret  string `json:"secret"` // Only the person's own programs can read it, and only the daemon can prove that it knows it.
 	Version string `json:"version"`
 }
 
@@ -160,14 +162,15 @@ func alive() bool {
 	}
 	ctx, end := context.WithTimeout(context.Background(), 5*time.Second)
 	defer end()
-	q, _ := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("http://127.0.0.1:%d/v1", h.Port), nil)
+	n := keep.Random(16)
+	q, _ := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("http://127.0.0.1:%d/v1?prove=%s", h.Port, n), nil)
 	r, err := near.Do(q)
 	if err != nil {
 		return false
 	}
 	defer r.Body.Close()
-	var v struct{ Name string }
-	return json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&v) == nil && v.Name == keep.Name
+	var v struct{ Name, Proof string }
+	return json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&v) == nil && v.Name == keep.Name && hmac.Equal([]byte(v.Proof), []byte(web.Prove(h.Secret, n)))
 }
 
 func ensure() error {
@@ -194,7 +197,7 @@ func settle() error {
 	return errors.New("it did not start; see what it says with: ai-porter run")
 }
 
-func call(method, path string, out any) error {
+func call(method, path string, in, out any) error {
 	h, ok := found()
 	if !ok {
 		return errors.New("it is not running")
@@ -203,7 +206,11 @@ func call(method, path string, out any) error {
 	if err != nil {
 		return err
 	}
-	r, err := http.NewRequest(method, fmt.Sprintf("http://127.0.0.1:%d%s", h.Port, path), nil)
+	var body bytes.Buffer
+	if in != nil {
+		_ = json.NewEncoder(&body).Encode(in)
+	}
+	r, err := http.NewRequest(method, fmt.Sprintf("http://127.0.0.1:%d%s", h.Port, path), &body)
 	if err != nil {
 		return err
 	}
@@ -222,19 +229,19 @@ func call(method, path string, out any) error {
 	return json.NewDecoder(a.Body).Decode(out)
 }
 
-func page(more string) (string, error) {
+func page(site, code string) (string, error) {
 	var t struct{ Ticket string }
-	if err := call("POST", "/command/ticket", &t); err != nil {
+	if err := call("POST", "/command/ticket", map[string]string{"site": site, "code": code}, &t); err != nil {
 		return "", err
 	}
-	return "http://127.0.0.1:" + port() + "/#ticket=" + t.Ticket + more, nil
+	return "http://127.0.0.1:" + port() + "/#ticket=" + t.Ticket, nil
 }
 
-func show(more string) error {
+func show(site, code string) error {
 	if err := ensure(); err != nil {
 		return err
 	}
-	at, err := page(more)
+	at, err := page(site, code)
 	if err != nil {
 		return err
 	}
@@ -291,7 +298,7 @@ func status() error {
 		}
 		Version string
 	}
-	if err := call("GET", "/command/status", &s); err != nil {
+	if err := call("GET", "/command/status", nil, &s); err != nil {
 		return err
 	}
 	fmt.Printf("ai-porter %s runs at http://127.0.0.1:%s\n\nAI\n", s.Version, port())
@@ -345,7 +352,7 @@ func check(id string) error {
 		Version string
 	}
 	fmt.Fprintln(os.Stderr, "Asking three short questions…")
-	if err := call("POST", "/command/check/"+url.PathEscape(id), &v); err != nil {
+	if err := call("POST", "/command/check/"+url.PathEscape(id), nil, &v); err != nil {
 		return err
 	}
 	fmt.Printf("ai-porter check %s\nadapter v%d (%s), program %s, ai-porter %s, %s %s\n", id, v.Adapter, v.Fit, v.Version, keep.Version, runtime.GOOS, runtime.GOARCH)
@@ -382,6 +389,7 @@ func checkSite(args []string) error {
 	if len(args) == 4 {
 		var c *exec.Cmd
 		var said *bytes.Buffer
+		person.Patience = 15 * time.Second
 		person.Ask = func() {
 			said = &bytes.Buffer{}
 			c = exec.Command("sh", "-c", args[3])
@@ -422,7 +430,7 @@ func stop() error {
 	if !ok || !alive() {
 		return nil
 	}
-	if call("POST", "/command/stop", nil) != nil {
+	if call("POST", "/command/stop", nil, nil) != nil {
 		if err := boot.End(h.PID); err != nil {
 			return err
 		}
@@ -536,7 +544,8 @@ func run() error {
 	if err := web.Key(k); err != nil {
 		return err
 	}
-	b, _ := json.Marshal(here{PID: os.Getpid(), Port: at, Version: keep.Version})
+	s.Proof = keep.Random(32)
+	b, _ := json.Marshal(here{PID: os.Getpid(), Port: at, Secret: s.Proof, Version: keep.Version})
 	if err := keep.WriteFile(filepath.Join(dir, "daemon.json"), b); err != nil {
 		return err
 	}

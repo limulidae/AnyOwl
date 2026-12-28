@@ -31,13 +31,13 @@ class Person:
 
     def __init__(self):
         port = json.loads((ROOT / "home" / "daemon.json").read_text())["port"]
-        self.base, self.cookie = f"http://127.0.0.1:{port}", ""
+        self.base, self.key = f"http://127.0.0.1:{port}", ""
         ticket = re.search(r"ticket=([^&\s]+)", subprocess.run([EXE, "page"], capture_output=True, text=True, check=True).stdout)[1]
         with urllib.request.urlopen(urllib.request.Request(self.base + "/ui/enter", json.dumps({"ticket": ticket}).encode())) as r:
-            self.cookie = r.headers["Set-Cookie"].split(";")[0]
+            self.key = json.loads(r.read())["key"]
 
     def call(self, method, path, body=None):
-        q = urllib.request.Request(self.base + path, None if body is None else json.dumps(body).encode(), {"Cookie": self.cookie}, method=method)
+        q = urllib.request.Request(self.base + path, None if body is None else json.dumps(body).encode(), {"X-Page-Key": self.key}, method=method)
         with urllib.request.urlopen(q) as r:
             raw = r.read()
             return json.loads(raw) if raw else None

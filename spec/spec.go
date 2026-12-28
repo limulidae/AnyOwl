@@ -31,10 +31,15 @@ type Person struct {
 	Ask   func()
 	Stop  func()
 	Shows func(words string) error
+	// Patience is how long the person is waited for.
+	Patience time.Duration
 }
 
 // Play plays every case against a site's door, in the porter's part. It tells of each case as it ends.
 func Play(ctx context.Context, door, code string, person Person, tell func(name string, err error)) {
+	if person.Patience == 0 {
+		person.Patience = 2 * time.Minute
+	}
 	names, _ := fs.Glob(Files, "cases/*.json")
 	known := map[string]string{"code": code}
 	for _, n := range names {
@@ -104,7 +109,7 @@ func play(ctx context.Context, door string, steps []step, known map[string]strin
 				return at("the site has closed the line")
 			}
 		case s.Site != nil:
-			late := time.After(2 * time.Minute)
+			late := time.After(person.Patience)
 			if s.Site["type"] != "ask" {
 				late = time.After(10 * time.Second)
 			}

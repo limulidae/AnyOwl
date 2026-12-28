@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"net/url"
@@ -114,7 +115,8 @@ func Dial(ctx context.Context, address string, head http.Header) (*Conn, error) 
 	if err := req.Write(c); err != nil {
 		return fail(err)
 	}
-	r := bufio.NewReaderSize(c, 1<<16)
+	from := &limited{Reader: c, left: 64 << 10}
+	r := bufio.NewReaderSize(from, 1<<12)
 	res, err := http.ReadResponse(r, req)
 	if err != nil {
 		return fail(err)
@@ -123,7 +125,23 @@ func Dial(ctx context.Context, address string, head http.Header) (*Conn, error) 
 		return fail(Refused{res.StatusCode})
 	}
 	_ = c.SetDeadline(time.Time{})
+	from.left = math.MaxInt64
 	return start(c, r, true), nil
+}
+
+// limited ends an answer whose head has no end.
+type limited struct {
+	io.Reader
+	left int64
+}
+
+func (l *limited) Read(p []byte) (int, error) {
+	if l.left <= 0 {
+		return 0, errors.New("the head is too long")
+	}
+	n, err := l.Reader.Read(p[:min(int64(len(p)), l.left)])
+	l.left -= int64(n)
+	return n, err
 }
 
 // reach opens the connection itself, asking the proxy for it when one is set.
@@ -163,7 +181,7 @@ func reach(ctx context.Context, u *url.URL, host string) (net.Conn, error) {
 		return nil, err
 	}
 	// Byte by byte: what follows belongs to the site.
-	res, err := http.ReadResponse(bufio.NewReaderSize(oneByte{c}, 16), req)
+	res, err := http.ReadResponse(bufio.NewReaderSize(oneByte{&limited{c, 64 << 10}}, 16), req)
 	if err != nil {
 		c.Close()
 		return nil, err

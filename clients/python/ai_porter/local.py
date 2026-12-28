@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import hmac
 import http.client
 import json
 import locale
 import os
 import re
+import secrets
 import subprocess
 import sys
 import time
@@ -42,21 +44,20 @@ def _home() -> Path:
 
 
 def _find() -> int | None:
-    ports = [7717]
+    """The port of the person's own ai-porter, which proves that it is: another program could stand there and wait for a token."""
     try:
-        ports.insert(0, json.loads((_home() / "daemon.json").read_text("utf-8"))["port"])
-    except (OSError, ValueError, KeyError):
-        pass  # Not started yet.
-    for port in ports:
-        c = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
+        d = json.loads((_home() / "daemon.json").read_text("utf-8"))
+        prove = secrets.token_hex(16)
+        c = http.client.HTTPConnection("127.0.0.1", d["port"], timeout=2)
         try:
-            c.request("GET", "/v1")
-            if json.loads(c.getresponse().read()).get("name") == "ai-porter":
-                return port
-        except (OSError, ValueError, AttributeError, http.client.HTTPException):
-            pass
+            c.request("GET", "/v1?prove=" + prove)
+            proof = json.loads(c.getresponse().read()).get("proof", "")
         finally:
             c.close()
+        if hmac.compare_digest(proof, hmac.new(d["secret"].encode(), prove.encode(), "sha256").hexdigest()):
+            return d["port"]
+    except (OSError, ValueError, KeyError, AttributeError, http.client.HTTPException):
+        pass  # Not running.
     return None
 
 

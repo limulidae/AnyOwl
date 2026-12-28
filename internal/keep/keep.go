@@ -20,6 +20,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 const (
@@ -119,7 +120,8 @@ type Done struct {
 	Ms     int64     `json:"ms"`
 	Name   string    `json:"name"`
 	Text   string    `json:"text,omitempty"`
-	Said   string    `json:"said,omitempty"` // What went wrong, in the AI's own words.
+	Said   string    `json:"said,omitempty"`  // What went wrong, in the AI's own words.
+	Times  int       `json:"times,omitempty"` // How often the same was refused, when that was more than once.
 	Title  string    `json:"title"`
 }
 
@@ -358,7 +360,14 @@ func (k *Keeper) Drop(id string) error {
 	}
 	k.now.Apps = kept
 	k.dropTalks(func(t Talk) bool { return t.App == id })
-	return k.save()
+	if err := k.save(); err != nil {
+		return err
+	}
+	// The copy that is taken when this file breaks must not bring the app back.
+	if b, err := os.ReadFile(filepath.Join(k.Dir, "state.json")); err == nil {
+		return WriteFile(filepath.Join(k.Dir, "state.last-good.json"), b)
+	}
+	return nil
 }
 
 func today() string { return time.Now().Format("2006-01-02") }
@@ -604,10 +613,32 @@ func (k *Keeper) readLog() {
 	k.rewrite()
 }
 
+// trim takes the oldest lines out, always from the app that has the most: no app can push out what another did.
 func (k *Keeper) trim() {
-	if n := len(k.log) - logLines; n > 0 {
-		k.log = append([]Done(nil), k.log[n:]...)
+	lines := map[string]int{}
+	for _, d := range k.log {
+		lines[d.App]++
 	}
+	gone := map[string]int{}
+	for n := len(k.log) - logLines; n > 0; n-- {
+		most := ""
+		for a := range lines {
+			if lines[a] > lines[most] || lines[a] == lines[most] && a > most {
+				most = a
+			}
+		}
+		lines[most]--
+		gone[most]++
+	}
+	kept := make([]Done, 0, logLines)
+	for _, d := range k.log {
+		if gone[d.App] > 0 {
+			gone[d.App]--
+			continue
+		}
+		kept = append(kept, d)
+	}
+	k.log = kept
 }
 
 func (k *Keeper) rewrite() {
@@ -631,10 +662,33 @@ func Clip(s string, most int) string {
 	return strings.ToValidUTF8(s[:most], "") + "…"
 }
 
+// Shown makes a stranger's text show everything that is in it: what cannot be seen, and what turns the direction of writing round, is
+// written out.
+func Shown(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToValidUTF8(s, "\ufffd") {
+		if r != '\n' && r != '\t' && (unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp, unicode.Co)) {
+			fmt.Fprintf(&b, "⟨U+%04X⟩", r)
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
 // Note adds a line to the log.
 func (k *Keeper) Note(d Done) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	// One that is refused over and over is one line.
+	if d.AI == "" && d.Code != "" {
+		for i := len(k.log) - 1; i >= 0 && d.At.Sub(k.log[i].At) < time.Hour; i-- {
+			if o := &k.log[i]; o.App == d.App && o.AI == "" && o.Code == d.Code {
+				o.Times = max(1, o.Times) + 1
+				return
+			}
+		}
+	}
 	k.log = append(k.log, d)
 	if len(k.log) > logLines+100 {
 		k.trim()
@@ -668,10 +722,7 @@ func (k *Keeper) Log(most int) []Done {
 func (k *Keeper) Close() {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	if k.file != nil {
-		_ = k.file.Close()
-		k.file = nil
-	}
+	k.rewrite()
 }
 
 // ClearLog empties the log, on the disk too.
@@ -688,6 +739,9 @@ func (k *Keeper) ClearLog() {
 func (k *Keeper) CheckFolder(path string) (string, error) {
 	if !filepath.IsAbs(path) {
 		return "", errors.New("folder_relative")
+	}
+	if strings.HasPrefix(path, `\\`) || strings.HasPrefix(path, "//") {
+		return "", errors.New("folder_network") // A share, or another way to write a folder of this computer.
 	}
 	real, err := filepath.EvalSymlinks(filepath.Clean(path))
 	if err != nil {
@@ -706,22 +760,52 @@ func (k *Keeper) CheckFolder(path string) (string, error) {
 			h = r
 		}
 		holds = append(holds, h)
-		// The folders where other programs keep what lets them in.
-		for _, d := range []string{".ssh", ".aws", ".gnupg", ".claude", ".codex", ".config"} {
-			if p := filepath.Join(h, d); Inside(real, p) {
+		for _, d := range secretFolders {
+			p := filepath.Join(h, filepath.FromSlash(d))
+			if within(real, p) {
 				return "", errors.New("folder_secret")
 			}
+			holds = append(holds, p)
 		}
 	}
 	for _, h := range holds {
-		if Inside(h, real) {
+		if within(h, real) {
 			return "", errors.New("folder_wide")
 		}
 	}
-	if Inside(real, own) {
+	if within(real, own) {
 		return "", errors.New("folder_secret")
 	}
 	return real, nil
+}
+
+// secretFolders are where other programs keep what lets them in, under the person's own folder.
+var secretFolders = []string{
+	".ssh", ".aws", ".azure", ".claude", ".codex", ".config", ".copilot", ".docker", ".gemini", ".gnupg", ".kube", ".mozilla", ".password-store", ".thunderbird",
+	".local/share/keyrings", "snap", "Library/Application Support", "Library/Containers", "Library/Keychains",
+	"AppData/Roaming", "AppData/Local/Google", "AppData/Local/Microsoft", "AppData/Local/Packages",
+}
+
+// within tells whether path is folder or under it, by what they are and not by how they are written: some systems take capital and
+// small letters for the same, and have more than one name for a folder.
+func within(path, folder string) bool {
+	if Inside(path, folder) {
+		return true
+	}
+	want, err := os.Stat(folder)
+	if err != nil {
+		return false
+	}
+	for {
+		if i, err := os.Stat(path); err == nil && os.SameFile(i, want) {
+			return true
+		}
+		up := filepath.Dir(path)
+		if up == path {
+			return false
+		}
+		path = up
+	}
 }
 
 // Inside tells whether path is folder or under it. Both must be whole and without links.

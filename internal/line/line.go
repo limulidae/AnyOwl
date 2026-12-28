@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/limulidae/ai-porter/internal/ai"
 	"github.com/limulidae/ai-porter/internal/desk"
 	"github.com/limulidae/ai-porter/internal/keep"
 	"github.com/limulidae/ai-porter/internal/ws"
@@ -358,6 +359,7 @@ func (l *Lines) talk(ctx context.Context, id string) error {
 	// Green from here on: the site itself has answered, over the whole way.
 	l.set(ctx, id, State{On: true})
 	go l.tell(over, c, id)
+	w := work{on: map[string]*context.CancelFunc{}}
 	for {
 		m, raw, err := hear(c)
 		if errors.Is(err, errOdd) {
@@ -379,9 +381,19 @@ func (l *Lines) talk(ctx context.Context, id string) error {
 			if !ok {
 				return errGone
 			}
-			go l.answer(over, c, now, q)
+			// One that is asked again while it is being answered is answered from where the site says, once.
+			it, done, ok := w.begin(over, "ask "+q.ID)
+			if !ok {
+				e := desk.Say(desk.Busy, "", q.Lang)
+				e.ID = q.ID
+				_ = say(c, e)
+				continue
+			}
+			go func() { defer done(); l.answer(it, c, now, q) }()
 		case "stop":
-			go l.d.Stop(id, m.ID)
+			if _, done, ok := w.begin(over, "stop "+m.ID); ok {
+				go func() { defer done(); l.d.Stop(id, m.ID) }()
+			}
 		case "forget":
 			_ = l.k.DropTalk(id, m.ID)
 		case "ping":
@@ -392,12 +404,52 @@ func (l *Lines) talk(ctx context.Context, id string) error {
 	}
 }
 
+// work is what goes on for one site at a time, held to a number: a site that sends the same thing a thousand times is served once.
+type work struct {
+	mu sync.Mutex
+	on map[string]*context.CancelFunc
+	n  int
+}
+
+const workMost = 100
+
+func (w *work) begin(ctx context.Context, name string) (context.Context, func(), bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.n >= workMost {
+		return nil, nil, false
+	}
+	if before := w.on[name]; before != nil {
+		(*before)()
+	}
+	it, end := context.WithCancel(ctx)
+	w.on[name], w.n = &end, w.n+1
+	return it, func() {
+		end()
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		w.n--
+		if w.on[name] == &end {
+			delete(w.on, name)
+		}
+	}, true
+}
+
+// foreign takes out of an event what only the person should read: the AI's own words may name their account, their address or their plan.
+func foreign(e desk.Event) desk.Event {
+	switch {
+	case e.Type == "moving", e.Type == "error" && e.Code != desk.BadRequest && e.Code != desk.NotAllowed && e.Code != desk.Unknown && e.Code != ai.Cannot:
+		e.Said = ""
+	}
+	return e
+}
+
 // answer sends what happens to a question as it happens. When the line breaks the question goes on; asked again with the same id,
 // the site gets what it has not seen.
 func (l *Lines) answer(ctx context.Context, c *ws.Conn, a keep.App, q desk.Question) {
 	r, bad := l.d.Ask(a, q)
 	if bad != nil {
-		_ = say(c, bad)
+		_ = say(c, foreign(*bad))
 		return
 	}
 	n := q.Seen
@@ -407,7 +459,7 @@ func (l *Lines) answer(ctx context.Context, c *ws.Conn, a keep.App, q desk.Quest
 			return
 		}
 		for _, e := range got {
-			if say(c, e) != nil {
+			if say(c, foreign(e)) != nil {
 				return
 			}
 			n = e.N

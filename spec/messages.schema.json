@@ -43,7 +43,7 @@
       "properties": {
         "type": { "enum": ["start", "text", "doing", "waiting", "moving", "done", "error"] },
         "id": { "type": "string" },
-        "n": { "type": "integer", "minimum": 1, "description": "Goes up by one with every event of a question." },
+        "n": { "type": "integer", "minimum": 0, "description": "Goes up by one with every event of a question. 0 for one that was refused before it began." },
         "ai": { "type": "string" },
         "name": { "type": "string" },
         "model": { "type": "string" },

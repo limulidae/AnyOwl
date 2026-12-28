@@ -27,13 +27,13 @@ import (
 
 // house is the whole of ai-porter with a stand-in for the AI.
 type house struct {
-	t      *testing.T
-	ai     *standin.Server
-	at     string
-	cookie *http.Cookie
-	d      *desk.Desk
-	k      *keep.Keeper
-	s      *Server
+	t   *testing.T
+	ai  *standin.Server
+	at  string
+	key string // What the page keeps.
+	d   *desk.Desk
+	k   *keep.Keeper
+	s   *Server
 }
 
 func newHouse(t *testing.T) *house {
@@ -61,12 +61,9 @@ func newHouse(t *testing.T) *house {
 	go func() { _ = srv.Serve(l) }()
 	h.at = "http://" + l.Addr().String()
 	t.Cleanup(func() { end(); h.d.Halt(); _ = srv.Close(); k.Close() })
-	r := h.do("POST", "/ui/enter", `{"ticket":"`+h.s.Ticket()+`"}`, nil)
-	for _, c := range r.Cookies() {
-		h.cookie = c
-	}
-	if h.cookie == nil {
-		t.Fatal("no cookie")
+	_, v := h.json("POST", "/ui/enter", `{"ticket":"`+h.s.Ticket("", "")+`"}`, "")
+	if h.key, _ = v["key"].(string); h.key == "" {
+		t.Fatal("no key")
 	}
 	return h
 }
@@ -83,8 +80,8 @@ func (h *house) do(method, path, body string, head map[string]string) *http.Resp
 		}
 		req.Header.Set(n, v)
 	}
-	if h.cookie != nil && strings.HasPrefix(path, "/ui") {
-		req.AddCookie(h.cookie)
+	if h.key != "" && strings.HasPrefix(path, "/ui") {
+		req.Header.Set(pageKey, h.key)
 	}
 	r, err := http.DefaultTransport.RoundTrip(req)
 	if err != nil {
@@ -248,13 +245,13 @@ func TestDoorIsForThisComputer(t *testing.T) {
 		t.Error("a made-up ticket was taken")
 	}
 	// An app's token opens nothing of the person's.
-	cookie := h.cookie
-	h.cookie = nil
+	key := h.key
+	h.key = ""
 	if code, _ := h.json("GET", "/ui/state", "", token); code != 401 {
 		t.Error("an app sees the page")
 	}
-	h.cookie = cookie
-	ticket := h.s.Ticket()
+	h.key = key
+	ticket := h.s.Ticket("", "")
 	h.do("POST", "/ui/enter", `{"ticket":"`+ticket+`"}`, nil)
 	if r := h.do("POST", "/ui/enter", `{"ticket":"`+ticket+`"}`, nil); r.StatusCode != 403 {
 		t.Error("a ticket is good twice")
@@ -583,6 +580,92 @@ func TestOddWordsFromASite(t *testing.T) {
 		if e["type"] == "error" {
 			t.Fatal(e)
 		}
+	}
+}
+
+// What an AI's company says goes to the person, not to a site: it may name an account, a plan or an address.
+func TestASiteHearsNoStrangersWords(t *testing.T) {
+	h := newHouse(t)
+	site := demo.NewSite("Tea house")
+	web := httptest.NewServer(site)
+	defer web.Close()
+	_, v := h.json("POST", "/ui/knock", `{"site":"`+web.URL+`/porter","code":"`+site.Code("mei")+`"}`, "")
+	h.json("POST", "/ui/links/"+v["id"].(string), `{"yes":true,"rights":{"most":40}}`, "")
+	ctx, end := context.WithTimeout(context.Background(), 10*time.Second)
+	defer end()
+	h.ai.Limit = true
+	a, err := site.Ask(ctx, "mei", map[string]any{"text": "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for e := range a.Events {
+		if e["type"] == "error" {
+			if e["code"] != "limit_used_up" || e["said"] != nil {
+				t.Error(e)
+			}
+			break
+		}
+	}
+	if l := h.k.Log(1); len(l) != 1 || l[0].Said == "" {
+		t.Error("the person is not told", l)
+	}
+}
+
+// A question that is stopped before it says what it took is counted by its length.
+func TestStoppingSavesNoTokens(t *testing.T) {
+	h := newHouse(t)
+	token := h.app(`{}`, `{"most":9,"tokens":400}`)
+	h.do("POST", "/v1/ask", `{"id":"a","text":"<<wait 20>> `+strings.Repeat("word ", 400)+`","stream":true}`, map[string]string{"Authorization": "Bearer " + token})
+	for i := 0; len(h.ai.Asked()) == 0 && i < 100; i++ {
+		time.Sleep(20 * time.Millisecond)
+	}
+	h.json("DELETE", "/v1/ask/a", "", token)
+	if _, v := h.json("POST", "/v1/ask", `{"text":"x"}`, token); v["code"] != "daily_limit" {
+		t.Error(v)
+	}
+}
+
+// Asking again and again for what is refused leaves one line, and pushes nothing out.
+func TestNoiseHidesNothing(t *testing.T) {
+	h := newHouse(t)
+	one, two := h.app(`{}`, `{"most":9}`), h.app(`{}`, `{"most":9}`)
+	h.json("POST", "/v1/ask", `{"id":"early","text":"<<say Early.>>"}`, one)
+	for range 450 {
+		h.json("POST", "/v1/ask", `{"text":"x","web":true}`, two)
+	}
+	if l := h.k.Log(500); len(l) != 2 || l[0].Times != 450 {
+		t.Error(len(l), l[0].Times)
+	}
+	if _, v := h.json("GET", "/v1/ask/early", "", one); v["text"] != "Early." {
+		t.Error(v)
+	}
+}
+
+func TestHangingUp(t *testing.T) {
+	h := newHouse(t)
+	token := h.app(`{}`, `{"most":9}`)
+	for body, goes := range map[string]bool{`{"text":"<<wait 9>> x","stream":true}`: false, `{"text":"<<wait 9>> x"}`: false, `{"id":"mine","text":"<<wait 9>> x","stream":true}`: true} {
+		ctx, end := context.WithTimeout(context.Background(), 300*time.Millisecond)
+		q, _ := http.NewRequestWithContext(ctx, "POST", h.at+"/v1/ask", strings.NewReader(body))
+		q.Header.Set("Authorization", "Bearer "+token)
+		if r, err := http.DefaultClient.Do(q); err == nil {
+			_, _ = io.Copy(io.Discard, r.Body)
+			r.Body.Close()
+		}
+		end()
+		time.Sleep(200 * time.Millisecond)
+		if (len(h.d.Going()) > 0) != goes {
+			t.Error(body, h.d.Going())
+		}
+		h.d.StopApp("")
+	}
+}
+
+func TestProof(t *testing.T) {
+	h := newHouse(t)
+	h.s.Proof = "secret"
+	if _, v := h.json("GET", "/v1?prove=abc", "", ""); v["proof"] != Prove("secret", "abc") {
+		t.Error(v)
 	}
 }
 

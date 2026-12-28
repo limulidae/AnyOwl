@@ -166,7 +166,8 @@ pre { background: var(--sunk); border-radius: 9px; padding: 11px 13px; white-spa
 .tag small { color: inherit; opacity: .75; display: block; line-height: 1.2; font-size: 12px }
 .tag b { font: 700 25px/1.15 var(--mono); letter-spacing: .1em; margin-right: -.1em }
 .wish { border-color: var(--tag) }
-.wish pre { max-width: none; font-size: 14px }
+.wish pre { max-width: none; max-height: none; font-size: 14px }
+.wish h3 { margin-bottom: 0 }
 
 /* Rights */
 .rights { display: grid; grid-template-columns: minmax(0, 1fr); gap: 13px; margin-top: 12px }

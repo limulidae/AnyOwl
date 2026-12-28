@@ -61,7 +61,7 @@ func words(v any) string {
 	return string(b)
 }
 
-// fits tells whether JSON is as a rule wants it: a path to a value, to one of several, to true for "is there", or to null for "is not".
+// fits tells whether JSON is as a rule wants it: a path to a value, to one of several, to "*" for "is there", to null for "is not", or to {"not": […]}.
 func fits(v any, want map[string]any) bool {
 	for p, w := range want {
 		got := at(v, p)
@@ -73,6 +73,13 @@ func fits(v any, want map[string]any) bool {
 			}
 			if !found {
 				return false
+			}
+		case map[string]any:
+			// {"not": [...]}: anything else, so long as it is there.
+			for _, one := range x["not"].([]any) {
+				if got == nil || fmt.Sprint(one) == fmt.Sprint(got) {
+					return false
+				}
 			}
 		case nil:
 			if got != nil {

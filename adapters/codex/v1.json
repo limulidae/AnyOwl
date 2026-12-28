@@ -26,8 +26,9 @@
       { "run": ["exec", "--help"], "has": ["--json", "--ignore-user-config", "--ignore-rules", "--no-subagents", "--web-search", "--ephemeral", "--sandbox", "--skip-git-repo-check", "resume"] },
       { "run": ["features", "list"], "has": ["shell_tool", "unified_exec"] }
     ],
-    "box": { "mac": {}, "linux": {}, "windows": {} }
+    "box": { "mac": { "reads": true }, "linux": { "reads": true }, "windows": { "reads": true } }
   },
+  "own": { "env": "CODEX_HOME", "usual": ".codex", "adds": ["AGENTS.md", "AGENTS.override.md"], "skills": ["{{own}}/skills", "~/.agents/skills"], "sign": "$" },
   "signIn": "codex login",
   "signedIn": { "run": ["login", "status"], "has": ["Logged in"] },
   "install": {
@@ -50,6 +51,8 @@
   },
   "args": [
     { "add": ["exec", "--json", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check", "-c", "approval_policy=\"never\"", "{{switches}}"] },
+    { "add": ["-c", "skills.include_instructions=false"] },
+    { "if": "!folder", "add": ["-c", "include_environment_context=false", "-c", "project_doc_max_bytes=0"] },
     { "if": "!continue", "add": ["--no-subagents"] },
     { "if": "continue", "add": ["-c", "agents.enabled=false"] },
     { "if": "web", "add": ["--web-search", "live"] },
@@ -79,6 +82,7 @@
     { "when": { "type": "item.completed", "item.type": "file_change" }, "is": "result", "name": "Edit", "get": { "id": "item.id", "failed": "item.status" }, "what": ["item.changes.0.path"] },
     { "when": { "type": "item.completed", "item.type": "web_search" }, "is": "result", "name": "WebSearch", "get": { "id": "item.id" }, "what": ["item.query"] },
     { "when": { "type": "item.completed", "item.type": ["tool_call", "mcp_tool_call", "collab_tool_call", "image_generation"] }, "is": "result", "name": "Tool", "get": { "id": "item.id", "name": "item.tool", "failed": "item.status" } },
+    { "when": { "type": ["item.started", "item.completed"], "item.type": { "not": ["agent_message", "reasoning", "error", "todo_list", "command_execution", "file_change", "web_search", "tool_call", "mcp_tool_call", "collab_tool_call", "image_generation"] } }, "is": "tool", "get": { "id": "item.id", "name": "item.type" } },
     { "when": { "type": "turn.failed" }, "is": "fail", "get": { "words": "error.message" } },
     { "when": { "type": "turn.completed" }, "is": "done", "get": { "in": "usage.input_tokens", "out": "usage.output_tokens" } }
   ],

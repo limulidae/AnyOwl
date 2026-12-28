@@ -247,7 +247,7 @@ func (d *Desk) sweep() {
 		at time.Time
 		k  string
 	}
-	var done []old
+	done := map[string][]old{} // By app: one that asks a lot does not push out what another has yet to fetch.
 	for k, r := range d.runs {
 		r.mu.Lock()
 		ended := r.ended
@@ -256,13 +256,15 @@ func (d *Desk) sweep() {
 			if now.Sub(ended) > keptFor {
 				delete(d.runs, k)
 			} else {
-				done = append(done, old{ended, k})
+				done[r.App.ID] = append(done[r.App.ID], old{ended, k})
 			}
 		}
 	}
-	slices.SortFunc(done, func(a, b old) int { return a.at.Compare(b.at) })
-	for i := 0; i < len(done)-keptMost; i++ {
-		delete(d.runs, done[i].k)
+	for _, l := range done {
+		slices.SortFunc(l, func(a, b old) int { return a.at.Compare(b.at) })
+		for i := 0; i < len(l)-keptMost; i++ {
+			delete(d.runs, l[i].k)
+		}
 	}
 	for k, at := range d.stops {
 		if now.Sub(at) > keptFor {
@@ -461,7 +463,7 @@ func (d *Desk) wish(ctx context.Context, r *Run, tool, what string) bool {
 	d.wishes[w.ID] = w
 	d.mu.Unlock()
 	r.hold(1)
-	r.add(Event{Type: "waiting", What: tool + ": " + what})
+	r.add(Event{Type: "waiting", What: keep.Clip(tool+": "+what, 2000)})
 	d.Changed()
 	defer func() {
 		d.mu.Lock()
@@ -556,6 +558,10 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 		one = q.AI
 		if !slices.Contains(ids, one) {
 			return nil, ai.NoAI, q.AI + " is not an AI that is known here"
+		}
+		// One that costs money for every question is the person's to choose, not the app's.
+		if first := slices.IndexFunc(ids, d.Shelf.Ready); d.Shelf.spec(one).Way == "key" && (first < 0 || ids[first] != one) {
+			return nil, NotAllowed, name(one) + " costs money for each question; its person has to choose it for this app"
 		}
 	}
 	able := func(id string) string {
@@ -678,10 +684,20 @@ func (d *Desk) answer(r *Run) {
 	}
 	if line.Code == ai.Locked {
 		line.Said = last.Said // What it reached for is what the person needs to see.
+	} else if line.Text == "" {
+		// Which tools were used stays; a search or a command is made of words.
+		line.Did = slices.Clone(line.Did)
+		for i := range line.Did {
+			line.Did[i].What = ""
+		}
 	}
 	d.k.Note(line)
 	r.cancel()
 	r.add(last)
+	// The answer is kept for a while; the question is not needed any more, and may be large.
+	r.mu.Lock()
+	r.Q.Text, r.Q.System, r.Q.Images, r.Q.Schema = "", "", nil, nil
+	r.mu.Unlock()
 	d.Changed()
 }
 
@@ -782,6 +798,18 @@ func (d *Desk) run(r *Run) Event {
 		}
 		r.add(Event{Type: "moving", AI: ids[i+1], Name: d.Shelf.spec(ids[i+1]).Name, Said: bad.Words})
 	}
+	if got.Used == (ai.Tokens{}) {
+		// It did not say: it was stopped before its end, or it never does. What went back and forth is counted by its length.
+		r.mu.Lock()
+		size, asked := 0, bad != nil && bad.Code == ai.Stopped
+		for _, e := range r.events {
+			size, asked = size+len(e.Text), asked || e.Type == "start"
+		}
+		r.mu.Unlock()
+		if asked {
+			d.k.Spend(now.ID, int64(size+len(q.Text)+len(q.System))/4+1)
+		}
+	}
 	d.k.Spend(now.ID, got.Used.In+got.Used.Out)
 	r.mu.Lock()
 	id, isLate := r.ai, late
@@ -839,6 +867,8 @@ func (d *Desk) ask(r *Run, a keep.App, id, folder string, talk *keep.Talk) (ai.R
 		model = a.Model
 	} else if q.AI != "" && q.AI != id {
 		model = "" // It was meant for another AI.
+	} else if spec.Way == "key" && a.AI != id {
+		model = "" // Models differ in price a hundredfold. The person chooses, unless they gave this app this AI.
 	}
 	if model == "" {
 		model = d.k.AI(id).Model

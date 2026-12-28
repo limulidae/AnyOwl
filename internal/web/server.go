@@ -3,6 +3,7 @@ package web
 
 import (
 	"bytes"
+	"crypto/hmac"
 	"crypto/sha256"
 	"crypto/subtle"
 	"embed"
@@ -32,7 +33,7 @@ import (
 var files embed.FS
 
 const (
-	cookie     = "ai-porter"
+	pageKey    = "X-Page-Key"
 	usualDaily = 300
 	mostDaily  = 100_000
 	linkWaits  = 15 * time.Minute
@@ -67,18 +68,29 @@ type Server struct {
 	mu      sync.Mutex
 	links   map[string]*Link
 	port    int
-	tickets map[string]time.Time
+	tickets map[string]ticket
+	Proof   string // By this a program knows that it is this daemon that answers, and not something else on its port.
+}
+
+// ticket lets one browser in, once.
+type ticket struct {
+	until      time.Time
+	site, code string // What the person came for, when a site's button started the program.
 }
 
 func New(k *keep.Keeper, d *desk.Desk, l *line.Lines, port int, end func()) *Server {
-	return &Server{quit: end, d: d, k: k, l: l, links: map[string]*Link{}, port: port, tickets: map[string]time.Time{}}
+	return &Server{quit: end, d: d, k: k, l: l, links: map[string]*Link{}, port: port, tickets: map[string]ticket{}}
 }
 
 func (s *Server) Handler() http.Handler {
 	m := http.NewServeMux()
 	// What anyone here may know: that it is this, and which version.
 	m.HandleFunc("GET /v1", func(w http.ResponseWriter, r *http.Request) {
-		give(w, 200, map[string]any{"name": keep.Name, "version": keep.Version, "protocol": keep.Protocol})
+		out := map[string]any{"name": keep.Name, "version": keep.Version, "protocol": keep.Protocol}
+		if n := r.URL.Query().Get("prove"); n != "" && len(n) <= 200 && s.Proof != "" {
+			out["proof"] = Prove(s.Proof, n)
+		}
+		give(w, 200, out)
 	})
 	m.HandleFunc("POST /v1/connect", s.connect)
 	m.HandleFunc("GET /v1/connect/{id}", s.connected)
@@ -123,6 +135,10 @@ func (s *Server) guard(next http.Handler) http.Handler {
 			http.Error(w, "this address answers its own computer only", http.StatusForbidden)
 			return
 		}
+		if p := r.URL.Path; (strings.HasPrefix(p, "/ui/") || strings.HasPrefix(p, "/command/") || strings.HasPrefix(p, "/v1/connect")) && !mine(r) {
+			http.Error(w, "this is for the person who runs it", http.StatusForbidden)
+			return
+		}
 		origin := r.Header.Get("Origin")
 		door := strings.HasPrefix(r.URL.Path, "/v1") || strings.HasPrefix(r.URL.Path, "/openai/")
 		switch {
@@ -136,6 +152,20 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// mine looks at who is at the other end, where the system can tell.
+func mine(r *http.Request) bool {
+	here, ok := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr)
+	from, err := net.ResolveTCPAddr("tcp", r.RemoteAddr)
+	return ok && err == nil && boot.Mine(from.Port, here.Port)
+}
+
+// Prove answers a program that wants to know who it is talking to before it gives its token.
+func Prove(secret, n string) string {
+	h := hmac.New(sha256.New, []byte(secret))
+	h.Write([]byte(n))
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 func ownHost(host string) bool {
@@ -235,7 +265,7 @@ func (s *Server) show(more string) bool {
 		s.shown = time.Now()
 	}
 	s.mu.Unlock()
-	return soon || boot.Open(fmt.Sprintf("http://127.0.0.1:%d/#ticket=%s%s", s.port, s.Ticket(), more)) == nil
+	return soon || boot.Open(fmt.Sprintf("http://127.0.0.1:%d/#ticket=%s%s", s.port, s.Ticket("", ""), more)) == nil
 }
 
 func (s *Server) addLink(k *Link) bool {
@@ -246,8 +276,8 @@ func (s *Server) addLink(k *Link) bool {
 		if time.Since(o.At) > linkWaits {
 			s.end(o, "no")
 			delete(s.links, id)
-		} else if o.answer == "" {
-			waiting++
+		} else if o.answer == "" && o.Kind == k.Kind {
+			waiting++ // Programs that ask cannot keep the person from linking a site.
 		}
 	}
 	if waiting >= linksMost {
@@ -355,12 +385,16 @@ func (s *Server) ask(w http.ResponseWriter, r *http.Request, a keep.App) {
 	if in.Lang == "" {
 		in.Lang = r.Header.Get("Accept-Language")
 	}
+	named := in.ID != ""
 	run, bad := s.d.Ask(a, in.Question)
 	if bad != nil {
 		give(w, desk.Mean(bad.Code).Status, bad)
 		return
 	}
 	s.follow(w, r, run, in.Stream, in.Seen)
+	if !named && r.Context().Err() != nil {
+		s.d.Stop(a.ID, run.Q.ID) // Whoever asked is gone, and gave no name to ask for it again by.
+	}
 }
 
 func (s *Server) asked(w http.ResponseWriter, r *http.Request, a keep.App) {
@@ -373,8 +407,7 @@ func (s *Server) asked(w http.ResponseWriter, r *http.Request, a keep.App) {
 	s.follow(w, r, run, r.URL.Query().Get("stream") != "", seen)
 }
 
-// follow gives the answer when it is there, or everything on the way to it, a line of JSON to an event. Hanging up stops nothing: the
-// question can be found again by its id.
+// follow gives the answer when it is there, or everything on the way to it, a line of JSON to an event.
 func (s *Server) follow(w http.ResponseWriter, r *http.Request, run *desk.Run, stream bool, n int) {
 	if !stream {
 		if e, ok := run.Wait(r.Context()); ok {
@@ -410,17 +443,17 @@ func (s *Server) follow(w http.ResponseWriter, r *http.Request, run *desk.Run, s
 
 // The person's page
 
-// Ticket is good once, for a minute: `ai-porter` opens the page with it, and the browser keeps a cookie from then on.
-func (s *Server) Ticket() string {
+// Ticket is good once, for five minutes: `ai-porter` opens the page with it, and the page keeps a key from then on.
+func (s *Server) Ticket(site, code string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for t, until := range s.tickets {
-		if time.Now().After(until) {
+	for t, one := range s.tickets {
+		if time.Now().After(one.until) {
 			delete(s.tickets, t)
 		}
 	}
 	t := keep.Random(24)
-	s.tickets[t] = time.Now().Add(5 * time.Minute)
+	s.tickets[t] = ticket{time.Now().Add(5 * time.Minute), site, code}
 	return t
 }
 
@@ -429,26 +462,23 @@ func digest(s string) string {
 	return hex.EncodeToString(d[:])
 }
 
-// The secrets behind the page: one in a file, for the command; one in the browsers' cookies, of which only a digest is kept.
+// The secrets behind the page: one in a file, for the command; one in each browser that was let in, of which only a digest is kept. It is no
+// cookie: those go to every port of a computer.
 
 func (s *Server) commandKey() string {
 	b, _ := os.ReadFile(filepath.Join(s.k.Dir, "command.key"))
 	return strings.TrimSpace(string(b))
 }
 
-func (s *Server) cookies() []string {
+func (s *Server) browsers() []string {
 	b, _ := os.ReadFile(filepath.Join(s.k.Dir, "browsers"))
 	return strings.Fields(string(b))
 }
 
 func (s *Server) person(r *http.Request) bool {
-	c, err := r.Cookie(cookie)
-	if err != nil {
-		return false
-	}
-	d := digest(c.Value)
+	d := digest(r.Header.Get(pageKey))
 	ok := false
-	for _, k := range s.cookies() {
+	for _, k := range s.browsers() {
 		ok = subtle.ConstantTimeCompare([]byte(k), []byte(d)) == 1 || ok
 	}
 	return ok
@@ -463,15 +493,15 @@ func (s *Server) enter(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.mu.Lock()
-	until, ok := s.tickets[in.Ticket]
+	one, ok := s.tickets[in.Ticket]
 	delete(s.tickets, in.Ticket)
 	s.mu.Unlock()
-	if !ok || time.Now().After(until) {
+	if !ok || time.Now().After(one.until) {
 		give(w, 403, map[string]any{"code": "ticket"})
 		return
 	}
 	value := keep.Random(32)
-	all := append(s.cookies(), digest(value))
+	all := append(s.browsers(), digest(value))
 	if len(all) > 20 {
 		all = all[len(all)-20:]
 	}
@@ -479,8 +509,7 @@ func (s *Server) enter(w http.ResponseWriter, r *http.Request) {
 		give(w, 500, map[string]any{"code": "disk"})
 		return
 	}
-	http.SetCookie(w, &http.Cookie{HttpOnly: true, MaxAge: 400 * 86400, Name: cookie, Path: "/ui", SameSite: http.SameSiteStrictMode, Value: value})
-	w.WriteHeader(http.StatusNoContent)
+	give(w, 200, map[string]any{"key": value, "site": one.site, "code": one.code})
 }
 
 func (s *Server) static(w http.ResponseWriter, r *http.Request) {

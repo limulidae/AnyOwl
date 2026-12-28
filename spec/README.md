@@ -28,18 +28,18 @@ A question is the same JSON at both doors.
 | Field | | |
 | --- | --- | --- |
 | `text` | string | What is asked. The only field that must be there. |
-| `id` | string | Your own name for the question: letters, digits and `. : _ -`, up to 80. Asked again with the same `id`, it is the same question and is answered once. Needed over a WebSocket; made up for you over HTTP. |
+| `id` | string | Your own name for the question: letters, digits and `. : _ -`, up to 80. Asked again with the same `id`, it is the same question and is answered once. Needed over a WebSocket. Without one over HTTP, hanging up stops the question. |
 | `system` | string | Who the AI is and what it is to do. Keep instructions here and other people's words in `text`. |
 | `schema` | object | A JSON Schema. The answer is then one JSON value, in `json`. |
 | `images` | list | `{"type": "image/png", "data": "<base64>"}` |
 | `web` | bool | It may search the web. Needs that right. |
-| `remember` | bool | Keep this as a conversation. The answer brings its `conversation`. |
-| `after` | string | Go on with that conversation. |
+| `remember` | bool | Keep this as a conversation. The answer brings its `conversation`. Beside `after` it changes nothing. |
+| `after` | string | Go on with that conversation. The answer brings the same name again. |
 | `folder` | string | Work in this folder: whole path, on the porter's computer. Needs that right. Never open to websites. |
 | `write` | bool | It may change files in the folder. |
 | `commands` | bool | It may run commands, as far as the person allowed: after asking them, inside a sandbox, or freely. |
 | `effort` | string | `low`, `medium` or `high`. A wish; an AI that has no such setting does not follow it. |
-| `ai`, `model` | string | A wish for one AI, or one model of it. The person's own choice comes first. Better left out: ask for what you need, not for a brand. |
+| `ai`, `model` | string | A wish for one AI, or one model of it. The person's own choice comes first, and an AI that costs money for each question is never taken on a wish. Better left out: ask for what you need, not for a brand. |
 | `minutes` | number | How long it may take, 1 to 240. Usually 20. Time spent waiting for the person does not count. |
 | `title` | string | What the person sees in their list. Without it, the beginning of `text`. |
 | `private` | bool | Keep the words out of the person's log. The question is still listed. |
@@ -56,19 +56,19 @@ What happens is told in events. Each has the question's `id` and a number `n` th
 | `text` | The next words, in `text`. Some AIs only give the whole answer at once: `can.stream` says which. |
 | `doing` | It did something in the folder or on the web: `what`, `ok` |
 | `waiting` | The person is being asked for something: `what` |
-| `moving` | The first AI's allowance is used up, and the person has allowed another to take over: `ai`, `name` |
+| `moving` | The first AI's allowance is used up before it said a word, and the person has allowed another to take over: `ai`, `name` |
 | `done` | `text`, and `json` where a schema was given; `ai`, `name`, `model`, `ms`; `conversation`; `did`, the list of what it did; `used`, the tokens it took (`in`, `out`), where the AI says so |
-| `error` | `code`, `message`, `fix` and sometimes `said`, the AI's own words |
+| `error` | `code`, `message`, `fix` and sometimes `said`, what exactly was wrong. The words of an AI's company are told to programs on the same computer only: they may name an account. One that was refused before it began has `n` 0. |
 
 `message` says what happened and `fix` what to do next, both fit to be shown to people. Programs go by `code`; all codes are in `errors.json`.
 
-Words that came as `text` events are a first sight of the answer. What counts is the `text` of `done`.
+Words that came as `text` events are a first sight of the answer. What counts is the `text` of `done`: it is the whole answer again, without spaces at its ends. Show one or the other, not both.
 
-An answer is kept for 20 minutes. A question goes on when the line breaks; ask again with the same `id` and `seen`, and you get the rest.
+An answer is kept for 20 minutes. A question goes on when the line breaks; to end it, stop it. Only one asked over HTTP without an `id` ends when you hang up. Ask again with the same `id` and `seen`, and you get the rest. Only when the porter itself was started anew is the question asked anew, and then `n` begins at 1 again; so take a `done` or an `error` whatever its `n`.
 
 ## What an AI can do
 
-Ask before you ask: `status` lists the AIs this app may be answered by, the first one first.
+Ask before you ask: `status` lists the AIs this app may be answered by, in their order. The first that is `ready` answers.
 
 ```json
 { "id": "claude", "name": "Claude Code", "way": "subscription", "ready": true,
@@ -80,7 +80,11 @@ Something the AI cannot do is refused with `cannot`. It is never left out in sil
 
 ## The local door
 
-Plain HTTP at `http://127.0.0.1:7717`. When another program had that port first, the porter takes the next free one and writes it to `daemon.json` in the folder `.ai-porter` of the person's home: `{"port": 7718}`.
+Plain HTTP at `http://127.0.0.1`, on the port that stands in `daemon.json` in the folder `.ai-porter` of the person's home (or the folder that `AI_PORTER_HOME` names): `{"port": 7717, "secret": "…"}`. The file is there while the porter runs and goes when it stops. No file, or nobody at that port: it is not running; say so, and do not try other ports. Usually the port is 7717.
+
+`GET /v1` answers `{"name": "ai-porter", "version", "protocol"}` to anyone. With `?prove=<something random>` it adds `proof`, the HMAC-SHA256 of that text under `secret`, in hexadecimal. Only the person's own porter can say it: check it before you send a token on a computer that several people use.
+
+Whatever goes wrong is answered with one JSON object like an `error` event, also where you asked for a stream. 401 with `not_linked` means that the token is no good any more: connect again.
 
 Requests that come from a web page (with an `Origin`) are refused.
 
@@ -175,7 +179,7 @@ Make a code for the person who is signed in to your site: at least 8 letters and
 ai-porter://link?site=https%3A%2F%2Fyour.site%2Fporter&code=K7M2PQRS
 ```
 
-It opens the porter wherever one is installed, running or not. Nothing happens on a computer that has none, so say beside it where to get one. This address does the same while the porter runs, without the browser asking first:
+Write the address with `https://`. It opens the porter wherever one is installed, running or not. Nothing happens on a computer that has none, so say beside it where to get one. This address does the same while the porter runs. The browser does not ask first, so the porter does:
 
 ```
 http://127.0.0.1:7717/connect#site=https%3A%2F%2Fyour.site%2Fporter&code=K7M2PQRS
@@ -193,7 +197,9 @@ porter ▶ { "type": "agree", "computer": "Mei's laptop" }
 site   ▶ { "type": "linked", "token": "…" }
 ```
 
-The token is yours to make: random, at least 32 characters. Keep only its SHA-256, with the account it belongs to. A code that is wrong, used or old gets `{ "type": "refused" }`. A person who says no simply hangs up.
+The token is yours to make: random, at least 32 characters. Keep only its SHA-256, with the account it belongs to. The porter hangs up after `linked` and calls again with it.
+
+A code is used up by the `hello` that brings it, whatever comes after. One that is wrong, used or old gets `{ "type": "refused" }`, and you close the line; so it is after every `refused`. Between `who` and `agree` the person thinks, for up to 15 minutes. One who says no simply hangs up.
 
 ### 2. Every time
 
@@ -215,7 +221,7 @@ porter ▶ { "type": "done", "id": "q1", "n": 3, "text": "Hello!", … }
 | Site says | |
 | --- | --- |
 | `ask` | A question; `id` is needed |
-| `stop` | `{ "id" }` Stop it. Its last event is `error` with `stopped`. |
+| `stop` | `{ "id" }` Stop it. Its last event is `error` with `stopped`. When the line is broken just then, say it after the next `welcome`; there is no need to ask again first. One for a question that never came is not answered, and holds if it comes. |
 | `forget` | `{ "id" }` Forget a conversation |
 | `ping` | Answered with `pong` |
 | `bye` | Unlinked, for good |
@@ -228,11 +234,12 @@ It will: laptops sleep, servers are replaced, some hosts end every connection af
 
 - Keep questions that have no `done` or `error` yet. After the next `welcome`, ask them again with the same `id` and with `seen`. What was answered meanwhile arrives at once, and nothing is asked of the AI twice.
 - Wait at least 75 seconds for a computer that was here a moment ago before you tell people that it is off.
-- The porter sends a WebSocket ping every 25 seconds. A line on which nothing arrives for 70 seconds counts as broken, on both sides.
+- When none of their computers comes back, tell people so in words of your own; as a code, `computer_off` is left to you.
+- The porter sends a WebSocket ping every 25 seconds. Where your library hides those from you, send `ping` as often and count the `pong`. A line on which nothing arrives for 70 seconds counts as broken, on both sides.
 
 ### Several computers
 
-One account may link several. Ask the one that connected last and is `ready`. A question stays with the computer it was asked of; give it to another only when the first has sent no event for it.
+One account may link several. Ask the one that connected last and is `ready`. A question stays with the computer it was asked of; give it to another only when the first has sent no event for it. A conversation lives on the computer it began on: ask that one, or begin anew. When none is ready, ask the one that connected last all the same; its error says why.
 
 ### Rules
 
@@ -240,8 +247,9 @@ One account may link several. Ask the one that connected last and is `ready`. A 
 - Give a question only to computers of the account that asked it, and take events only for questions that this computer was asked.
 - A message may have up to 32 MB. Answer a WebSocket `ping`, and mask nothing: the porter is the client.
 - `wss://` only. `ws://` is dialled to the same computer alone, for development.
+- An answer comes from the person's own computer. Take it for what they could have typed themselves: show it as text, and grade, allow or bill nobody by it.
 - A website is never given folders or commands. It cannot ask for them.
 
 ## Versions
 
-`protocol` is raised only when something an app relies on changes or goes. New fields and new events may come at any time: pass over those you do not know. A porter that speaks a newer version goes on speaking the older ones.
+`protocol` is raised only when something an app relies on changes or goes. New fields and new events may come at any time: pass over those you do not know. A porter says in `hello` the newest version it speaks, and goes on speaking the older ones: answer in the one you know.

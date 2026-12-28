@@ -81,6 +81,7 @@ export function porterSite({ app, about, needs, url, store = memoryStore(), bus 
       me = { account: l.account, computer: l.computer, key, since: `${Date.now()}-${randomInt(1e9)}`, status: null }
       // What is said to this computer, from whichever server; and the question who is here.
       offs.push(listen('to:' + key, m => { say(m); if (m.type === 'bye') line.close(1000) }), listen('who:' + me.account, here))
+      line.known = true // From here on it may send long answers.
       say({ type: 'welcome' })
     }
 

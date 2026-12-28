@@ -4,9 +4,10 @@ let S = null            // What ai-porter says there is.
 let lang = 'en'
 let view = 'apps'
 let away = false        // ai-porter does not answer.
-let barred = false      // This browser has no cookie.
+let barred = false      // This browser was not let in.
 let elsewhere = null    // Whether the page could be opened in a browser that has.
-let came = null         // The site and code that this browser came with.
+let came = null         // The site and code that a link brought to this browser, for the person to go on with.
+const shown = new Map() // When each thing that waits for a yes was first seen here.
 let toast = null
 let dialog = null       // What is asked in front of everything: a function that draws it.
 let past = null
@@ -21,7 +22,7 @@ const t = (en, zh) => lang === 'zh-TW' ? zh : en
 // Talking to ai-porter
 
 async function call(method, path, body) {
-  const r = await fetch(path, { method, body: body === undefined ? undefined : JSON.stringify(body), headers: body === undefined ? {} : { 'Content-Type': 'application/json' } })
+  const r = await fetch(path, { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { 'X-Page-Key': localStorage.getItem('key') || '', ...(body !== undefined && { 'Content-Type': 'application/json' }) } })
   const v = r.status === 204 ? {} : await r.json().catch(() => ({}))
   if (r.status === 401 && v.code === 'person' && !barred) letIn()
   if (!r.ok) throw Object.assign(new Error(v.code), { code: v.code })
@@ -68,6 +69,7 @@ const wrong = code => ({
   app_gone: t('This app is not linked any more.', '這個 app 已經斷開。'),
   folder_relative: t('Write the whole path of the folder.', '請寫資料夾的完整路徑。'),
   folder_missing: t('There is no such folder.', '沒有這個資料夾。'),
+  folder_network: t('A folder on the network cannot be given. Use one on this computer.', '不能給網路上的資料夾，請用這台電腦裡的。'),
   folder_wide: t('That is too much: an app gets one project folder, not your home folder or the whole disk.', '範圍太大了：請給單一專案的資料夾，不要給整個家目錄或整顆硬碟。'),
   folder_secret: t('Keys and sign-ins are kept there. No app gets that folder.', '那裡放著金鑰和登入資料，不能給任何 app。'),
   no_screen: t('No window can be opened on this computer. Run the command in a terminal.', '這台電腦開不了視窗，請在終端機執行指令。'),
@@ -139,15 +141,39 @@ const ready = a => a.ready
 
 // Asking the person: a new app, and what an AI wants to do
 
+// A yes counts only once it could be read: not from a click that was meant for what stood here a moment ago.
+const unread = 700
+function yesButton(id, make) {
+  if (!shown.has(id)) { shown.set(id, Date.now()); setTimeout(draw, unread + 30) }
+  return make(Date.now() - shown.get(id) < unread)
+}
+addEventListener('focus', () => { for (const id of shown.keys()) shown.set(id, Date.now()); setTimeout(draw, unread + 30); if (S) draw() })
+
 function rightsOf(key, from) {
   if (!draft.has(key)) draft.set(key, structuredClone(from))
   return draft.get(key)
 }
 const set = (r, k, v) => { r[k] = v; r.changed = true; draw() }
 
+const strength = ['no', 'ask', 'box', 'yes']
+const usual = 300
+
+// wanted is what the form begins with. Nothing an app asks for loosens a limit: those are the person's.
 function wanted(l) {
-  const n = l.needs || {}
-  return { ai: '', commands: (n.folders || []).length ? n.commands || 'no' : 'no', folders: (n.folders || []).map(f => ({ path: f.path, write: !!f.write })), most: n.daily || 300, share: 0, tokens: 0, web: !!n.web }
+  const n = l.needs || {}, has = l.more && S.apps.find(a => a.id === l.more)
+  if (has) {
+    const r = { ...structuredClone(has.rights), ai: has.ai || '', share: has.rights.share || 0, tokens: has.rights.tokens || 0, folders: structuredClone(has.rights.folders || []) }
+    r.web ||= !!n.web
+    for (const f of n.folders || []) {
+      const old = r.folders.find(x => x.path === f.path)
+      old ? old.write ||= !!f.write : r.folders.push({ path: f.path, write: !!f.write })
+    }
+    if (r.folders.length && strength.indexOf(n.commands) > strength.indexOf(r.commands)) r.commands = n.commands
+    return r
+  }
+  // One that is paid for by the question gets a limit from the start.
+  const paid = S.ai.find(ready)?.way === 'key'
+  return { ai: '', commands: (n.folders || []).length ? n.commands || 'no' : 'no', folders: (n.folders || []).map(f => ({ path: f.path, write: !!f.write })), most: Math.min(n.daily || usual, usual), share: 0, tokens: paid ? 200000 : 0, web: !!n.web }
 }
 
 const plain = r => ({ commands: r.commands, folders: r.folders, most: Number(r.most) || 1, share: Number(r.share) || 0, tokens: Number(r.tokens) || 0, web: r.web })
@@ -157,10 +183,11 @@ function rightsForm(key, r, kind) {
   const local = kind === 'local'
   const answers = r.ai ? S.ai.filter(a => a.id === r.ai) : S.ai.filter(ready)
   const tells = answers.some(a => a.tells.plan)
+  const apart = S.ai.filter(a => a.can.folders && a.reads).map(a => a.name)
   const finer = r.share > 0 || r.tokens > 0 || unfolded.has('limits ' + key)
   const commands = [
     ['no', t('No commands', '不能執行指令')],
-    ['ask', t('Commands, asking me each time', '可以執行指令，每次先問我')],
+    ['ask', t('Commands, asking me first (it may look around in the folder without)', '可以執行指令，先問我（只是在資料夾裡查看就不問）')],
     ['box', t('Commands inside a sandbox', '可以執行指令，關在沙盒裡')],
     ['yes', t('Any command, without asking', '任何指令都可以，不問我')],
   ]
@@ -176,7 +203,7 @@ function rightsForm(key, r, kind) {
         h('input', { type: 'text', spellcheck: 'false', autocapitalize: 'off', placeholder: S.system === 'windows' ? 'C:\\Users\\…\\project' : '/home/…/project', 'aria-label': t('Whole path of a folder', '資料夾的完整路徑') }), h('button', { class: 'small' }, t('Add folder', '加資料夾'))),
       r.folders.length > 0 && pick(r.commands, commands, v => set(r, 'commands', v), t('Commands', '指令')),
       r.folders.length > 0 && r.commands === 'yes' && h('p', { class: 'careful' }, t('A command can reach everything you can, not only this folder. Choose this only for a program you trust as much as yourself.', '指令碰得到你碰得到的一切，不只這個資料夾。只有像信任自己一樣信任這個程式時才選。')),
-      r.folders.length > 0 && r.commands === 'box' && h('p', { class: 'note' }, t('A sandbox keeps commands from changing anything outside the folder. With some AIs they can still read elsewhere.', '沙盒讓指令改不到資料夾以外的東西。有些 AI 的沙盒仍然讀得到別處的檔案。'))),
+      r.folders.length > 0 && r.commands === 'box' && h('p', { class: 'note' }, apart.length ? t(`A sandbox keeps commands from changing anything outside the folder. With ${apart.join(' and ')} they can still read every file you can.`, `沙盒讓指令改不到資料夾以外的東西。但 ${apart.join('、')} 的沙盒仍然讀得到你所有的檔案。`) : t('A sandbox keeps commands in the folder.', '沙盒把指令關在這個資料夾裡。'))),
     h('div', { class: 'right limits' },
       h('label', {}, h('span', {}, t('Questions a day', '一天幾個問題')), h('input', { type: 'number', min: 1, max: 100000, value: r.most, oninput: e => { r.most = e.target.value; r.changed = true; draw() } })),
       h('label', { class: 'answers' }, h('span', {}, t('Answered by', '由誰回答')),
@@ -207,9 +234,11 @@ function linkCard(l) {
       l.about && h('p', { class: 'quote' }, l.about),
       l.check && h('p', { class: 'same' }, t(`${l.app} must be showing the same code. If it does not, say no.`, `${l.app} 那邊要顯示同一組碼。如果不一樣，請拒絕。`)),
       h('h3', {}, t('What it may do', '它可以做什麼')),
+      more && h('p', { class: 'note' }, t('This is what it has now, with what it asks for added. Your limits stay as they are.', '下面是它現在有的，加上它這次想要的。你設的上限不變。')),
+      (l.needs || {}).daily > r.most && h('p', { class: 'note' }, t(`It would like ${number(l.needs.daily)} questions a day.`, `它想要一天 ${number(l.needs.daily)} 個問題。`)),
       rightsForm(l.id, r, l.kind),
       h('div', { class: 'actions' },
-        pressing(l.id, more ? t('Allow this', '允許') : t('Allow', '允許'), () => answer(true), 'main'),
+        yesButton(l.id, soon => soon ? button(more ? t('Allow this', '允許') : t('Allow', '允許'), null, 'main', { disabled: true }) : pressing(l.id, more ? t('Allow this', '允許') : t('Allow', '允許'), () => answer(true), 'main')),
         button(t('No', '拒絕'), () => act(l.id, () => answer(false))))))
 }
 
@@ -220,8 +249,9 @@ function wishCard(w) {
     h('div', { class: 'body' },
       h('h2', {}, t(`May ${nameOf(S.going.find(g => g.id === w.run)?.ai || '')} do this for ${app ? app.name : ''}?`, `可以讓 ${nameOf(S.going.find(g => g.id === w.run)?.ai || '')} 替 ${app ? app.name : ''} 做這件事嗎？`)),
       h('p', { class: 'from' }, icon('folder'), h('code', {}, w.folder)),
-      h('pre', {}, w.what || w.tool),
-      h('div', { class: 'actions' }, button(t('Yes, this once', '可以，這一次'), () => give(true), 'main'), button(t('Yes to everything in this question', '這個問題裡的都可以'), () => give(true, true)), button(t('No', '不行'), () => give(false)))))
+      h('h3', {}, w.tool),
+      h('pre', { class: 'whole-text', tabindex: 0 }, w.what || w.tool),
+      yesButton(w.id, soon => h('div', { class: 'actions' }, button(t('Yes, this once', '可以，這一次'), () => give(true), 'main', { disabled: soon }), button(t('Yes to everything in this question', '這個問題裡的都可以'), () => give(true, true), 'plain', { disabled: soon }), button(t('No', '不行'), () => give(false))))))
 }
 
 // Apps
@@ -285,6 +315,7 @@ function linkApp() {
 }
 
 const knock = (site, code) => act('knock', async () => {
+  came = null
   await call('POST', '/ui/knock', { site: site.trim(), code: code.trim() })
   dialog = null
   view = 'apps'
@@ -303,6 +334,12 @@ const newKey = name => act('newkey', async () => {
     h('p', { class: 'note' }, t('“default” leaves the choice to you, on this page.', '「default」表示用哪個 AI 由你在這一頁決定。')),
     h('div', { class: 'actions' }, button(t('Done', '好了'), shut, 'main')))
 })
+
+// cameCard is for a link that any page could have opened: nothing is called before the person has seen where to.
+const cameCard = () => h('section', { class: 'card ask', key: 'came' }, tag(came.code.slice(0, 4).toUpperCase()),
+  h('div', { class: 'body' }, h('h2', {}, t(`Link ${host(came.site)}?`, `要連結 ${host(came.site)} 嗎？`)),
+    h('p', { class: 'same' }, t('Go on only if you came from there just now, and it shows the same code.', '你剛剛就是從那裡過來、而且它顯示同一組碼，才繼續。')),
+    h('div', { class: 'actions' }, button(t('Go on', '下一步'), () => knock(came.site, came.code), 'main', { disabled: busy.has('knock') }), button(t('No', '拒絕'), () => { came = null; draw() }))))
 
 function apps() {
   const none = !S.apps.length, can = S.ai.filter(ready)
@@ -344,7 +381,7 @@ function inWindow(a, what) {
     if (over) return h('div', {}, h('h2', {}, title), h('p', { class: 'well' }, icon('check'), what === 'signin' ? t(`You are signed in. ${a.name} is ready.`, `已經登入，${a.name} 可以用了。`) : t(`${a.name} ${now.state.version || ''} is here.`, `${a.name} ${now.state.version || ''} 裝好了。`)),
       h('div', { class: 'actions' }, what === 'install' && !now.state.signedIn && now.signIn ? button(t('Now sign in', '接著登入'), () => inWindow(now, 'signin'), 'main') : button(t('Done', '好了'), shut, 'main')))
     return h('div', {}, h('h2', {}, title),
-      h('p', {}, what === 'signin' ? t(`${a.name} asks for it itself, in a window of its own. ai-porter never sees your password or sign-in.`, `由 ${a.name} 自己在它的視窗裡處理，ai-porter 看不到你的密碼和登入資料。`) : t(`This is ${a.company}’s own installer, from ${a.company}’s own address:`, `這是 ${a.company} 官方的安裝指令，從官方網址下載：`)),
+      h('p', {}, what === 'signin' ? [t(`${a.name} asks for it itself, in a window of its own. ai-porter never sees your password or sign-in.`, `由 ${a.name} 自己在它的視窗裡處理，ai-porter 看不到你的密碼和登入資料。`), now.state.apart && t(` ${a.name} sends your own notes along with every question. So that no app gets them, it is signed in once more for ai-porter alone; your own sign-in stays as it is.`, `${a.name} 每次都會附上你寫給它的個人說明。為了不讓 app 拿到，這裡要替 ai-porter 另外登入一次；你原本的登入不受影響。`)] : t(`This is ${a.company}’s own installer, from ${a.company}’s own address:`, `這是 ${a.company} 官方的安裝指令，從官方網址下載：`)),
       code(command),
       S.screen ? h('p', { class: 'note' }, t('A window opens and runs it before your eyes. This page follows by itself.', '會開一個視窗，在你眼前執行。這一頁會自己跟上。')) : h('p', { class: 'note' }, t('This computer has no screen: run it in your terminal there. This page follows by itself.', '這台電腦沒有螢幕，請在它的終端機執行。這一頁會自己跟上。')),
       h('div', { class: 'actions' }, S.screen && pressing('window', what === 'signin' ? t('Open the window', '打開視窗') : t('Run it now', '現在執行'), async () => { await call('POST', `/ui/ai/${a.id}/terminal`, { what }); say(t('A window was opened.', '視窗打開了。')) }, 'main'),
@@ -470,7 +507,7 @@ function logRow(d, i) {
   return h('li', { class: 'row' + (on ? ' on' : ''), key: id },
     h('button', { class: 'head', 'aria-expanded': String(on), onclick: () => { on ? unfolded.delete(id) : unfolded.add(id); draw() } },
       dot(!d.code ? 'good' : d.code === 'stopped' ? 'off' : 'bad'),
-      h('span', { class: 'who' }, h('b', {}, d.title || t('A private question', '私密的問題')), h('small', {}, [d.name, d.ai && nameOf(d.ai), d.code && failed(d.code)].filter(Boolean).join(' · '))),
+      h('span', { class: 'who' }, h('b', {}, d.title || t('A private question', '私密的問題')), h('small', {}, [d.name, d.ai && nameOf(d.ai), d.code && failed(d.code), d.times > 1 && t(`${number(d.times)} times`, `${number(d.times)} 次`)].filter(Boolean).join(' · '))),
       h('span', { class: 'count' }, h('small', {}, when(d.at)), h('small', {}, took(d.ms)))),
     on && h('div', { class: 'more' },
       d.folder && h('p', { class: 'from' }, icon('folder'), h('code', {}, d.folder)),
@@ -516,7 +553,7 @@ function whole() {
   if (barred && elsewhere) return h('main', { class: 'alone' }, h('section', { class: 'card' }, h('h1', {}, 'ai-porter'), h('p', { class: 'well' }, icon('check'), t('This page has opened anew in your usual browser. Go on there; you can close this one.', '這一頁已在你平常用的瀏覽器重新打開，請到那邊繼續，這一頁可以關掉。')), languages()))
   if (barred) return h('main', { class: 'alone' }, h('section', { class: 'card' }, h('h1', {}, 'ai-porter'), h('p', {}, t('This browser is not known here yet. Run this on the computer that ai-porter runs on:', '這個瀏覽器還沒被認得。在執行 ai-porter 的那台電腦上執行：')), code('ai-porter'), h('p', { class: 'note' }, t('It opens this page and lets this browser in. That way no other program or website can use the page.', '它會打開這一頁，並讓這個瀏覽器進來。這樣別的程式和網站就用不了這一頁。')), languages()))
   if (!S) return h('main', { class: 'alone' }, h('p', { class: 'note' }, away ? t('ai-porter is not running. Start it with: ai-porter', 'ai-porter 沒有在執行。用這個指令啟動：ai-porter') : '…'))
-  const waits = S.links.length + S.wishes.length
+  const waits = S.links.length + S.wishes.length + (came ? 1 : 0)
   document.title = (waits ? `(${waits}) ` : '') + 'ai-porter'
   const tab = (id, words) => h('button', { class: view === id ? 'here' : '', 'aria-current': view === id ? 'page' : undefined, onclick: () => go(id) }, icon(id, id !== 'log'), h('span', {}, words))
   return h('div', { class: 'whole' },
@@ -528,9 +565,9 @@ function whole() {
       away && h('p', { class: 'strip bad' }, t('ai-porter does not answer. Start it again with: ai-porter', 'ai-porter 沒有回應。用這個指令重新啟動：ai-porter')),
       S.settings.paused && h('p', { class: 'strip' }, t('Everything is paused. No app is answered.', '全部暫停中，任何 app 都不會得到回答。')),
       S.mended && h('p', { class: 'strip' }, t('The settings could not be read, so the last good copy is in use and everything was paused. Look through your apps, then go on. The broken file: ', '設定檔讀不出來，現在用的是上一份好的，並先全部暫停。請看過你的 app 再按恢復。壞掉的檔案：'), h('code', {}, S.mended)),
-      h('div', { class: 'waits', 'aria-live': 'polite' }, S.wishes.map(wishCard), S.links.map(linkCard)),
+      h('div', { class: 'waits', 'aria-live': 'polite' }, S.wishes.map(wishCard), came && cameCard(), S.links.map(linkCard)),
       view === 'ai' ? ais() : view === 'log' ? log() : apps(),
-      h('footer', {}, `ai-porter ${S.version}`)),
+      h('footer', {}, `ai-porter ${S.version}`, button(t('Shut out other browsers', '讓其他瀏覽器都登出'), () => act('others', async () => { await call('DELETE', '/ui/browsers'); say(t('Only this browser can open the page now.', '現在只有這個瀏覽器進得來。')) }), 'quiet small'))),
     h('dialog', { onclose: () => { if (dialog) shut() }, onclick: e => { if (e.target.tagName === 'DIALOG') shut() } }, dialog && h('div', { class: 'sheet' }, button(icon('x'), shut, 'icon-button shut', { 'aria-label': t('Close', '關閉') }), dialog())),
     h('div', { class: 'toast' + (toast ? ' up' : '') + (toast && toast.bad ? ' bad' : ''), role: 'status' }, toast ? toast.text : ''))
 }
@@ -565,10 +602,17 @@ async function begin() {
   const from = new URLSearchParams(location.hash.slice(1))
   if (location.hash || location.pathname !== '/') window.history.replaceState(null, '', '/')
   draw()
-  if (from.get('ticket')) await call('POST', '/ui/enter', { ticket: from.get('ticket') }).catch(e => { if (e.code === 'ticket') toast = { text: wrong('ticket'), bad: true } })
+  let own = null
+  if (from.get('ticket')) {
+    try {
+      own = await call('POST', '/ui/enter', { ticket: from.get('ticket') })
+      localStorage.setItem('key', own.key)
+    } catch (e) { if (e.code === 'ticket') toast = { text: wrong('ticket'), bad: true } }
+  }
   if (from.get('site') && from.get('code')) came = { site: from.get('site'), code: from.get('code') }
   follow()
-  if (came) knock(came.site, came.code)
+  // The person's own command, or their yes to the browser's question, brought this one.
+  if (own && own.site && own.code) knock(own.site, own.code)
 }
 addEventListener('hashchange', () => location.reload())
 begin()

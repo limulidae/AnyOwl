@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,11 +16,10 @@ import (
 	"github.com/limulidae/ai-porter/internal/line"
 )
 
-// page is what the person's own page asks for. Every call but the static files and `enter` needs the cookie.
+// page is what the person's own page asks for. Every call but the static files and `enter` needs the key that `enter` gave.
 func (s *Server) page(m *http.ServeMux) {
 	mine := func(f func(http.ResponseWriter, *http.Request)) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
-			// SameSite keeps the cookie from other sites; this keeps out those that are only on another port of this computer.
 			if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" || !s.person(r) {
 				give(w, http.StatusUnauthorized, map[string]any{"code": "person"})
 				return
@@ -34,7 +34,9 @@ func (s *Server) page(m *http.ServeMux) {
 			http.Error(w, "no", http.StatusForbidden)
 			return
 		}
-		give(w, 200, map[string]any{"ticket": s.Ticket()})
+		var in struct{ Site, Code string }
+		_ = read(w, r, 4<<10, &in)
+		give(w, 200, map[string]any{"ticket": s.Ticket(in.Site, in.Code)})
 	})
 	m.HandleFunc("GET /command/status", func(w http.ResponseWriter, r *http.Request) {
 		if !s.command(r) {
@@ -123,6 +125,14 @@ func (s *Server) page(m *http.ServeMux) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	m.HandleFunc("PATCH /ui/settings", mine(s.settings))
+	m.HandleFunc("DELETE /ui/browsers", mine(func(w http.ResponseWriter, r *http.Request) {
+		// All but the one that asks.
+		if keep.WriteFile(filepath.Join(s.k.Dir, "browsers"), []byte(digest(r.Header.Get(pageKey)))) != nil {
+			bad(w, "disk")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
 	m.HandleFunc("PATCH /ui/ai/{id}", mine(s.changeAI))
 	m.HandleFunc("POST /ui/ai/{id}/look", mine(func(w http.ResponseWriter, r *http.Request) {
 		s.d.Shelf.Look(r.Context(), r.PathValue("id"))
@@ -160,6 +170,7 @@ type AIView struct {
 	Plans    []ai.Plan `json:"plans"`
 	Tells    Tells     `json:"tells"`
 	Ready    bool      `json:"ready"`
+	Reads    bool      `json:"reads,omitempty"` // Its sandbox keeps commands from changing things, not from reading them.
 	SignIn   string    `json:"signIn,omitempty"`
 	State    ai.State  `json:"state"`
 	Terms    ai.Terms  `json:"terms"`
@@ -199,10 +210,14 @@ func (s *Server) everything() map[string]any {
 				spec = one
 			}
 		}
-		v := AIView{Address: set.Address, Can: spec.Can, Company: spec.Company, HasKey: s.k.Key(id) != "", ID: id, Install: spec.Install[ai.System()], KeyPage: spec.KeyPage, Model: set.Model, Place: spec.Place, Looked: s.d.Shelf.Looked(id), Name: spec.Name, Off: set.Off, Official: spec.Official, Ready: s.d.Shelf.Ready(id), SignIn: spec.SignIn, State: st, Terms: spec.Terms, Tried: spec.Tried, Way: spec.Way}
+		v := AIView{Address: set.Address, Can: spec.Can, Company: spec.Company, HasKey: s.k.Key(id) != "", ID: id, Install: spec.Install[ai.System()], KeyPage: spec.KeyPage, Model: set.Model, Place: spec.Place, Looked: s.d.Shelf.Looked(id), Name: spec.Name, Off: set.Off, Official: spec.Official, Ready: s.d.Shelf.Ready(id), State: st, Terms: spec.Terms, Tried: spec.Tried, Way: spec.Way}
 		if v.Address == "" {
 			v.Address = spec.Address
 		}
+		if spec.Program != nil {
+			v.Reads = spec.Program.Box[ai.System()].Reads
+		}
+		v.SignIn, _ = s.d.Shelf.SignIn(id)
 		v.Plans = s.d.Shelf.Plans(id)
 		v.Tells.Plan, v.Tells.Tokens = spec.Tells()
 		ais = append(ais, v)
@@ -549,7 +564,7 @@ func (s *Server) terminal(w http.ResponseWriter, r *http.Request) {
 	case "install":
 		command = specs[0].Install[ai.System()]
 	case "signin":
-		command = specs[0].SignIn
+		command, _ = s.d.Shelf.SignIn(id)
 	}
 	if command == "" {
 		bad(w, "request")

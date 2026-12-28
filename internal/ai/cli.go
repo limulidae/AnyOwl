@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -77,7 +78,7 @@ func (c *CLI) hold(ctx context.Context, specs []Spec, set Set, command []string)
 		return h
 	}
 	h = &held{command: command, fit: FitNone}
-	env := c.environment(set, "")
+	env := c.environmentOf(specs[0], set, "")
 	said, err := short(ctx, command, env, specs[0].Program.Version...)
 	if err != nil {
 		h.trouble = &Trouble{Down, "it did not say its version: " + err.Error()}
@@ -198,7 +199,8 @@ func (c *CLI) Look(ctx context.Context, specs []Spec, set Set) State {
 		return s
 	}
 	s.Adapter, s.Box = first.spec.Adapter, c.box(first.spec) == ""
-	env := c.environment(set, "")
+	env := c.environmentOf(first.spec, set, "")
+	_, s.Apart = c.SignIn(first.spec, set)
 	s.SignedIn, _ = c.probe(ctx, first.command, env, *first.spec.SignedIn)
 	if m := first.spec.Models; m != nil {
 		s.Models = c.models(ctx, first.command, env, m)
@@ -274,16 +276,16 @@ func (c *CLI) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks Hoo
 		return Result{}, t
 	}
 	mark := keep.Random(12)
-	env := c.environment(set, mark)
-	for n, v := range h.spec.Env {
-		env = append(env, n+"="+v)
-	}
+	env := c.environmentOf(h.spec, set, mark)
 	args, values, t := r.prepare(ctx, env, set)
 	if t != nil {
 		if ctx.Err() != nil {
 			t = &Trouble{Stopped, ""}
 		}
 		return Result{}, t
+	}
+	for n, v := range h.spec.Env {
+		env = append(env, n+"="+words(filled(v, values)))
 	}
 	dir := job.Folder
 	if dir == "" {
@@ -421,7 +423,7 @@ func (r *run) prepare(ctx context.Context, env []string, set Set) ([]string, map
 	}
 	values := map[string]any{
 		"closing": closing, "effort": job.Effort, "folder": job.Folder, "images": images, "instruction": told, "instructionToml": toml(told),
-		"model": job.Model, "name": keep.Name, "session": job.Resume, "shut": shut, "text": plain(job.Text),
+		"model": job.Model, "name": keep.Name, "session": job.Resume, "shut": shut, "text": r.c.uncalled(plain(job.Text), spec, set),
 	}
 	for n, l := range spec.Lists {
 		list := gather(l, r.on)
@@ -602,9 +604,10 @@ func (r *run) hear(rule Rule, line any) {
 			r.hooks.Did(t[0], t[1], !failed)
 		case "ask":
 			input, id := get("input"), get("id")
+			whole := asking(rule, v, input)
 			go func() {
 				say := r.h.spec.Reply.No
-				if r.allowed(name, what) {
+				if r.allowed(name, whole) {
 					say = r.h.spec.Reply.Yes
 				}
 				r.say(say, map[string]any{"id": id, "input": input})
@@ -646,6 +649,27 @@ func (r *run) hear(rule Rule, line any) {
 	}
 }
 
+// asking puts into words, whole, what the person is to say yes to: what it is about, and everything else the tool is given.
+func asking(rule Rule, line, input any) string {
+	first := ""
+	for _, p := range rule.What {
+		if first = words(at(line, p)); first != "" {
+			break
+		}
+	}
+	out := []string{keep.Shown(first)}
+	m, _ := input.(map[string]any)
+	for _, k := range slices.Sorted(maps.Keys(m)) {
+		if s := words(m[k]); s != "" && s != first {
+			out = append(out, "", k+":", keep.Shown(s))
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+// askingMost is the longest a person is asked to read through. More is refused: nobody can agree to what is not shown.
+const askingMost = 20_000
+
 // finish lets the program end by itself: it does once nothing more can be said to it.
 func (r *run) finish() {
 	if r.in == nil {
@@ -677,7 +701,7 @@ func (r *run) allowed(name, what string) bool {
 	}
 	// A file in the folder is asked about only when it starts something: a git hook, a tool's settings.
 	if kind == KindCommand || kind == KindFile && r.job.Write {
-		return r.job.Commands == keep.CommandsAsk && r.hooks.May(r.inner, name, what)
+		return r.job.Commands == keep.CommandsAsk && len(what) <= askingMost && r.hooks.May(r.inner, name, what)
 	}
 	return false
 }

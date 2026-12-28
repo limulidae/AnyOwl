@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 
-const most = 64 << 20
+const most = 32 << 20, before = 4 << 10, pieces = 10_000
 
 export function upgrade(req, socket, head) {
   const key = req.headers['sec-websocket-key']
@@ -17,43 +17,47 @@ export function upgrade(req, socket, head) {
 
 class Line extends EventEmitter {
   #socket
-  #rest
+  #come = []          // What has arrived and is not read yet,
+  #have = 0           // how much that is,
+  #need = 2           // and how much has to be there before reading on makes sense.
   #parts = []
   #size = 0
   #open = true
+  known = false       // Someone we have not greeted may say little.
 
   constructor(socket, head) {
     super()
     this.#socket = socket
-    this.#rest = head
     socket.setNoDelay(true)
     socket.setTimeout(75_000, () => socket.destroy()) // The porter pings every 25 seconds.
-    socket.on('data', d => { this.#rest = this.#rest.length ? Buffer.concat([this.#rest, d]) : d; this.#read() })
+    const take = d => { this.#come.push(d); this.#have += d.length; if (this.#have >= this.#need) this.#read() }
+    socket.on('data', take)
     socket.on('error', () => {})
     socket.on('close', () => { this.#open = false; this.emit('close') })
-    if (head.length) queueMicrotask(() => this.#read())
+    if (head.length) queueMicrotask(() => take(head))
   }
 
   #read() {
+    let b = this.#come.length === 1 ? this.#come[0] : Buffer.concat(this.#come)
+    const later = need => { this.#come = [b]; this.#have = b.length; this.#need = need }
     for (;;) {
-      const b = this.#rest
-      if (!this.#open || b.length < 2) return
+      if (!this.#open) return
+      if (b.length < 2) return later(2)
       const last = b[0] & 0x80, kind = b[0] & 0x0f, masked = b[1] & 0x80
       let size = b[1] & 0x7f, at = 2
-      if (size === 126) { if (b.length < 4) return; size = b.readUInt16BE(2); at = 4 }
-      else if (size === 127) { if (b.length < 10) return; size = Number(b.readBigUInt64BE(2)); at = 10 }
+      if (size === 126) { if (b.length < 4) return later(4); size = b.readUInt16BE(2); at = 4 }
+      else if (size === 127) { if (b.length < 10) return later(10); size = Number(b.readBigUInt64BE(2)); at = 10 }
       if (b[0] & 0x70 || !masked) return this.close(1002)
-      if (size > most) return this.close(1009)
-      if (b.length < at + 4 + size) return
+      if (this.#size + size > (this.known ? most : before) || this.#parts.length > pieces) return this.close(1009)
+      if (b.length < at + 4 + size) return later(at + 4 + size)
       const mask = b.subarray(at, at + 4), data = Buffer.from(b.subarray(at + 4, at + 4 + size))
       for (let i = 0; i < data.length; i++) data[i] ^= mask[i & 3]
-      this.#rest = b.subarray(at + 4 + size)
+      b = b.subarray(at + 4 + size)
       if (kind === 8) return this.close(1000)
       if (kind === 9) { this.#write(10, data); continue }
       if (kind === 10) continue
-      this.#parts.push(data)
+      if (size) this.#parts.push(data)
       this.#size += size
-      if (this.#size > most) return this.close(1009)
       if (!last) continue
       const text = Buffer.concat(this.#parts).toString()
       this.#parts = []

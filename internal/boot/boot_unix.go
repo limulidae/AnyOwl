@@ -42,7 +42,14 @@ func open(address string) error {
 		return errors.New("no screen")
 	}
 	if runtime.GOOS == "darwin" {
-		return start("/usr/bin/open", address)
+		// Said to the system by way of a pipe: anyone on this computer can read what a program is started with.
+		c := exec.Command("/usr/bin/osascript", "-")
+		c.Stdin = strings.NewReader(`open location "` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(address) + `"`)
+		if err := c.Start(); err != nil {
+			return err
+		}
+		go func() { _ = c.Wait() }()
+		return nil
 	}
 	return start("xdg-open", address)
 }

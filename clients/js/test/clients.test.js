@@ -18,7 +18,7 @@ let standin, base, page
 
 /** The person's half: what the page does when they press the button. */
 const person = async (method, path, body) => {
-  const r = await fetch(base + path, { method, headers: { cookie: page, 'content-type': 'application/json' }, body: body && JSON.stringify(body) })
+  const r = await fetch(base + path, { method, headers: { 'X-Page-Key': page, 'content-type': 'application/json' }, body: body && JSON.stringify(body) })
   const v = r.status === 204 ? null : await r.json()
   assert.ok(r.ok, `${path}: ${JSON.stringify(v)}`)
   return v
@@ -51,7 +51,7 @@ test('a program brings ai-porter along, asks the person once, and is answered', 
   const d = JSON.parse(readFileSync(join(process.env.AI_PORTER_HOME, 'daemon.json')))
   base = `http://127.0.0.1:${d.port}`
   const ticket = /ticket=([^&\s]+)/.exec(execFileSync(exe, ['page'], { encoding: 'utf8' }))[1]
-  page = (await fetch(base + '/ui/enter', { method: 'POST', body: JSON.stringify({ ticket }) })).headers.get('set-cookie').split(';')[0]
+  page = (await (await fetch(base + '/ui/enter', { method: 'POST', body: JSON.stringify({ ticket }) })).json()).key
   assert.equal((await allow()).check, asked[0].check)
   const ai = await linking
 

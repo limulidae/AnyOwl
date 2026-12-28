@@ -97,6 +97,8 @@ try {
   await shot('4-site', chat)
   const [asks] = await Promise.all([context.waitForEvent('page'), chat.locator('#open').click()])
   watch(asks)
+  await asks.getByText('Go on only if you came from there just now').waitFor()
+  await asks.locator('.ask').getByRole('button', { name: 'Go on' }).click()
   await asks.locator('.ask', { hasText: 'Small talk' }).getByText(check, { exact: true }).waitFor()
   await shot('5-site-asks', asks)
   await asks.getByRole('button', { name: 'Allow' }).click()

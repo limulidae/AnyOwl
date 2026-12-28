@@ -118,7 +118,7 @@
     "Read": "read", "Grep": "read", "Glob": "read",
     "Edit": "file", "Write": "file", "NotebookEdit": "file",
     "Bash": "command", "PowerShell": "command",
-    "WebSearch": "web", "WebFetch": "web", "SandboxNetworkAccess": "web"
+    "WebSearch": "web", "WebFetch": "web"
   },
   "models": {
     "args": ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence"],

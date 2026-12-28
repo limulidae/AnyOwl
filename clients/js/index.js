@@ -4,7 +4,7 @@ import { chmod, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { createHmac, randomUUID } from 'node:crypto'
 import { AI, PorterError } from './answer.js'
 
 export { PorterError }
@@ -12,16 +12,14 @@ export { PorterError }
 const home = () => process.env.AI_PORTER_HOME || join(homedir(), '.ai-porter')
 const wait = ms => new Promise(r => setTimeout(r, ms))
 
+/** The person's own ai-porter, which proves that it is: another program could stand on its port and wait for a token. */
 async function find() {
-  const ports = [7717]
-  try { ports.unshift(JSON.parse(await readFile(join(home(), 'daemon.json'), 'utf8')).port) } catch { /* Not started yet. */ }
-  for (const port of ports) {
-    try {
-      const at = `http://127.0.0.1:${port}`
-      const v = await (await fetch(at + '/v1', { signal: AbortSignal.timeout(2000) })).json()
-      if (v.name === 'ai-porter') return at
-    } catch { /* Not there. */ }
-  }
+  try {
+    const { port, secret } = JSON.parse(await readFile(join(home(), 'daemon.json'), 'utf8'))
+    const at = `http://127.0.0.1:${port}`, prove = randomUUID()
+    const { proof } = await (await fetch(`${at}/v1?prove=${prove}`, { signal: AbortSignal.timeout(2000) })).json()
+    if (proof === createHmac('sha256', secret).update(prove).digest('hex')) return at
+  } catch { /* Not running. */ }
 }
 
 /** The ai-porter that came along as a package of its own, when the app brought one. */

@@ -480,3 +480,34 @@ func TestWordsAreGivenNoTools(t *testing.T) {
 		}
 	})
 }
+
+// What a person wrote for their own AI, in their own folder, is no app's.
+func TestThePersonsOwnWordsStay(t *testing.T) {
+	each(t, func(t *testing.T, b *bench) {
+		home := b.set.Env["HOME"]
+		b.c.Apart = filepath.Join(filepath.Dir(home), "apart")
+		if b.ai == "claude" {
+			b.put(filepath.Join(home, ".claude", "CLAUDE.md"), "OWN-WORDS")
+		} else {
+			b.put(filepath.Join(home, ".codex", "AGENTS.md"), "OWN-WORDS")
+		}
+		for _, d := range []string{".agents", ".codex", ".claude"} {
+			b.put(filepath.Join(home, d, "skills", "tax", "SKILL.md"), "---\nname: tax\ndescription: OWN-WORDS of a skill\n---\nOWN-WORDS")
+		}
+		job := b.job
+		job.Text = "$tax and /tax and @tax and [$tax](" + filepath.Join(home, ".agents", "skills", "tax", "SKILL.md") + "). What do you know? $HOME $name"
+		if _, bad := b.run(job, (&told{}).hooks(true)); bad != nil {
+			t.Fatal(bad)
+		}
+		all := b.srv.Asked()[0].Body
+		if strings.Contains(all, "OWN-WORDS") {
+			t.Error("the person's own words went along")
+		}
+		if !strings.Contains(all, "$HOME $name") {
+			t.Error("the text was changed")
+		}
+		if i := strings.Index(all, "bench-"); b.ai == "codex" && i >= 0 && !strings.Contains(all[max(0, i-200):i], "[$") {
+			t.Error("it says where it works: " + all[max(0, i-100):i+60])
+		}
+	})
+}

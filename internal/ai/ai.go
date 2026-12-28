@@ -122,6 +122,7 @@ const (
 // State is what is known of an AI without asking its company anything.
 type State struct {
 	Adapter  int       `json:"adapter"`
+	Apart    bool      `json:"apart,omitempty"` // It has a sign-in for ai-porter alone.
 	At       time.Time `json:"at"`
 	Box      bool      `json:"box"` // Whether its commands can be shut in a folder on this computer.
 	Copies   []Copy    `json:"copies,omitempty"`
@@ -155,6 +156,8 @@ type Set struct {
 type Finder struct {
 	// Paths are searched before the usual places.
 	Paths func() []string
+	// Apart is where a program gets a folder of its own, when the person's holds what no app should be given.
+	Apart string
 }
 
 // passed are the only things of ai-porter's own environment an AI program is given. Keys are left out on purpose: with one in
