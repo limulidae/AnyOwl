@@ -782,7 +782,7 @@ func (d *Desk) run(r *Run) Event {
 		dark := true
 		left := slices.DeleteFunc(slices.Clone(ids), func(id string) bool {
 			d.Shelf.Measure(id)
-			used, known := d.Shelf.Used(id)
+			used, known := d.Shelf.Used(id, d.model(now, q, id))
 			dark = dark && !known
 			return !known || used >= float64(share)
 		})
@@ -909,19 +909,24 @@ func (d *Desk) remember(r *Run, id, folder string, got ai.Result, talk *keep.Tal
 	return c
 }
 
-func (d *Desk) ask(r *Run, a keep.App, id, folder string, talk *keep.Talk) (ai.Result, *ai.Trouble) {
-	q, spec := r.Q, d.Shelf.spec(id)
+// model is the one that will answer, or nothing where the AI takes its own.
+func (d *Desk) model(a keep.App, q Question, id string) string {
 	model := q.Model
 	if a.Model != "" && (a.AI == "" || a.AI == id) {
 		model = a.Model
 	} else if q.AI != "" && q.AI != id {
 		model = "" // It was meant for another AI.
-	} else if spec.Way == "key" && a.AI != id {
+	} else if d.Shelf.spec(id).Way == "key" && a.AI != id {
 		model = "" // Models differ in price a hundredfold. The person chooses, unless they gave this app this AI.
 	}
 	if model == "" {
 		model = d.k.AI(id).Model
 	}
+	return model
+}
+
+func (d *Desk) ask(r *Run, a keep.App, id, folder string, talk *keep.Talk) (ai.Result, *ai.Trouble) {
+	q, spec, model := r.Q, d.Shelf.spec(id), d.model(a, r.Q, id)
 	room, err := os.MkdirTemp(d.scratch(), "q-")
 	if err != nil {
 		return ai.Result{}, &ai.Trouble{Code: ai.Down, Words: err.Error()}

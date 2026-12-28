@@ -131,11 +131,11 @@
   },
   "usage": {
     "from": "2.1.273",
-    "args": ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence"],
-    "say": [{ "type": "user", "message": { "role": "user", "content": "/usage" } }],
+    "args": ["-p", "/usage", "--output-format", "stream-json", "--verbose", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence"],
     "when": { "type": "assistant" },
     "read": [
-      { "each": "usage_report.rate_limits.limits", "where": { "scope": null }, "kind": "kind", "kinds": { "session": "five_hour", "weekly_all": "seven_day" }, "used": "percent", "resets": "resets_at" }
+      { "each": "usage_report.rate_limits.limits", "where": { "scope": null }, "kind": "kind", "kinds": { "session": "five_hour", "weekly_all": "seven_day" }, "used": "percent", "resets": "resets_at" },
+      { "each": "usage_report.rate_limits.limits", "where": { "kind": "weekly_scoped" }, "kind": "kind", "kinds": { "weekly_scoped": "seven_day" }, "model": "scope.model.display_name", "used": "percent", "resets": "resets_at" }
     ]
   }
 }

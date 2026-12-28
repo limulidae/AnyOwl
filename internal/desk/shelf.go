@@ -7,8 +7,10 @@ import (
 	"reflect"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/limulidae/AnyOwl/internal/ai"
 	"github.com/limulidae/AnyOwl/internal/keep"
@@ -257,16 +259,29 @@ func (s *Shelf) Measured(id string) time.Time {
 	return s.plans[id].at
 }
 
-// Used is how much of the plan is gone, in percent, by the limit that is nearest. Not known when the AI did not say.
-func (s *Shelf) Used(id string) (float64, bool) {
+// Used is how much of the plan is gone, in percent, by the limit that is nearest. A limit of one model counts only for that model, or
+// where it is not known which one answers. Not known when the AI did not say.
+func (s *Shelf) Used(id, model string) (float64, bool) {
+	if model == "" {
+		model = s.State(id).Usual
+	}
 	most := 0.0
 	for _, p := range s.Plans(id) {
-		most = max(most, p.Used*100)
+		if p.Model == "" || model == "" || named(model, p.Model) {
+			most = max(most, p.Used*100)
+		}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	m := s.plans[id]
 	return most, len(m.plans) > 0 && time.Since(m.at) < planKnown
+}
+
+// named tells whether a model's id goes with a name that is made for people, as claude-opus-5-6 does with Opus.
+func named(id, name string) bool {
+	return slices.ContainsFunc(strings.FieldsFunc(strings.ToLower(name), func(r rune) bool { return !unicode.IsLetter(r) }), func(w string) bool {
+		return len(w) > 2 && strings.Contains(strings.ToLower(id), w)
+	})
 }
 
 // Tells says whether an app can be held to a part of the plan at this AI: it has a way to say how much is used, and did say it.

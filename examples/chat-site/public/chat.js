@@ -14,7 +14,7 @@ const w = {
   hello: 'Connected to your computer',
   hello_how: 'This page is the app. What you write goes to AnyOwl on your computer, and your own AI answers it.',
   back: 'Connected again',
-  off: 'Connection lost. Waiting for your computer…',
+  off: 'Connection lost',
   wait: 'No AI is ready on your computer',
   paused: 'AnyOwl is paused on your computer',
   busy: 'is answering',

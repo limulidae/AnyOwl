@@ -253,6 +253,9 @@ func (c *CLI) Usage(ctx context.Context, specs []Spec, set Set) []Plan {
 					continue
 				}
 				p := Plan{Kind: words(at(e, m.Kind)), Used: max(0, min(1, used/100))}
+				if m.Model != "" {
+					p.Model = words(at(e, m.Model))
+				}
 				if k := m.Kinds[p.Kind]; k != "" {
 					p.Kind = k
 				}

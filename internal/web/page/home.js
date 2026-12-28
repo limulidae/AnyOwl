@@ -115,7 +115,7 @@ function aiCard(a) {
     h('button', { class: 'main', onclick: () => sheet(() => aiSheet(a.id)) },
       h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, [t('way.' + a.way), model || s.version].filter(Boolean).join(' · '))),
       a.looking ? light('look', t('ai.looking')) : light(kind, words)),
-    ready(a) && a.plans.length > 0 && h('div', { class: 'meters' }, a.plans.map(p => h('span', { class: 'meter', title: new Date(p.resets) > new Date() ? t('plan.anew', { when: when(p.resets) }) : undefined }, h('small', {}, kindOf(p.kind)), h('span', { class: 'bar' + (p.used >= .9 ? ' full' : ''), fill: Math.min(100, p.used * 100) + '%' }), h('small', {}, Math.round(p.used * 100) + '%')))),
+    ready(a) && a.plans.length > 0 && h('div', { class: 'meters' }, a.plans.map(p => h('span', { class: 'meter', title: new Date(p.resets) > new Date() ? t('plan.anew', { when: when(p.resets) }) : undefined }, h('small', {}, planOf(p)), h('span', { class: 'bar' + (p.used >= .9 ? ' full' : ''), fill: Math.min(100, p.used * 100) + '%' }), h('small', {}, Math.round(p.used * 100) + '%')))),
     ready(a) ? h('div', { class: 'does' }, testButton(a), testSaid(a)) : a.looking ? null : step(a) && h('div', { class: 'does' }, step(a)))
 }
 

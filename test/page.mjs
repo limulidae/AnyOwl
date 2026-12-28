@@ -84,9 +84,9 @@ try {
     }
     pretend('slow')
   }
-  assert.equal(new URL(page.url()).hash, '')
   if (!record) {
     await page.getByRole('heading', { name: say('home.none') }).waitFor()
+    assert.equal(new URL(page.url()).hash, '')
     await shot('01-nothing')
   }
   await beat(3000)
@@ -199,7 +199,7 @@ try {
   open.close()
   for (const c of through) c.destroy()
   await card('Recipe box').getByText(say('state.lost')).waitFor()
-  await site.getByText('Connection lost.').waitFor()
+  await site.getByText('Connection lost').waitFor()
   await beat(2500)
   await shot('16-lost')
   await shot('17-site-lost', site)
@@ -208,7 +208,7 @@ try {
   await card('Recipe box').getByText(say('state.connected')).waitFor()
   await beat(2500)
   await shot('18-back')
-  await site.getByText('Connection lost.').waitFor({ state: 'hidden' })
+  await site.getByText('Connection lost').waitFor({ state: 'hidden' })
   if (record) {
     await beat(2500)
     // One picture of it all: the page on the left, and the app that is open on the right.
@@ -242,12 +242,14 @@ try {
   if (!win) {
     for (const [name, words, state] of [['signed-out', 'x', 'ai.signed_out'], ['version', '1.0.9']]) {
       pretend(name, words)
+      install() // What is known of a program is asked again when its file is another.
       await page.reload()
       await tab(say('home'))
       await card('Claude Code').getByText(state ? say(state) : english.page['failed.ai_too_old']).waitFor()
       await shot('22-' + name)
       pretend(name)
     }
+    install()
     await page.reload()
     await card('Claude Code').getByText(say('ai.ready')).waitFor()
   }

@@ -57,6 +57,7 @@ type Hooks struct {
 // Plan is one limit of the person's allowance, as the AI's own program says it.
 type Plan struct {
 	Kind   string    `json:"kind"`
+	Model  string    `json:"model,omitempty"` // The one model this limit is for, by a name for people.
 	Resets time.Time `json:"resets"`
 	Used   float64   `json:"used"` // 0 to 1.
 }

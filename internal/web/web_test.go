@@ -656,6 +656,9 @@ func TestHangingUp(t *testing.T) {
 		}
 		end()
 		time.Sleep(200 * time.Millisecond)
+		for i := 0; !goes && len(h.d.Going()) > 0 && i < 100; i++ {
+			time.Sleep(30 * time.Millisecond) // A slow machine takes longer to see that nobody listens.
+		}
 		if (len(h.d.Going()) > 0) != goes {
 			t.Error(body, h.d.Going())
 		}

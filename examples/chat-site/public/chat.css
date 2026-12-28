@@ -6,7 +6,7 @@ body { background: var(--bg); color: var(--ink); font: 16px/1.6 system-ui, -appl
 header { display: flex; align-items: center; gap: 14px; padding: 14px 20px; max-width: 760px; width: 100%; margin: auto }
 header b { font-size: 17px; letter-spacing: -.01em }
 /* Which way a message goes: this site, AnyOwl on the person's computer, their AI. The line is green while it is there. */
-#who { color: var(--soft); font-size: 14px; flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; white-space: nowrap }
+#who { overflow: hidden; color: var(--soft); font-size: 14px; flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; white-space: nowrap }
 #who.on { color: var(--ink) }
 .chain { position: relative; flex: none; width: 26px; height: 2px; border-radius: 1px; background: repeating-linear-gradient(90deg, var(--soft) 0 3px, transparent 3px 7px) }
 #who.on .chain { background: var(--good) }

@@ -179,7 +179,8 @@ type Meter struct {
 	Where  map[string]any    `json:"where,omitempty"`
 	Kind   string            `json:"kind"`
 	Kinds  map[string]string `json:"kinds,omitempty"` // The program's names for the limits, and ours.
-	Used   string            `json:"used"`            // In percent.
+	Model  string            `json:"model,omitempty"`
+	Used   string            `json:"used"` // In percent.
 	Resets string            `json:"resets"`
 }
 
@@ -295,7 +296,7 @@ func (s Spec) Valid() error {
 		for n, f := range s.Files {
 			check("files."+n, f.If)
 		}
-		if u := s.Usage; u != nil && (len(u.Args) == 0 || len(u.Say) == 0 || len(u.When) == 0 || len(u.Read) == 0) {
+		if u := s.Usage; u != nil && (len(u.Args) == 0 || len(u.When) == 0 || len(u.Read) == 0) {
 			no("usage needs args, say, when and read")
 		}
 		if s.Can.Folders && len(s.Can.Commands) == 0 {

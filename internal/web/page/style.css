@@ -118,7 +118,7 @@ footer { margin-top: 44px; color: var(--soft); font-size: 12px }
 .ai .more { padding-left: 18px }
 .plans { padding: 0 16px 14px 54px; display: grid; gap: 5px }
 .plan { display: flex; align-items: center; gap: 10px; font-size: 13px }
-.plan > span:first-child { width: 86px; color: var(--soft) }
+.plan > span:first-child { min-width: 86px; color: var(--soft) }
 .plan b { width: 40px; font-variant-numeric: tabular-nums }
 .plan small { min-width: 130px }
 .bar { flex: 1; height: 6px; border-radius: 3px; background: var(--sunk); overflow: hidden }
@@ -165,7 +165,7 @@ pre { background: var(--sunk); border-radius: 9px; padding: 11px 13px; white-spa
 .asking .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft) }
 .thing .who small { white-space: nowrap }
 .meters { display: grid; gap: 4px; padding: 0 9px 8px }
-.meter { display: grid; grid-template-columns: 58px 1fr 34px; align-items: center; gap: 9px }
+.meter { display: grid; grid-template-columns: minmax(58px, auto) 1fr 34px; align-items: center; gap: 9px }
 .meter small { font-size: 12px } .meter small:last-child { text-align: right; font-variant-numeric: tabular-nums }
 @keyframes rise { from { opacity: 0; transform: translateY(8px) scale(.985) } }
 

@@ -58,6 +58,12 @@ func TestShareOfThePlan(t *testing.T) {
 	if e := ask(); e.Type != "done" {
 		t.Error("the week began anew, and it is still refused", e)
 	}
+	d.Shelf.notePlans("ollama", []ai.Plan{{Kind: "seven_day", Used: 0.1}, {Kind: "seven_day", Model: "Opus", Used: 0.9}})
+	for model, want := range map[string]float64{"claude-opus-5-6": 90, "claude-haiku-5-5": 10} {
+		if used, known := d.Shelf.Used("ollama", model); used != want || !known {
+			t.Errorf("with %q %v is used, not %v", model, used, want)
+		}
+	}
 }
 
 func TestObject(t *testing.T) {
