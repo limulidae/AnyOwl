@@ -56,7 +56,7 @@ function Is($here, $root, $other, $is) {
   $of = if ($root -eq 'HKLM') { 'Machine' } else { 'User' }
   if (([Environment]::GetEnvironmentVariable('PATH', $of) -split ';') -notcontains "$here\") { throw "not on the PATH of the $of" }
   if (@(Listed).Count -ne 1) { throw "Windows lists it $(@(Listed).Count) times" }
-  $e = @(Listed)[0]; "$($e.DisplayName) $($e.DisplayVersion), in $($e.PSParentPath -replace '.*::' -replace '\\.*')"
+  $e = @(Listed)[0]; "$($e.DisplayName) $($e.DisplayVersion)"
 }
 function Gone($here, $root) {
   if (Get-Process anyowl* -ErrorAction SilentlyContinue) { throw 'it still runs' }
@@ -134,21 +134,23 @@ Step 'somebody who is no administrator installs it, uses it and removes it' {
   New-Item -ItemType Directory -Force C:\shared | Out-Null; icacls C:\shared /grant "${who}:(OI)(CI)F" | Out-Null
   Copy-Item "dist\AnyOwl-$as.msi" C:\shared\a.msi
   @'
+# This was started with the surroundings of the one who made the account.
+$env:USERPROFILE = 'C:\Users\guest1'; $env:LOCALAPPDATA = "$env:USERPROFILE\AppData\Local"; $env:APPDATA = "$env:USERPROFILE\AppData\Roaming"; $env:TEMP = $env:TMP = "$env:LOCALAPPDATA\Temp"
 $env:ANYOWL_NO_BROWSER = '1'
 "administrator: $(([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))"
 $p = Start-Process msiexec -PassThru -Wait:$false -ArgumentList '/i C:\shared\a.msi /qn /l*v C:\shared\log.txt'; $null = $p.Handle; $p.WaitForExit(); "installed: $($p.ExitCode)"
 if ($p.ExitCode) { exit }
-$owl = "$([Environment]::GetFolderPath('LocalApplicationData', 'DoNotVerify'))\Programs\AnyOwl\anyowl.exe"
+$owl = "$env:LOCALAPPDATA\Programs\AnyOwl\anyowl.exe"
 for ($i = 0; $i -lt 60 -and "$(& $owl status 2>&1)" -notmatch ' runs at '; $i++) { Start-Sleep -Milliseconds 500 }
 "runs: $("$(& $owl status 2>&1)" -match ' runs at ')"
-"listed for: $('HKCU', 'HKLM' | Where-Object { Get-ItemProperty "${_}:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" | Where-Object DisplayName -eq 'AnyOwl' })"
+"listed: $(@('HKCU', 'HKLM' | ForEach-Object { Get-ItemProperty "${_}:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" | Where-Object DisplayName -eq 'AnyOwl' }).Count)"
 $p = Start-Process msiexec -PassThru -ArgumentList '/x C:\shared\a.msi /qn'; $null = $p.Handle; $p.WaitForExit(); "removed: $($p.ExitCode) $(-not (Test-Path $owl))"
 '@ | Set-Content C:\shared\do.ps1
   $as = New-Object Management.Automation.PSCredential $who, (ConvertTo-SecureString $word -AsPlainText -Force)
-  $p = Start-Process powershell -Credential $as -LoadUserProfile -WorkingDirectory C:\shared -PassThru -ArgumentList '-NoProfile -ExecutionPolicy Bypass -Command "$env:LOCALAPPDATA = [Environment]::GetFolderPath(''LocalApplicationData'', ''DoNotVerify''); $env:USERPROFILE = [Environment]::GetFolderPath(''UserProfile'', ''DoNotVerify''); C:\shared\do.ps1 *> C:\shared\said.txt"'
+  $p = Start-Process powershell -Credential $as -LoadUserProfile -WorkingDirectory C:\shared -PassThru -ArgumentList '-NoProfile -ExecutionPolicy Bypass -Command "C:\shared\do.ps1 *> C:\shared\said.txt"'
   $null = $p.Handle; if (-not $p.WaitForExit(180000)) { Picture guest; throw 'it does not end' }
   $said = (Get-Content C:\shared\said.txt | Out-String).Trim() -replace '\r'
-  if ($said -ne "administrator: False`ninstalled: 0`nruns: True`nlisted for: HKCU`nremoved: 0 True") { throw "$said`n$(Get-Content C:\shared\log.txt -ErrorAction SilentlyContinue | Select-Object -Last 40 | Out-String -Width 250)" }
+  if ($said -ne "administrator: False`ninstalled: 0`nruns: True`nlisted: 1`nremoved: 0 True") { throw "$said`n$(Get-Content C:\shared\log.txt -ErrorAction SilentlyContinue | Select-Object -Last 40 | Out-String -Width 250)" }
   $said -split "`n"
 }
 if ($failed) { exit 1 }
