@@ -3,6 +3,7 @@
 ## 0.1.1
 
 - AnyOwl is navy blue now, instead of green. The owl stays yellow.
+- On a Mac you can install it with Homebrew: `brew install limulidae/anyowl/anyowl`
 
 ## 0.1.0
 
