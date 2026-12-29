@@ -21,25 +21,26 @@ import (
 
 // Question is what an app asks. The same words go through every door.
 type Question struct {
-	After    string          `json:"after,omitempty"`    // The conversation to go on with, from an earlier answer.
-	AI       string          `json:"ai,omitempty"`       // A wish. The person's own choice comes first.
-	Commands Commands        `json:"commands,omitempty"` // Whether the work needs commands, and the most it may do with them.
-	Effort   string          `json:"effort,omitempty"`
-	Folder   string          `json:"folder,omitempty"`
-	ID       string          `json:"id,omitempty"`
-	Images   []ai.Image      `json:"images,omitempty"`
-	Minutes  int             `json:"minutes,omitempty"`
-	Model    string          `json:"model,omitempty"`
-	Only     bool            `json:"only,omitempty"`    // No other AI than the one named, whatever comes.
-	Private  bool            `json:"private,omitempty"` // Keeps the words out of the log.
-	Remember bool            `json:"remember,omitempty"`
-	Schema   json.RawMessage `json:"schema,omitempty"`
-	Seen     int             `json:"seen,omitempty"` // The last event that arrived, when a question is asked again after a broken line.
-	System   string          `json:"system,omitempty"`
-	Text     string          `json:"text"`
-	Title    string          `json:"title,omitempty"`
-	Web      bool            `json:"web,omitempty"`
-	Write    bool            `json:"write,omitempty"`
+	After     string          `json:"after,omitempty"`     // The conversation to go on with, from an earlier answer.
+	AI        string          `json:"ai,omitempty"`        // A wish. The person's own choice comes first.
+	Commands  Commands        `json:"commands,omitempty"`  // Whether the work needs commands, and the most it may do with them.
+	Connected bool            `json:"connected,omitempty"` // Whether it may use the tools that the person connected to their AI.
+	Effort    string          `json:"effort,omitempty"`
+	Folder    string          `json:"folder,omitempty"`
+	ID        string          `json:"id,omitempty"`
+	Images    []ai.Image      `json:"images,omitempty"`
+	Minutes   int             `json:"minutes,omitempty"`
+	Model     string          `json:"model,omitempty"`
+	Only      bool            `json:"only,omitempty"`    // No other AI than the one named, whatever comes.
+	Private   bool            `json:"private,omitempty"` // Keeps the words out of the log.
+	Remember  bool            `json:"remember,omitempty"`
+	Schema    json.RawMessage `json:"schema,omitempty"`
+	Seen      int             `json:"seen,omitempty"` // The last event that arrived, when a question is asked again after a broken line.
+	System    string          `json:"system,omitempty"`
+	Text      string          `json:"text"`
+	Title     string          `json:"title,omitempty"`
+	Web       bool            `json:"web,omitempty"`
+	Write     bool            `json:"write,omitempty"`
 }
 
 // Commands is true for all that the person allowed the app, or one of keep.Commands for no more than that.
@@ -129,7 +130,7 @@ type Run struct {
 	At       time.Time
 	Began    time.Time // When there was a place for it. Its time limit counts from then.
 	Q        Question
-	allowAll bool // The person said yes to everything in this one question.
+	allowAll map[string]bool // The tools to which the person said yes for all of this question.
 	ai       string
 	cancel   context.CancelFunc
 	ctx      context.Context
@@ -213,6 +214,8 @@ func (q *Question) check() string {
 		return "only needs ai"
 	case (q.Write || q.Commands != "") && q.Folder == "":
 		return "write and commands need a folder"
+	case q.Connected && q.Commands == "":
+		return "connected needs commands"
 	}
 	for _, i := range q.Images {
 		if !slices.Contains([]string{"image/png", "image/jpeg", "image/gif", "image/webp"}, i.Type) || i.Data == "" {
@@ -477,7 +480,7 @@ func (d *Desk) Wishes() []Wish {
 	return out
 }
 
-// Answer is the person's yes or no to a wish; all means for the rest of that question too.
+// Answer is the person's yes or no to a wish; all means for this tool in the rest of that question too.
 func (d *Desk) Answer(id string, yes, all bool) bool {
 	d.mu.Lock()
 	w := d.wishes[id]
@@ -488,7 +491,10 @@ func (d *Desk) Answer(id string, yes, all bool) bool {
 	}
 	if yes && all {
 		w.run.mu.Lock()
-		w.run.allowAll = true
+		if w.run.allowAll == nil {
+			w.run.allowAll = map[string]bool{}
+		}
+		w.run.allowAll[w.Tool] = true
 		w.run.mu.Unlock()
 	}
 	w.answer <- yes
@@ -498,7 +504,7 @@ func (d *Desk) Answer(id string, yes, all bool) bool {
 
 func (d *Desk) wish(ctx context.Context, r *Run, tool, what string) bool {
 	r.mu.Lock()
-	all := r.allowAll
+	all := r.allowAll[tool]
 	r.mu.Unlock()
 	if all {
 		return true
@@ -707,6 +713,9 @@ func (d *Desk) way(a keep.App, q Question, id string) (way, why string) {
 	}
 	switch {
 	case way == keep.CommandsNo:
+		if !slices.Contains(can, way) {
+			return way, name + " cannot be kept inside a folder, so it works in one only for an app that may run every command"
+		}
 		if d.Shelf.spec(id).NeedsCommands() && !(box && d.Shelf.spec(id).Shuts()) {
 			return way, name + " can read files only with commands, and here it cannot be kept from more than that"
 		}
@@ -714,6 +723,8 @@ func (d *Desk) way(a keep.App, q Question, id string) (way, why string) {
 		return way, name + " has no sandbox for commands on this computer"
 	case !slices.Contains(can, way):
 		return way, name + " cannot ask before each command"
+	case q.Connected && (!d.Shelf.spec(id).Can.Connected || way == keep.CommandsBox):
+		return way, name + " cannot use the tools that are connected to it here"
 	}
 	return way, ""
 }
@@ -1016,6 +1027,7 @@ func (d *Desk) ask(r *Run, a keep.App, id, folder string, talk *keep.Talk) (ai.R
 	}
 	if q.Folder != "" {
 		job.Commands, _ = d.way(a, q, id)
+		job.Connected = q.Connected
 	}
 	if home, err := os.UserHomeDir(); err == nil {
 		job.Shut = []string{home, d.k.Dir}

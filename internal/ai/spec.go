@@ -30,27 +30,28 @@ type Spec struct {
 	Tried string `json:"tried"`
 	Can   Can    `json:"can"`
 
-	Program  *Program          `json:"program,omitempty"`
-	SignIn   string            `json:"signIn,omitempty"` // What the person types to sign in.
-	SignedIn *Probe            `json:"signedIn,omitempty"`
-	Install  map[string]string `json:"install,omitempty"`
-	Asks     []string          `json:"asks,omitempty"` // Which of install, signin and update ask something in a terminal.
-	Update   *Update           `json:"update,omitempty"`
-	Plan     string            `json:"plan,omitempty"` // What the person calls the plan that it uses.
-	Own      *Own              `json:"own,omitempty"`
-	Lists    map[string][]Part `json:"lists,omitempty"`
-	Switches *Switches         `json:"switches,omitempty"`
-	Env      map[string]string `json:"env,omitempty"` // Given to the program with every question.
-	Files    map[string]File   `json:"files,omitempty"`
-	Keys     string            `json:"keys,omitempty"` // How one name of a file that nobody may read is written for this program.
-	Args     []Part            `json:"args,omitempty"`
-	Input    *Input            `json:"input,omitempty"`
-	Read     []Rule            `json:"read,omitempty"`
-	Forget   []string          `json:"forget,omitempty"` // Run after a question whose conversation is not kept, where the program keeps it anyway.
-	Reply    *Reply            `json:"reply,omitempty"`
-	Kinds    map[string]string `json:"kinds,omitempty"`
-	Models   *Models           `json:"models,omitempty"`
-	Usage    *Usage            `json:"usage,omitempty"`
+	Program   *Program          `json:"program,omitempty"`
+	SignIn    string            `json:"signIn,omitempty"` // What the person types to sign in.
+	SignedIn  *Probe            `json:"signedIn,omitempty"`
+	Install   map[string]string `json:"install,omitempty"`
+	Asks      []string          `json:"asks,omitempty"` // Which of install, signin and update ask something in a terminal.
+	Update    *Update           `json:"update,omitempty"`
+	Plan      string            `json:"plan,omitempty"` // What the person calls the plan that it uses.
+	Own       *Own              `json:"own,omitempty"`
+	Connected *Connected        `json:"connected,omitempty"`
+	Lists     map[string][]Part `json:"lists,omitempty"`
+	Switches  *Switches         `json:"switches,omitempty"`
+	Env       map[string]string `json:"env,omitempty"` // Given to the program with every question.
+	Files     map[string]File   `json:"files,omitempty"`
+	Keys      string            `json:"keys,omitempty"` // How one name of a file that nobody may read is written for this program.
+	Args      []Part            `json:"args,omitempty"`
+	Input     *Input            `json:"input,omitempty"`
+	Read      []Rule            `json:"read,omitempty"`
+	Forget    []string          `json:"forget,omitempty"` // Run after a question whose conversation is not kept, where the program keeps it anyway.
+	Reply     *Reply            `json:"reply,omitempty"`
+	Kinds     map[string]string `json:"kinds,omitempty"`
+	Models    *Models           `json:"models,omitempty"`
+	Usage     *Usage            `json:"usage,omitempty"`
 
 	Address string   `json:"address,omitempty"`
 	KeyPage string   `json:"keyPage,omitempty"`
@@ -70,12 +71,13 @@ type Terms struct {
 
 // Can is what an app may ask of an AI. What is not said here is refused in plain words, never quietly left out.
 type Can struct {
-	Commands []string `json:"commands,omitempty"` // Those of "ask", "box", "yes" it can be held to.
-	Continue bool     `json:"continue,omitempty"`
-	Folders  bool     `json:"folders,omitempty"`
-	Images   bool     `json:"images,omitempty"`
-	Stream   bool     `json:"stream,omitempty"` // Whether words come as they are written.
-	Web      bool     `json:"web,omitempty"`
+	Commands  []string `json:"commands,omitempty"`  // Those of keep.Commands it can be held to in a folder. Without "no" it works in none where commands are not allowed.
+	Connected bool     `json:"connected,omitempty"` // Whether the tools that the person connected to it can be used, each use asked for.
+	Continue  bool     `json:"continue,omitempty"`
+	Folders   bool     `json:"folders,omitempty"`
+	Images    bool     `json:"images,omitempty"`
+	Stream    bool     `json:"stream,omitempty"` // Whether words come as they are written.
+	Web       bool     `json:"web,omitempty"`
 }
 
 // Program is a CLI: how it is found and which versions of it this adapter is for: From, and those after it until another adapter
@@ -111,6 +113,16 @@ type Probe struct {
 type Part struct {
 	If  string   `json:"if,omitempty"`
 	Add []string `json:"add"`
+}
+
+// Connected is where a program keeps the list of tools that its person connected to it, such as their mail. AnyOwl looks only whether
+// there is such a list, and gives the program its place.
+type Connected struct {
+	Env    string    `json:"env,omitempty"` // The variable that names the folder of the file, where it is not the person's home.
+	File   string    `json:"file"`
+	Has    string    `json:"has"`    // The name of the list in the file.
+	Tools  string    `json:"tools"`  // How the names of such tools begin.
+	Called [2]string `json:"called"` // A pattern for a name, and what people are shown for it.
 }
 
 // Switches turns off what a program lists as its own features.
@@ -209,7 +221,7 @@ var meanings = []string{"ask", "delta", "done", "fail", "model", "result", "sess
 
 var (
 	idShape    = regexp.MustCompile(`^[a-z][a-z0-9-]{1,30}$`)
-	conditions = []string{"ask", "box", "commands", "continue", "effort", "folder", "images", "instruction", "keep", "long", "mac", "model", "schema", "web", "windows", "write", "yes"}
+	conditions = []string{"ask", "box", "commands", "connected", "continue", "effort", "folder", "images", "instruction", "keep", "listed", "long", "mac", "model", "schema", "web", "windows", "write", "yes"}
 )
 
 // Valid finds what would make an adapter fail, or hold less than it says, before it is ever used.
@@ -308,14 +320,17 @@ func (s Spec) Valid() error {
 		if u := s.Usage; u != nil && (len(u.Args) == 0 || len(u.When) == 0 || len(u.Read) == 0) {
 			no("usage needs args, say, when and read")
 		}
-		if s.Can.Folders && !strings.Contains(s.Keys, "{{key}}") {
+		if s.Can.Folders && !slices.Equal(s.Can.Commands, []string{"yes"}) && !strings.Contains(s.Keys, "{{key}}") {
 			no("a program that works in folders needs keys: how it is told which files it must not read")
+		}
+		if c := s.Connected; s.Can.Connected != (c != nil) || c != nil && (c.File == "" || c.Has == "" || c.Tools == "" || !slices.Contains(s.Can.Commands, "ask")) {
+			no("can.connected needs connected with file, has and tools, and a program that asks")
 		}
 		if s.Can.Folders && len(s.Can.Commands) == 0 {
 			no("a program that works in folders must list can.commands")
 		}
 		for _, c := range s.Can.Commands {
-			if !slices.Contains([]string{"ask", "box", "yes"}, c) {
+			if !slices.Contains([]string{"no", "ask", "box", "yes"}, c) {
 				no("can.commands: %q", c)
 			}
 		}

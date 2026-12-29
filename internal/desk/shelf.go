@@ -387,9 +387,11 @@ func (s *Shelf) For(a keep.App) []About {
 		can.Web = can.Web && a.Rights.Web
 		can.Folders = can.Folders && len(a.Rights.Folders) > 0
 		if !can.Folders {
-			can.Commands = nil
-		} else if !st.Box {
-			can.Commands = slices.DeleteFunc(slices.Clone(can.Commands), func(c string) bool { return c == keep.CommandsBox })
+			can.Commands, can.Connected = nil, false
+		} else {
+			can.Commands = slices.DeleteFunc(slices.Clone(can.Commands), func(c string) bool {
+				return c == keep.CommandsBox && !st.Box || c == keep.CommandsNo && spec.NeedsCommands() && !(st.Box && spec.Shuts())
+			})
 		}
 		out = append(out, About{Can: can, ID: id, Models: st.Models, Name: s.told(id), Ready: s.Ready(id), Way: spec.Way})
 	}

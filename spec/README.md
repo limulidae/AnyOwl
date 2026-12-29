@@ -38,6 +38,7 @@ A question is the same JSON over HTTP and over the WebSocket.
 | `folder` | string | Work in this folder. Give the full path on the owl's computer. Needs that permission. Never available to websites. With `folder` alone, the AI only reads: it changes nothing, starts nothing and has no network. |
 | `write` | bool | The AI may change files in the folder. |
 | `commands` | bool or string | The AI may run commands. `true` means as far as the person allowed. A word means no more than that for this question: see [Commands](#commands). |
+| `connected` | bool | The AI may also use the tools that the person connected to it, such as their mail. It needs `commands`. With `ask`, the person is asked before each use. With `yes`, these tools are always there. They do not work inside a sandbox. |
 | `effort` | string | `low`, `medium` or `high`. This is a preference. An AI that has no such setting ignores it. |
 | `ai`, `model` | string | A preference for one AI, or for one of its models. The person's own choice has priority. An AI that costs money for each question is never used because of this preference. It is better to leave these fields out: ask for what you need, not for a brand. |
 | `only` | bool | Only the AI named in `ai` may answer. If it cannot, or if the person chose another AI for this app, you get an error, and the question is sent to no AI. |
@@ -58,7 +59,7 @@ These are the words for `commands`, in a question and in `needs`. Each one allow
 | `box` | Commands run without asking, inside the AI's own sandbox: in the folder only, and without a network. |
 | `yes` | Every command runs without asking. |
 
-The lower one of the two counts: what the person allowed the app, and what the question says. So an app that may do everything can still ask one question that must not act. `can.commands` lists the ways that each AI supports. If the AI does not support the way that is left, you get the error `cannot`.
+The lower one of the two counts: what the person allowed the app, and what the question says. So an app that may do everything can still ask one question that must not act. `can.commands` lists the ways that each AI supports. An AI without `no` in this list cannot be kept from running commands, so it works in a folder only if commands are allowed. If the AI does not support the way that is left, you get the error `cannot`.
 
 ### Files that hold keys
 

@@ -9,6 +9,8 @@ export interface Question {
   write?: boolean
   /** true: as far as the person allowed. A word: no more than that, for this question. */
   commands?: boolean | Commands
+  /** The AI may also use the tools that the person connected to it, such as their mail. Needs commands. */
+  connected?: boolean
   effort?: 'low' | 'medium' | 'high'
   ai?: string
   /** Only the AI named in `ai` may answer. Otherwise there is an error, and the question is sent to no AI. */
@@ -72,7 +74,7 @@ export interface AI {
   talk(always?: Question): Talk
 }
 
-export interface Can { stream?: boolean; images?: boolean; web?: boolean; continue?: boolean; folders?: boolean; commands?: string[] }
+export interface Can { stream?: boolean; images?: boolean; web?: boolean; continue?: boolean; folders?: boolean; commands?: string[]; connected?: boolean }
 export interface About { id: string; name: string; way: 'subscription' | 'key' | 'local'; ready: boolean; can: Can; models: { id: string; name: string }[] }
 /** ask: the person is asked before each command. box: inside the AI's own sandbox. ask_or_box: an AI that cannot ask uses its sandbox. yes: without asking. */
 export type Commands = 'no' | 'ask' | 'ask_or_box' | 'box' | 'yes'

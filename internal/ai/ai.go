@@ -17,22 +17,23 @@ import (
 
 // Job is one question as an AI is given it. The rights in it were decided by AnyOwl, not by the app.
 type Job struct {
-	Commands string // One of keep.Commands*.
-	Effort   string
-	Folder   string // Empty for a question in words.
-	Images   []Image
-	Keep     bool // Whether the conversation may be gone on with.
-	Model    string
-	Past     []keep.Turn // What was said before, for an AI that keeps nothing itself.
-	Resume   string
-	Room     string // An empty folder, for a question in words.
-	Schema   string
-	Scratch  string   // Where files for this question alone are put.
-	Shut     []string // Folders the sandbox never shows.
-	System   string
-	Text     string
-	Web      bool
-	Write    bool
+	Commands  string // One of keep.Commands*.
+	Connected bool   // Whether it may use the tools that the person connected to the AI, each use asked for.
+	Effort    string
+	Folder    string // Empty for a question in words.
+	Images    []Image
+	Keep      bool // Whether the conversation may be gone on with.
+	Model     string
+	Past      []keep.Turn // What was said before, for an AI that keeps nothing itself.
+	Resume    string
+	Room      string // An empty folder, for a question in words.
+	Schema    string
+	Scratch   string   // Where files for this question alone are put.
+	Shut      []string // Folders the sandbox never shows.
+	System    string
+	Text      string
+	Web       bool
+	Write     bool
 }
 
 // Image is a picture that goes with a question.

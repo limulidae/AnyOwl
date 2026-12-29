@@ -69,8 +69,8 @@ func TestSchemaNamesWhatIsSent(t *testing.T) {
 	}
 	can, _ := s.Defs["about"].Properties["can"].(map[string]any)
 	_ = can
-	if n := reflect.TypeOf(ai.Can{}).NumField(); n != 6 {
-		t.Errorf("can has %d fields; the schema lists 6", n)
+	if n := reflect.TypeOf(ai.Can{}).NumField(); n != 7 {
+		t.Errorf("can has %d fields; the schema lists 7", n)
 	}
 	var o map[string]any
 	b, _ = spec.Files.ReadFile("http.openapi.json")

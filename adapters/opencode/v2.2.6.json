@@ -12,7 +12,7 @@
     "read": "2026-12-28"
   },
   "tried": "stand-in",
-  "can": {},
+  "can": { "continue": true, "folders": true, "commands": ["yes"] },
   "program": {
     "names": ["opencode"],
     "scripts": ["@opencode/cli/bin/opencode.exe", "opencode-ai/bin/opencode.exe"],
@@ -34,15 +34,25 @@
     "mac": "curl -fsSL https://opencode.ai/v2/install | bash",
     "linux": "curl -fsSL https://opencode.ai/v2/install | bash"
   },
+  "lists": {
+    "config": [
+      { "if": "!folder", "add": ["{\"update\":\"disable\",\"share\":\"disabled\",\"snapshots\":false,\"policies\":[{\"action\":\"plugin.use\",\"resource\":\"*\",\"effect\":\"deny\"},{\"action\":\"mcp.use\",\"resource\":\"*\",\"effect\":\"deny\"},{\"action\":\"skill.use\",\"resource\":\"*\",\"effect\":\"deny\"},{\"action\":\"tool.use\",\"resource\":\"*\",\"effect\":\"deny\"}],\"plugins\":[\"-*\",\"opencode.agent\",\"opencode.config.agent\",\"opencode.config.identity\",\"opencode.config.provider\",\"opencode.models.dev\",\"opencode.provider.*\",\"opencode.wellknown\"],\"permissions\":[{\"action\":\"*\",\"resource\":\"*\",\"effect\":\"deny\"}],\"agents\":{\"title\":{\"disabled\":true},\"anyowl-words\":{\"mode\":\"primary\",\"description\":\"Answers with words alone\",\"system\":\"You answer one message for a program. It begins with what you are told to do; after the line THE MESSAGE comes what a person wrote.\",\"permissions\":[{\"action\":\"*\",\"resource\":\"*\",\"effect\":\"deny\"}]}}}"] },
+      { "if": "folder", "add": ["{\"update\":\"disable\",\"share\":\"disabled\"}"] }
+    ]
+  },
   "env": {
-    "OPENCODE_CONFIG_CONTENT": "{\"update\":\"disable\",\"share\":\"disabled\",\"snapshots\":false,\"policies\":[{\"action\":\"plugin.use\",\"resource\":\"*\",\"effect\":\"deny\"},{\"action\":\"mcp.use\",\"resource\":\"*\",\"effect\":\"deny\"},{\"action\":\"skill.use\",\"resource\":\"*\",\"effect\":\"deny\"},{\"action\":\"tool.use\",\"resource\":\"*\",\"effect\":\"deny\"}],\"plugins\":[\"-*\",\"opencode.agent\",\"opencode.config.agent\",\"opencode.config.identity\",\"opencode.config.provider\",\"opencode.models.dev\",\"opencode.provider.*\",\"opencode.wellknown\"],\"permissions\":[{\"action\":\"*\",\"resource\":\"*\",\"effect\":\"deny\"}],\"agents\":{\"title\":{\"disabled\":true},\"anyowl-words\":{\"mode\":\"primary\",\"description\":\"Answers with words alone\",\"system\":\"You answer one message for a program. It begins with what you are told to do; after the line THE MESSAGE comes what a person wrote.\",\"permissions\":[{\"action\":\"*\",\"resource\":\"*\",\"effect\":\"deny\"}]}}}",
+    "OPENCODE_CONFIG_CONTENT": "{{config}}",
     "OPENCODE_DISABLE_AUTOUPDATE": "1",
     "OPENCODE_DISABLE_CLAUDE_CODE": "1",
     "OPENCODE_DISABLE_FILEWATCHER": "1",
     "OPENCODE_DISABLE_PROJECT_CONFIG": "1"
   },
   "args": [
-    { "add": ["run", "--standalone", "--format", "json", "--agent", "anyowl-words", "--session", "ses_anyowl{{random}}", "--title", "{{name}}", "--archived"] },
+    { "add": ["run", "--standalone", "--format", "json", "--title", "{{name}}", "--archived"] },
+    { "if": "!folder", "add": ["--agent", "anyowl-words"] },
+    { "if": "folder", "add": ["--auto"] },
+    { "if": "!continue", "add": ["--session", "ses_anyowl{{random}}"] },
+    { "if": "continue", "add": ["--session", "{{session}}"] },
     { "if": "model !effort", "add": ["--model", "{{model}}"] },
     { "if": "effort", "add": ["--model", "{{model}}#{{effort}}"] },
     { "add": ["{{extra}}"] }
@@ -50,11 +60,13 @@
   "forget": ["session", "delete", "--standalone", "ses_anyowl{{random}}"],
   "input": { "text": "{{instruction}}\n\nTHE MESSAGE\n\n{{text}}\n\n{{closing}}" },
   "read": [
+    { "when": { "type": "step_start" }, "is": "session", "get": { "id": "sessionID" } },
     { "when": { "type": "tool_use" }, "is": "tool", "get": { "id": "part.id", "name": "part.tool" }, "what": ["part.state.input.command", "part.state.input.filePath", "part.state.input.path", "part.state.input.url", "part.state.input"] },
     { "when": { "type": { "not": ["step_start", "text", "reasoning", "tool_use", "step_finish", "retry", "error"] } }, "is": "tool", "get": { "name": "type" } },
     { "when": { "type": "text" }, "is": "delta", "get": { "text": "part.text" } },
     { "when": { "type": "error" }, "is": "fail", "get": { "words": "error.message" } },
     { "when": { "type": "retry", "attempt": 4, "error.type": "provider.rate-limit" }, "is": "fail", "get": { "words": "error.message" } },
     { "when": { "type": "step_finish", "part.reason": { "not": ["tool-calls", "error"] } }, "is": "done", "get": { "in": "part.tokens.input+part.tokens.cache.read+part.tokens.cache.write", "out": "part.tokens.output+part.tokens.reasoning" } }
-  ]
+  ],
+  "kinds": { "read": "read", "glob": "read", "grep": "read", "edit": "file", "write": "file", "patch": "file", "shell": "command", "webfetch": "web", "websearch": "web" }
 }

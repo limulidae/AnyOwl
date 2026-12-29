@@ -100,6 +100,7 @@ If the last point is not possible, there can be no adapter for this program yet.
 | `commands` | The program may run commands, in one of these ways: `ask` (each command waits for the person), `box` (inside the program's own sandbox), `yes` |
 | `web`, `images`, `model`, `effort`, `schema` | The question asks for it |
 | `instruction`, `long` | There is an instruction; it is too long for an argument |
+| `connected`, `listed` | The question may use connected tools; there is a list of them, at `{{listed}}` |
 | `keep`, `continue` | The conversation is kept; it continues an earlier one |
 | `windows`, `mac` | The operating system |
 
@@ -113,13 +114,14 @@ AnyOwl replaces `{{name}}` in `args`, `files`, `input` and `reply`. If a text is
 
 | | |
 | --- | --- |
-| `can` | What the program can do: `stream`, `images`, `web`, `continue`, `folders`, `commands` (which of `ask`, `box`, `yes` AnyOwl can enforce). A request for anything that is not listed here is refused, never silently ignored. `{}` is an adapter for text answers only. |
+| `can` | What the program can do: `stream`, `images`, `web`, `continue`, `folders`, `commands` (which of `no`, `ask`, `box`, `yes` AnyOwl can enforce in a folder; a program that cannot be kept inside the folder has only `yes`), `connected` (the tools that the person connected to the program can be used, and it asks before each use). A request for anything that is not listed here is refused, never silently ignored. `{}` is an adapter for text answers only. |
 | `program.names` | The names of the program. `scripts`: where npm puts it on Windows. |
 | `program.box` | What the program's sandbox needs on each system: `needs` (programs), `try` (a command that works only if the system lets the sandbox work). `reads`: commands in the sandbox can still read everything that the person can read. The person is told so, and a program that reads files only with commands is then refused where commands are not allowed. A system that is not named has no sandbox. |
 | `signIn` | What a person types to sign in |
 | `signedIn` | How the program says whether somebody is signed in: `run`, and `has` (words) or `json` (values). It must not contact the company. If a program cannot say this without contacting its company, it cannot have an adapter yet. |
 | `install` | The owner's own install command for each system, from the owner's own https address. If the owner has none for a system, leave that system out. |
 | `own` | For a program that adds the person's own files to every question even when it is told not to: `env` (the variable that names its folder), `usual` (the normal location of that folder, in the person's home folder), `adds` (those files). If one of those files exists, the program gets its own folder inside AnyOwl's folder, and the person signs in there once more. `skills` and `sign`: where the program keeps texts that a question can call by name (`$name`), so that no app can call them. |
+| `connected` | Where the program keeps the list of tools that the person connected to it: `file` (in the person's home folder, or in the folder that the variable `env` names) and `has` (the name of the list in this file). AnyOwl looks only whether the list is there, and gives the program the path. `tools` is how the names of these tools begin. `called` is a pattern and its replacement, to show such a name to people. |
 | `lists` | Lists with conditions. `tools` is special: if a program names its tools at the start, AnyOwl ends it when it has a tool that is not in this list. |
 | `files` | Files that are written for one question. Nobody else can read them. |
 | `keys` | How this program is told not to read a file: a rule with `{{key}}` in it. AnyOwl makes one rule for each file name that usually holds a key or a password. A program that works in folders needs this. |

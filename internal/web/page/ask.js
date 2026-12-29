@@ -147,7 +147,7 @@ function wishCard(w) {
     h('h2', {}, t('wish.title', { ai: nameOf(S.going.find(g => g.id === w.run)?.ai || ''), app: app ? app.name : '' })),
     h('p', { class: 'from' }, w.tool, ' · ', path(w.folder)),
     h('pre', { class: 'whole-text', tabindex: 0 }, w.what || w.tool),
-    yesButton(w.id, soon => h('div', { class: 'actions' }, button(t('wish.once'), () => give(true), 'main', { disabled: soon }), button(t('wish.all'), () => give(true, true), 'plain', { disabled: soon }), button(t('link.no'), () => give(false)))))
+    yesButton(w.id, soon => h('div', { class: 'actions' }, button(t('wish.once'), () => give(true), 'main', { disabled: soon }), button(t('wish.all', { tool: w.tool }), () => give(true, true), 'plain', { disabled: soon }), button(t('link.no'), () => give(false)))))
 }
 
 const knock = (site, code) => act('knock', async () => {

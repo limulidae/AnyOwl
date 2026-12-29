@@ -27,6 +27,7 @@
         "folder": { "type": "string", "description": "Work in this folder. Give the full path. Never available to websites." },
         "write": { "type": "boolean" },
         "commands": { "enum": [true, false, "no", "ask", "ask_or_box", "box", "yes"], "description": "The AI may run commands: true for as far as the person allowed, or a word for no more than that." },
+        "connected": { "type": "boolean", "description": "The AI may also use the tools that the person connected to it, such as their mail. Needs commands." },
         "effort": { "enum": ["low", "medium", "high"] },
         "ai": { "type": "string", "description": "A preference for one AI. The person's own choice has priority." },
         "only": { "type": "boolean", "description": "Only the AI named in `ai` may answer. Otherwise there is an error, and the question is sent to no AI." },
@@ -78,7 +79,8 @@
             "web": { "type": "boolean" },
             "continue": { "type": "boolean" },
             "folders": { "type": "boolean" },
-            "commands": { "type": "array", "items": { "enum": ["ask", "box", "yes"] } }
+            "commands": { "type": "array", "items": { "enum": ["no", "ask", "box", "yes"] }, "description": "How it can work in a folder. Without `no`, it works in a folder only if commands are allowed." },
+            "connected": { "type": "boolean" }
           }
         },
         "models": { "type": "array", "items": { "type": "object", "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } } }

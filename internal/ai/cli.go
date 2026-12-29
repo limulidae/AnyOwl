@@ -500,9 +500,13 @@ func (r *run) able() *Trouble {
 		return &Trouble{Cannot, name + " cannot continue a conversation here"}
 	case job.Folder == "":
 		return nil
+	case job.Connected && (!can.Connected || job.Commands != keep.CommandsAsk && job.Commands != keep.CommandsYes):
+		return &Trouble{Cannot, name + " cannot use connected tools here"}
 	case !can.Folders:
 		return &Trouble{Cannot, name + " cannot work in folders here"}
-	case job.Commands != keep.CommandsNo && !slices.Contains(can.Commands, job.Commands):
+	case job.Commands == keep.CommandsNo && !slices.Contains(can.Commands, keep.CommandsNo):
+		return &Trouble{Cannot, name + " cannot be kept inside a folder, so it works in one only for an app that may run every command"}
+	case !slices.Contains(can.Commands, job.Commands):
 		return &Trouble{Cannot, fmt.Sprintf("%s does not support the commands setting %q; it supports: %s", name, job.Commands, strings.Join(can.Commands, ", "))}
 	}
 	if bare := job.Commands == keep.CommandsNo && r.h.spec.NeedsCommands(); bare || job.Commands == keep.CommandsBox {
@@ -546,6 +550,11 @@ func (r *run) prepare(ctx context.Context, env []string, set Set) ([]string, map
 		"keep": job.Keep, "long": len(told) > 12_000, "mac": runtime.GOOS == "darwin", "model": job.Model != "", "schema": job.Schema != "",
 		"web": job.Web, "windows": runtime.GOOS == "windows", "write": job.Write, "yes": job.Commands == keep.CommandsYes,
 	}
+	listed := ""
+	if job.Connected && spec.Connected != nil {
+		listed = spec.Connected.list(env)
+	}
+	r.on["connected"], r.on["listed"] = job.Connected, listed != ""
 	images := []any{}
 	for _, i := range job.Images {
 		if spec.Input.Image != nil {
@@ -570,6 +579,7 @@ func (r *run) prepare(ctx context.Context, env []string, set Set) ([]string, map
 	if p, err := filepath.EvalSymlinks(real); err == nil {
 		real = p
 	}
+	values["listed"] = listed
 	values["programToml"] = toml(home(real))
 	keys := []any{}
 	for _, k := range keyFiles {
@@ -696,7 +706,7 @@ func (r *run) quit() {
 // block ends a run in which the AI reached for what it was not given. Something in the text told it to, and then what it
 // writes is not to be trusted either.
 func (r *run) block(tool, what string) {
-	r.hooks.Did(tool, what, false)
+	r.hooks.Did(r.called(tool), what, false)
 	r.bad = &Trouble{Locked, tool}
 	go r.quit()
 }
@@ -746,7 +756,7 @@ func (r *run) hear(rule Rule, line any) {
 			// It says itself what it was given. More than that, and the lock did not close: it is ended before it has said a word.
 			list, _ := get("list").([]any)
 			for _, t := range list {
-				if n := words(t); !slices.Contains(r.may, n) && r.job.Commands != keep.CommandsYes && !slices.Contains(strings.Fields(rule.Name), n) {
+				if n := words(t); !slices.Contains(r.may, n) && !r.connected(n) && r.job.Commands != keep.CommandsYes && !slices.Contains(strings.Fields(rule.Name), n) {
 					r.block(n, "")
 					return
 				}
@@ -780,7 +790,7 @@ func (r *run) hear(rule Rule, line any) {
 			delete(r.tried, id)
 			bad, code := get("failed"), get("code")
 			failed := bad == true || bad == "failed" || code != nil && fmt.Sprint(code) != "0"
-			r.hooks.Did(t[0], t[1], !failed)
+			r.hooks.Did(r.called(t[0]), t[1], !failed)
 		case "ask":
 			input, id := get("input"), get("id")
 			whole := asking(rule, v, input)
@@ -871,10 +881,71 @@ func (r *run) allowed(name, what string) bool {
 		return true
 	}
 	// A file in the folder is asked about only when it starts something: a git hook, a tool's settings.
-	if kind == KindCommand || kind == KindFile && r.job.Write {
-		return r.job.Commands == keep.CommandsAsk && len(what) <= askingMost && r.hooks.May(r.inner, name, what)
+	if kind == KindCommand || kind == KindFile && r.job.Write || r.connected(name) {
+		return r.job.Commands == keep.CommandsAsk && len(what) <= askingMost && r.hooks.May(r.inner, r.called(name), what)
 	}
 	return false
+}
+
+// connected tells whether a tool is one that the person connected to the AI, and that this question may use.
+func (r *run) connected(name string) bool {
+	c := r.h.spec.Connected
+	return c != nil && r.job.Connected && strings.HasPrefix(name, c.Tools)
+}
+
+// called is a tool's name as people are shown it.
+func (r *run) called(name string) string {
+	if c := r.h.spec.Connected; c != nil && c.Called[0] != "" && strings.HasPrefix(name, c.Tools) {
+		if p, err := regexp.Compile(c.Called[0]); err == nil {
+			return p.ReplaceAllString(name, c.Called[1])
+		}
+	}
+	return name
+}
+
+// list gives the file with the tools that the person connected, or nothing when they connected none. Its other contents are passed over.
+func (c *Connected) list(env []string) string {
+	where, _ := os.UserHomeDir()
+	for _, e := range env { // The last one counts.
+		if n, v, _ := strings.Cut(e, "="); v != "" && (n == "HOME" || n == "USERPROFILE") {
+			where = v
+		}
+	}
+	for _, e := range env {
+		if n, v, _ := strings.Cut(e, "="); v != "" && n == c.Env {
+			where = v
+		}
+	}
+	at := filepath.Join(where, c.File)
+	f, err := os.Open(at)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	d := json.NewDecoder(bufio.NewReader(f))
+	if t, err := d.Token(); err != nil || t != json.Delim('{') {
+		return ""
+	}
+	for d.More() {
+		k, err := d.Token()
+		if err != nil {
+			return ""
+		}
+		if k == c.Has {
+			t, _ := d.Token()
+			if t == json.Delim('{') && d.More() {
+				return at
+			}
+			return ""
+		}
+		var past struct{} // Nothing of a value is kept.
+		if err := d.Decode(&past); err != nil {
+			if _, odd := err.(*json.UnmarshalTypeError); !odd {
+				return ""
+			}
+		}
+	}
+	return ""
 }
 
 // toml writes a text as TOML takes it; JSON's way is TOML's too, but for one letter.

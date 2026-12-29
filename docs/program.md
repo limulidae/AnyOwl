@@ -119,6 +119,8 @@ await ai.ask('Try it out', { folder, write: true, commands: 'box' })            
 await ai.ask('Do it, and open the pull request', { folder, write: true, commands: true })   // as far as the person allowed
 ```
 
+Some people connect tools to their AI, for example their mail. With `connected: true`, a question may use them too. The person is asked before each use, unless the app may do everything without asking.
+
 If a question may go only to one company, name its AI and add `only`: `{ ai: 'claude', only: true }`. If that AI cannot answer, you get an error, and the question goes nowhere else.
 
 ## Ship AnyOwl with your app

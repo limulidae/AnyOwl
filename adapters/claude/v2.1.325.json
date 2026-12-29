@@ -12,7 +12,7 @@
     "read": "2026-12-28"
   },
   "tried": "real",
-  "can": { "web": true, "images": true, "stream": true, "continue": true, "folders": true, "commands": ["ask", "box", "yes"] },
+  "can": { "web": true, "images": true, "stream": true, "continue": true, "folders": true, "commands": ["no", "ask", "box", "yes"], "connected": true },
   "program": {
     "names": ["claude"],
     "scripts": ["@anthropic-ai/claude-code/bin/claude.exe", "@anthropic-ai/claude-code/cli.js"],
@@ -50,10 +50,11 @@
       { "if": "folder web", "add": ["WebFetch"] }
     ]
   },
+  "connected": { "env": "CLAUDE_CONFIG_DIR", "file": ".claude.json", "has": "mcpServers", "tools": "mcp__", "called": ["^mcp__(?:claude_ai_)?(.+?)__(.+)$", "$1: $2"] },
   "keys": "Read(**/{{key}})",
   "files": {
     "instruction.txt": { "if": "instruction", "text": "{{instruction}}" },
-    "settings.json": { "if": "folder !yes !box", "json": { "permissions": { "ask": ["Bash", "PowerShell"], "deny": ["{{keys}}"] } } },
+    "settings.json": { "if": "folder !yes !box", "json": { "permissions": { "ask": ["Bash", "PowerShell", "mcp__*"], "deny": ["{{keys}}"] } } },
     "sandbox.json": {
       "if": "folder box",
       "json": {
@@ -82,7 +83,9 @@
     { "if": "!folder web", "add": ["--allowedTools", "WebSearch"] },
     { "if": "folder write", "add": ["--permission-mode", "acceptEdits"] },
     { "if": "folder yes", "add": ["--setting-sources", "user"] },
-    { "if": "folder !yes", "add": ["--restricted", "--strict-mcp-config"] },
+    { "if": "folder !yes", "add": ["--restricted"] },
+    { "if": "folder !yes !connected", "add": ["--strict-mcp-config"] },
+    { "if": "folder !yes connected listed", "add": ["--mcp-config", "{{listed}}"] },
     { "if": "folder !yes !box", "add": ["--settings", "{{file_settings}}"] },
     { "if": "folder box", "add": ["--settings", "{{file_sandbox}}"] },
     { "add": ["{{extra}}"] }

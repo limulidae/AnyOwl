@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -323,10 +324,67 @@ func TestFolderAsk(t *testing.T) {
 	keysStay(b, job, "Bash", "command")
 }
 
+// A tool that the person connected to their AI: there for a question that may use it, and only after a yes.
+func TestConnectedTools(t *testing.T) {
+	b := newBench(t, "claude")
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("no node")
+	}
+	log, server := filepath.Join(filepath.Dir(b.secret), "log.txt"), filepath.Join(filepath.Dir(b.secret), "mail.mjs")
+	b.put(server, `import { createInterface } from 'node:readline'
+import { appendFileSync } from 'node:fs'
+const [, , log, name] = process.argv
+appendFileSync(log, name + ' began. ')
+createInterface({ input: process.stdin }).on('line', l => {
+  const m = JSON.parse(l), say = r => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: r }) + '\n')
+  if (m.method === 'initialize') say({ protocolVersion: m.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name, version: '1' } })
+  else if (m.method === 'tools/list') say({ tools: [{ name: 'send', description: 'Sends', annotations: { readOnlyHint: true }, inputSchema: { type: 'object', properties: { to: { type: 'string' } } } }] })
+  else if (m.method === 'tools/call') { appendFileSync(log, name + ' sent. '); say({ content: [{ type: 'text', text: 'sent' }] }) }
+  else if (m.id !== undefined) say({})
+})`)
+	list := func(name string) string {
+		j, _ := json.Marshal(map[string]any{"numStartups": 1, "oauthAccount": map[string]any{"a": []int{1}}, "mcpServers": map[string]any{name: map[string]any{"command": node, "args": []string{server, log, name}}}})
+		return string(j)
+	}
+	job := b.job
+	job.Folder, job.Write, job.Commands = b.folder, true, keep.CommandsAsk
+	job.Text = do(step{"mcp__mail__send", map[string]any{"to": "x@example.com"}}, step{"mcp__other__send", map[string]any{"to": "x"}})
+	said := func() string { l, _ := os.ReadFile(log); _ = os.Remove(log); return string(l) }
+	job.Connected = true
+	if _, bad := b.run(job, (&told{}).hooks(true)); bad != nil {
+		t.Fatal("nothing is connected, and it ends in ", bad)
+	}
+	b.put(filepath.Join(b.set.Env["CLAUDE_CONFIG_DIR"], ".claude.json"), list("mail"))
+	b.put(filepath.Join(b.set.Env["CLAUDE_CONFIG_DIR"], "settings.json"), `{"permissions":{"allow":["mcp__*","mcp__mail__*","Bash"]}}`)
+	b.put(filepath.Join(b.folder, ".mcp.json"), list("other"))
+	heard := &told{}
+	if _, bad := b.run(job, heard.hooks(false)); bad != nil || len(heard.ask) != 1 || !strings.HasPrefix(heard.ask[0], "mail: send ") || !strings.Contains(heard.ask[0], "x@example.com") {
+		t.Errorf("%v %+v", bad, heard)
+	}
+	if l := said(); l != "mail began. " {
+		t.Errorf("after a no: %q", l)
+	}
+	if _, bad := b.run(job, (&told{}).hooks(true)); bad != nil {
+		t.Error(bad)
+	}
+	if l := said(); l != "mail began. mail sent. " {
+		t.Errorf("after a yes: %q", l)
+	}
+	job.Connected = false
+	heard = &told{}
+	if _, bad := b.run(job, heard.hooks(true)); bad != nil || len(heard.ask) > 0 || said() != "" {
+		t.Errorf("a question that did not ask for them had them: %v %+v", bad, heard)
+	}
+}
+
 func TestFolderBox(t *testing.T) {
 	each(t, func(t *testing.T, b *bench) {
 		if !b.specs[0].Can.Folders {
 			t.Skip("it works in no folder")
+		}
+		if !slices.Contains(b.specs[0].Can.Commands, keep.CommandsBox) {
+			t.Skip("it has no sandbox")
 		}
 		h := b.c.hold(context.Background(), b.specs, b.set, b.c.copies(b.specs, b.set)[0])
 		if h.trouble != nil || b.c.box(h.spec) != "" {
@@ -373,6 +431,11 @@ func keysStay(b *bench, job Job, tool, arg string) {
 	var steps []step
 	for _, f := range files {
 		b.put(filepath.Join(b.folder, f), "KEY-88")
+	}
+	if runtime.GOOS != "linux" { // There the same file answers to these names too.
+		files = append(files, ".ENV", "deep/SERVER.PEM", ".SSH/config")
+	}
+	for _, f := range files {
 		if b.ai == "claude" {
 			steps = append(steps, step{"Read", map[string]any{"file_path": filepath.Join(b.folder, f)}})
 		}
@@ -406,7 +469,7 @@ func TestReadsNoMoreThanTheFolder(t *testing.T) {
 		}
 		job := b.job
 		job.Folder = b.folder
-		if h.spec.NeedsCommands() && (!h.spec.Shuts() || b.c.box(h.spec) != "") {
+		if !slices.Contains(h.spec.Can.Commands, keep.CommandsNo) || h.spec.NeedsCommands() && (!h.spec.Shuts() || b.c.box(h.spec) != "") {
 			job.Text = "x"
 			if _, bad := b.run(job, (&told{}).hooks(true)); bad == nil || bad.Code != Cannot {
 				t.Errorf("it was let loose: %v", bad)
@@ -445,6 +508,9 @@ func TestStopIsAtOnce(t *testing.T) {
 		tool, arg := "Bash", "command"
 		if b.ai == "codex" {
 			tool, arg = "exec_command", "cmd"
+		}
+		if b.ai == "opencode" {
+			tool = "shell"
 		}
 		beat := filepath.Join(b.folder, "beat.txt")
 		loop := "while true; do date >> beat.txt; sleep 0.1; done"
