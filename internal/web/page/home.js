@@ -255,12 +255,13 @@ const newKey = name => act('newkey', async () => {
   }
 })
 
-// tick draws again by itself while something on the page counts: a test, the time to the next try, or a moment that passes.
+// tick draws again by itself while something on the page counts: a test, the time to the next try, or a moment that passes. What passed
+// while the page was drawn may still show, so it counts from when the drawing began.
 let ticking = false
-function tick() {
+function tick(from = Date.now()) {
   if (ticking || !S) return
-  const now = Date.now(), quick = Object.keys(began).length > 0
-  const slow = [...fresh.values()].some(at => at > now)
+  const quick = Object.keys(began).length > 0
+  const slow = [...fresh.values()].some(at => at > from)
   if (!quick && !slow) return
   ticking = true
   setTimeout(() => { ticking = false; draw() }, quick ? 100 : 500)

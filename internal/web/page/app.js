@@ -164,6 +164,7 @@ function go(to) {
 }
 
 function draw() {
+  const from = Date.now()
   document.documentElement.lang = lang
   // The small chat that comes with AnyOwl is the only app whose name is ours to say.
   if (S) { for (const a of S.apps) if (a.open) a.name = t('demo.name'); for (const l of S.links) if (l.own) l.app = t('demo.name') }
@@ -172,7 +173,7 @@ function draw() {
   if (d && dialog && !d.open) d.showModal()
   if (d && !dialog && d.open) d.close()
   place()
-  tick()
+  tick(from)
 }
 
 const alone = (...kids) => h('main', { class: 'alone' }, h('section', { class: 'card' }, h('span', { class: 'logo big', 'aria-hidden': 'true' }), kids, languages()))
