@@ -228,6 +228,9 @@ jobs:
       id-token: write
       attestations: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: files
@@ -236,21 +239,22 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/*
+      # The front page offers the downloads from the moment they are there, and not before: main moves on to this commit right after.
       - run: |
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "AnyOwl ${GITHUB_REF_NAME#v}" --generate-notes --notes "$NOTES" dist/*
+          sh pack/notes.sh "${GITHUB_REF_NAME#v}" > /tmp/notes.md
+          main=$(gh api "repos/$GH_REPO/compare/main...$GITHUB_SHA" --jq .status)
+          if [ "$main" = diverged ]; then echo "main has gone another way since this release was made ready" >&2; exit 1; fi
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "AnyOwl ${GITHUB_REF_NAME#v}" --notes-file /tmp/notes.md dist/*
           gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+          if [ "$main" = ahead ]; then gh api -X PATCH "repos/$GH_REPO/git/refs/heads/main" -f sha="$GITHUB_SHA" -F force=false --jq .object.sha; fi
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          NOTES: |
-            - **Windows:** download **AnyOwl-Setup.exe** and open it.
-            - **Mac:** download **AnyOwl-Mac.zip** and open **Install AnyOwl** in it.
-            - **Ubuntu and Debian:** download **anyowl-linux-amd64.deb** and open it.
-            - **Linux:** `curl -fsSL https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.sh | sh`
 
-  # One job for each other way to install AnyOwl. Each stands alone and can be run again. Without its secret it says so and does nothing.
+  # One job for each other way to install AnyOwl. They begin when the downloads have been tried by "published", and wait for the owner's second
+  # yes. Each stands alone and can be run again. Without its secret it says so and does nothing.
   homebrew:
-    needs: [version, publish]
+    needs: [version, published]
     environment: release
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -279,7 +283,7 @@ jobs:
 
   # A pull request to Microsoft's list. Microsoft looks at it, which may take days.
   winget:
-    needs: [version, publish]
+    needs: [version, published]
     environment: release
     runs-on: windows-latest
     timeout-minutes: 10
@@ -310,7 +314,7 @@ jobs:
 
   # An update in the Microsoft Store. Microsoft looks at it too.
   store:
-    needs: [version, publish]
+    needs: [version, published]
     environment: release
     runs-on: windows-latest
     timeout-minutes: 45

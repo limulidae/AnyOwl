@@ -46,9 +46,10 @@ If you change the protocol, change `spec/README.md`, the schemas, both packages 
 
 A push to `main` only runs the tests. When the owner has decided:
 
-1. The number goes into `pack/VERSION`, `node docs/images/buttons.mjs` turns the buttons of the front page into downloads, and the texts stop saying that there is no release yet. This is one commit on `main`.
-2. When `test`, `store`, `apple` and `keys` have passed for this commit, it gets the tag `v` and the number.
-3. The workflow `release` compares the tag with `pack/VERSION`, makes the files, installs them on every system, and publishes them only if the owner has switched this on and approves it.
+1. The number goes into `pack/VERSION`, `node docs/images/buttons.mjs` turns the buttons of the front page into downloads, `CHANGELOG.md` says what is new, and the texts stop saying that there is no release yet. This is one commit. It changes nothing else, and it is not pushed to `main`.
+2. When `test`, `store`, `apple` and `keys` have passed for the commit below it, the newest on `main`, it gets the tag `v` and the number. Only the tag is pushed.
+3. The workflow `release` checks all this with `pack/ready.sh` and waits for the owner's approval. Then it signs the files, installs them on every system, puts them on GitHub if the owner has switched this on, and moves `main` to this commit.
+4. It downloads them again as the front page says, and waits for the owner's second approval. Then it sends them to Homebrew, WinGet and the Microsoft Store.
 
 To rehearse this, start `release` by hand. It does the same and publishes nothing.
 
