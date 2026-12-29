@@ -33,7 +33,7 @@ irm https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.ps1 | iex
 **Open a file**
 
 1. Download [AnyOwl-Mac.zip](https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-Mac.zip) and open **Install AnyOwl** in it.
-2. No company has signed this file yet, so the Mac says that it could not check the app. Press **Done**. Then open **System Settings**, **Privacy & Security**, and press **Open Anyway**.
+2. The Mac says that the app comes from the internet, and that Apple checked it. Press **Open**.
 
 **One line in a terminal**
 

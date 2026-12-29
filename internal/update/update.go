@@ -21,7 +21,7 @@ import (
 )
 
 // PublicKey checks the signature. Without one nothing is ever fetched. The other half is with the maintainers alone.
-var PublicKey = ""
+var PublicKey = "m2bydCOjAYq++a+LHAJ8Ds+8bS2jb4dq1f15gnpxnrY="
 
 // From is where the newest bundle is.
 var From = "https://github.com/limulidae/AnyOwl/releases/download/adapters/adapters.json"

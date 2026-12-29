@@ -19,7 +19,7 @@ Nothing here is sent anywhere by itself: see [Releases](../.github/CONTRIBUTING.
 
 **APT.** The lists that APT reads lie beside the packages in the release on GitHub. The package brings the key and the address with it, so installing it once is enough. What belongs to one person (starting with their desktop, the button of websites) is put into place when they open AnyOwl for the first time.
 
-**Mac.** The application puts one file into `~/.local/bin` and an application AnyOwl to the others. To remove AnyOwl, put that one into the Bin. A release is signed with the owner's Apple developer account and checked by Apple when the secrets for this are there (`pack/mac/make.sh` names them). Without them nobody has signed it, and a Mac refuses it the first time; then it takes **System Settings**, **Privacy & Security**, **Open Anyway**.
+**Mac.** The application puts one file into `~/.local/bin` and an application AnyOwl to the others. To remove AnyOwl, put that one into the Bin. A release is signed with the owner's Apple developer account and checked by Apple, so a Mac opens it without a warning. `pack/mac/make.sh` names the secrets for this. A file that you make yourself without them is signed by nobody, and a Mac refuses it the first time; then it takes **System Settings**, **Privacy & Security**, **Open Anyway**.
 
 **Homebrew.** `mac/homebrew/anyowl.rb` installs the same file. A release writes it into the repository [homebrew-anyowl](https://github.com/limulidae/homebrew-anyowl), where `brew install limulidae/anyowl/anyowl` finds it.
 
