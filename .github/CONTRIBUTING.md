@@ -42,16 +42,16 @@ If you change the protocol, change `spec/README.md`, the schemas, both packages 
 
 ## Releases
 
-**Only the owner of AnyOwl decides that there is a release, and its version number.** Nobody else picks a number, writes it into `pack/VERSION`, pushes a tag or publishes anything, not even as a test. This holds for coding agents too.
+**Only the owner of AnyOwl decides that there is a release, and its version number.** Nobody else picks a number, writes it into `pack/VERSION`, starts a release or publishes anything, not even as a test. This holds for coding agents too.
 
 A push to `main` only runs the tests. When the owner has decided:
 
-1. The number goes into `pack/VERSION`, `node docs/images/buttons.mjs` turns the buttons of the front page into downloads, `CHANGELOG.md` says what is new, and the texts stop saying that there is no release yet. This is one commit. It changes nothing else, and it is not pushed to `main`.
-2. When `test`, `store`, `apple` and `keys` have passed for the commit below it, the newest on `main`, it gets the tag `v` and the number. Only the tag is pushed.
-3. The workflow `release` checks all this with `pack/ready.sh` and waits for the owner's approval. Then it signs the files, installs them on every system, puts them on GitHub if the owner has switched this on, and moves `main` to this commit.
+1. The number goes into `pack/VERSION`, `node docs/images/buttons.mjs` turns the buttons of the front page into downloads, `CHANGELOG.md` says what is new, and the texts stop saying that there is no release yet. This changes nothing but texts. It is pushed to the branch `release-` and the number, for example `release-0.1.0`, and not to `main`. If `main` moves on, it is merged into this branch.
+2. When `test`, `store`, `apple` and `keys` have passed for the newest commit on `main`, the owner opens the workflow [release](https://github.com/limulidae/AnyOwl/actions/workflows/release.yml), presses **Run workflow** and types the number.
+3. The workflow checks all this with `pack/ready.sh` and waits for the owner's approval. Then it signs the files, installs them on every system, puts them on GitHub with the tag if the owner has switched this on, and moves `main` to this commit.
 4. It downloads them again as the front page says, and waits for the owner's second approval. Then it sends them to Homebrew, WinGet and the Microsoft Store.
 
-To rehearse this, start `release` by hand. It does the same and publishes nothing.
+To rehearse this, press **Run workflow** without a number. It does the same and publishes nothing.
 
 ## Language
 

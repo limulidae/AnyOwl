@@ -1,6 +1,7 @@
-# A release, and its rehearsal. A push never starts it.
-# - By hand it is a rehearsal: everything is made and tried, and nothing leaves GitHub.
-# - A tag makes a release, if pack/ready.sh agrees and the owner has switched publishing on (the variable PUBLISH is "on").
+# A release, and its rehearsal. Both begin with "Run workflow" on the page of this workflow, and nothing else begins them.
+# - Without a version it is a rehearsal: everything is made and tried, and nothing leaves GitHub.
+# - With a version it is a release of what was made ready on the branch "release-<version>", if pack/ready.sh agrees and the owner has
+#   switched publishing on (the variable PUBLISH is "on"). Its tag comes into being together with the downloads.
 # Every secret stands in the environment "release". Its jobs wait until the owner presses Approve: once before the files are signed, and
 # once before they go to the other places. No push and no pull request can read them.
 name: release
@@ -8,16 +9,17 @@ name: release
 on:
   workflow_dispatch:
     inputs:
+      version:
+        description: The version to release, such as 0.1.0. Leave it empty for a rehearsal.
+        type: string
       signed:
-        description: Sign the files for a Mac with the owner's Apple account. The owner has to approve this.
+        description: Only for a rehearsal. Sign its files for a Mac too.
         type: boolean
-  push:
-    tags: ["v*"]
 
 permissions: {}
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.version || github.run_id }} # Pressed twice, the second one waits, and then finds the version out.
 
 jobs:
   version:
@@ -28,36 +30,37 @@ jobs:
       actions: read
     outputs:
       version: ${{ steps.which.outputs.version }}
+      at: ${{ steps.which.outputs.at }} # The commit that everything is made from.
+      real: ${{ steps.which.outputs.real }}
+      signed: ${{ steps.which.outputs.signed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: May this become a release?
-        if: github.ref_type == 'tag'
-        run: sh pack/ready.sh "$GITHUB_REF_NAME"
+      - id: which
+        run: sh pack/which.sh
         env:
+          TYPED: ${{ inputs.version }}
+          SIGNED: ${{ inputs.signed }}
+          BY: ${{ github.triggering_actor }}
+          OWNER: ${{ github.repository_owner }}
+          PUBLISH: ${{ vars.PUBLISH }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-      - id: which
-        run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then version=${GITHUB_REF_NAME#v}; else version=0.0.0-rehearsal; fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          if [ "$GITHUB_REF_TYPE" != tag ] || [ "$PUBLISH" != on ]; then echo "A rehearsal of $version. Nothing is published." >> "$GITHUB_STEP_SUMMARY"; fi
-        env:
-          PUBLISH: ${{ vars.PUBLISH }}
 
   # The application for a Mac can only be put together on one. In a rehearsal it is signed with a certificate that is made up.
   mac:
     needs: version
     runs-on: macos-latest
     timeout-minutes: 75 # Apple mostly answers within 15 minutes.
-    environment: ${{ (github.ref_type == 'tag' || inputs.signed) && 'release' || '' }}
+    environment: ${{ needs.version.outputs.signed && 'release' || '' }}
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.version.outputs.at }}
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -69,7 +72,7 @@ jobs:
       - run: sh pack/mac/make.sh "$VERSION"
         env:
           VERSION: ${{ needs.version.outputs.version }}
-          REHEARSE: ${{ github.ref_type != 'tag' && '1' || '' }}
+          REHEARSE: ${{ !needs.version.outputs.real && '1' || '' }}
           MAC_CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
           MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
           MAC_NOTARY_KEY: ${{ secrets.MAC_NOTARY_KEY }}
@@ -91,24 +94,26 @@ jobs:
     needs: version
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment: ${{ (github.ref_type == 'tag' || inputs.signed) && 'release' || '' }}
+    environment: ${{ needs.version.outputs.signed && 'release' || '' }}
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.version.outputs.at }}
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27"
           cache: false
       - run: |
-          if [ -z "$SIGNING_KEY" ] && [ "$GITHUB_REF_TYPE" != tag ]; then SIGNING_KEY=$(head -c 48 /dev/urandom | base64 -w0) && export SIGNING_KEY; fi
+          if [ -z "$SIGNING_KEY" ] && [ -z "$REAL" ]; then SIGNING_KEY=$(head -c 48 /dev/urandom | base64 -w0) && export SIGNING_KEY; fi
           if [ -z "$SIGNING_KEY" ]; then echo "::warning::APT was left out: the secret SIGNING_KEY is missing. The packages are there, and bring no updates."; fi
           TARGETS="linux/amd64 linux/arm64" sh pack/build.sh "$VERSION" && sh pack/linux/apt/make.sh "$VERSION"
         env:
           VERSION: ${{ needs.version.outputs.version }}
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          REAL: ${{ needs.version.outputs.real }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apt
@@ -118,7 +123,7 @@ jobs:
             dist/InRelease
       # Said here, since only a job that was approved can read the secrets. The key that is shown is the half that everybody may know.
       - name: The other keys work
-        if: ${{ !cancelled() && (github.ref_type == 'tag' || inputs.signed) }}
+        if: ${{ !cancelled() && needs.version.outputs.signed }}
         run: |
           bad=
           mkdir /tmp/deb && dpkg-deb -x dist/anyowl-linux-amd64.deb /tmp/deb
@@ -141,6 +146,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.version.outputs.at }}
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -165,6 +171,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.version.outputs.at }}
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -198,6 +205,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.version.outputs.at }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -212,15 +220,15 @@ jobs:
       - run: node test/install.mjs
         env:
           MADE: ${{ needs.version.outputs.version }}
-          SIGNED: ${{ github.ref_type == 'tag' || inputs.signed }}
+          SIGNED: ${{ needs.version.outputs.signed && 'true' || 'false' }}
       - name: With WinGet
         if: matrix.os == 'windows-latest'
         run: pwsh -NoProfile -File test/winget.ps1 ${{ needs.version.outputs.version }}
 
   # The owner has approved this release before the first files were signed. Whatever failed since then stops it here.
   publish:
-    needs: tried
-    if: github.ref_type == 'tag' && vars.PUBLISH == 'on'
+    needs: [version, tried]
+    if: needs.version.outputs.real && vars.PUBLISH == 'on'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -230,6 +238,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.version.outputs.at }}
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -239,17 +248,27 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/*
-      # The front page offers the downloads from the moment they are there, and not before: main moves on to this commit right after.
+      # The tag comes with the downloads, and the front page offers them from then on: main moves on to this commit right after.
       - run: |
-          sh pack/notes.sh "${GITHUB_REF_NAME#v}" > /tmp/notes.md
-          main=$(gh api "repos/$GH_REPO/compare/main...$GITHUB_SHA" --jq .status)
+          tag=v$VERSION
+          sh pack/notes.sh "$VERSION" > /tmp/notes.md
+          main=$(gh api "repos/$GH_REPO/compare/main...$AT" --jq .status)
           if [ "$main" = diverged ]; then echo "main has gone another way since this release was made ready" >&2; exit 1; fi
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "AnyOwl ${GITHUB_REF_NAME#v}" --notes-file /tmp/notes.md dist/*
-          gh release edit "$GITHUB_REF_NAME" --draft=false --latest
-          if [ "$main" = ahead ] && ! gh api -X PATCH "repos/$GH_REPO/git/refs/heads/main" -f sha="$GITHUB_SHA" -F force=false --jq .object.sha; then
+          there=$(git ls-remote "https://github.com/$GH_REPO" "refs/tags/$tag" "refs/tags/$tag^{}" | tail -1 | cut -f1)
+          if [ -n "$there" ] && [ "$there" != "$AT" ]; then echo "the tag $tag stands at another commit" >&2; exit 1; fi
+          # A first try may have left its draft. One that is out stays as it is.
+          case $(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || :) in
+            true) gh release delete "$tag" --yes ;;
+            false) echo "$VERSION is out already" >&2; exit 1 ;;
+          esac
+          gh release create "$tag" --draft --target "$AT" --title "AnyOwl $VERSION" --notes-file /tmp/notes.md dist/*
+          gh release edit "$tag" --draft=false --latest
+          if [ "$main" = ahead ] && ! gh api -X PATCH "repos/$GH_REPO/git/refs/heads/main" -f sha="$AT" -F force=false --jq .object.sha; then
             echo "::warning::The downloads are out, and main could not be moved. Push this commit to main."
           fi
         env:
+          VERSION: ${{ needs.version.outputs.version }}
+          AT: ${{ needs.version.outputs.at }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
 
@@ -265,6 +284,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.version.outputs.at }}
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -294,6 +314,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.version.outputs.at }}
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -325,6 +346,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.version.outputs.at }}
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -350,7 +372,7 @@ jobs:
 
   # What the front page says, done word for word.
   published:
-    needs: publish
+    needs: [version, publish]
     strategy:
       fail-fast: false
       matrix:
@@ -360,13 +382,14 @@ jobs:
     permissions: {}
     env:
       ANYOWL_NO_BROWSER: "1"
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - if: runner.os != 'Windows'
-        run: curl -fsSL https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.sh | sh && ~/.local/bin/anyowl version | grep -F "${GITHUB_REF_NAME#v}"
+        run: curl -fsSL https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.sh | sh && ~/.local/bin/anyowl version | grep -F "$VERSION"
       - if: runner.os == 'Windows'
         shell: powershell
         run: |
           irm https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.ps1 | iex
-          if (-not ((anyowl version) -match [regex]::Escape($env:GITHUB_REF_NAME.Substring(1)))) { throw 'another version' }
+          if (-not ((anyowl version) -match [regex]::Escape($env:VERSION))) { throw 'another version' }
           irm https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-Setup.exe -OutFile setup.exe
           if ((Start-Process -Wait -PassThru .\setup.exe -ArgumentList --quiet).ExitCode) { throw 'the setup did not work' }
