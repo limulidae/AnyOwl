@@ -187,6 +187,8 @@ class OwlSite:
 
         writer = None
         try:
+            if not await self.store.get_token(key):  # Unlinked just before we listened: then nobody told this line.
+                return await say({"type": "refused"})
             await say({"type": "welcome"})
             writer = asyncio.ensure_future(write())
             while True:

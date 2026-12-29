@@ -48,7 +48,7 @@ export function owlSite({ app, about, needs, url, store = memoryStore(), bus = m
   const tell = (channel, v) => bus.publish('owl:' + channel, JSON.stringify(v))
   const listen = (channel, f) => {
     const off = bus.subscribe('owl:' + channel, text => f(JSON.parse(text)))
-    return () => Promise.resolve(off).then(f => f?.())
+    return Object.assign(() => Promise.resolve(off).then(f => f?.()), { ready: off })
   }
 
   /** One line, from hello to the end. `line` has send(text) and close(code), and tells on('message') and on('close'). */
@@ -58,7 +58,17 @@ export function owlSite({ app, about, needs, url, store = memoryStore(), bus = m
     const say = v => { if (!over) line.send(JSON.stringify(v)) }
     const late = setTimeout(() => { if (!me && !link) line.close(1002) }, 10_000)
     late.unref?.()
-    const here = () => { if (me?.status) tell('at:' + me.account, { key: me.key, computer: me.computer, since: me.since, status: me.status }) }
+    const here = () => { if (me?.status && !over) tell('at:' + me.account, { key: me.key, computer: me.computer, since: me.since, status: me.status }) }
+
+    /** From now on nobody counts on this line, though the other side may take a moment to hang up. */
+    function leave() {
+      if (over) return
+      over = true
+      clearTimeout(late)
+      lines.delete(line)
+      for (const off of offs) off()
+      if (me) tell('at:' + me.account, { key: me.key, since: me.since, status: null })
+    }
 
     async function first(m) {
       if (link) {
@@ -80,7 +90,11 @@ export function owlSite({ app, about, needs, url, store = memoryStore(), bus = m
       if (!l) { say({ type: 'refused' }); return line.close(1000) }
       me = { account: l.account, computer: l.computer, key, since: `${Date.now()}-${randomInt(1e9)}`, status: null }
       // What is said to this computer, from whichever server; and the question who is here.
-      offs.push(listen('to:' + key, m => { say(m); if (m.type === 'bye') line.close(1000) }), listen('who:' + me.account, here))
+      offs.push(listen('to:' + key, m => { say(m); if (m.type === 'bye') { leave(); line.close(1000) } }), listen('who:' + me.account, here))
+      await Promise.all(offs.map(o => o.ready))
+      // Unlinked just before we listened: then nobody told this line.
+      if (!await store.getToken(key)) { say({ type: 'refused' }); leave(); return line.close(1000) }
+      if (over) return
       line.known = true // From here on it may send long answers.
       say({ type: 'welcome' })
     }
@@ -88,7 +102,7 @@ export function owlSite({ app, about, needs, url, store = memoryStore(), bus = m
     async function hear(m) {
       if (!me) return first(m)
       if (m.type === 'status') { me.status = m; return here() }
-      if (m.type === 'bye') { await store.dropToken(me.key); return line.close(1000) }
+      if (m.type === 'bye') { await store.dropToken(me.key); leave(); return line.close(1000) }
       if (typeof m.id === 'string') tell('from:' + m.id, { ...m, key: me.key })
     }
 
@@ -98,13 +112,7 @@ export function owlSite({ app, about, needs, url, store = memoryStore(), bus = m
       try { m = JSON.parse(text) } catch { return line.close(1003) }
       turn = turn.then(() => hear(m)).catch(() => line.close(1011))
     })
-    line.on('close', () => {
-      over = true
-      clearTimeout(late)
-      lines.delete(line)
-      for (const off of offs) off()
-      if (me) tell('at:' + me.account, { key: me.key, since: me.since, status: null })
-    })
+    line.on('close', leave)
   }
 
   /** Follows which of a person's computers are here. `now` gives the one to ask. */

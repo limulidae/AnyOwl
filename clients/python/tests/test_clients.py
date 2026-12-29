@@ -4,6 +4,7 @@
 """
 
 import asyncio
+import hashlib
 import json
 import os
 import re
@@ -208,6 +209,28 @@ class Site(unittest.IsolatedAsyncioTestCase):
         self.assertFalse((await site.status("mei"))["linked"])
         self.server.should_exit = True
         await self.running
+
+    async def test_unlinked_while_it_calls(self):
+        store = MemoryStore()
+        site = OwlSite("Tea house", "http://localhost/owl", store=store)
+        await store.put_token(hashlib.sha256(b"two").hexdigest(), {"account": "mei", "computer": "c", "since": 1})
+        look, said = store.get_token, []
+
+        async def unlinked_meanwhile(digest):
+            link = await look(digest)
+            store.get_token = look
+            await site.unlink("mei")
+            return link
+
+        async def send(text):
+            said.append(json.loads(text)["type"])
+
+        async def receive():
+            return json.dumps({"type": "hello", "token": "two"}) if not said else await asyncio.sleep(60)
+
+        store.get_token = unlinked_meanwhile
+        await asyncio.wait_for(site.serve(send, receive), 5)
+        self.assertEqual(said, ["refused"])
 
     async def test_several_servers(self):
         store, shared = MemoryStore(), MemoryBus()

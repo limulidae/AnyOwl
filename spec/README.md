@@ -227,7 +227,7 @@ owl    ▶ { "type": "done", "id": "q1", "n": 3, "text": "Hello!", … }
 | `ping` | The owl answers with `pong` |
 | `bye` | The site disconnects the owl permanently |
 
-The owl can also send `bye`, when the person disconnects the site. Delete its token then. The side that receives `bye` closes the connection. `refused` and `bye` are permanent: the owl does not come back until the person connects again. For a temporary problem, just close the connection.
+The owl can also send `bye`, when the person disconnects the site. Delete its token then. The side that receives `bye` closes the connection. A site that sends `bye` treats the computer as gone at once, without waiting for that. `refused` and `bye` are permanent: the owl does not come back until the person connects again. For a temporary problem, just close the connection.
 
 ### When the connection is lost
 

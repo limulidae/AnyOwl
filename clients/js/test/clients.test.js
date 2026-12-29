@@ -1,5 +1,7 @@
 // Both halves of the package against a real AnyOwl, with a stand-in for the AI. Needs Go to build the two.
 import { execFileSync, spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { EventEmitter } from 'node:events'
 import { createServer } from 'node:http'
 import { connect } from 'node:net'
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, statSync } from 'node:fs'
@@ -173,6 +175,37 @@ test('a site is answered by the person\'s own computer, through a broken line to
   await s.unlink('mei')
   await wait(300)
   assert.equal((await s.status('mei')).linked, false)
+})
+
+test('a computer that is unlinked is gone at once, also when it was just calling, or is slow to hang up', async () => {
+  const store = memoryStore(), s = owlSite({ app: 'Tea house', url: 'http://localhost/owl', store })
+  const call = token => {
+    const said = [], line = Object.assign(new EventEmitter(), { send: t => said.push(JSON.parse(t)), close: code => { line.closed ??= code } }) // It never hangs up.
+    s.accept(line)
+    line.emit('message', JSON.stringify({ type: 'hello', token }))
+    return { said, line }
+  }
+  const keep = token => store.putToken(createHash('sha256').update(token).digest('hex'), { account: 'mei', computer: 'c', since: 1 })
+  await keep('one')
+  const one = call('one')
+  await wait(20)
+  one.line.emit('message', JSON.stringify({ type: 'status', ready: true, ai: [] }))
+  await wait(20)
+  assert.equal((await s.status('mei')).on, true)
+  await s.unlink('mei')
+  assert.deepEqual(one.said.map(m => m.type), ['welcome', 'bye'])
+  assert.equal(one.line.closed, 1000)
+  const now = await s.status('mei')
+  assert.deepEqual([now.linked, now.on], [false, false])
+
+  // Unlinked between the look at the token and the listening.
+  await keep('two')
+  const look = store.getToken
+  store.getToken = async d => { const l = await look(d); store.getToken = look; await s.unlink('mei'); return l }
+  const two = call('two')
+  await wait(20)
+  assert.deepEqual(two.said.map(m => m.type), ['refused'])
+  assert.equal(two.line.closed, 1000)
 })
 
 test('a line that the other side ends is over at once', async t => {
