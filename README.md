@@ -10,11 +10,11 @@
 </picture></p>
 
 <!-- downloads, made by docs/images/buttons.mjs -->
-<a href="INSTALL.md#windows"><img src="docs/images/windows.svg" width="263" alt="Windows: Coming soon"></a>
-<a href="INSTALL.md#mac"><img src="docs/images/mac.svg" width="263" alt="Mac: Coming soon"></a>
-<a href="INSTALL.md#linux"><img src="docs/images/linux.svg" width="263" alt="Linux: Coming soon"></a>
+<a href="https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-x64.msi"><img src="docs/images/windows.svg" width="263" alt="Windows: Download"></a>
+<a href="https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-Mac.zip"><img src="docs/images/mac.svg" width="263" alt="Mac: Download"></a>
+<a href="INSTALL.md#linux"><img src="docs/images/linux.svg" width="263" alt="Linux: How to install"></a>
 
-The first version is not out yet. [How to install, step by step](INSTALL.md)
+[How to install, step by step](INSTALL.md)
 <!-- end of downloads -->
 
 ## Supports the AI you have

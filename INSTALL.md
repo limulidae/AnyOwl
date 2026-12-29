@@ -1,7 +1,5 @@
 # Install AnyOwl
 
-> The first version is not out yet. Until then, [build it yourself](#build-it-yourself).
-
 | | Ways to install it | Coming later |
 | --- | --- | --- |
 | **Windows** 10 and 11 | open a file, or one line in PowerShell | Microsoft Store, WinGet |
