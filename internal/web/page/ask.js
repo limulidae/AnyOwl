@@ -50,8 +50,8 @@ const workers = r => S.ai.filter(a => a.can.folders && (r.ai ? a.id === r.ai : y
 const fits = (a, way) => way === 'ask_or_box' ? fits(a, 'ask') || fits(a, 'box') : a.can.commands.includes(way) && (way !== 'box' || a.state.box)
 // asked is what an app wants for single AIs: those that are here and can be held to it.
 const asked = (r, n) => Object.entries(n.commandsFor || {}).filter(([id, way]) => way !== r.commands && workers(r).some(a => a.id === id && fits(a, way)))
-// alone are the AIs that need an answer of their own: they have one, or cannot be held to what is said for all.
-const alone = r => workers(r).filter(a => !fits(a, r.commands) || own(r).some(([id]) => id === a.id))
+// single are the AIs that need an answer of their own: they have one, or cannot be held to what is said for all.
+const single = r => workers(r).filter(a => !fits(a, r.commands) || own(r).some(([id]) => id === a.id))
 // mute are those that cannot ask before a command.
 const mute = r => workers(r).filter(a => !fits(a, 'ask') && fits(a, 'box') && !own(r).some(([id]) => id === a.id))
 // runs says how commands are run, and whether that is a risk.
@@ -116,7 +116,7 @@ function rightsForm(key, r, kind) {
       !S.screen && h('form', { class: 'add', onsubmit: e => { e.preventDefault(); const i = e.target.elements[0]; addFolder(r, i.value.trim()); i.value = '' } },
         h('input', { type: 'text', spellcheck: 'false', autocapitalize: 'off', placeholder: '/home/…/project', 'aria-label': t('folder.path') }), h('button', { class: 'small' }, t('folder.add'))),
       r.folders.length > 0 && h('label', { class: 'commands' }, h('span', {}, t('commands')), pick(r.commands, strength.filter(c => c !== 'ask_or_box' || c === r.commands || mute(r).length).map(c => [c, t('commands.' + c)]), v => set(r, 'commands', v))),
-      r.folders.length > 0 && alone(r).map(a => h('label', { class: 'commands', key: 'for ' + a.id }, h('span', {}, t('commands.for', { ai: a.name })),
+      r.folders.length > 0 && single(r).map(a => h('label', { class: 'commands', key: 'for ' + a.id }, h('span', {}, t('commands.for', { ai: a.name })),
         pick((own(r).find(([id]) => id === a.id) || ['', ''])[1], [['', t(fits(a, r.commands) ? 'commands.for_same' : 'commands.for_none')], ...strength.filter(c => c !== r.commands && (fits(a, c) && c !== 'ask_or_box' || own(r).some(([id, way]) => id === a.id && way === c))).map(c => [c, t('commands.' + c)])], v => { r.commandsFor = { ...r.commandsFor, [a.id]: v }; if (!v) delete r.commandsFor[a.id]; r.changed = true; draw() })))),
     h('div', { class: 'limits' },
       h('label', {}, h('span', {}, t('limit.answers')),
