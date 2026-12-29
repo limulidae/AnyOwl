@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 // Those whose attacks run in internal/ai/cli_test.go.
-const packages = { claude: '@anthropic-ai/claude-code', codex: '@openai/codex', opencode: '@opencode/cli' }
+const packages = { claude: '@anthropic-ai/claude-code', codex: '@openai/codex', copilot: '@github/copilot', opencode: '@opencode/cli' }
 // The first OpenCode has another package.
 const packed = (ai, v) => ai === 'opencode' && v.startsWith('1.') ? 'opencode-ai' : packages[ai]
 const file = ai => `adapters/${ai}/` + readdirSync(`adapters/${ai}`).sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))[0]

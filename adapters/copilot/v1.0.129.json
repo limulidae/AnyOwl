@@ -1,0 +1,99 @@
+{
+  "ai": "copilot",
+  "name": "GitHub Copilot",
+  "company": "GitHub",
+  "way": "subscription",
+  "speaks": "cli",
+  "official": "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-programmatic-reference",
+  "terms": {
+    "says": "GitHub documents how other programs run Copilot CLI, and lets desktop apps use the sign-in that you already have.",
+    "url": "https://docs.github.com/en/copilot/how-tos/copilot-sdk/auth/authenticate",
+    "clear": true,
+    "read": "2026-12-29"
+  },
+  "tried": "stand-in",
+  "can": { "stream": true, "continue": true, "folders": true, "commands": ["no", "yes"] },
+  "program": {
+    "names": ["copilot"],
+    "scripts": ["@github/copilot/npm-loader.js"],
+    "version": ["--version"],
+    "from": "1.0.129",
+    "tested": ["1.0.129"],
+    "check": [
+      { "run": ["--help"], "has": ["--acp", "--available-tools", "--deny-tool", "--allow-tool", "--disable-builtin-mcps", "--disallow-temp-dir", "--no-ask-user", "--no-custom-instructions", "--output-format", "--resume", "--session-id", "--sync-session", "--usage-output-file"] },
+      { "run": ["help", "environment"], "has": ["COPILOT_ALLOW_PROCESS_SPAWN", "COPILOT_PLUGIN_DIR_ONLY"] }
+    ]
+  },
+  "plan": "GitHub Copilot",
+  "update": { "run": ["update"], "winget": "GitHub.Copilot" },
+  "asks": ["signin"],
+  "signIn": "copilot login",
+  "signedIn": {
+    "run": ["--acp"],
+    "say": [
+      { "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": 1, "clientCapabilities": {} } },
+      { "jsonrpc": "2.0", "id": 2, "method": "authenticate", "params": { "methodId": "copilot-login" } }
+    ],
+    "when": { "id": 2 },
+    "has": ["\"result\""]
+  },
+  "install": {
+    "windows": "winget install --id GitHub.Copilot --exact --source winget --silent --disable-interactivity",
+    "mac": "curl -fsSL https://gh.io/copilot-install | bash",
+    "linux": "curl -fsSL https://gh.io/copilot-install | bash"
+  },
+  "keys": "read({{key}}),write({{key}})",
+  "lists": {
+    "spawn": [
+      { "if": "!folder", "add": ["false"] },
+      { "if": "folder", "add": ["true"] }
+    ],
+    "tools": [
+      { "if": "folder !yes", "add": ["view", "glob"] },
+      { "if": "folder !yes write", "add": ["create", "edit", "apply_patch"] }
+    ]
+  },
+  "env": {
+    "COPILOT_ALLOW_ALL": "",
+    "COPILOT_ALLOW_PROCESS_SPAWN": "{{spawn}}",
+    "COPILOT_AUTO_UPDATE": "false"
+  },
+  "args": [
+    { "add": ["--output-format=json", "--stream=on", "--no-auto-update", "--no-ask-user", "--sync-session=off", "--usage-output-file", "{{report}}"] },
+    { "if": "!yes", "add": ["--available-tools={{tools}}", "--disable-builtin-mcps", "--disallow-temp-dir"] },
+    { "if": "!folder", "add": ["--no-custom-instructions"] },
+    { "if": "folder !yes", "add": ["--deny-tool={{keysTogether}},write(.git/**),write(.github/**),write(.vscode/**),write(.copilot/**)"] },
+    { "if": "folder !yes write", "add": ["--allow-tool=write"] },
+    { "if": "yes", "add": ["--allow-all"] },
+    { "if": "yes !write", "add": ["--excluded-tools=create,edit,apply_patch"] },
+    { "if": "!continue", "add": ["--session-id", "{{uuid}}", "--name", "{{name}}"] },
+    { "if": "continue", "add": ["--resume={{session}}"] },
+    { "if": "model", "add": ["--model", "{{model}}"] },
+    { "if": "effort", "add": ["--reasoning-effort", "{{effort}}"] },
+    { "add": ["{{extra}}"] }
+  ],
+  "forget": {
+    "run": ["--acp"],
+    "say": [
+      { "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": 1, "clientCapabilities": {} } },
+      { "jsonrpc": "2.0", "id": 2, "method": "session/new", "params": { "cwd": "{{empty}}", "mcpServers": [] } },
+      { "jsonrpc": "2.0", "id": 3, "method": "session/prompt", "params": { "sessionId": "{{back}}", "prompt": [{ "type": "text", "text": "/session delete {{uuid}} --yes" }] } }
+    ],
+    "back": "result.sessionId"
+  },
+  "gone": { "says": "No session, task, or name matched" },
+  "report": { "each": "providerModelMetrics", "in": "metrics.usage.inputTokens", "out": "metrics.usage.outputTokens" },
+  "input": { "text": "{{instruction}}\n\nTHE MESSAGE\n\n{{text}}\n\n{{closing}}" },
+  "read": [
+    { "when": { "type": "session.start" }, "is": "session", "get": { "id": "data.sessionId" } },
+    { "when": { "type": "assistant.turn_start" }, "is": "model", "get": { "id": "data.model" } },
+    { "when": { "type": "assistant.message_delta" }, "is": "delta", "get": { "text": "data.deltaContent" } },
+    { "when": { "type": "assistant.message" }, "is": "text", "get": { "text": "data.content" } },
+    { "when": { "type": "tool.execution_start" }, "is": "tool", "get": { "id": "data.toolCallId", "name": "data.toolName" }, "what": ["data.arguments.command", "data.arguments.path", "data.arguments.pattern", "data.arguments.url", "data.arguments"] },
+    { "when": { "type": "tool.execution_complete" }, "is": "result", "get": { "id": "data.toolCallId", "name": "data.toolName", "ok": "data.success" } },
+    { "when": { "type": "model.call_failure", "data.statusCode": 429, "data.retryAttempt": 1 }, "is": "fail", "get": { "words": "data.errorMessage" } },
+    { "when": { "type": "session.error" }, "is": "fail", "get": { "words": "data.message" } },
+    { "when": { "type": "result", "exitCode": 0 }, "is": "done" }
+  ],
+  "kinds": { "view": "read", "glob": "read", "grep": "read", "create": "file", "edit": "file", "apply_patch": "file", "bash": "command", "powershell": "command", "web_fetch": "web", "web_search": "web" }
+}

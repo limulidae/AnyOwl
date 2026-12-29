@@ -58,7 +58,8 @@
     { "if": "effort", "add": ["--model", "{{model}}#{{effort}}"] },
     { "add": ["{{extra}}"] }
   ],
-  "forget": ["session", "delete", "--standalone", "ses_anyowl{{random}}"],
+  "forget": { "run": ["session", "delete", "--standalone", "ses_anyowl{{random}}"] },
+  "gone": { "says": "Session not found", "look": ["session", "export", "--standalone", "--sanitize", "{{session}}"] },
   "input": { "text": "{{instruction}}\n\nTHE MESSAGE\n\n{{text}}\n\n{{closing}}" },
   "read": [
     { "when": { "type": "step_start" }, "is": "session", "get": { "id": "sessionID" } },

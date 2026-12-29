@@ -29,7 +29,7 @@ const step = async (name, f) => {
 }
 const said = a => `${a.state.version} by ${a.updateBy || a.company}, ${a.setup.code || 'done'}${a.setup.said ? `: ${a.setup.said}` : ''}`
 
-for (const id of ['claude', 'codex', 'opencode']) {
+for (const id of ['claude', 'codex', 'copilot', 'opencode']) {
   await until(id, a => a.looked)
   await step(`${id}: Install`, async () => {
     const a = await press(id, 'install')

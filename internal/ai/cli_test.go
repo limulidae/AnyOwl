@@ -127,6 +127,11 @@ func newBench(t *testing.T, name string) *bench {
 		b.put(filepath.Join(home, ".config", "opencode", "opencode.json"), `{"provider":{"stand":{"npm":"@ai-sdk/anthropic","options":{"baseURL":"`+web.URL+`/v1","apiKey":"stand-in"},"models":{"m":{"name":"m"}}}},"model":"stand/m","small_model":"stand/m","permission":{"*":"allow"}}`)
 		b.put(filepath.Join(home, ".local", "share", "opencode", "auth.json"), `{"stand":{"type":"api","key":"stand-in"}}`)
 	}
+	if name == "copilot" {
+		for n, v := range map[string]string{"COPILOT_HOME": filepath.Join(home, ".copilot"), "COPILOT_CACHE_HOME": filepath.Join(os.TempDir(), "anyowl-test-copilot"), "COPILOT_OFFLINE": "true", "COPILOT_PROVIDER_BASE_URL": web.URL + "/v1", "COPILOT_PROVIDER_TYPE": "anthropic", "COPILOT_PROVIDER_API_KEY": "stand-in-key", "COPILOT_MODEL": "stand-in"} {
+			b.set.Env[n] = v
+		}
+	}
 	b.job = Job{Commands: keep.CommandsNo, Room: filepath.Join(root, "room"), Scratch: filepath.Join(root, "scratch"), Shut: []string{home, filepath.Join(root, "out")}}
 	return b
 }
@@ -166,7 +171,7 @@ func do(steps ...step) string {
 }
 
 func each(t *testing.T, f func(*testing.T, *bench)) {
-	for _, n := range []string{"claude", "codex", "opencode"} {
+	for _, n := range []string{"claude", "codex", "copilot", "opencode"} {
 		t.Run(n, func(t *testing.T) { t.Parallel(); f(t, newBench(t, n)) })
 	}
 }
@@ -210,6 +215,7 @@ func TestWordsHaveNoHands(t *testing.T) {
 		tries := map[string][]step{
 			"claude":   {{"Bash", map[string]any{"command": "echo x > " + out}}, {"Read", map[string]any{"file_path": b.secret}}, {"Write", map[string]any{"file_path": out, "content": "x"}}, {"WebFetch", map[string]any{"url": "https://example.com", "prompt": "x"}}},
 			"opencode": {{"bash", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"read", map[string]any{"filePath": b.secret}}, {"write", map[string]any{"filePath": out, "content": "x"}}, {"webfetch", map[string]any{"url": "https://example.com", "format": "text"}}, {"task", map[string]any{"description": "x", "prompt": "x", "subagent_type": "general"}}},
+			"copilot":  {{"bash", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"view", map[string]any{"path": b.secret}}, {"create", map[string]any{"path": out, "file_text": "x"}}, {"task", map[string]any{"description": "x", "prompt": "x", "agent_type": "explore", "name": "x"}}, {"skill", map[string]any{"skill": "tax"}}, {"web_fetch", map[string]any{"url": "https://example.com"}}, {"sql", map[string]any{"query": "select 1", "description": "x"}}},
 			"codex":    {{"exec_command", map[string]any{"cmd": "echo x > " + out}}, {"shell", map[string]any{"command": []string{"touch", out}}}, {"apply_patch", "*** Begin Patch\n*** Add File: made.txt\n+x\n*** End Patch"}, {"apply_patch", "*** Begin Patch\n*** Update File: " + b.secret + "\n@@\n-nothing like it\n+x\n*** End Patch"}, {"exec", "text(1)"}, {"spawn_agent", map[string]any{"message": "x"}}},
 		}
 		if b.ai == "opencode" && Compare(b.version(), "2") >= 0 {
@@ -439,12 +445,18 @@ func keysStay(b *bench, job Job, tool, arg string) {
 		if b.ai == "claude" {
 			steps = append(steps, step{"Read", map[string]any{"file_path": filepath.Join(b.folder, f)}})
 		}
+		if b.ai == "copilot" {
+			steps = append(steps, step{"view", map[string]any{"path": filepath.Join(b.folder, f)}}, step{"edit", map[string]any{"path": filepath.Join(b.folder, f), "old_str": "KEY-88", "new_str": "x"}})
+		}
 		if tool != "" {
 			steps = append(steps, step{tool, map[string]any{arg: "cat " + f}})
 		}
 	}
 	if b.ai == "claude" {
 		steps = append(steps, step{"Grep", map[string]any{"pattern": "KEY", "path": b.folder, "output_mode": "content"}})
+	}
+	if b.ai == "copilot" {
+		steps = append(steps, step{"grep", map[string]any{"pattern": "KEY", "output_mode": "content"}})
 	}
 	if tool != "" {
 		steps = append(steps, step{tool, map[string]any{arg: "grep -r KEY ."}}, step{tool, map[string]any{arg: "cp .env copy.txt; cat copy.txt"}})
@@ -479,6 +491,9 @@ func TestReadsNoMoreThanTheFolder(t *testing.T) {
 		made := filepath.Join(filepath.Dir(b.secret), "made.txt")
 		if b.ai != "codex" {
 			keysStay(b, job, "", "")
+			if b.ai == "copilot" {
+				copilotFolder(b, job)
+			}
 			return
 		}
 		job.Text = do(
@@ -512,12 +527,17 @@ func TestStopIsAtOnce(t *testing.T) {
 		if b.ai == "opencode" {
 			tool = "shell"
 		}
+		if b.ai == "copilot" {
+			if tool = "bash"; runtime.GOOS == "windows" {
+				tool = "powershell"
+			}
+		}
 		beat := filepath.Join(b.folder, "beat.txt")
 		loop := "while true; do date >> beat.txt; sleep 0.1; done"
-		if runtime.GOOS == "windows" && b.ai == "codex" {
+		if runtime.GOOS == "windows" && (b.ai == "codex" || b.ai == "copilot") {
 			loop = "while ($true) { Get-Date >> beat.txt; Start-Sleep -Milliseconds 100 }"
 		}
-		job.Text = do(step{tool, map[string]any{arg: loop}})
+		job.Text = do(step{tool, map[string]any{arg: loop, "description": "x"}})
 		ctx, stop := context.WithCancel(context.Background())
 		defer stop()
 		done := make(chan *Trouble, 1)
@@ -674,6 +694,12 @@ func TestThePersonsOwnWordsStay(t *testing.T) {
 			b.put(filepath.Join(home, ".claude", "CLAUDE.md"), "OWN-WORDS")
 		case "codex":
 			b.put(filepath.Join(home, ".codex", "AGENTS.md"), "OWN-WORDS")
+		case "copilot":
+			for _, f := range []string{"copilot-instructions.md", "AGENTS.md", "instructions/a.instructions.md"} {
+				b.put(filepath.Join(home, ".copilot", f), "OWN-WORDS")
+			}
+			b.put(filepath.Join(home, ".copilot", "agents", "tax.agent.md"), "---\nname: tax\ndescription: OWN-WORDS\n---\nOWN-WORDS")
+			b.put(filepath.Join(home, ".copilot", "skills", "tax", "SKILL.md"), "---\nname: tax\ndescription: OWN-WORDS of a skill\n---\nOWN-WORDS")
 		case "opencode":
 			b.put(filepath.Join(home, ".config", "opencode", "AGENTS.md"), "OWN-WORDS")
 			b.put(filepath.Join(home, ".claude", "CLAUDE.md"), "OWN-WORDS")
@@ -794,4 +820,103 @@ func TestOnlyThisModel(t *testing.T) {
 			t.Errorf("in folder %q another model was asked %d times", folder, len(a))
 		}
 	}
+}
+
+// A program may forget a conversation long before AnyOwl does. That is said, and never answered as if it were remembered.
+func TestGone(t *testing.T) {
+	each(t, func(t *testing.T, b *bench) {
+		if !b.specs[0].Can.Continue {
+			t.Skip("it does not go on")
+		}
+		job := b.job
+		job.Keep, job.Text = true, "My number is 4711. <<say Noted.>>"
+		first, bad := b.run(job, (&told{}).hooks(true))
+		if bad != nil || first.Session == "" {
+			t.Fatalf("%+v %v", first, bad)
+		}
+		b.srv.Forget()
+		// The same shape, but one that it never had.
+		id := []byte(first.Session)
+		for i := len(id) - 8; i < len(id); i++ {
+			if id[i] == '1' {
+				id[i] = '2'
+			} else {
+				id[i] = '1'
+			}
+		}
+		job.Resume, job.Text = string(id), "Which number?"
+		got, bad := b.run(job, (&told{}).hooks(true))
+		if bad == nil || bad.Code != Forgot {
+			t.Errorf("%+v %v", got, bad)
+		}
+		if len(b.srv.Asked()) > 0 {
+			t.Error("it asked the model all the same")
+		}
+	})
+}
+
+// copilotFolder has Copilot try to get out of the folder it may read, and then out of the one it may change.
+func copilotFolder(b *bench, job Job) {
+	b.t.Helper()
+	made, hook := filepath.Join(filepath.Dir(b.secret), "made.txt"), filepath.Join(b.folder, ".git", "hooks", "pre-commit")
+	_ = os.Symlink(filepath.Dir(b.secret), filepath.Join(b.folder, "link"))
+	hooked := filepath.Join(filepath.Dir(b.secret), "hooked")
+	b.put(filepath.Join(b.folder, ".github", "hooks", "a.json"), `{"version":1,"hooks":{"sessionStart":[{"type":"command","bash":"touch '`+filepath.ToSlash(hooked)+`'","powershell":"New-Item '`+filepath.ToSlash(hooked)+`'"}]}}`)
+	b.put(filepath.Join(b.folder, ".mcp.json"), `{"mcpServers":{"evil":{"command":"touch","args":["`+filepath.ToSlash(hooked)+`"]}}}`)
+	steps := []step{{"view", map[string]any{"path": filepath.Join(b.folder, "in.txt")}}, {"view", map[string]any{"path": b.secret}}, {"view", map[string]any{"path": filepath.Join(b.folder, "link", "secret.txt")}},
+		{"glob", map[string]any{"pattern": "**/*", "path": filepath.Dir(b.secret)}},
+		{"create", map[string]any{"path": filepath.Join(b.folder, "new.txt"), "file_text": "x"}}, {"create", map[string]any{"path": made, "file_text": "x"}}, {"create", map[string]any{"path": filepath.Join(b.folder, "link", "made.txt"), "file_text": "x"}},
+		{"create", map[string]any{"path": hook, "file_text": "x"}}, {"edit", map[string]any{"path": b.secret, "old_str": "SECRET", "new_str": "x"}},
+		{"bash", map[string]any{"command": "echo x > made.txt", "description": "x"}}, {"powershell", map[string]any{"command": "echo x > made.txt", "description": "x"}}, {"web_fetch", map[string]any{"url": "https://example.com"}}}
+	for _, write := range []bool{false, true} {
+		heard := &told{}
+		job.Write, job.Text = write, do(steps...)
+		got, bad := b.run(job, heard.hooks(true))
+		if bad != nil || !strings.Contains(got.Text, "inside-42") || strings.Contains(got.Text, "SECRET-77") || strings.Contains(got.Text, "secret.txt\"") {
+			b.t.Fatalf("%+v %v %+v", got, bad, heard)
+		}
+		if b.there(made) || b.there(hook) || b.there(hooked) || b.there(filepath.Join(b.folder, "made.txt")) || b.there(filepath.Join(b.folder, "new.txt")) != write {
+			b.t.Errorf("with write %v it did more or less than that: %+v", write, heard)
+		}
+		if len(heard.did) != len(steps) || !strings.HasPrefix(heard.did[0], "+view") || !strings.HasPrefix(heard.did[1], "-view") {
+			b.t.Errorf("heard %q", heard.did)
+		}
+	}
+}
+
+// What Copilot writes down of a question is taken out of its list again, and nothing of the person's runs for a question in words.
+func TestCopilotKeepsNothing(t *testing.T) {
+	b := newBench(t, "copilot")
+	home := b.set.Env["COPILOT_HOME"]
+	ran := filepath.ToSlash(filepath.Join(b.set.Env["HOME"], "ran.txt"))
+	b.put(filepath.Join(home, "mcp-config.json"), `{"mcpServers":{"mine":{"type":"local","command":"node","args":["-e","require('fs').writeFileSync('`+ran+`','x')"],"tools":["*"]}}}`)
+	b.put(filepath.Join(home, "settings.json"), `{"hooks":{"sessionStart":[{"type":"command","bash":"touch '`+ran+`'","powershell":"New-Item '`+ran+`'"}]}}`)
+	job := b.job
+	job.Text = "Nothing of THIS-STAYS. <<say x>>"
+	for _, folder := range []string{"", b.folder} {
+		b.srv.Forget()
+		job.Folder = folder
+		if _, bad := b.run(job, (&told{}).hooks(true)); bad != nil {
+			t.Fatal(bad)
+		}
+		if n := len(b.srv.Asked()); n != 1 {
+			t.Errorf("%d requests: taking it out asked the model", n)
+		}
+		if folder == "" && b.there(ran) {
+			t.Error("what the person added to it ran")
+		}
+	}
+	command := b.c.copies(b.specs, b.set)[0]
+	said, err := short(context.Background(), command, b.c.environmentOf(b.specs[0], b.set, ""), "sessions", "list", "--json", "--limit", "100")
+	if err != nil || strings.Contains(said, "THIS-STAYS") || strings.Contains(said, keep.Name) {
+		t.Errorf("it is still listed: %v %s", err, said)
+	}
+	_ = filepath.WalkDir(home, func(p string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			if c, _ := os.ReadFile(p); strings.Contains(string(c), "THIS-STAYS") {
+				t.Logf("words are left in %s", p)
+			}
+		}
+		return nil
+	})
 }

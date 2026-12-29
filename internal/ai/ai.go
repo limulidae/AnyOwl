@@ -76,6 +76,7 @@ func (t *Trouble) Error() string { return t.Code + ": " + t.Words }
 const (
 	Cannot     = "cannot"
 	Down       = "ai_failed"
+	Forgot     = "not_found" // The conversation, at the AI's own program.
 	Limit      = "limit_used_up"
 	Locked     = "blocked"
 	NoAI       = "no_ai"

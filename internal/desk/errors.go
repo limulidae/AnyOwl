@@ -31,7 +31,7 @@ const (
 	ShareUsed  = "share_used_up"
 	TookLong   = "took_too_long"
 	TooLong    = "too_long"
-	Unknown    = "not_found"
+	Unknown    = ai.Forgot
 )
 
 // Errors are all of them.
@@ -59,7 +59,7 @@ var Errors = []Meaning{
 	{NotAllowed, http.StatusForbidden,
 		"You have not allowed this app to do that.", "You can allow it on the AnyOwl page, under this app.", "To ask for it, connect again with `needs`."},
 	{Unknown, http.StatusNotFound,
-		"This does not exist any more.", "Please start again.", "A question is kept for 20 minutes after the answer, a conversation for 60 days, a request to link for 15 minutes."},
+		"This does not exist any more.", "Please start again.", "A question is kept for 20 minutes after the answer, a conversation for 60 days, a request to link for 15 minutes. The AI's own program may delete a conversation earlier."},
 	{NotLinked, http.StatusUnauthorized,
 		"This app is not connected to AnyOwl.", "Connect it again.", "The token does not work any more. Delete it and connect again."},
 	{ai.SignedOut, http.StatusServiceUnavailable,

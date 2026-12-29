@@ -916,6 +916,9 @@ func (d *Desk) run(r *Run) Event {
 		if bad != nil && bad.Code == ai.Down && d.Shelf.spec(id).Way != "subscription" {
 			go d.Shelf.Look(context.WithoutCancel(r.ctx), id) // It may be gone. Asking it costs nothing.
 		}
+		if bad != nil && bad.Code == ai.Forgot {
+			_ = d.k.DropTalk(now.ID, q.After)
+		}
 		// On to the next only for a limit, only before anything was said or done, and only because the person wants it so.
 		r.mu.Lock()
 		began := len(r.did) > 0 || slices.ContainsFunc(r.events, func(e Event) bool { return e.Type == "text" })

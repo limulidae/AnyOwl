@@ -47,7 +47,9 @@ type Spec struct {
 	Args      []Part            `json:"args,omitempty"`
 	Input     *Input            `json:"input,omitempty"`
 	Read      []Rule            `json:"read,omitempty"`
-	Forget    []string          `json:"forget,omitempty"` // Run after a question whose conversation is not kept, where the program keeps it anyway.
+	Report    *Report           `json:"report,omitempty"` // Where a program writes how many tokens an answer took, when its lines do not say.
+	Forget    *Probe            `json:"forget,omitempty"` // Run after a question whose conversation is not kept, where the program keeps it anyway.
+	Gone      *Gone             `json:"gone,omitempty"`
 	Reply     *Reply            `json:"reply,omitempty"`
 	Kinds     map[string]string `json:"kinds,omitempty"`
 	Models    *Models           `json:"models,omitempty"`
@@ -102,11 +104,29 @@ type Box struct {
 	Reads bool     `json:"reads,omitempty"` // Commands in it can still read everything the person can.
 }
 
-// Probe runs the program for something it can say without its company, and looks at what it said.
+// Probe runs the program for something it can say without asking an AI, and looks at what it said.
 type Probe struct {
-	Run  []string       `json:"run"`
-	Has  []string       `json:"has,omitempty"`
-	JSON map[string]any `json:"json,omitempty"`
+	Run []string `json:"run"`
+	// Say are the lines a program is told that takes lines of JSON. One with an id is answered before the next is said; Back is where
+	// that answer holds what the next lines need, as {{back}}. When is the line that is looked at.
+	Say  []json.RawMessage `json:"say,omitempty"`
+	Back string            `json:"back,omitempty"`
+	When map[string]any    `json:"when,omitempty"`
+	Has  []string          `json:"has,omitempty"`
+	JSON map[string]any    `json:"json,omitempty"`
+}
+
+// Report is a file of JSON that a program writes at its end, at {{report}}: what it took, for each model.
+type Report struct {
+	Each string `json:"each"`
+	In   string `json:"in"`
+	Out  string `json:"out"`
+}
+
+// Gone is how a program shows that it no longer has a conversation, which it may forget long before AnyOwl does.
+type Gone struct {
+	Says string   `json:"says"`           // A pattern for its words.
+	Look []string `json:"look,omitempty"` // Run before a question goes on, for a program that would quietly begin anew.
 }
 
 // Part is added when all its conditions hold: "folder !write web".
@@ -170,14 +190,14 @@ type Reply struct {
 
 // Models is how a program lists its models without asking one.
 type Models struct {
-	Args  []string        `json:"args"`
-	Say   json.RawMessage `json:"say,omitempty"`
-	When  map[string]any  `json:"when,omitempty"`
-	Each  string          `json:"each"`
-	ID    string          `json:"id"`
-	Title string          `json:"title"`
-	Real  string          `json:"real,omitempty"`  // Where the full name of the model is, when id is a short one.
-	Usual string          `json:"usual,omitempty"` // The id that stands for the model it takes when none is named.
+	Args  []string          `json:"args"`
+	Say   []json.RawMessage `json:"say,omitempty"`
+	When  map[string]any    `json:"when,omitempty"`
+	Each  string            `json:"each"`
+	ID    string            `json:"id"`
+	Title string            `json:"title"`
+	Real  string            `json:"real,omitempty"`  // Where the full name of the model is, when id is a short one.
+	Usual string            `json:"usual,omitempty"` // The id that stands for the model it takes when none is named.
 	// Called turns a full name into what people call that model: a pattern, and what is written for it.
 	Called [2]string `json:"called,omitzero"`
 }
@@ -313,6 +333,13 @@ func (s Spec) Valid() error {
 		}
 		for n, f := range s.Files {
 			check("files."+n, f.If)
+		}
+		if g := s.Gone; s.Can.Continue && g == nil {
+			no("a program that continues conversations needs gone: how it says that it no longer has one")
+		} else if g != nil {
+			if _, err := regexp.Compile(g.Says); err != nil || g.Says == "" {
+				no("gone.says is not a pattern")
+			}
 		}
 		if s.Update != nil && len(s.Update.Run) == 0 {
 			no("update needs run")

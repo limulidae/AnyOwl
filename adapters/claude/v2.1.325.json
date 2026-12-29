@@ -126,9 +126,10 @@
     "Bash": "command", "PowerShell": "command",
     "WebSearch": "web", "WebFetch": "web"
   },
+  "gone": { "says": "No conversation found with session ID" },
   "models": {
     "args": ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence"],
-    "say": { "type": "control_request", "request_id": "list", "request": { "subtype": "initialize" } },
+    "say": [{ "type": "control_request", "request_id": "list", "request": { "subtype": "initialize" } }],
     "when": { "type": "control_response" },
     "each": "response.response.models",
     "id": "value",

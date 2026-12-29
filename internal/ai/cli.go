@@ -2,7 +2,6 @@ package ai
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -163,8 +162,13 @@ func (c *CLI) check(ctx context.Context, h *held, env []string) error {
 }
 
 func (c *CLI) probe(ctx context.Context, command, env []string, p Probe) (bool, string) {
-	said, err := short(ctx, command, env, p.Run...)
-	if err != nil {
+	said, err := "", error(nil)
+	if len(p.Say) > 0 {
+		listen(command, env, p, nil, func(v any) {
+			b, _ := json.Marshal(v)
+			said = string(b)
+		})
+	} else if said, err = short(ctx, command, env, p.Run...); err != nil {
 		return false, err.Error()
 	}
 	for _, w := range p.Has {
@@ -264,11 +268,7 @@ func (m *Models) called(id string) string {
 
 func (c *CLI) models(command, env []string, m *Models) (out []Model, usual string) {
 	out = []Model{}
-	say := []json.RawMessage{}
-	if m.Say != nil {
-		say = append(say, m.Say)
-	}
-	listen(command, m.Args, env, say, m.When, func(v any) {
+	listen(command, env, Probe{Run: m.Args, Say: m.Say, When: m.When}, nil, func(v any) {
 		list, _ := at(v, m.Each).([]any)
 		for _, e := range list {
 			id := words(at(e, m.ID))
@@ -295,7 +295,7 @@ func (c *CLI) Usage(ctx context.Context, specs []Spec, set Set) []Plan {
 		return out
 	}
 	u := h.spec.Usage
-	listen(h.command, u.Args, c.environmentOf(h.spec, set, ""), u.Say, u.When, func(v any) {
+	listen(h.command, c.environmentOf(h.spec, set, ""), Probe{Run: u.Args, Say: u.Say, When: u.When}, nil, func(v any) {
 		for _, m := range u.Read {
 			list := []any{v}
 			if m.Each != "" {
@@ -327,32 +327,53 @@ func (c *CLI) Usage(ctx context.Context, specs []Spec, set Set) []Plan {
 }
 
 // listen starts a program for something it says without asking an AI: it is told what to do, and the first line that fits is heard.
-func listen(command, args, env []string, say []json.RawMessage, when map[string]any, hear func(any)) {
-	p, in, from, err := begin(command, args, env, os.TempDir(), "", nil)
+func listen(command, env []string, ask Probe, values map[string]any, hear func(any)) {
+	p, in, from, err := begin(command, ask.Run, env, os.TempDir(), "", nil)
 	if err != nil {
 		return
 	}
-	var b bytes.Buffer
-	for _, s := range say {
-		_ = json.Compact(&b, s)
-		b.WriteByte('\n')
-	}
-	_, _ = in.Write(b.Bytes())
 	// With nothing more to come it ends by itself. One that says nothing is not waited for forever.
 	bored := time.AfterFunc(20*time.Second, func() { _ = in.Close() })
 	defer bored.Stop()
-	if len(say) == 0 {
-		_ = in.Close()
+	values = maps.Clone(values)
+	if values == nil {
+		values = map[string]any{}
 	}
+	values["empty"] = os.TempDir()
+	left := ask.Say
+	var open any // The id of what was said last and is not answered yet.
+	say := func() {
+		for open = nil; open == nil && len(left) > 0; left = left[1:] {
+			b, err := fill(left[0], values)
+			if err != nil {
+				break
+			}
+			_, _ = in.Write(append(b, '\n'))
+			var v map[string]any
+			_ = json.Unmarshal(b, &v)
+			open = v["id"]
+		}
+		if open == nil && len(left) == 0 && len(ask.When) == 0 {
+			_ = in.Close()
+		}
+	}
+	say()
 	heard := false
 	lines := bufio.NewReaderSize(from, 1<<16)
 	for {
 		line, err := lines.ReadBytes('\n')
 		var v any
-		if !heard && json.Unmarshal(line, &v) == nil && fits(v, when) {
-			heard = true
-			hear(v)
-			_ = in.Close()
+		if !heard && json.Unmarshal(line, &v) == nil {
+			if hear != nil && fits(v, ask.When) {
+				heard = true
+				hear(v)
+				_ = in.Close()
+			} else if m, ok := v.(map[string]any); ok && open != nil && m["id"] == open && m["method"] == nil {
+				if b := at(v, ask.Back); ask.Back != "" && b != nil {
+					values["back"] = b
+				}
+				say()
+			}
 		}
 		if err != nil {
 			break
@@ -405,6 +426,9 @@ func (c *CLI) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks Hoo
 	for n, v := range h.spec.Env {
 		env = append(env, n+"="+words(filled(v, values)))
 	}
+	if !r.look(ctx, env, values) {
+		return Result{}, &Trouble{Forgot, h.spec.Name + " no longer has this conversation"}
+	}
 	dir := job.Folder
 	if dir == "" {
 		dir = job.Room
@@ -417,7 +441,7 @@ func (c *CLI) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks Hoo
 	if err != nil {
 		return Result{}, &Trouble{Down, err.Error()}
 	}
-	if len(h.spec.Forget) > 0 && !(job.Keep && h.spec.Can.Continue) {
+	if h.spec.Forget != nil && !(job.Keep && h.spec.Can.Continue) {
 		defer r.forget(env, values)
 	}
 	r.p, r.in = p, in
@@ -455,17 +479,24 @@ func (c *CLI) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks Hoo
 		}
 	}
 	failed := p.wait()
+	r.count(words(values["report"]))
 	if ctx.Err() != nil {
 		<-stopped
 		return r.got, &Trouble{Stopped, ""}
 	}
 	if r.bad != nil {
+		if r.written.Len() == 0 && r.gone(r.bad.Words) {
+			return r.got, &Trouble{Forgot, r.bad.Words}
+		}
 		return r.got, r.bad
 	}
 	if !r.done {
 		said := strings.TrimSpace(p.stderr.String())
 		if said == "" && failed != nil {
 			said = failed.Error()
+		}
+		if r.gone(said) {
+			return r.got, &Trouble{Forgot, keep.Clip(strings.Join(strings.Fields(said), " "), 300)}
 		}
 		return r.got, why(said)
 	}
@@ -480,11 +511,62 @@ func (c *CLI) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks Hoo
 
 // forget has a program that can only answer by writing the conversation down take it out again, however the question ended.
 func (r *run) forget(env []string, values map[string]any) {
+	ask := *r.h.spec.Forget
+	ask.Run = nil
+	for _, a := range r.h.spec.Forget.Run {
+		ask.Run = append(ask.Run, words(filled(a, values)))
+	}
+	if len(ask.Say) > 0 {
+		listen(r.h.command, env, ask, values, nil)
+		return
+	}
+	_, _ = short(context.Background(), r.h.command, env, ask.Run...)
+}
+
+// gone tells whether the program's own words say that it no longer has the conversation.
+func (r *run) gone(said string) bool {
+	g := r.h.spec.Gone
+	if g == nil || r.job.Resume == "" {
+		return false
+	}
+	ok, _ := regexp.MatchString(g.Says, said)
+	return ok
+}
+
+// look asks a program that would quietly begin anew whether it still has the conversation.
+func (r *run) look(ctx context.Context, env []string, values map[string]any) bool {
+	if g := r.h.spec.Gone; r.job.Resume == "" || g == nil || len(g.Look) == 0 {
+		return true
+	}
 	var args []string
-	for _, a := range r.h.spec.Forget {
+	for _, a := range r.h.spec.Gone.Look {
 		args = append(args, words(filled(a, values)))
 	}
-	_, _ = short(context.Background(), r.h.command, env, args...)
+	said, err := short(ctx, r.h.command, env, args...)
+	if err != nil {
+		said = err.Error()
+	}
+	return !r.gone(said)
+}
+
+// count reads what the program wrote down of the tokens it took.
+func (r *run) count(file string) {
+	if r.h.spec.Report == nil {
+		return
+	}
+	var v any
+	if b, err := os.ReadFile(file); err != nil || json.Unmarshal(b, &v) != nil {
+		return
+	}
+	each, _ := at(v, r.h.spec.Report.Each).([]any)
+	var all Tokens
+	for _, e := range each {
+		all.In += number(e, r.h.spec.Report.In)
+		all.Out += number(e, r.h.spec.Report.Out)
+	}
+	if all != (Tokens{}) {
+		r.got.Used = all
+	}
 }
 
 // able refuses in plain words what this AI cannot do, or cannot be held to.
@@ -573,7 +655,7 @@ func (r *run) prepare(ctx context.Context, env []string, set Set) ([]string, map
 	}
 	values := map[string]any{
 		"closing": closing, "effort": job.Effort, "folder": job.Folder, "images": images, "instruction": told, "instructionToml": toml(told),
-		"model": job.Model, "name": keep.Name, "random": keep.Random(24), "session": job.Resume, "shut": shut, "text": r.c.uncalled(plain(job.Text), spec, set),
+		"model": job.Model, "name": keep.Name, "random": keep.Random(24), "report": filepath.Join(job.Scratch, "report.json"), "session": job.Resume, "shut": shut, "text": r.c.uncalled(plain(job.Text), spec, set), "uuid": keep.UUID(),
 	}
 	real := r.h.command[len(r.h.command)-1]
 	if p, err := filepath.EvalSymlinks(real); err == nil {
@@ -792,7 +874,7 @@ func (r *run) hear(rule Rule, line any) {
 			}
 			delete(r.tried, id)
 			bad, code := get("failed"), get("code")
-			failed := bad == true || bad == "failed" || code != nil && fmt.Sprint(code) != "0"
+			failed := bad == true || bad == "failed" || get("ok") == false || code != nil && fmt.Sprint(code) != "0"
 			r.hooks.Did(r.called(t[0]), t[1], !failed)
 		case "ask":
 			input, id := get("input"), get("id")

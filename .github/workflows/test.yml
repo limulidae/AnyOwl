@@ -51,9 +51,10 @@ jobs:
       - name: The newest versions that the adapters were tested with
         run: |
           newest() { node -p "require('./$(ls -v adapters/$1/*.json | tail -1)').program.tested.at(-1)"; }
-          npm install --global --no-fund --no-audit "@anthropic-ai/claude-code@$(newest claude)" "@openai/codex@$(newest codex)"
+          npm install --global --no-fund --no-audit "@anthropic-ai/claude-code@$(newest claude)" "@openai/codex@$(newest codex)" "@github/copilot@$(newest copilot)"
           claude --version
           codex --version
+          copilot --version
       - run: go vet ./...
       - name: Everything but the real programs
         run: go test $(go list ./... | grep -v internal/ai$)

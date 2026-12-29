@@ -31,6 +31,9 @@ func TestMain(m *testing.M) {
 	}
 	in := bufio.NewScanner(os.Stdin)
 	for in.Scan() {
+		if strings.Contains(in.Text(), `"initialize"`) {
+			fmt.Println(`{"id":0,"result":{}}`)
+		}
 		if strings.Contains(in.Text(), "account/rateLimits/read") {
 			fmt.Println("a line that is no JSON")
 			fmt.Println(strings.TrimPrefix(says, "plays "))
