@@ -1,5 +1,6 @@
 # A release, and its rehearsal. Both begin with "Run workflow" on the page of this workflow, and nothing else begins them.
-# - A rehearsal makes everything and tries it, and nothing leaves GitHub.
+# - "Try it out" makes everything from the newest code, tries it on every system, and gives a download for each on its page. It needs no new
+#   number, and nothing is published.
 # - A release takes the version that CHANGELOG.md begins with, if pack/ready.sh agrees and the owner has switched publishing on (the
 #   variable PUBLISH is "on"). Its page shows the number and what is new before the owner approves.
 # Every secret stands in the environment "release". The owner presses Approve once, before the files are signed. The
@@ -188,6 +189,60 @@ jobs:
         with:
           name: files
           path: dist
+      # To try out what has no number yet: one file for each kind of computer, on the page of this run.
+      - if: ${{ !needs.version.outputs.real }}
+        id: win
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dist/AnyOwl-x64.msi
+          archive: false
+          retention-days: 14
+      - if: ${{ !needs.version.outputs.real }}
+        id: winarm
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dist/AnyOwl-arm64.msi
+          archive: false
+          retention-days: 14
+      - if: ${{ !needs.version.outputs.real }}
+        id: macs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dist/AnyOwl-Mac.zip
+          archive: false
+          retention-days: 14
+      - if: ${{ !needs.version.outputs.real }}
+        id: deb
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dist/anyowl-linux-amd64.deb
+          archive: false
+          retention-days: 14
+      - if: ${{ !needs.version.outputs.real }}
+        id: debarm
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dist/anyowl-linux-arm64.deb
+          archive: false
+          retention-days: 14
+      - if: ${{ !needs.version.outputs.real }}
+        run: |
+          {
+            echo "## Download AnyOwl $VERSION"
+            echo "- **Windows:** [AnyOwl-x64.msi](${{ steps.win.outputs.artifact-url }})"
+            echo "- **Windows with an ARM processor:** [AnyOwl-arm64.msi](${{ steps.winarm.outputs.artifact-url }})"
+            echo "- **Mac:** [AnyOwl-Mac.zip](${{ steps.macs.outputs.artifact-url }})"
+            echo "- **Ubuntu, Debian:** [anyowl-linux-amd64.deb](${{ steps.deb.outputs.artifact-url }})"
+            echo "- **Ubuntu, Debian with an ARM processor:** [anyowl-linux-arm64.deb](${{ steps.debarm.outputs.artifact-url }})"
+            echo
+            echo "Sign in to GitHub to download, within 14 days. It installs over the AnyOwl that you have, and the next version installs over it."
+            [ -n "$SIGNED" ] || { echo; echo "Apple has not checked this file for the Mac, so the Mac refuses it the first time. Then press **Open Anyway** in **System Settings**, **Privacy & Security**. A run with **Try it out, signed** has no such question."; }
+            echo
+            echo "The trials on six kinds of computers go on. This page says when one fails."
+          } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          SIGNED: ${{ needs.version.outputs.signed }}
 
   # Exactly these files, installed as a person would.
   tried:

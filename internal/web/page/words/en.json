@@ -313,6 +313,7 @@
     "settings.newest": "Nothing new.",
     "settings.others": "Sign out all other browsers",
     "settings.others_done": "Only this browser can open this page now.",
+    "settings.try": "AnyOwl {version}, not finished yet, made to try out ({commit})",
     "settings.words": "Keep the questions and answers",
     "settings.words_note": "Only on this computer, for 14 days.",
     "setup.admin": "This needs an administrator of this computer.",

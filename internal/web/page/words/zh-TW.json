@@ -313,6 +313,7 @@
     "settings.newest": "沒有更新的。",
     "settings.others": "登出其他瀏覽器",
     "settings.others_done": "現在只有這個瀏覽器進得來。",
+    "settings.try": "AnyOwl {version} 試用版，還沒完成（{commit}）",
     "settings.words": "保留問題和回答的內容",
     "settings.words_note": "只留在這台電腦，保存 14 天。",
     "setup.admin": "這需要這台電腦的管理員權限。",

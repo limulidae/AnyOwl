@@ -121,6 +121,8 @@ const log = () => h('div', {},
 
 // Settings
 
+// A version, or one that was made to try out what has no number yet (pack/which.sh).
+const edition = v => { const [, next, commit] = /^(.+)-try-\d+-(.+)$/.exec(v) || []; return next ? t('settings.try', { version: next, commit }) : `AnyOwl ${v}` }
 function settings() {
   const turn = (name, words, on, body, note) => h('li', {}, sw(words, on, v => act(name, () => call('PATCH', '/ui/settings', body(v))), note))
   return h('div', {},
@@ -135,7 +137,7 @@ function settings() {
         S.adapters.serial > 0 && pressing('back', t('settings.fetch_back'), () => call('POST', '/ui/adapters', { back: true }), 'small'),
         button(t('settings.others'), () => act('others', async () => { await call('DELETE', '/ui/browsers'); say(t('settings.others_done')) }), 'small'),
         button(t('leave'), leaving, 'small danger')),
-      h('p', { class: 'note' }, `AnyOwl ${S.version}`)))
+      h('p', { class: 'note' }, edition(S.version))))
 }
 
 // leaving removes AnyOwl itself.

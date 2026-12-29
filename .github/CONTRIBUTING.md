@@ -55,7 +55,7 @@ GitHub does everything else:
 2. The owner approves, once. The files are signed and installed on every system. If the owner has switched this on, they appear on GitHub with the tag, and the front page and `pack/VERSION` change with them (`pack/texts.sh`).
 3. The files are downloaded again as the front page says. If that works, they go to Homebrew, WinGet and the Microsoft Store without another question. If anything fails before that, nothing is sent (`pack/wait.sh`).
 
-To rehearse this, choose **Try it out**. It does the same and publishes nothing.
+**To try out a change without a release**, choose **Try it out**. It makes the same files from the newest code and installs them on every system, and publishes nothing. The page of the run has a download for each kind of computer. It installs over the AnyOwl you have, and the next version installs over it.
 
 ## Language
 

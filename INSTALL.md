@@ -3,7 +3,7 @@
 | | Ways to install it | Coming later |
 | --- | --- | --- |
 | **Windows** 10 and 11 | open a file, or one line in PowerShell | Microsoft Store, WinGet |
-| **Mac** with macOS 12 or newer | open a file, or one line in a terminal | Homebrew |
+| **Mac** with macOS 12 or newer | open a file, one line in a terminal, or Homebrew | |
 | **Ubuntu, Debian** | open a file; updates come with your system | |
 | **Any Linux** | one line in a terminal | |
 
@@ -40,6 +40,12 @@ It installs the same file, only for you.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.sh | sh
+```
+
+**With Homebrew**
+
+```sh
+brew install limulidae/anyowl/anyowl
 ```
 
 ## Linux
@@ -85,13 +91,13 @@ go build -o anyowl .
 
 ## A newer version
 
-Install it again in the same way. On Ubuntu and Debian it comes with the updates of the system. Your apps stay connected, and your settings stay as they are.
+Install it again in the same way. On Ubuntu and Debian it comes with the updates of the system, and with Homebrew by `brew upgrade anyowl`. Your apps stay connected, and your settings stay as they are.
 
 ## Remove AnyOwl
 
 On its page, open **Settings**, **Advanced**, and press **Remove AnyOwl**. Or remove it like any other program:
 
 - **Windows:** in **Settings**, **Apps**.
-- **Mac:** move AnyOwl from Applications to the Bin.
+- **Mac:** move AnyOwl from Applications to the Bin. With Homebrew, `brew uninstall anyowl`.
 - **Ubuntu and Debian:** `sudo apt remove anyowl`.
 - **In a terminal:** `anyowl uninstall`. With `--all` it also deletes everything that AnyOwl stored.

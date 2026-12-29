@@ -10,8 +10,12 @@ case $CHOSEN in
   *) real= signed= ;;
 esac
 if [ -z "$real" ]; then
-  printf 'version=0.0.0-rehearsal\nreal=\nsigned=%s\n' "$signed" >> "$out"
-  echo "Only tried out. Nothing is published." >> "$said"
+  # It counts as the version that comes next, but a little older, so it installs over the one that is out, and the next one over it. The
+  # number of changes puts two of these in order.
+  next=$(sed -n 's/^## //p' CHANGELOG.md | head -1)
+  if [ "$next" = "$(cat pack/VERSION)" ]; then next=$(echo "$next" | awk -F. '{ print $1 "." $2 "." $3 + 1 }'); fi
+  printf 'version=%s-try-%s-%s\nreal=\nsigned=%s\n' "$next" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)" "$signed" >> "$out"
+  echo "Only to try out. Nothing is published, and it needs no new number." >> "$said"
   exit 0
 fi
 [ "$BY" = "$OWNER" ] || no "Only the owner of AnyOwl releases a version."
