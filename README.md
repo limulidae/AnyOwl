@@ -6,7 +6,7 @@
 
 <p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/how-dark.svg">
-  <img src="docs/images/how.svg" width="800" alt="Install AnyOwl once, and any app can use the AI you have. 1. Install AnyOwl. 2. Press Allow. 3. Use your AI.">
+  <img src="docs/images/how.svg" width="800" alt="Any app asks a question. AnyOwl, on your computer, passes it to the AI you already have and brings the answer back. 1. Install AnyOwl. 2. Allow an app. 3. Use your AI.">
 </picture></p>
 
 <!-- downloads, made by docs/images/buttons.mjs -->
