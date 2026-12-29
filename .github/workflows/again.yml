@@ -1,0 +1,31 @@
+# GitHub has few Macs. When it finds none for a job within some 20 minutes, it gives the job up. This asks for it again, up to four times.
+# A job that began and failed is left alone.
+name: again
+
+on:
+  workflow_run:
+    workflows: [test, apple, store, setup, look, public]
+    branches: [main]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  again:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 5
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - run: |
+          runs="repos/$GITHUB_REPOSITORY/actions"
+          newest=$(gh api "$runs/workflows/$OF/runs?branch=main&per_page=1" --jq '.workflow_runs[0].id')
+          [ "$newest" = "$RUN" ] || { echo "There is a newer one."; exit 0; }
+          bad=$(gh api "$runs/runs/$RUN/jobs?per_page=100" --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | if .conclusion == "cancelled" and (.runner_id // 0) == 0 then "none" else "began" end' | sort -u)
+          echo "$bad"
+          if [ "$bad" = none ]; then gh api -X POST "$runs/runs/$RUN/rerun-failed-jobs"; fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+          OF: ${{ github.event.workflow_run.workflow_id }}
