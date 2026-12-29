@@ -6,7 +6,7 @@
 | `AnyOwl-Mac.zip` | Mac: download it and open the application in it | `pack/mac/make.sh`, on a Mac |
 | `mac/homebrew/` | `brew install limulidae/anyowl/anyowl`, after the first release | `pack/mac/homebrew/make.sh` |
 | `AnyOwl-<version>.msixbundle` | the Microsoft Store | `pack/windows/store/make.ps1`, on Windows |
-| `windows/winget/` | `winget install limulidae.AnyOwl` | a draft of what WinGet wants, with the checksums still to be filled in |
+| `windows/winget/` | `winget install limulidae.AnyOwl` | `pack/windows/winget/make.sh` |
 | `anyowl-*.tar.gz`, `anyowl-*.zip` | `install.sh`, `install.ps1` | `build.sh` |
 
 Nothing here is sent anywhere by itself: see [Releases](../.github/CONTRIBUTING.md#releases).

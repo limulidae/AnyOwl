@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: ["**"]
-    paths: [pack/**, internal/boot/**, main.go, test/store.ps1, .github/workflows/store.yml]
+    paths: [pack/**, internal/boot/**, main.go, test/store.ps1, test/winget.ps1, .github/workflows/store.yml]
 
 permissions:
   contents: read
@@ -32,7 +32,7 @@ jobs:
         shell: bash
         env:
           TARGETS: windows/amd64 windows/arm64
-      - run: winget validate --manifest pack/windows/winget --disable-interactivity
+      - run: pwsh -NoProfile -File test/winget.ps1 0.1.0
         shell: pwsh
       - run: powershell -NoProfile -ExecutionPolicy Bypass -File test/store.ps1
         shell: pwsh

@@ -140,6 +140,9 @@ jobs:
       - run: node test/install.mjs
         env:
           MADE: ${{ needs.version.outputs.version }}
+      - name: With WinGet
+        if: matrix.os == 'windows-latest'
+        run: pwsh -NoProfile -File test/winget.ps1 ${{ needs.version.outputs.version }}
 
   publish:
     needs: tried
@@ -198,6 +201,37 @@ jobs:
           git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "AnyOwl $VERSION" && git push -q
         env:
           GH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
+          VERSION: ${{ needs.version.outputs.version }}
+
+  # A pull request to Microsoft's list. Microsoft looks at it, which may take days.
+  winget:
+    needs: [version, publish]
+    environment: release
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: files
+          path: dist
+      - shell: pwsh
+        run: |
+          if (-not $env:WINGET_CREATE_GITHUB_TOKEN) { '::warning::WinGet was left out: the secret PUBLISH_TOKEN is missing.'; exit 0 }
+          & "$env:ProgramFiles\Git\bin\bash.exe" pack/windows/winget/make.sh $env:VERSION
+          if ($LASTEXITCODE) { exit 1 }
+          # Microsoft's own tool. It is always the newest, so its signature is checked and not a checksum.
+          Invoke-WebRequest https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
+          $by = Get-AuthenticodeSignature wingetcreate.exe
+          if ($by.Status -ne 'Valid' -or $by.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw "not signed by Microsoft: $($by.Status)" }
+          .\wingetcreate.exe submit dist\winget --prtitle "limulidae.AnyOwl version $env:VERSION" --no-open
+          exit $LASTEXITCODE
+        env:
+          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
           VERSION: ${{ needs.version.outputs.version }}
 
   # What the front page says, done word for word.

@@ -1,6 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+# pack/windows/winget/make.sh fills in what stands in {braces}.
 PackageIdentifier: limulidae.AnyOwl
-PackageVersion: 0.1.0
+PackageVersion: {version}
 MinimumOSVersion: 10.0.17763.0
 InstallerType: exe
 Scope: user
@@ -19,12 +20,11 @@ AppsAndFeaturesEntries:
     Publisher: AnyOwl
     ProductCode: AnyOwl
 Installers:
-  # The two checksums are those in SHA256SUMS of the release.
   - Architecture: x64
-    InstallerUrl: https://github.com/limulidae/AnyOwl/releases/download/v0.1.0/AnyOwl-Setup.exe
-    InstallerSha256: "0000000000000000000000000000000000000000000000000000000000000000"
+    InstallerUrl: {address}/AnyOwl-Setup.exe
+    InstallerSha256: {x64}
   - Architecture: arm64
-    InstallerUrl: https://github.com/limulidae/AnyOwl/releases/download/v0.1.0/AnyOwl-Setup-arm64.exe
-    InstallerSha256: "1111111111111111111111111111111111111111111111111111111111111111"
+    InstallerUrl: {address}/AnyOwl-Setup-arm64.exe
+    InstallerSha256: {arm64}
 ManifestType: installer
 ManifestVersion: 1.10.0

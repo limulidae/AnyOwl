@@ -93,13 +93,13 @@ test('a program brings AnyOwl along, asks the person once, and is answered', asy
 })
 
 test('a refusal is an error with a name', async () => {
-  const linking = anyowl.connect({ app: 'Nosy', keep: token(), onAsk: () => {} })
+  const refused = assert.rejects(anyowl.connect({ app: 'Nosy', keep: token(), onAsk: () => {} }), { code: 'refused' })
   for (;;) {
     const { links } = await person('GET', '/ui/state?rev=-1')
     if (links[0]) { await person('POST', '/ui/links/' + links[0].id, { yes: false }); break }
     await wait(50)
   }
-  await assert.rejects(linking, { code: 'refused' })
+  await refused
 })
 
 test('the token is kept where only this person can read it', { skip: process.platform === 'win32' }, async () => {

@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
 PackageIdentifier: limulidae.AnyOwl
-PackageVersion: 0.1.0
+PackageVersion: {version}
 PackageLocale: en-US
 Publisher: AnyOwl
 PackageName: AnyOwl
