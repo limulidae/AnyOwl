@@ -18,9 +18,7 @@
     <StandardDirectory Id="ProgramFiles6432Folder">
       <Directory Id="Here" Name="AnyOwl">
         <Component>
-          <File Id="quiet" Source="$(Files)\anyowlw.exe" KeyPath="yes">
-            <Shortcut Id="menu" Directory="ProgramMenuFolder" Name="AnyOwl" Arguments="open" Icon="owl.ico" Description="Lets your apps use your own AI, as far as you allow" />
-          </File>
+          <File Id="quiet" Source="$(Files)\anyowlw.exe" KeyPath="yes" />
           <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="anyowl" Type="string" Value="&quot;[#quiet]&quot; run" />
           <RegistryKey Root="HKLM" Key="Software\Classes\anyowl">
             <RegistryValue Type="string" Value="URL:anyowl" />
@@ -38,7 +36,13 @@
         </Component>
       </Directory>
     </StandardDirectory>
-    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component>
+        <Shortcut Id="menu" Name="AnyOwl" Target="[#quiet]" Arguments="open" Icon="owl.ico" Description="Lets your apps use your own AI, as far as you allow" />
+        <!-- Windows asks for a value of the person's as the sign that a shortcut is there. -->
+        <RegistryValue Root="HKCU" Key="Software\AnyOwl" Name="menu" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
 
     <!-- Only the copies in this folder, for everyone who is signed in. -->
     <CustomAction Id="End" Directory="System64Folder" Execute="deferred" Impersonate="no" Return="ignore"

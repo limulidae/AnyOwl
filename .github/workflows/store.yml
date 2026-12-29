@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: ["**"]
-    paths: [pack/**, internal/boot/**, main.go, test/store.ps1, test/winget.ps1, test/apt.sh, test/msi.ps1, .github/workflows/store.yml]
+    paths: [pack/**, internal/boot/**, main.go, test/store.ps1, test/store.mjs, test/winget.ps1, test/apt.sh, test/msi.ps1, .github/workflows/store.yml]
 
 permissions:
   contents: read
@@ -36,6 +36,7 @@ jobs:
         shell: pwsh
       - run: powershell -NoProfile -ExecutionPolicy Bypass -File test/store.ps1
         shell: pwsh
+      - run: node test/store.mjs
 
   apt:
     runs-on: ubuntu-latest

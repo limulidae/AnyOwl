@@ -17,7 +17,7 @@
 The first version is not out yet. [How to install, step by step](INSTALL.md)
 <!-- end of downloads -->
 
-Coming later: Microsoft Store and WinGet for Windows, Homebrew for Mac, APT for Linux.
+Coming later: Microsoft Store and WinGet for Windows, and Homebrew for Mac.
 
 ## Works with 39 AIs
 

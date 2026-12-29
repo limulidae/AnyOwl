@@ -8,7 +8,14 @@ $failed = $false
 function Step($name, $do) {
   try { $note = & $do; "ok   $name"; if ($note) { "     $($note -join "`n     ")" } } catch { $script:failed = $true; "NOT  ${name}: $_" }
 }
-function Ask { $out = & winget.exe @args --disable-interactivity 2>&1; if ($LASTEXITCODE) { throw "winget $($args[0]) ended with $LASTEXITCODE`n$($out | Out-String)" }; $out | Where-Object { "$_" -match '\w{3}' -and "$_" -notmatch '[█▒]' } }
+# What WinGet says goes into a file: AnyOwl goes on running, and would keep a pipe open.
+function Ask {
+  cmd /c "winget.exe $args --disable-interactivity > `"$env:TEMP\said.txt`" 2>&1 < nul"
+  $code = $LASTEXITCODE
+  $said = Get-Content "$env:TEMP\said.txt" | Where-Object { $_ -match '\w{3}' -and $_ -notmatch '[█▒]' }
+  if ($code) { throw "winget $($args[0]) ended with $code`n$($said | Out-String)" }
+  $said
+}
 $owl = "$env:LOCALAPPDATA\Programs\anyowl\anyowl.exe"
 
 # WinGet downloads the files. So they are given out here as GitHub would.
@@ -17,7 +24,7 @@ try {
   & "$env:ProgramFiles\Git\bin\bash.exe" pack/windows/winget/make.sh $version http://127.0.0.1:8123
   if ($LASTEXITCODE) { throw 'the texts for WinGet were not written' }
   Step 'WinGet finds nothing wrong with the text' { Ask validate --manifest dist\winget }
-  winget.exe settings --enable LocalManifestFiles | Out-Null
+  Ask settings --enable LocalManifestFiles | Out-Null
   Step 'is installed, and runs' {
     Ask install --manifest dist\winget --silent --accept-package-agreements --accept-source-agreements
     if ("$(& $owl status)" -notmatch ' runs at ') { throw 'it does not run' }

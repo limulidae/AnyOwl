@@ -115,7 +115,7 @@ try {
   await shot('02-found')
   if (!win) {
     if (!record) install()
-    await card('Claude').getByText(say('plan.used', { n: 18 })).waitFor()
+    await card('Claude').getByText(say('plan.used', { n: 18 })).waitFor({ timeout: 40000 }) // The program that plays Claude is asked twice, and is slow.
     await page.getByRole('heading', { name: say('home.ready', { n: 2 }) }).waitFor()
   }
   await beat()

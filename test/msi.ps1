@@ -12,7 +12,12 @@ function Until($what, $do, $seconds = 30) {
   for ($i = 0; $i -lt $seconds * 2; $i++) { if (& $do) { return }; Start-Sleep -Milliseconds 500 }
   throw "not within $seconds seconds: $what"
 }
-function Msi { $r = (Start-Process msiexec -Wait -PassThru -ArgumentList ($args + "/l*v `"$log`"")).ExitCode; if ($r) { throw "msiexec ended with $r" } }
+function Msi { # It must not wait for the AnyOwl that the installer starts.
+  $p = Start-Process msiexec -PassThru -ArgumentList ($args + "/l*v `"$log`"")
+  $null = $p.Handle
+  if (-not $p.WaitForExit(180000)) { throw 'msiexec does not end' }
+  if ($p.ExitCode) { throw "msiexec ended with $($p.ExitCode)" }
+}
 $as = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x64' }
 $here = "$env:ProgramFiles\AnyOwl"
 $run = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run'

@@ -292,6 +292,40 @@ jobs:
           WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
           VERSION: ${{ needs.version.outputs.version }}
 
+  # An update in the Microsoft Store. Microsoft looks at it too.
+  store:
+    needs: [version, publish]
+    environment: release
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+          cache: false
+      - shell: pwsh
+        run: |
+          $missing = 'STORE_TENANT_ID', 'STORE_CLIENT_ID', 'STORE_CLIENT_SECRET' | Where-Object { -not (Get-Item "env:$_" -ErrorAction SilentlyContinue).Value }
+          if ($missing.Count -eq 3) { '::warning::The Microsoft Store was left out: its secrets are missing.'; exit 0 }
+          if ($missing) { throw "missing: $missing" }
+          $env:TARGETS = 'windows/amd64 windows/arm64'
+          & "$env:ProgramFiles\Git\bin\bash.exe" pack/build.sh $env:VERSION
+          if ($LASTEXITCODE) { exit 1 }
+          $we = Get-Content -Raw pack/windows/store/identity.json | ConvertFrom-Json
+          ./pack/windows/store/make.ps1 $env:VERSION -Name $we.name -Publisher $we.publisher -Person $we.person
+          node pack/windows/store/send.mjs $env:VERSION
+          exit $LASTEXITCODE
+        env:
+          STORE_TENANT_ID: ${{ secrets.STORE_TENANT_ID }}
+          STORE_CLIENT_ID: ${{ secrets.STORE_CLIENT_ID }}
+          STORE_CLIENT_SECRET: ${{ secrets.STORE_CLIENT_SECRET }}
+          VERSION: ${{ needs.version.outputs.version }}
+
   # What the front page says, done word for word.
   published:
     needs: publish
