@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -506,6 +507,86 @@ func TestSite(t *testing.T) {
 	time.Sleep(200 * time.Millisecond)
 	if site.Status("mei@example.com") != nil || len(h.k.Apps()) != 0 {
 		t.Error("it is still linked")
+	}
+}
+
+// Many sites are connected at the same time. Each gets the answers to its own questions, all of them, and one whose line breaks holds up nobody.
+func TestManySites(t *testing.T) {
+	h := newHouse(t)
+	const few, each, many = 3, 12, 100
+	ctx, end := context.WithTimeout(context.Background(), 60*time.Second)
+	defer end()
+	link := func(n int) *demo.Site {
+		site := demo.NewSite(fmt.Sprintf("Site %d", n))
+		web := httptest.NewServer(site)
+		t.Cleanup(web.Close)
+		_, v := h.json("POST", "/ui/knock", `{"site":"`+web.URL+`/owl","code":"`+site.Code("mei")+`"}`, "")
+		id, _ := v["id"].(string)
+		if code, v := h.json("POST", "/ui/links/"+id, `{"yes":true,"rights":{"most":50}}`, ""); code != 204 {
+			t.Fatal(n, code, v)
+		}
+		return site
+	}
+	ask := func(site *demo.Site, said string) error {
+		a, err := site.Ask(ctx, "mei", map[string]any{"text": "<<say " + said + ">>"})
+		if err != nil {
+			return err
+		}
+		words := ""
+		for {
+			select {
+			case e := <-a.Events:
+				switch e["type"] {
+				case "text":
+					words += e["text"].(string)
+				case "done":
+					if words != said {
+						return fmt.Errorf("asked for %q, and got %q", said, words)
+					}
+					return nil
+				case "error":
+					return fmt.Errorf("%s: %v", said, e)
+				}
+			case <-ctx.Done():
+				return fmt.Errorf("no answer to %q", said)
+			}
+		}
+	}
+	var sites []*demo.Site
+	for n := range many {
+		sites = append(sites, link(n))
+	}
+	wrong := make(chan error, few*each+many)
+	var all sync.WaitGroup
+	for n, site := range sites {
+		times := 1
+		if n < few {
+			times = each
+		}
+		for q := range times {
+			all.Add(1)
+			go func() { defer all.Done(); wrong <- ask(site, fmt.Sprintf("site %d answer %d", n, q)) }()
+		}
+	}
+	time.Sleep(50 * time.Millisecond)
+	sites[0].Break()
+	all.Wait()
+	close(wrong)
+	for err := range wrong {
+		if err != nil {
+			t.Error(err)
+		}
+	}
+	for _, a := range h.k.Apps() {
+		want := 1
+		for n := range few {
+			if a.Name == fmt.Sprintf("Site %d", n) {
+				want = each
+			}
+		}
+		if used := a.UsedToday(); used != want {
+			t.Errorf("%s asked %d times, and %d are counted", a.Name, want, used)
+		}
 	}
 }
 
