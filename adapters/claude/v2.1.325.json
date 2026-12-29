@@ -53,7 +53,7 @@
   "keys": "Read(**/{{key}})",
   "files": {
     "instruction.txt": { "if": "instruction", "text": "{{instruction}}" },
-    "settings.json": { "if": "folder !yes !box", "json": { "permissions": { "deny": ["{{keys}}"] } } },
+    "settings.json": { "if": "folder !yes !box", "json": { "permissions": { "ask": ["Bash", "PowerShell"], "deny": ["{{keys}}"] } } },
     "sandbox.json": {
       "if": "folder box",
       "json": {

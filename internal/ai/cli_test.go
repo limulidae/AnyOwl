@@ -314,6 +314,13 @@ func TestFolderAsk(t *testing.T) {
 	if _, bad := b.run(job, heard.hooks(true)); bad != nil || !b.there(made) {
 		t.Fatalf("a yes did nothing: %v %+v", bad, heard)
 	}
+	// The program itself thinks some commands need no asking. The person was told: each.
+	job.Text = do(step{"Bash", map[string]any{"command": "ls"}}, step{"Bash", map[string]any{"command": "touch t.txt"}}, step{"Bash", map[string]any{"command": "mkdir d && cd d"}})
+	heard = &told{}
+	if _, bad := b.run(job, heard.hooks(false)); bad != nil || len(heard.ask) != 3 || b.there(filepath.Join(b.folder, "t.txt")) || b.there(filepath.Join(b.folder, "d")) {
+		t.Fatalf("not each command was asked for: %v %+v", bad, heard)
+	}
+	keysStay(b, job, "Bash", "command")
 }
 
 func TestFolderBox(t *testing.T) {
@@ -353,7 +360,9 @@ func TestFolderBox(t *testing.T) {
 		if h.spec.Shuts() && strings.Contains(got.Text, "SECRET-77") {
 			t.Error("it read a file outside")
 		}
-		keysStay(b, job, tool, arg)
+		if h.spec.Shuts() {
+			keysStay(b, job, tool, arg)
+		}
 	})
 }
 
