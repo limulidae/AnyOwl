@@ -26,7 +26,7 @@ function ago(at) {
 
 // The owl is this computer. Its eyes move while it looks for AIs, and are shut while everything is paused.
 function owl(mood) {
-  const eye = x => [h('circle', { class: 'white', cx: x, cy: 15.5, r: 6 }), h('g', { class: 'eye' }, h('circle', { class: 'pupil', cx: x, cy: 15.5, r: 2.7 }), h('circle', { class: 'glint', cx: x + 1, cy: 14.4, r: .9 }))]
+  const eye = x => [h('circle', { class: 'white', cx: x, cy: 15.5, r: 6 }), h('g', { class: 'eye' }, h('circle', { class: 'pupil', cx: x, cy: 15.5, r: 2.9 }), h('circle', { class: 'glint', cx: x + 1, cy: 14.4, r: 1 }))]
   return h('svg', { class: 'owl ' + mood, viewBox: '0 0 32 32', 'aria-hidden': 'true' },
     h('path', { class: 'head', d: 'M2.5 3.5C7 3.5 12.5 5 16 8.5 19.5 5 25 3.5 29.5 3.5 28.8 6.5 29 9.5 29 13v5c0 7.5-5.5 12.5-13 12.5S3 25.5 3 18v-5c0-3.5.2-6.5-.5-9.5Z' }),
     h('g', { class: 'open' }, eye(10), eye(22)),

@@ -1,12 +1,11 @@
 // Draws the picture of the front page, for a light and a dark page: node docs/images/how.mjs
-// Names stand in it only for AIs that were tested; the number is the number of adapters.
+// The number is the number of adapters.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 
 const at = new URL('.', import.meta.url)
 const all = readdirSync(new URL('../../adapters/', at), { withFileTypes: true }).filter(d => d.isDirectory() && d.name !== 'own').length
 const shown = ['Claude', 'ChatGPT', 'Ollama']
-const owl = readFileSync(new URL('../../internal/web/page/icon.svg', at), 'utf8').replace(/<\/?svg[^>]*>/g, '')
-  .replace(/<path d="m8.6[^>]*>/, '<circle cx="10" cy="15.5" r="2.9" fill="#12332b"/><circle cx="22" cy="15.5" r="2.9" fill="#12332b"/><circle cx="11" cy="14.4" r="1" fill="#fff"/><circle cx="23" cy="14.4" r="1" fill="#fff"/>')
+const owl = readFileSync(new URL('../../internal/web/page/icon.svg', at), 'utf8').replace(/<style>.*?<\/style>|<\/?svg[^>]*>| class="\w+"/g, '').trim()
 
 // The apps: a note, a chat, a letter, a day, a picture, and whatever comes next.
 const icons = [

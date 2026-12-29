@@ -27,4 +27,4 @@ Nothing here is sent anywhere by itself: see [Releases](../.github/CONTRIBUTING.
 
 **The Store.** The owner hands in the first version at Partner Center; from then on a release sends the updates (`windows/store/send.mjs`). `windows/store/identity.json` holds the three values that Partner Center shows under **Product identity** once the name is reserved: the name, the publisher (`CN=…`) and the publisher's display name. They are public. The package asks for two rights that Microsoft wants explained: `runFullTrust`, because AnyOwl starts the programs of the AIs that the person has, and `unvirtualizedResources`, because what those programs write belongs to the person and has to stay where they look for it, also without AnyOwl.
 
-`icons/` was drawn from `internal/web/page/icon.svg` with `rsvg-convert`. `pack/looks` puts the icons into the programs.
+The owl is drawn once, in `internal/web/page/icon.svg`. `node pack/icons/draw.mjs` puts it everywhere else, and `pack/looks` puts it into the programs.
