@@ -139,6 +139,11 @@ func newBench(t *testing.T, name string) *bench {
 		b.put(filepath.Join(b.c.Apart, name, "config.toml"), config)
 		b.put(filepath.Join(root, "scratch", "home", "config.toml"), config)
 		b.put(filepath.Join(home, ".grok", "config.toml"), config)
+		// npm put the program into the person's folder when it was installed.
+		if at, err := os.UserHomeDir(); err == nil && runtime.GOOS == "windows" {
+			_ = os.MkdirAll(filepath.Join(home, ".grok", "bin"), 0o700)
+			_ = os.Link(filepath.Join(at, ".grok", "bin", "grok.exe"), filepath.Join(home, ".grok", "bin", "grok.exe"))
+		}
 		for n, v := range map[string]string{"GROK_HOME": filepath.Join(home, ".grok"), "GROK_CLI_CHAT_PROXY_BASE_URL": web.URL + "/v1", "GROK_XAI_API_BASE_URL": web.URL + "/v1", "GROK_MODELS_BASE_URL": web.URL + "/v1"} {
 			b.set.Env[n] = v
 		}
@@ -974,6 +979,8 @@ func TestGrokBuildAnswersApart(t *testing.T) {
 	login := filepath.Join(home, ".grok", "auth.json")
 	b.put(login, "{}")
 	_ = os.Chmod(login, 0o644)
+	const mark = "7d1f0c52-3f0b-4c7e-9a60-0b9a4d1f2e11"
+	b.put(filepath.Join(home, ".grok", "agent_id"), mark)
 	job := b.job
 	job.Text = "Nothing of THIS-STAYS. <<say x>>"
 	if _, bad := b.run(job, (&told{}).hooks(true)); bad != nil {
@@ -981,6 +988,10 @@ func TestGrokBuildAnswersApart(t *testing.T) {
 	}
 	if b.there(ran) {
 		t.Error("what the person added to it ran")
+	}
+	// On Windows, finding this out again takes it seconds.
+	if got, _ := os.ReadFile(filepath.Join(b.job.Scratch, "home", "agent_id")); string(got) != mark {
+		t.Errorf("it had to find out again which computer this is: %q", got)
 	}
 	// It makes the file of the sign-in its owner's alone as soon as it uses it: so it did look at the person's.
 	if i, err := os.Stat(login); runtime.GOOS != "windows" && (err != nil || i.Mode().Perm() != 0o600) {
@@ -995,4 +1006,29 @@ func TestGrokBuildAnswersApart(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+// A launcher that npm installed is started only until the program itself is there.
+func TestLauncherIsLeftOut(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("sh")
+	}
+	root := t.TempDir()
+	launcher, own := filepath.Join(root, "npm", "grok"), filepath.Join(root, "own")
+	program := filepath.Join(own, "bin", "grok")
+	for p, words := range map[string]string{launcher: "#!/bin/sh\necho 1.0.122\n", program: "the program"} {
+		_ = os.MkdirAll(filepath.Dir(p), 0o700)
+		if err := os.WriteFile(p, []byte(words), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c, o := &CLI{}, &Own{Env: "GROK_HOME", Usual: ".grok", Program: "bin/grok"}
+	set := Set{Env: map[string]string{"GROK_HOME": own}}
+	if got := c.unpacked(o, set, [][]string{{launcher}, {program}}); len(got) != 1 || got[0][0] != program {
+		t.Errorf("%v", got)
+	}
+	_ = os.Remove(program)
+	if got := c.unpacked(o, set, [][]string{{launcher}}); len(got) != 1 || got[0][0] != launcher {
+		t.Errorf("%v", got)
+	}
 }

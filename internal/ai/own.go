@@ -13,6 +13,11 @@ type Own struct {
 	// Env names the program's own folder, and Usual is where it is when that is not set, under the person's.
 	Env   string `json:"env"`
 	Usual string `json:"usual"`
+	// Program is where a launcher that npm installed keeps the program itself, in that folder.
+	Program string `json:"program,omitempty"`
+	// Takes are small files that the program makes slowly when its folder is new, and that say nothing about the person. A question that
+	// gets a new folder begins with them.
+	Takes []string `json:"takes,omitempty"`
 	// Adds are files in it that go along with every question. Where there is one, the program is given a folder of its own under
 	// AnyOwl's, and the person signs in there once.
 	Adds []string `json:"adds"`

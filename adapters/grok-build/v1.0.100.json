@@ -24,7 +24,7 @@
       { "run": ["sessions", "--help"], "has": ["delete"] }
     ]
   },
-  "own": { "env": "GROK_HOME", "usual": ".grok" },
+  "own": { "env": "GROK_HOME", "usual": ".grok", "program": "bin/grok", "takes": ["agent_id"] },
   "plan": "Grok",
   "update": { "run": ["update"], "winget": "xAI.GrokBuild" },
   "signIn": "grok login",

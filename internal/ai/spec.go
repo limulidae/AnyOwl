@@ -298,6 +298,9 @@ func (s Spec) Valid() error {
 		if s.Own != nil && (s.Own.Env == "" || s.Own.Usual == "" || !passed.MatchString(s.Own.Env)) {
 			no("own needs usual, and an env variable that is passed on to the program")
 		}
+		if s.Own != nil && slices.ContainsFunc(s.Own.Takes, func(f string) bool { return strings.ContainsAny(f, `/\`) || strings.Contains(f, "auth") }) {
+			no("own takes files that lie in its folder, and never a sign-in")
+		}
 		if s.SignedIn == nil || s.SignIn == "" {
 			no("signedIn and signIn are missing")
 		}

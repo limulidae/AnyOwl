@@ -46,11 +46,45 @@ func (c *CLI) copies(specs []Spec, set Set) [][]string {
 	if set.Path != "" {
 		for i, one := range all {
 			if one[len(one)-1] == set.Path {
-				return append([][]string{one}, slices.Delete(slices.Clone(all), i, i+1)...)
+				all = append([][]string{one}, slices.Delete(slices.Clone(all), i, i+1)...)
+				break
 			}
 		}
 	}
-	return all
+	return c.unpacked(specs[0].Own, set, all)
+}
+
+// unpacked puts the program itself in the place of a launcher that npm installed. Such a launcher looks in the program's own folder, and
+// unpacks the program there when it is missing. Most questions get a folder that is new, so each would wait for that.
+func (c *CLI) unpacked(o *Own, set Set, all [][]string) (out [][]string) {
+	if o == nil || o.Program == "" {
+		return all
+	}
+	folder, _ := c.own(*o, set)
+	program := filepath.Join(folder, filepath.FromSlash(o.Program))
+	if runtime.GOOS == "windows" {
+		program += ".exe"
+	}
+	for _, one := range all {
+		if isFile(program) && (len(one) > 1 || isScript(one[0])) {
+			one = []string{program}
+		}
+		if !slices.ContainsFunc(out, func(o []string) bool { return o[len(o)-1] == one[len(one)-1] }) {
+			out = append(out, one)
+		}
+	}
+	return out
+}
+
+func isScript(p string) bool {
+	f, err := os.Open(p)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	b := make([]byte, 2)
+	_, err = io.ReadFull(f, b)
+	return err == nil && string(b) == "#!"
 }
 
 // Updater is the command that brings a program up to date in the way it was installed, and who does it.
@@ -715,6 +749,16 @@ func (r *run) prepare(ctx context.Context, env []string, set Set) ([]string, map
 		values[n] = strings.Join(list, ",")
 		if n == "tools" {
 			r.may = list
+		}
+	}
+	if o := spec.Own; o != nil && len(o.Takes) > 0 {
+		if folder := words(filled(spec.Env[o.Env], values)); folder != "" && folder != values["own"] {
+			for _, f := range o.Takes {
+				b, err := os.ReadFile(filepath.Join(words(values["own"]), f))
+				if at := filepath.Join(folder, f); err == nil && len(b) < 4096 && !isFile(at) && os.MkdirAll(folder, 0o700) == nil {
+					_ = os.WriteFile(at, b, 0o600) // Without it, the program makes its own.
+				}
+			}
 		}
 	}
 	for n, f := range spec.Files {
