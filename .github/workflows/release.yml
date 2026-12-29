@@ -178,7 +178,8 @@ jobs:
           pattern: "{mac,apt,msi}"
           merge-multiple: true
           path: dist
-      - run: cd dist && rm SHA256SUMS && sums=$(sha256sum *) && echo "$sums" | tee SHA256SUMS
+      # What Windows installs is in the .msi.
+      - run: cd dist && rm SHA256SUMS anyowl-windows-*.zip && sums=$(sha256sum *) && echo "$sums" | tee SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: files
@@ -213,6 +214,11 @@ jobs:
         env:
           MADE: ${{ needs.version.outputs.version }}
           SIGNED: ${{ needs.version.outputs.signed && 'true' || 'false' }}
+      - name: The file for Windows, opened
+        if: runner.os == 'Windows'
+        run: pwsh -NoProfile -File test/msi.ps1 $env:VERSION
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
       - name: With WinGet
         if: matrix.os == 'windows-latest'
         run: pwsh -NoProfile -File test/winget.ps1 ${{ needs.version.outputs.version }}
@@ -380,5 +386,3 @@ jobs:
         run: |
           irm https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.ps1 | iex
           if (-not ((anyowl version) -match [regex]::Escape($env:VERSION))) { throw 'another version' }
-          irm https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-Setup.exe -OutFile setup.exe
-          if ((Start-Process -Wait -PassThru .\setup.exe -ArgumentList --quiet).ExitCode) { throw 'the setup did not work' }

@@ -249,6 +249,15 @@ func End(pid int) error {
 
 // RemoveSelf deletes the program once it has ended: a running one cannot be.
 func RemoveSelf(self string) error {
+	if product, everyone := msi(); product != "" {
+		show := "/qn"
+		if everyone {
+			show = "/qb-!" // Windows asks for an administrator, which it does not do in silence.
+		}
+		c := exec.Command(filepath.Join(os.Getenv("SYSTEMROOT"), "System32", "msiexec.exe"), "/x", product, show)
+		c.Dir = os.TempDir() // Not the folder that goes.
+		return c.Start()
+	}
 	if Packaged() {
 		return ShowApps()
 	}

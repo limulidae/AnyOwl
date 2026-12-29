@@ -1,13 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- AnyOwl for everyone on a computer, as companies give out programs. pack/windows/msi/make.ps1 builds it.
-     Windows itself starts AnyOwl when a person signs in, and removes it. So the program writes none of that for the person: see
-     forAll in internal/boot/setup_windows.go. -->
+<!-- AnyOwl for Windows. pack/windows/msi/make.ps1 builds it.
+     Opened, it asks one question: only for you, or for everyone on this computer. Only for the second one does Windows ask for an
+     administrator. In silence it installs for you, and with ALLUSERS=1 for everyone.
+     Windows itself starts AnyOwl when a person signs in, and removes it. So the program writes none of that: see msi in
+     internal/boot/setup_windows.go. -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <!-- The UpgradeCode never changes: by it, Windows knows that a newer version takes the place of an older one. -->
-  <Package Name="AnyOwl" Manufacturer="AnyOwl" Version="$(Version)" UpgradeCode="6F0B3C5E-2B0D-4C39-9B0A-7E1C5D8A4F21" Scope="perMachine">
+  <Package Name="AnyOwl" Manufacturer="AnyOwl" Version="$(Version)" UpgradeCode="6F0B3C5E-2B0D-4C39-9B0A-7E1C5D8A4F21" Scope="perUserOrMachine">
     <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of AnyOwl is already installed." Schedule="afterInstallInitialize" />
     <MediaTemplate EmbedCab="yes" />
     <Icon Id="owl.ico" SourceFile="$(Files)\owl.ico" />
+    <!-- The windows show the first picture of a file, whatever size they ask for. So this one holds a single one. -->
+    <Binary Id="owl" SourceFile="$(Files)\one.ico" />
     <Property Id="ARPPRODUCTICON" Value="owl.ico" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/limulidae/AnyOwl" />
     <Property Id="ARPNOMODIFY" Value="1" />
@@ -17,10 +21,12 @@
 
     <StandardDirectory Id="ProgramFiles6432Folder">
       <Directory Id="Here" Name="AnyOwl">
+        <!-- HKMU is this person's part of the registry, or everyone's. The folder goes the same way by itself. -->
         <Component>
           <File Id="quiet" Source="$(Files)\anyowlw.exe" KeyPath="yes" />
-          <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="anyowl" Type="string" Value="&quot;[#quiet]&quot; run" />
-          <RegistryKey Root="HKLM" Key="Software\Classes\anyowl">
+          <RegistryValue Root="HKMU" Key="Software\AnyOwl" Name="Product" Type="string" Value="[ProductCode]" />
+          <RegistryValue Root="HKMU" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="anyowl" Type="string" Value="&quot;[#quiet]&quot; run" />
+          <RegistryKey Root="HKMU" Key="Software\Classes\anyowl">
             <RegistryValue Type="string" Value="URL:anyowl" />
             <RegistryValue Name="URL Protocol" Type="string" Value="" />
             <RegistryValue Key="DefaultIcon" Type="string" Value="&quot;[#quiet]&quot;,0" />
@@ -29,10 +35,17 @@
         </Component>
         <Component>
           <File Id="command" Source="$(Files)\anyowl.exe" KeyPath="yes" />
-          <Environment Id="path" Name="PATH" Value="[Here]" Action="set" Part="last" System="yes" Permanent="no" />
         </Component>
         <Component>
           <File Source="$(Files)\LICENSE" KeyPath="yes" />
+        </Component>
+        <Component Id="MyPath" Condition="ALLUSERS &lt;&gt; 1">
+          <RegistryValue Root="HKMU" Key="Software\AnyOwl" Name="MyPath" Type="integer" Value="1" KeyPath="yes" />
+          <Environment Id="MyPath" Name="PATH" Value="[Here]" Action="set" Part="last" System="no" Permanent="no" />
+        </Component>
+        <Component Id="AllPath" Condition="ALLUSERS = 1">
+          <RegistryValue Root="HKMU" Key="Software\AnyOwl" Name="AllPath" Type="integer" Value="1" KeyPath="yes" />
+          <Environment Id="AllPath" Name="PATH" Value="[Here]" Action="set" Part="last" System="yes" Permanent="no" />
         </Component>
       </Directory>
     </StandardDirectory>
@@ -44,16 +57,112 @@
       </Component>
     </StandardDirectory>
 
-    <!-- Only the copies in this folder, for everyone who is signed in. -->
-    <CustomAction Id="End" Directory="System64Folder" Execute="deferred" Impersonate="no" Return="ignore"
+    <!-- Before the files go, AnyOwl ends: your own copy when it is told to, and everyone's for all who are signed in. -->
+    <CustomAction Id="Stop" FileRef="quiet" ExeCommand="stop" Execute="deferred" Impersonate="yes" Return="ignore" />
+    <CustomAction Id="StopAll" Directory="System64Folder" Execute="deferred" Impersonate="no" Return="ignore"
       ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;Get-Process anyowl, anyowlw -ErrorAction SilentlyContinue | Where-Object Path -like '[Here]*' | Stop-Process -Force&quot;" />
-    <!-- Somebody sits in front of it: open the page, or go on after an update. Given out in silence, it starts at the next sign-in. -->
+    <!-- Then it starts: with its page where somebody sits in front of it, and without after an update or in silence. Everyone's copy that is
+         given out in silence starts when they sign in. -->
     <CustomAction Id="Open" FileRef="quiet" ExeCommand="open" Impersonate="yes" Return="asyncNoWait" />
-    <CustomAction Id="GoOn" FileRef="quiet" ExeCommand="run" Impersonate="yes" Return="asyncNoWait" />
+    <CustomAction Id="Start" FileRef="quiet" ExeCommand="run" Impersonate="yes" Return="asyncNoWait" />
     <InstallExecuteSequence>
-      <Custom Action="End" After="InstallInitialize" />
-      <Custom Action="Open" After="InstallFinalize" Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED AND UILevel &gt;= 3" />
-      <Custom Action="GoOn" After="InstallFinalize" Condition="NOT Installed AND WIX_UPGRADE_DETECTED AND UILevel &gt;= 3" />
+      <Custom Action="Stop" After="InstallInitialize" Condition="REMOVE = &quot;ALL&quot;" />
+      <Custom Action="StopAll" After="Stop" Condition="ALLUSERS = 1" />
+      <Custom Action="Open" After="InstallFinalize" Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED AND UILevel &gt;= 4" />
+      <Custom Action="Start" After="InstallFinalize" Condition="NOT Installed AND (WIX_UPGRADE_DETECTED OR UILevel &lt; 4) AND (ALLUSERS &lt;&gt; 1 OR UILevel &gt;= 3)" />
     </InstallExecuteSequence>
+
+    <!-- An update goes where the last version is, without asking again. -->
+    <Property Id="EVERYONES">
+      <RegistrySearch Root="HKLM" Key="Software\AnyOwl" Name="Product" Type="raw" />
+    </Property>
+    <SetProperty Id="ALLUSERS" Value="1" After="AppSearch" Sequence="ui" Condition="EVERYONES" />
+
+    <UI>
+      <TextStyle Id="Plain" FaceName="Segoe UI" Size="9" />
+      <TextStyle Id="Big" FaceName="Segoe UI" Size="15" />
+      <Property Id="DefaultUIFont" Value="Plain" />
+      <Property Id="ErrorDialog" Value="Trouble" />
+
+      <Dialog Id="Whom" Width="300" Height="200" Title="[ProductName]">
+        <Control Id="Me" Type="PushButton" X="60" Y="92" Width="180" Height="24" Default="yes" Text="Only for &amp;me">
+          <Publish Property="MSIINSTALLPERUSER" Value="1" Order="1" />
+          <Publish Property="ALLUSERS" Value="2" Order="2" />
+          <Publish Event="EndDialog" Value="Return" Order="3" />
+        </Control>
+        <Control Id="All" Type="PushButton" X="60" Y="122" Width="180" Height="24" ElevationShield="yes" Text="For &amp;everyone on this computer">
+          <Publish Property="ALLUSERS" Value="1" Order="1" />
+          <Publish Event="EndDialog" Value="Return" Order="2" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="228" Y="170" Width="60" Height="18" Cancel="yes" Text="Cancel">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+        <Control Id="Owl" Type="Icon" X="60" Y="28" Width="36" Height="36" FixedSize="yes" IconSize="48" Text="owl" />
+        <Control Id="Ask" Type="Text" X="106" Y="34" Width="180" Height="24" Transparent="yes" NoPrefix="yes" Text="{\Big}Install AnyOwl" />
+      </Dialog>
+
+      <Dialog Id="Going" Width="300" Height="110" Title="[ProductName]" Modeless="yes">
+        <Control Id="Cancel" Type="PushButton" X="228" Y="80" Width="60" Height="18" Cancel="yes" Text="Cancel">
+          <Publish Event="SpawnDialog" Value="Sure" />
+        </Control>
+        <Control Id="Owl" Type="Icon" X="12" Y="14" Width="36" Height="36" FixedSize="yes" IconSize="48" Text="owl" />
+        <Control Id="Now" Type="Text" X="58" Y="16" Width="230" Height="16" Transparent="yes" HideCondition="REMOVE = &quot;ALL&quot;" Text="AnyOwl is being installed. Its page opens when it is ready." />
+        <Control Id="Off" Type="Text" X="58" Y="16" Width="230" Height="16" Transparent="yes" Hidden="yes" ShowCondition="REMOVE = &quot;ALL&quot;" Text="AnyOwl is being removed." />
+        <Control Id="Bar" Type="ProgressBar" X="58" Y="38" Width="230" Height="8" ProgressBlocks="no" Text="How far it is">
+          <Subscribe Event="SetProgress" Attribute="Progress" />
+        </Control>
+      </Dialog>
+
+      <!-- Opened again when it is there already. -->
+      <Dialog Id="There" Width="300" Height="110" Title="[ProductName]">
+        <Control Id="Close" Type="PushButton" X="228" Y="80" Width="60" Height="18" Default="yes" Cancel="yes" Text="Close">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+        <Control Id="Remove" Type="PushButton" X="138" Y="80" Width="84" Height="18" Text="&amp;Remove AnyOwl">
+          <Publish Event="Remove" Value="ALL" Order="1" />
+          <Publish Event="EndDialog" Value="Return" Order="2" />
+        </Control>
+        <Control Id="Owl" Type="Icon" X="12" Y="14" Width="36" Height="36" FixedSize="yes" IconSize="48" Text="owl" />
+        <Control Id="Say" Type="Text" X="58" Y="16" Width="230" Height="40" Transparent="yes" Text="AnyOwl is already installed. Open it from the Start menu." />
+      </Dialog>
+
+      <Dialog Id="Sure" Width="220" Height="80" Title="[ProductName]">
+        <Control Id="No" Type="PushButton" X="148" Y="50" Width="60" Height="18" Default="yes" Cancel="yes" Text="&amp;Go on">
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+        <Control Id="Yes" Type="PushButton" X="82" Y="50" Width="60" Height="18" Text="&amp;Stop">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+        <Control Id="Say" Type="Text" X="14" Y="16" Width="192" Height="16" Text="Stop here?" />
+      </Dialog>
+
+      <Dialog Id="Failed" Width="300" Height="110" Title="[ProductName]">
+        <Control Id="Close" Type="PushButton" X="228" Y="80" Width="60" Height="18" Default="yes" Cancel="yes" Text="Close">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+        <Control Id="Owl" Type="Icon" X="12" Y="14" Width="36" Height="36" FixedSize="yes" IconSize="48" Text="owl" />
+        <Control Id="Say" Type="Text" X="58" Y="16" Width="230" Height="40" Transparent="yes" Text="It did not work, and nothing was changed on this computer. Please try again." />
+      </Dialog>
+
+      <!-- Windows puts its own words into this one, and shows those of the buttons that fit. -->
+      <Dialog Id="Trouble" Width="300" Height="110" Title="[ProductName]" ErrorDialog="yes">
+        <Control Id="ErrorText" Type="Text" TabSkip="no" X="14" Y="14" Width="272" Height="56" NoPrefix="yes" Text="Something went wrong." />
+        <Control Id="Y" Type="PushButton" X="120" Y="80" Width="60" Height="18" TabSkip="yes" Text="&amp;Yes"><Publish Event="EndDialog" Value="ErrorYes" /></Control>
+        <Control Id="N" Type="PushButton" X="120" Y="80" Width="60" Height="18" TabSkip="yes" Text="&amp;No"><Publish Event="EndDialog" Value="ErrorNo" /></Control>
+        <Control Id="A" Type="PushButton" X="120" Y="80" Width="60" Height="18" TabSkip="yes" Text="Cancel"><Publish Event="EndDialog" Value="ErrorAbort" /></Control>
+        <Control Id="C" Type="PushButton" X="120" Y="80" Width="60" Height="18" TabSkip="yes" Text="Cancel"><Publish Event="EndDialog" Value="ErrorCancel" /></Control>
+        <Control Id="I" Type="PushButton" X="120" Y="80" Width="60" Height="18" TabSkip="yes" Text="&amp;Ignore"><Publish Event="EndDialog" Value="ErrorIgnore" /></Control>
+        <Control Id="O" Type="PushButton" X="120" Y="80" Width="60" Height="18" TabSkip="yes" Text="OK"><Publish Event="EndDialog" Value="ErrorOk" /></Control>
+        <Control Id="R" Type="PushButton" X="120" Y="80" Width="60" Height="18" TabSkip="yes" Text="&amp;Try again"><Publish Event="EndDialog" Value="ErrorRetry" /></Control>
+      </Dialog>
+
+      <InstallUISequence>
+        <FindRelatedProducts After="SetALLUSERS" />
+        <Show Dialog="Failed" OnExit="error" />
+        <Show Dialog="Whom" After="CostFinalize" Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED AND NOT EVERYONES" />
+        <Show Dialog="There" After="Whom" Condition="Installed AND NOT REMOVE" />
+        <Show Dialog="Going" After="There" />
+      </InstallUISequence>
+    </UI>
   </Package>
 </Wix>

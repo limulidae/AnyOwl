@@ -8,5 +8,6 @@ This is the first version of AnyOwl. Any app can use the AI that you already hav
 - **Or something else:** a key from an AI company, or a free AI on your own computer. [All supported AIs](https://github.com/limulidae/AnyOwl/blob/main/docs/ways.md)
 - **Connect an app with one button:** press **Allow** on the AnyOwl page. Press **Remove**, and the app is out again.
 - **Stay in charge:** an app gets only the answers. You set how many questions it may ask, and you see what it asked.
+- **See what is used:** how many questions each app asked, and the tokens of each AI, today and over 7 or 30 days.
 
 An app has to support AnyOwl, or let you enter an OpenAI address and key. AnyOwl does not tell you yet when there is a newer version.

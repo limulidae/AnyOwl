@@ -44,7 +44,7 @@ If AnyOwl is not installed, nothing happens. So put **Get AnyOwl** next to the b
 
 ```js
 import { getAnyOwl } from 'anyowl/get'            // in the page of your website
-get.href = getAnyOwl()                            // AnyOwl-Setup.exe, AnyOwl-Mac.zip, or the page for Linux; empty on a phone
+get.href = getAnyOwl()                            // AnyOwl-x64.msi, AnyOwl-Mac.zip, or the page for Linux; empty on a phone
 ```
 
 The file is always the newest one, and the code stays valid for ten minutes. If installing took longer, make a new one. [The small chat](https://github.com/limulidae/AnyOwl/blob/main/examples/chat-site/public/chat.js) shows how to do this without a package. It also notices when nothing opened.

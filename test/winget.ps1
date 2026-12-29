@@ -21,7 +21,7 @@ function Ask {
   if ($code) { throw "winget $($args[0]) ended with $code`n$($said | Out-String)" }
   $said
 }
-$owl = "$env:LOCALAPPDATA\Programs\anyowl\anyowl.exe"
+$owl = "$env:LOCALAPPDATA\Programs\AnyOwl\anyowl.exe"
 
 # WinGet downloads the files. So they are given out here as GitHub would.
 $give = Start-Process node -PassThru -NoNewWindow -ArgumentList '-e', '"require(''http'').createServer((q,r)=>require(''fs'').createReadStream(''dist''+q.url).on(''error'',()=>r.writeHead(404).end()).pipe(r)).listen(8123,''127.0.0.1'')"'
@@ -30,7 +30,7 @@ try {
   if ($LASTEXITCODE) { throw 'the texts for WinGet were not written' }
   Step 'WinGet finds nothing wrong with the text' { Ask validate --manifest dist\winget }
   # Files by a text that lies here, and not in Microsoft's list, count as strange ones from the internet, and Windows would ask first.
-  New-Item -Force HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Associations | New-ItemProperty -Name LowRiskFileTypes -Value '.exe' | Out-Null
+  New-Item -Force HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Associations | New-ItemProperty -Name LowRiskFileTypes -Value '.msi' | Out-Null
   Ask settings --enable LocalManifestFiles | Out-Null
   Step 'is installed, and runs' {
     Ask install --manifest dist\winget --silent --accept-package-agreements --accept-source-agreements

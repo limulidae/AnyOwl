@@ -9,7 +9,7 @@ const from = 'https://github.com/limulidae/AnyOwl'
 export function getAnyOwl({ userAgent = '', maxTouchPoints = 0 } = globalThis.navigator ?? {}) {
   // An iPad says that it is a Mac. No Mac has a screen for more than one finger.
   if (/Android|iPhone|iPad|Mobile/i.test(userAgent) || /Macintosh/.test(userAgent) && maxTouchPoints > 1) return ''
-  if (/Windows/.test(userAgent)) return from + '/releases/latest/download/AnyOwl-Setup.exe'
+  if (/Windows/.test(userAgent)) return from + '/releases/latest/download/AnyOwl-x64.msi'
   if (/Macintosh/.test(userAgent)) return from + '/releases/latest/download/AnyOwl-Mac.zip'
   return from + '/blob/main/INSTALL.md#linux'
 }

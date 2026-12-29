@@ -3,7 +3,7 @@
 //
 //	go run ./pack/looks windows <version> <folder>   writes looks_windows_amd64.syso and looks_windows_arm64.syso, which go build takes in
 //	go run ./pack/looks mac <file.icns>
-//	go run ./pack/looks ico <file.ico>
+//	go run ./pack/looks ico <file.ico> <size>...
 package main
 
 import (
@@ -27,10 +27,10 @@ func main() {
 		err = windows(os.Args[2], os.Args[3])
 	case len(os.Args) == 3 && os.Args[1] == "mac":
 		err = mac(os.Args[2])
-	case len(os.Args) == 3 && os.Args[1] == "ico":
-		err = ico(os.Args[2])
+	case len(os.Args) > 3 && os.Args[1] == "ico":
+		err = ico(os.Args[2], os.Args[3:])
 	default:
-		err = fmt.Errorf("use: looks windows <version> <folder> | looks mac <file.icns> | looks ico <file.ico>")
+		err = fmt.Errorf("use: looks windows <version> <folder> | looks mac <file.icns> | looks ico <file.ico> <size>...")
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "looks:", err)
@@ -69,11 +69,11 @@ func mac(to string) error {
 }
 
 // ico writes the icon as a file of its own, for the installer.
-func ico(to string) error {
-	sizes := []int{16, 32, 48, 256}
+func ico(to string, sizes []string) error {
 	head := binary.LittleEndian.AppendUint16([]byte{0, 0, 1, 0}, uint16(len(sizes)))
 	var all []byte
-	for _, size := range sizes {
+	for _, given := range sizes {
+		size, _ := strconv.Atoi(given)
 		b, err := icon(size)
 		if err != nil {
 			return err

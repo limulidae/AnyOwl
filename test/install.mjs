@@ -2,7 +2,7 @@
 // runs in. node test/install.mjs
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -14,7 +14,7 @@ const os = win ? 'windows' : process.platform
 const arch = process.arch === 'x64' ? 'amd64' : 'arm64'
 const env = { ...process.env, ANYOWL_FROM: resolve('dist'), ANYOWL_NO_BROWSER: '1' }
 const run = (c, a, more) => execFileSync(c, a, { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], timeout: 90_000, ...more })
-const exe = win ? join(process.env.LOCALAPPDATA, 'Programs', 'anyowl', 'anyowl.exe') : join(homedir(), '.local', 'bin', 'anyowl')
+const exe = win ? join(process.env.LOCALAPPDATA, 'Programs', 'AnyOwl', 'anyowl.exe') : join(homedir(), '.local', 'bin', 'anyowl')
 const ps = line => run('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', line]).trim()
 const alive = () => (spawnSync(exe, ['status'], { env, encoding: 'utf8', timeout: 90_000 }).stdout ?? '').includes(' runs at ')
 const until = async (what, f, seconds = 30) => {
@@ -34,10 +34,9 @@ const step = async (name, f) => {
 }
 // What Windows starts by itself, and what runs now, has to be the program without a console: another one opens a black window.
 const runKey = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', linkKey = 'HKCU:\\Software\\Classes\\anyowl\\shell\\open\\command'
-const uninstall = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\AnyOwl'
 const noWindow = () => {
-  const lines = ps(`(Get-Item ${runKey}).GetValue('anyowl'); (Get-Item ${linkKey}).GetValue(''); $e = Get-ItemProperty ${uninstall}; $e.UninstallString; $e.QuietUninstallString; Get-Process anyowl* | ForEach-Object { '"' + $_.Path + '"' }`).split(/\r?\n/)
-  if (lines.length < 5) throw new Error('something is missing: ' + lines)
+  const lines = ps(`(Get-Item ${runKey}).GetValue('anyowl'); (Get-Item ${linkKey}).GetValue(''); Get-Process anyowl* | ForEach-Object { '"' + $_.Path + '"' }`).split(/\r?\n/)
+  if (lines.length < 3) throw new Error('something is missing: ' + lines)
   for (const line of lines) {
     const file = line.split('"')[1], b = readFileSync(file)
     if (b.readUInt16LE(b.readUInt32LE(0x3c) + 24 + 68) !== 2) throw new Error('this opens a black window: ' + line)
@@ -49,6 +48,7 @@ const path = () => ps("(Get-Item HKCU:\\Environment).GetValue('Path', '', 'DoNot
 // MADE is the version of files that are in dist/ already.
 const version = process.env.MADE || '0.0.1-test'
 if (!process.env.MADE) run('bash', ['pack/build.sh', version], { env: { ...env, TARGETS: `${os}/${arch}` }, timeout: 300_000 })
+if (win && !process.env.MADE) run('pwsh', ['-NoProfile', '-File', 'pack/windows/msi/make.ps1', version], { timeout: 300_000 })
 if (win) ps("Set-ItemProperty HKCU:\\Environment Path '%USERPROFILE%\\some tools;C:\\other' -Type ExpandString")
 
 await step('refuses a download that was changed', () => {
@@ -86,7 +86,7 @@ await step('installs again over itself, while it runs, and keeps what the person
 })
 if (win) await step('the command is on the PATH, and nothing else there changed', () => {
   const now = path()
-  if (!now.startsWith('%USERPROFILE%\\some tools;C:\\other;') || !now.endsWith('Programs\\anyowl') || now.split(';').length !== 3) throw new Error(now)
+  if (!now.startsWith('%USERPROFILE%\\some tools;C:\\other;') || !now.endsWith('Programs\\AnyOwl\\') || now.split(';').length !== 3) throw new Error(now)
 })
 await step('starts the way the system starts it', async () => {
   run(exe, ['stop'])
@@ -124,7 +124,7 @@ if (existsSync('/usr/bin/xdg-open') || win || mac) await step('a website\'s butt
 })
 await step('is taken out, and leaves nothing that starts', async () => {
   const said = run(exe, ['uninstall', '--all'])
-  await until('the program is gone', () => !existsSync(exe), 15)
+  await until('the program is gone', () => !existsSync(exe), 40)
   if (win) {
     if (existsSync(join(exe, '..'))) await until('its folder is gone', () => !existsSync(join(exe, '..')), 15)
     const left = ps("(Get-Item HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run).GetValue('anyowl'); Test-Path HKCU:\\Software\\Classes\\anyowl; Get-Process anyowl* | Select-Object -Expand Path")
@@ -137,23 +137,17 @@ await step('is taken out, and leaves nothing that starts', async () => {
   }
   return said
 })
-// The same for somebody who never sees a terminal: a file that is opened, and the lists where the system shows its programs.
-const menu = win && join(process.env.APPDATA, 'Microsoft\\Windows\\Start Menu\\Programs\\AnyOwl.url')
-const app = '/Applications/AnyOwl.app', setup = arch === 'amd64' ? 'dist/AnyOwl-Setup.exe' : 'dist/AnyOwl-Setup-arm64.exe'
-if (win || mac) {
-  if (mac && !process.env.MADE) run('sh', ['pack/mac/make.sh', version])
+// The same for somebody who never sees a terminal: a file that is opened, and the list where the system shows its programs. For Windows this
+// is in test/msi.ps1.
+const app = '/Applications/AnyOwl.app'
+if (mac) {
+  if (!process.env.MADE) run('sh', ['pack/mac/make.sh', version])
   const opened = async () => {
-    if (win) {
-      copyFileSync(setup, join(process.env.TEMP, 'AnyOwl-Setup (1).exe')) // As a browser calls the second one.
-      const r = spawnSync(join(process.env.TEMP, 'AnyOwl-Setup (1).exe'), [], { env, timeout: 60_000 })
-      if (r.status !== 0) throw new Error(`it ended with ${r.status} ${r.error ?? ''}`)
-    } else {
-      run('sh', ['-c', 'rm -rf /tmp/got && mkdir /tmp/got && ditto -x -k dist/AnyOwl-Mac.zip /tmp/got && codesign --verify --strict "/tmp/got/Install AnyOwl.app" && open -W --env ANYOWL_NO_BROWSER=1 "/tmp/got/Install AnyOwl.app"'])
-    }
+    run('sh', ['-c', 'rm -rf /tmp/got && mkdir /tmp/got && ditto -x -k dist/AnyOwl-Mac.zip /tmp/got && codesign --verify --strict "/tmp/got/Install AnyOwl.app" && open -W --env ANYOWL_NO_BROWSER=1 "/tmp/got/Install AnyOwl.app"'])
     await until('it runs', alive)
   }
   // What a Mac asks itself about a file that a browser brought. Who signed it stays out of the log.
-  if (mac && process.env.SIGNED === 'true') await step('a Mac opens the downloaded file without a warning', async () => {
+  if (process.env.SIGNED === 'true') await step('a Mac opens the downloaded file without a warning', async () => {
     run('sh', ['-c', `rm -rf /tmp/gate && mkdir /tmp/gate && ditto -x -k dist/AnyOwl-Mac.zip /tmp/gate && tar -xzf dist/anyowl-darwin-${arch}.tar.gz -C /tmp/gate anyowl`])
     const it = '/tmp/gate/Install AnyOwl.app'
     for (const f of [it, it + '/Contents/Helpers/anyowl', '/tmp/gate/anyowl']) run('codesign', ['--verify', '--strict', '--check-notarization', '-R=notarized', f])
@@ -165,45 +159,13 @@ if (win || mac) {
   })
   await step('is installed by opening the file', async () => {
     await opened()
-    if (win) {
-      const seen = ps(`$e = Get-ItemProperty ${uninstall}; $v = (Get-Item '${exe}').VersionInfo; Add-Type -AssemblyName System.Drawing; $i = [Drawing.Icon]::ExtractAssociatedIcon('${exe}').ToBitmap().GetPixel(16, 26).Name; "$($e.DisplayName) $($e.DisplayVersion)|$($v.ProductName) $($v.ProductVersion)|$i"`)
-      if (!seen.startsWith(`AnyOwl ${version}|AnyOwl ${version}|ff`) || !existsSync(menu)) throw new Error(seen + existsSync(menu))
-      noWindow()
-      return seen
-    }
     if (!existsSync(app)) throw new Error('it is not among the applications')
   })
-  await step('is opened again, and replaces the one that runs', async () => {
-    if (win) {
-      // As an earlier version left it: the program with a console, everywhere.
-      run(exe, ['stop'])
-      ps(`Set-ItemProperty ${runKey} anyowl '"${exe}" run'; Set-Item ${linkKey} '"${exe}" link "%1"'; Start-Process -WindowStyle Hidden '${exe}' -ArgumentList run`)
-      await until('the earlier one runs', alive)
-    }
-    await opened()
-    if (win) noWindow()
-  })
-  if (win) await step('starts at sign-in, and by its line in the Start menu, with no window', async () => {
-    const windows = () => ps("(Get-CimInstance Win32_Process -Filter \"Name like 'anyowl%'\" | ForEach-Object { $p = $_.ProcessId; Get-CimInstance Win32_Process -Filter \"ParentProcessId=$p and Name='conhost.exe'\" } | Measure-Object).Count")
-    run(exe, ['stop'])
-    const line = ps(`(Get-Item ${runKey}).GetValue('anyowl')`)
-    ps(`(New-Object -ComObject WScript.Shell).Run('${line}')`)
-    await until('it runs', alive)
-    if (windows() !== '0') throw new Error('it has a console')
-    ps(`Start-Process '${menu}'`)
-    if (windows() !== '0') throw new Error('opening it made a console')
-  })
-  if (win) await step('is installed without a word, as WinGet does it', async () => {
-    const r = spawnSync(setup, ['--quiet'], { env, timeout: 60_000 })
-    if (r.status !== 0) throw new Error(`it ended with ${r.status} ${r.error ?? ''}`)
-    await until('it runs', alive)
-  })
+  await step('is opened again, and replaces the one that runs', opened)
   await step('is removed the way the system does it, and keeps what the person chose', async () => {
-    if (win) ps(`Start-Process -Wait -FilePath cmd -ArgumentList ('/c ' + (Get-ItemProperty ${uninstall}).QuietUninstallString)`)
-    else run('mv', [app, join(homedir(), '.Trash/AnyOwl.app')])
+    run('mv', [app, join(homedir(), '.Trash/AnyOwl.app')])
     await until('the program is gone', () => !existsSync(exe) && !alive(), 100)
-    if (win && (existsSync(menu) || ps(`Test-Path ${uninstall}`) !== 'False')) throw new Error('it is still in a list')
-    if (mac && existsSync(join(homedir(), 'Library/LaunchAgents/dev.anyowl.plist'))) throw new Error('it would start again')
+    if (existsSync(join(homedir(), 'Library/LaunchAgents/dev.anyowl.plist'))) throw new Error('it would start again')
     if (!existsSync(join(homedir(), '.anyowl', 'state.json'))) throw new Error('nothing is left of it: ' + readdirSync(join(homedir(), '.anyowl')))
   })
   await step('is installed once more', opened)
@@ -211,7 +173,7 @@ if (win || mac) {
 await step('is removed on its page, with all it remembers', async () => {
   const ui = await page()
   await ui('POST', '/ui/leave', { all: true })
-  await until('the program is gone', () => !existsSync(exe), 20)
+  await until('the program is gone', () => !existsSync(exe), 40)
   if (win) await until('its folder is gone', () => !existsSync(join(exe, '..')), 15)
   await until('what it remembered is gone', () => !existsSync(join(homedir(), '.anyowl')), 10)
   const runs = win ? ps('Get-Process anyowl* | Select-Object -Expand Path') : run('sh', ['-c', 'pgrep -x anyowl || true']).trim()
@@ -221,10 +183,10 @@ if (!process.env.MADE) await step('is built and installed as INSTALL.md says', a
   const lines = new RegExp('```' + (win ? 'powershell' : 'sh') + '\\n([^`]*go build[^`]*)```').exec(readFileSync('INSTALL.md', 'utf8'))[1].trim().split(/\r?\n/).slice(2)
   if (win) ps(lines.join('; '))
   else run('sh', ['-ec', lines.join('\n')])
-  const here = win ? exe : resolve('anyowl'), runs = () => existsSync(here) && (spawnSync(here, ['status'], { env, encoding: 'utf8', timeout: 90_000 }).stdout ?? '').includes(' runs at ')
+  const here = resolve(win ? 'anyowl.exe' : 'anyowl'), runs = () => existsSync(here) && (spawnSync(here, ['status'], { env, encoding: 'utf8', timeout: 90_000 }).stdout ?? '').includes(' runs at ')
   await until('it runs', runs)
   if (win) noWindow()
   run(here, ['uninstall', '--all'])
-  await until('it is gone', () => win ? !existsSync(here) : !runs(), 15) // What was built in another folder stays there.
+  await until('it is gone', () => !runs(), 15) // What was built here stays here.
 })
 process.exit(failed ? 1 : 0)

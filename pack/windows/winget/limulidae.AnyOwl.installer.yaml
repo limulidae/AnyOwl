@@ -3,13 +3,7 @@
 PackageIdentifier: limulidae.AnyOwl
 PackageVersion: {version}
 MinimumOSVersion: 10.0.17763.0
-InstallerType: exe
-Scope: user
-InstallModes:
-  - silent
-InstallerSwitches:
-  Silent: --quiet
-  SilentWithProgress: --quiet
+InstallerType: wix
 UpgradeBehavior: install
 Commands:
   - anyowl
@@ -18,13 +12,27 @@ Protocols:
 AppsAndFeaturesEntries:
   - DisplayName: AnyOwl
     Publisher: AnyOwl
-    ProductCode: AnyOwl
+    UpgradeCode: '{6F0B3C5E-2B0D-4C39-9B0A-7E1C5D8A4F21}'
 Installers:
   - Architecture: x64
-    InstallerUrl: {address}/AnyOwl-Setup.exe
+    Scope: user
+    InstallerUrl: {address}/AnyOwl-x64.msi
     InstallerSha256: {x64}
   - Architecture: arm64
-    InstallerUrl: {address}/AnyOwl-Setup-arm64.exe
+    Scope: user
+    InstallerUrl: {address}/AnyOwl-arm64.msi
     InstallerSha256: {arm64}
+  - Architecture: x64
+    Scope: machine
+    InstallerUrl: {address}/AnyOwl-x64.msi
+    InstallerSha256: {x64}
+    InstallerSwitches:
+      Custom: ALLUSERS=1
+  - Architecture: arm64
+    Scope: machine
+    InstallerUrl: {address}/AnyOwl-arm64.msi
+    InstallerSha256: {arm64}
+    InstallerSwitches:
+      Custom: ALLUSERS=1
 ManifestType: installer
 ManifestVersion: 1.10.0

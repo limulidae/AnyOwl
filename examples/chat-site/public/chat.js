@@ -165,7 +165,7 @@ async function follow() {
 // built with packages, this is getAnyOwl from anyowl/get.
 const at = 'https://github.com/limulidae/AnyOwl', agent = navigator.userAgent, mac = /Macintosh/.test(agent)
 const phone = /Android|iPhone|iPad|Mobile/i.test(agent) || mac && navigator.maxTouchPoints > 1
-$('get').href = /Windows/.test(agent) ? at + '/releases/latest/download/AnyOwl-Setup.exe' : mac ? at + '/releases/latest/download/AnyOwl-Mac.zip' : at + '/blob/main/INSTALL.md#linux'
+$('get').href = /Windows/.test(agent) ? at + '/releases/latest/download/AnyOwl-x64.msi' : mac ? at + '/releases/latest/download/AnyOwl-Mac.zip' : at + '/blob/main/INSTALL.md#linux'
 const tell = (which, kind) => { document.querySelector('#new p').dataset.t = which; $('new').className = kind; draw() }
 if (phone) { tell('new_phone', 'phone'); $('open').hidden = true }
 $('get').onclick = () => tell('new_got', 'got')

@@ -258,7 +258,7 @@ test('a site of several servers: the question comes up in one, the line ends in 
 test('a website gives each person the file for their computer', async () => {
   const { getAnyOwl } = await import('../get.js')
   const chrome = os => ({ userAgent: `Mozilla/5.0 (${os}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36`, maxTouchPoints: 0 })
-  assert.match(getAnyOwl(chrome('Windows NT 10.0; Win64; x64')), /AnyOwl-Setup\.exe$/)
+  assert.match(getAnyOwl(chrome('Windows NT 10.0; Win64; x64')), /AnyOwl-x64\.msi$/)
   assert.match(getAnyOwl(chrome('Macintosh; Intel Mac OS X 10_15_7')), /AnyOwl-Mac\.zip$/)
   assert.match(getAnyOwl(chrome('X11; Linux x86_64')), /INSTALL\.md#linux$/)
   assert.equal(getAnyOwl({ ...chrome('Macintosh; Intel Mac OS X 10_15_7'), maxTouchPoints: 5 }), '')

@@ -8,7 +8,7 @@ const out = /^\d+\.\d+\.\d+\s*$/.test(readFileSync(new URL('pack/VERSION', root)
 const files = 'https://github.com/limulidae/AnyOwl/releases/latest/download/'
 const buttons = [
   // A window, a laptop, a terminal: our own drawings, not the companies' signs.
-  ['Windows', 'Download', files + 'AnyOwl-Setup.exe', '<rect x="4" y="7" width="40" height="34" rx="5"/><path d="M4 17h40M11 12h.1M17 12h.1"/>'],
+  ['Windows', 'Download', files + 'AnyOwl-x64.msi', '<rect x="4" y="7" width="40" height="34" rx="5"/><path d="M4 17h40M11 12h.1M17 12h.1"/>'],
   ['Mac', 'Download', files + 'AnyOwl-Mac.zip', '<rect x="9" y="8" width="30" height="22" rx="4"/><path d="M3 38h42M20 38h8"/>'],
   ['Linux', 'How to install', 'INSTALL.md#linux', '<rect x="4" y="7" width="40" height="34" rx="5"/><path d="M13 18l7 6-7 6M25 31h9"/>'],
 ]

@@ -9,7 +9,7 @@ $notes
 
 **Download**
 
-- **Windows:** [AnyOwl-Setup.exe]($at/AnyOwl-Setup.exe). No company has signed this file yet, so Windows may say "Windows protected your PC". Press **More info**, then **Run anyway**.
+- **Windows:** [AnyOwl-x64.msi]($at/AnyOwl-x64.msi). No company has signed this file yet, so Windows may say "Windows protected your PC". Press **More info**, then **Run anyway**.
 - **Mac:** [AnyOwl-Mac.zip]($at/AnyOwl-Mac.zip). Open it, and open **Install AnyOwl** in it.
 - **Ubuntu and Debian:** [anyowl-linux-amd64.deb]($at/anyowl-linux-amd64.deb).
 

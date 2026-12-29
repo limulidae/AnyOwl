@@ -4,29 +4,32 @@
 
 | | Ways to install it | Coming later |
 | --- | --- | --- |
-| **Windows** 10 and 11 | open a file, or one line in a terminal | Microsoft Store, WinGet |
+| **Windows** 10 and 11 | open a file, or one line in PowerShell | Microsoft Store, WinGet |
 | **Mac** with macOS 12 or newer | open a file, or one line in a terminal | Homebrew |
 | **Ubuntu, Debian** | open a file; updates come with your system | |
 | **Any Linux** | one line in a terminal | |
 
-Each way works on Intel, AMD and ARM processors, and on Macs with an Apple chip. Only the files for Ubuntu, Debian and companies need an administrator, and nothing else has to be installed. AnyOwl goes into your own folder, starts when you sign in, and opens its page in your browser.
+Each way works on Intel, AMD and ARM processors, and on Macs with an Apple chip. Only on Ubuntu and Debian, and for everyone on a Windows computer, do you need an administrator. Nothing else has to be installed. AnyOwl goes into your own folder, starts when you sign in, and opens its page in your browser.
 
 ## Windows
 
 **Open a file**
 
-1. Download [AnyOwl-Setup.exe](https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-Setup.exe). For an ARM processor, take [AnyOwl-Setup-arm64.exe](https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-Setup-arm64.exe).
+1. Download [AnyOwl-x64.msi](https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-x64.msi). For an ARM processor, take [AnyOwl-arm64.msi](https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-arm64.msi).
 2. Open it. No company has signed this file yet, so Windows may say "Windows protected your PC". Press **More info**, then **Run anyway**.
+3. Press **Only for me**. The other button installs AnyOwl for everyone on this computer, and needs an administrator.
 
-**One line in a terminal** (PowerShell)
+**One line in PowerShell**
 
 ```powershell
 irm https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.ps1 | iex
 ```
 
+It installs the same file, only for you.
+
 **For a whole company**
 
-[AnyOwl-x64.msi](https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-x64.msi) and [AnyOwl-arm64.msi](https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-arm64.msi) install AnyOwl for everyone on a computer. This needs an administrator. `msiexec /i AnyOwl-x64.msi /qn` shows no window. AnyOwl then starts for each person when they sign in.
+`msiexec /i AnyOwl-x64.msi ALLUSERS=1 /qn` installs AnyOwl for everyone on a computer and shows no window. AnyOwl then starts for each person when they sign in.
 
 ## Mac
 
@@ -68,8 +71,9 @@ You need [Git](https://git-scm.com) and [Go](https://go.dev/dl/) 1.24 or newer.
 ```powershell
 git clone https://github.com/limulidae/AnyOwl
 cd AnyOwl
-go build -ldflags "-H windowsgui -X github.com/limulidae/AnyOwl/internal/boot.Windowless=yes" -o AnyOwl-Setup.exe .
-.\AnyOwl-Setup.exe
+go build -o anyowl.exe .
+go build -ldflags "-H windowsgui" -o anyowlw.exe .
+.\anyowl.exe install; .\anyowl.exe open
 ```
 
 **Mac and Linux**

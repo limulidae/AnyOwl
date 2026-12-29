@@ -3,21 +3,16 @@
 package boot
 
 import (
-	"encoding/binary"
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"syscall"
-	"time"
 	"unsafe"
 
 	"github.com/limulidae/AnyOwl/internal/keep"
 )
-
-// Windowless is set when the program is built without a window of its own: the one that a person opens with a double click.
-var Windowless string
 
 var (
 	messageBox  = syscall.NewLazyDLL("user32.dll").NewProc("MessageBoxW")
@@ -29,15 +24,45 @@ const (
 	notInOne = 15700 // What Windows says to a program that did not come from a package.
 )
 
-// Packaged tells whether AnyOwl came from the Microsoft Store or was installed for the whole computer: then Windows itself starts it,
-// knows its addresses and removes it.
-func Packaged() bool { return forAll() || fromStore() }
+// Packaged tells whether Windows itself starts AnyOwl, knows its addresses and removes it: it came from the .msi or from the Microsoft Store.
+func Packaged() bool {
+	product, _ := msi()
+	return product != "" || fromStore()
+}
 
-// forAll is the folder where pack/windows/msi puts AnyOwl for everyone on this computer.
-func forAll() bool {
+// msi is the name by which Windows removes the AnyOwl that pack/windows/msi put here, for this person or for everyone on this computer.
+func msi() (product string, everyone bool) {
 	self, err := Self()
-	all := os.Getenv("ProgramW6432")
-	return err == nil && all != "" && strings.EqualFold(filepath.Dir(self), filepath.Join(all, keep.Title))
+	if err != nil {
+		return "", false
+	}
+	in := func(base string) bool {
+		return filepath.IsAbs(base) && strings.EqualFold(filepath.Dir(self), filepath.Join(base, keep.Title))
+	}
+	switch {
+	case in(filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs")):
+		return read(syscall.HKEY_CURRENT_USER, `Software\`+keep.Title, "Product"), false
+	case in(os.Getenv("ProgramW6432")):
+		return read(syscall.HKEY_LOCAL_MACHINE, `Software\`+keep.Title, "Product"), true
+	}
+	return "", false
+}
+
+// read gives a text from the registry, or nothing.
+func read(root syscall.Handle, key, name string) string {
+	var h syscall.Handle
+	k, _ := syscall.UTF16PtrFromString(key)
+	if syscall.RegOpenKeyEx(root, k, 0, syscall.KEY_READ, &h) != nil {
+		return ""
+	}
+	defer syscall.RegCloseKey(h)
+	n, _ := syscall.UTF16PtrFromString(name)
+	b := make([]uint16, 200)
+	kind, size := uint32(0), uint32(len(b)*2)
+	if syscall.RegQueryValueEx(h, n, nil, &kind, (*byte)(unsafe.Pointer(&b[0])), &size) != nil || kind != syscall.REG_SZ {
+		return ""
+	}
+	return syscall.UTF16ToString(b)
 }
 
 func fromStore() bool {
@@ -59,67 +84,10 @@ func fullName() string {
 	return syscall.UTF16ToString(b)
 }
 
-func place() string { return filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", keep.Name) }
+// Downloaded and Settle are for a Mac. On Windows, the .msi puts AnyOwl into its place.
+func Downloaded() bool { return false }
 
-// Downloaded tells whether this is the file that a person downloaded and opened, and not yet the program in its place.
-func Downloaded() bool {
-	self, err := Self()
-	return err == nil && Windowless != "" && !Packaged() && !strings.EqualFold(filepath.Dir(self), place())
-}
-
-// Settle puts this program into its place and gives the way to it. Whatever ran there has to be stopped before.
-func Settle() (string, error) {
-	self, err := Self()
-	if err != nil {
-		return "", err
-	}
-	b, err := os.ReadFile(self)
-	if err != nil {
-		return "", err
-	}
-	if err := os.MkdirAll(place(), 0o700); err != nil {
-		return "", err
-	}
-	at := filepath.Join(place(), keep.Name)
-	if err := replace(at+"w.exe", b); err != nil {
-		return "", err
-	}
-	if b, err = withConsole(b); err != nil {
-		return "", err
-	}
-	return at + ".exe", replace(at+".exe", b)
-}
-
-// withConsole is the same program for a terminal. The two differ in one number: whether Windows gives it a console.
-func withConsole(b []byte) ([]byte, error) {
-	const pointer, optional, subsystem, window, console = 0x3c, 24, 68, 2, 3
-	le := binary.LittleEndian
-	if len(b) > pointer+4 {
-		if at := int(le.Uint32(b[pointer:])); at > 0 && at+optional+subsystem+2 < len(b) && string(b[at:at+4]) == "PE\x00\x00" && le.Uint16(b[at+optional+subsystem:]) == window {
-			b = append([]byte(nil), b...)
-			le.PutUint16(b[at+optional+subsystem:], console)
-			return b, nil
-		}
-	}
-	return nil, errors.New("this is not the AnyOwl that was published")
-}
-
-// replace writes a program anew. Windows unlocks the old one a moment after it has ended.
-func replace(at string, b []byte) error {
-	next := at + ".new"
-	if err := os.WriteFile(next, b, 0o700); err != nil {
-		return err
-	}
-	var err error
-	for range 40 {
-		if err = os.Rename(next, at); err == nil {
-			return nil
-		}
-		time.Sleep(250 * time.Millisecond)
-	}
-	_ = os.Remove(next)
-	return err
-}
+func Settle() (string, error) { return "", errors.New("only on a Mac") }
 
 // Tell shows a sentence in a small window: there is no terminal to say it in.
 func Tell(words string) { _, _, _ = messageBox.Call(0, wide(words), wide(keep.Title), 0x10040) }
