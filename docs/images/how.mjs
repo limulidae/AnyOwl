@@ -1,191 +1,135 @@
 // Draws the moving picture of the front page, for a light and a dark page: node docs/images/how.mjs
-// Any app asks, the owl on this computer passes it on, and the AI the person already has answers.
-// First one whole trip with its words, then many at once. Where nothing may move, the picture stands still in the middle of it.
-// Names stand in it only for AIs that were tested; the number comes from the adapters.
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+// Any app can use any AI, and everything goes through the owl. First the mail asks one AI and gets its answer, then the same mail
+// asks another one, then all the apps ask at once. Where nothing may move, the picture stands still in the middle of that.
+// Every name in it is an AI that has an adapter.
+import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { light, dark } from './colours.mjs'
 
 const repo = new URL(process.env.REPO || '../../', import.meta.url), out = new URL(process.env.OUT || './', import.meta.url)
-const all = readdirSync(new URL('adapters/', repo), { withFileTypes: true }).filter(d => d.isDirectory() && d.name !== 'own').length
 const [head, white1, white2, pupil1, pupil2, glint1, glint2, beak] = readFileSync(new URL('internal/web/page/icon.svg', repo), 'utf8').replace(/<style>.*?<\/style>| class="\w+"/g, '').match(/<(path|circle)[^>]*>/g)
-const AIS = ['Claude', 'ChatGPT', 'Grok', 'Ollama']
-const MORE = Math.floor((all - AIS.length - 3) / 10) * 10 // 3: companies that are in the list twice, as a plan and as an API
-const APPS = [
-  ['Recipes', '<path d="M5 13h22v9a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5zM2 16h3M27 16h3M4 13c0-9 24-9 24 0M16 6V4"/>'],
-  ['Notes', '<path d="M5 27l2-7L21 6l5 5L12 25zM18 9l5 5"/>'],
-  ['Email', '<path d="M4 7h24v18H4zM5 8l11 10L27 8"/>'],
-  ['Travel', '<path d="M16 29C9 21 7 17 7 13a9 9 0 0 1 18 0c0 4-2 8-9 16z"/><circle cx="16" cy="13" r="3"/>'],
-]
+const W = 800, H = 480, OWL = { x: 372, y: 250, s: 7.8 }
+const n = (v, k = 2) => String(+v.toFixed(k)).replace(/^(-?)0\./, '$1.')
+const clamp = p => Math.max(0, Math.min(1, p)), mix = (a, b, p) => a + (b - a) * p
+const soft = p => p * p * (3 - 2 * p), out3 = p => 1 - (1 - p) ** 3
+const part = (t, a, b, ease = soft) => ease(b > a ? clamp((t - a) / (b - a)) : +(t >= b))
+const during = (t, a, b, up = .3, down = .4) => part(t, a, a + up) * (1 - part(t, b, b + down))
 
-// ---- time: every moving thing is a list of [second, state, how it gets to the next one]
-const LONG = 10
-const EASE = { go: [.45, .05, .35, 1], out: [.2, .8, .3, 1], pop: [.3, 1.6, .5, 1], in: [.6, 0, .9, .5], line: null, hold: 'hold' }
-const FULL = { x: 0, y: 0, sx: 1, sy: 1, o: 1 }
-const fill = list => { let last = FULL; return list.map(([t, s, e = 'go']) => { last = { ...last, ...(s.s === undefined ? s : { ...s, sx: s.s, sy: s.s }) }; delete last.s; return [t, last, e] }) }
-const bez = ([a, b, c, d], p) => { let lo = 0, hi = 1, u = p; const f = (m, n, q) => 3 * m * q * (1 - q) ** 2 + 3 * n * q * q * (1 - q) + q ** 3
-  for (let i = 0; i < 40; i++) { if (f(a, c, u) < p) lo = u; else hi = u; u = (lo + hi) / 2 } return f(b, d, u) }
-const at = (list, t) => { let i = list.findLastIndex(k => k[0] <= t); if (i < 0) return list[0][1]; if (i === list.length - 1) return list[i][1]
-  const [t0, a, e] = list[i], [t1, b] = list[i + 1]; let p = (t - t0) / (t1 - t0); if (e === 'hold') return a; if (EASE[e]) p = bez(EASE[e], p)
-  return Object.fromEntries(Object.keys(a).map(k => [k, a[k] + (b[k] - a[k]) * p])) }
-const n = v => String(+v.toFixed(2)).replace(/^(-?)0\./, '$1.')
+// ---- who is there: x, y, size and how near it is (1: near, less: far away and pale)
+const APPS = {
+  mail: [98, 136, 76, 1, '#5b9bff', '#2a62e0', '<rect x="-13" y="-9.5" width="26" height="19" rx="3.5"/><path d="M-12-7L0 3 12-7"/>'],
+  photo: [200, 62, 48, .95, '#38cfe0', '#128fb4', '<rect x="-13" y="-10" width="26" height="20" rx="4"/><path d="M-12 6l7-7 6 6 4-4 7 6"/><circle cx="5.5" cy="-4" r="2.2"/>'],
+  calendar: [194, 224, 46, .95, '#ff8378', '#e5483f', '<rect x="-12" y="-10" width="24" height="22" rx="4"/><path d="M-12-3h24M-5.500-13v5M5.500-13v5"/><path d="M-5 4h.1M0 4h.1M5 4h.1" stroke-width="3.2"/>'],
+  chat: [68, 270, 64, 1, '#4fd98a', '#1fa860', '<path d="M-8-10H8a5 5 0 0 1 5 5v5a5 5 0 0 1-5 5H-1l-6 6V5h-1a5 5 0 0 1-5-5v-5a5 5 0 0 1 5-5z"/><path d="M-6-2.500h.1M0-2.500h.1M6-2.500h.1" stroke-width="3.4"/>'],
+  code: [156, 330, 60, 1, '#8f7bff', '#5a3fe0', '<path d="M-6-8l-8 8 8 8M6-8l8 8-8 8M2.500-11l-5 22"/>'],
+  shop: [82, 412, 48, .95, '#ff8fc0', '#e0488e', '<path d="M-10-5h20l1.500 16h-23zM-5-5v-2a5 5 0 0 1 10 0v2"/>'],
+  map: [222, 426, 40, .85, '#7ed957', '#3e9f2f', '<path d="M0 13C-7 5-9.500 1-9.500-3.500a9.500 9.500 0 0 1 19 0C9.500 1 7 5 0 13z"/><circle cy="-3.500" r="3"/>'],
+  note: [42, 48, 34, .6, '#ffa95c', '#ee7422', '<path d="M-9-12h12l6 6v18H-9zM-4-1h8M-4 5h8"/>'],
+}
+const AIS = {
+  Claude: [592, 138, 31, 1], ChatGPT: [614, 202, 30, 1], Gemini: [622, 268, 28, .95], DeepSeek: [606, 333, 26, .9], Grok: [566, 56, 25, .85], Mistral: [584, 392, 23, .8], Ollama: [548, 446, 21, .72],
+  Copilot: [676, 92, 19, .55], Kimi: [716, 236, 17, .5], OpenRouter: [676, 364, 17, .5], Cohere: [672, 424, 16, .48],
+}
+// ---- the lines: from an app into the owl, and out of it to an AI
+const side = 84, lines = {}
+for (const [k, [x, y, z]] of Object.entries(APPS)) { const e = OWL.y + (y - OWL.y) * .3, x0 = x + z * .42, x1 = OWL.x - side; lines[k] = [[x0, y], [mix(x0, x1, .5), y], [mix(x0, x1, .5), e], [x1 + 24, e]] }
+for (const [k, [x, y, z]] of Object.entries(AIS)) { const y1 = y - z * .34, e = OWL.y + (y1 - OWL.y) * .32, x0 = OWL.x + side, x1 = x - 9, m = Math.min(x1, 590); lines[k] = [[x0 - 24, e], [mix(x0, m, .45), e], [mix(x0, m, .5), y1], [x1, y1]] }
+const path = p => `M${p[0].map(v => n(v, 1)).join(' ')}C${p.slice(1).flat().map(v => n(v, 1)).join(' ')}`
+const walk = points => { const at = (i, u) => [0, 1].map(k => { const [a, b, c, d] = points.slice(i * 3, i * 3 + 4).map(p => p[k]); return a * (1 - u) ** 3 + 3 * b * u * (1 - u) ** 2 + 3 * c * u * u * (1 - u) + d * u ** 3 })
+  const dots = [], K = 60, parts = (points.length - 1) / 3; let far = 0
+  for (let i = 0; i <= parts * K; i++) { const p = i === parts * K ? points.at(-1) : at(Math.floor(i / K), i % K / K); if (i) far += Math.hypot(p[0] - dots.at(-1)[1], p[1] - dots.at(-1)[2]); dots.push([far, ...p]) }
+  return u => { const want = clamp(u) * far; let i = dots.findIndex(q => q[0] >= want); if (i < 1) i = 1; const [a, x, y] = dots[i - 1], [b, z, w] = dots[i], p = (want - a) / (b - a || 1); return [mix(x, z, p), mix(y, w, p)] } }
+const route = (app, ai) => { const a = lines[app], b = lines[ai], m = (a[3][0] + b[0][0]) / 2; return walk([...a, [m, a[3][1]], [m, b[0][1]], ...b]) }
 
-const X = { app: 36, ai: 584, w: 180, h: 48, top: 166, step: 60, left: 312, right: 488, mid: 288 }
-const rowY = i => X.top + i * X.step + X.h / 2
-const bend = (x0, y0, x1, y1) => { const m = (x0 + x1) / 2; return [[x0, y0], [m, y0], [m, y1], [x1, y1]] }
-const appWire = i => bend(X.app + X.w, rowY(i), X.left, X.mid), aiWire = i => bend(X.right, X.mid, X.ai, rowY(i))
-const d = ([a, b, c, e]) => `M${a}C${b} ${c} ${e}`.replace(/,/g, ' ')
-const on = ([a, b, c, e], u) => [0, 1].map(k => a[k] * (1 - u) ** 3 + 3 * b[k] * u * (1 - u) ** 2 + 3 * c[k] * u * u * (1 - u) + e[k] * u ** 3)
-
-// One trip along a wire, from under the thing it leaves to under the thing it reaches.
-const STEPS = 7
-// It passes behind the owl; where it has to wait for a yes, it waits beside it.
-const half = (wire, back, from, to) => u => { const e = back ? 1 - u : u, [x, y] = on(wire, e); return [x + from[0] * (1 - u) + to[0] * u, y + from[1] * (1 - u) + to[1] * u] }
-const WAIT = 330 // where a question stands while the person decides
-const smooth = p => p < .5 ? 2 * p * p : 1 - 2 * (1 - p) ** 2, slow = p => 1 - (1 - p) ** 2, fast = p => p * p
-const leg = (f, t, long, ease, steps = 6) => Array.from({ length: steps + 1 }, (_, i) => { const [x, y] = f(ease(i / steps)); return [t + long * i / steps, { x, y }, 'line'] })
-const cross = (x0, x1) => u => [x0 + (x1 - x0) * u, X.mid]
-const size = x => Math.max(.12, Math.min(1, (Math.min(Math.abs(x - X.app - X.w), Math.abs(x - X.ai)) + 3) / 25, (Math.abs(x - 400) + 8) / 62))
-const show = (pts, s0, s1, open) => { const last = pts.length - 1; return pts.map(([t, s, e], j) => [t, { ...s, s: j === 0 ? s0 : j === last ? s1 : open && s.x < X.app + X.w + 40 ? 1 : size(s.x), o: j === 0 || j === last ? 0 : open && s.x < X.app + X.w + 40 ? 1 : Math.max(0, Math.min(1, size(s.x) * 3 - 1)) }, j === last ? 'hold' : e]) }
-const join = (...legs) => legs.flatMap((l, i) => i ? l.slice(1) : l)
-const tracks = {}, highs = {}, looks = [], hops = []
-const FIRST = 1.45, PRESS = 2.72
-const trips = [ // app, AI, leaves at, one leg, across the computer, the AI thinks for
-  [0, 0, FIRST, .55, .3, .42], [1, 1, 6.4, .44, .24, .12], [3, 4, 6.65, .44, .24, .1], [2, 0, 6.9, .44, .24, .1],
-  [4, 2, 7.15, .44, .24, .1], [0, 3, 7.36, .44, .24, .06],
-]
-let home = 0
-trips.forEach(([app, ai, t, l, over, think], i) => {
-  const first = !i, u = [0, 0], v = [0, 0]
-  let go, arrive, mid
-  if (first) {
-    const wait = PRESS + .12
-    go = join(leg(half(appWire(app), false, [-4, 62], [0, 0]), t, l * .85, x => x, 6), leg(cross(X.left, WAIT), t + l * .85, .16, slow, 2))
-    go.at(-1)[2] = 'hold'
-    go = [...go, ...leg(cross(WAIT, X.right), wait, over, x => x, 4), ...leg(half(aiWire(ai), false, [0, 0], v), wait + over, l, slow).slice(1)]
-    mid = wait + .1; arrive = wait + over + l
-  } else { go = join(leg(half(appWire(app), false, u, [0, 0]), t, l, fast), leg(cross(X.left, X.right), t + l, over, x => x, 4), leg(half(aiWire(ai), false, [0, 0], v), t + l + over, l, slow)); mid = t + l + over / 2 - .08; arrive = t + 2 * l + over }
-  const c = arrive + think, back = join(leg(half(aiWire(ai), true, v, [0, 0]), c, l, fast), leg(cross(X.right, X.left), c + l, over, x => x, 4), leg(half(appWire(app), true, [0, 0], first ? [-40, 154] : u), c + l + over, l, slow))
-  const end = c + 2 * l + over
-  if (first) home = end
-  tracks[`q${i}`] = fill([[0, { ...go[0][1], s: .4, o: 0 }, 'hold'], ...show(go, first ? .4 : .12, .12, first), [LONG, { o: 0 }]])
-  tracks[`a${i}`] = fill([[0, { ...back[0][1], s: .6, o: 0 }, 'hold'], ...show(back, .12, first ? 1 : .12, first), [LONG, { o: 0 }]])
-  ;(highs[`ai${ai}`] ||= []).push([arrive - .1, c + .1]); if (!first) (highs[`app${app}`] ||= []).push([end - .12, end + .1])
-  hops.push(mid, c + l + over / 2 - .08)
-  looks.push([t + .1, [-1, app]], [mid + .12, [1, ai]], [c + .05, [1, ai]], [c + l + over / 2 + .05, [-1, app]])
-})
-for (const [k, list] of Object.entries(highs)) tracks[k] = fill([[0, { o: 0 }, 'hold'], ...list.sort((p, q) => p[0] - q[0]).flatMap(([p, q]) => [[p, { o: 0 }, 'out'], [p + .14, { o: 1 }, 'hold'], [q, { o: 1 }], [q + .2, { o: 0 }, 'hold']]), [LONG, { o: 0 }]])
-
-// The app that asks first opens, and shows the question and the answer.
-const OPEN = .3, SHUT = 6.45
-tracks.sheet = fill([[0, { sx: .85, sy: .17, o: 0 }, 'hold'], [OPEN, { o: 0 }, 'out'], [OPEN + .06, { o: 1 }, 'out'], [OPEN + .42, { s: 1 }, 'hold'], [SHUT, { s: 1 }, 'go'], [SHUT + .24, { sx: .9, sy: .45, o: 0 }, 'hold'], [LONG, { o: 0 }]])
-tracks.ask = fill([[0, { s: .6, o: 0 }, 'hold'], [OPEN + .3, { s: .6, o: 0 }, 'pop'], [OPEN + .55, { s: 1, o: 1 }, 'hold'], [SHUT - .1, { o: 1 }], [SHUT + .08, { o: 0 }, 'hold'], [LONG, { o: 0 }]])
-const LAND = home
-tracks.reply = fill([[0, { s: .4, o: 0 }, 'hold'], [LAND, { s: .4, o: 0 }, 'pop'], [LAND + .32, { s: 1, o: 1 }, 'hold'], [SHUT - .1, { o: 1 }], [SHUT + .08, { o: 0 }, 'hold'], [LONG, { o: 0 }]])
-tracks.wait = fill([[0, { o: 0 }, 'hold'], [FIRST + .3, { o: 0 }], [FIRST + .6, { o: 1 }], [FIRST + 1.2, { o: .35 }], [FIRST + 1.8, { o: 1 }], [FIRST + 2.4, { o: .35 }], [FIRST + 3, { o: 1 }], [LAND - .3, { o: .5 }], [LAND - .05, { o: 0 }, 'hold'], [LONG, { o: 0 }]])
-tracks.away = fill([[0, { o: 1 }, 'hold'], [OPEN, { o: 1 }], [OPEN + .3, { o: 0 }, 'hold'], [SHUT, { o: 0 }], [SHUT + .25, { o: 1 }, 'hold'], [LONG, { o: 1 }]])
-tracks.quiet = fill([[0, { o: 1 }, 'hold'], [OPEN, { o: 1 }], [OPEN + .4, { o: .45 }, 'hold'], [SHUT - .1, { o: .45 }], [SHUT + .25, { o: 1 }, 'hold'], [LONG, { o: 1 }]])
-
-// The owl looks at what comes, hops when it passes something on, and is glad when the first answer is home.
-looks.splice(0, looks.length, ...looks.filter(l => l[0] < PRESS - .7 || l[0] > PRESS), [PRESS - .62, [0, 5]])
-looks.sort((p, q) => p[0] - q[0])
-const eye = ([side, row]) => ({ x: side * 2.1, y: (row - 2) * .7 })
-tracks.eyes = fill([[0, { x: 0, y: 0 }, 'hold'], [OPEN, { x: 0 }], [OPEN + .3, { x: -2.1, y: -.6 }, 'hold'],
-  ...looks.flatMap(([t, w], i) => { const until = looks[i + 1] ? looks[i + 1][0] : LONG - .35; return until - t < .16 ? [] : [[t, i ? {} : {}], [t + .14, eye(w), 'hold']] }), [LONG - .3, {}], [LONG - .1, { x: 0, y: 0 }, 'hold'], [LONG, { x: 0, y: 0 }]])
-hops.sort((p, q) => p - q)
-let free = 0
-tracks.owl = fill([[0, { y: 0 }, 'hold'], ...hops.flatMap(t => { if (t < free) return []; free = t + .4; return [[t - .02, { y: 0, sx: 1, sy: 1 }, 'out'], [t + .13, { y: -7, sx: .97, sy: 1.04 }, 'in'], [t + .27, { y: 0, sx: 1.04, sy: .95 }, 'out'], [t + .38, { y: 0, s: 1 }, 'hold']] }), [LONG, { y: 0, s: 1 }]])
-const GLAD = [LAND + .05, SHUT - .35]
-// The person says yes: the owl looks over the button, and the question goes on.
-const ASKS = FIRST + .58
-tracks.desk = fill([[0, { y: 0 }, 'hold'], [ASKS, { y: 0 }, 'pop'], [ASKS + .25, { y: -21 }, 'hold'], [PRESS + .1, { y: -21 }, 'go'], [PRESS + .32, { y: 0 }, 'hold'], [LONG, { y: 0 }]])
-tracks.allow = fill([[0, { s: .5, o: 0 }, 'hold'], [ASKS, { s: .5, o: 0 }, 'pop'], [ASKS + .25, { s: 1, o: 1 }, 'hold'], [PRESS - .06, { s: 1 }, 'out'], [PRESS, { s: .9 }, 'pop'], [PRESS + .12, { s: 1.04, o: 1 }, 'in'], [PRESS + .3, { s: .7, o: 0 }, 'hold'], [LONG, { o: 0 }]])
-tracks.hand = fill([[0, { x: 70, y: 96, s: 1, o: 0 }, 'hold'], [ASKS + .1, { o: 0 }, 'out'], [ASKS + .22, { o: 1 }, 'go'], [PRESS - .1, { x: 0, y: 0 }, 'out'], [PRESS, { s: .86 }, 'out'], [PRESS + .12, { s: 1, o: 1 }, 'go'], [PRESS + .4, { x: 14, y: 26, o: 0 }, 'hold'], [LONG, { o: 0 }]])
-const beat = (...times) => fill([[0, { s: 1 }, 'hold'], ...times.flatMap(t => [[t, { s: 1 }, 'out'], [t + .16, { s: 1.22 }, 'go'], [t + .5, { s: 1 }, 'hold']]), [LONG, { s: 1 }]])
-tracks.two = beat(ASKS + .1, PRESS); tracks.three = beat(LAND)
-const glow = (from, to) => fill([[0, { o: 0 }, 'hold'], [from, { o: 0 }, 'out'], [from + .2, { o: 1 }, 'hold'], [to, { o: 1 }], [to + .3, { o: 0 }, 'hold'], [LONG, { o: 0 }]])
-tracks.glow2 = glow(ASKS, PRESS + .5); tracks.glow3 = glow(LAND, SHUT)
-tracks.open = fill([[0, { o: 1 }, 'hold'], [GLAD[0], { o: 0 }, 'hold'], [GLAD[1], { o: 1 }, 'hold'], [LONG, { o: 1 }]])
-tracks.glad = fill([[0, { o: 0 }, 'hold'], [GLAD[0], { o: 1 }, 'hold'], [GLAD[1], { o: 0 }, 'hold'], [LONG, { o: 0 }]])
-
-for (const [k, l] of Object.entries(tracks)) if (l.some(f => f[0] > LONG)) throw Error(`${k} goes on after the end of the loop`)
-
-// Where nothing may move, one question and one answer stand on their way.
-const onWire = (w, u) => { const [x, y] = on(w, u); return { x, y, sx: 1, sy: 1, o: 1 } }
-const STAND = { q0: onWire(appWire(0), .52), a0: onWire(aiWire(0), .48) }
+// ---- what happens: app, AI, when its question leaves, how long a way takes, how long the AI thinks
+const LONG = 12, STILL = 8.8
+const TRIPS = [['mail', 'Claude', .7, 1.75, .35], ['mail', 'DeepSeek', 4.75, 1.4, .25],
+  ...[['chat', 'ChatGPT'], ['photo', 'Mistral'], ['shop', 'Grok'], ['calendar', 'Gemini'], ['code', 'Claude'], ['map', 'Copilot'], ['mail', 'Ollama'], ['note', 'Kimi']].map(([a, b], i) => [a, b, 7.75 + [0, .1, .4, .2, .54, .46, .66, .74][i], 1.3, .15])]
+  .map(([app, ai, from, way, think]) => ({ app, ai, from, there: from + way, back: from + way + think, home: from + 2 * way + think, go: route(app, ai) }))
+const pace = p => mix(soft(p), p, .35)
+const T = {}, FULL = { x: 0, y: 0, r: 0, sx: 1, sy: 1, o: 1 }
+const fly = (list, home) => t => { const f = list.findLast(f => t >= (home ? f.back : f.from)) || list[0], [a, b] = home ? [f.back, f.home] : [f.from, f.there], p = clamp((t - a) / (b - a)), u = home ? 1 - pace(p) : pace(p)
+  const [x, y] = f.go(u), [x0, y0] = f.go(u - .03), [x1, y1] = f.go(u + .03), near = clamp((Math.abs(x - OWL.x) - 88) / 40), s = mix(.35, 1, Math.min(part(p, 0, .16), 1 - part(p, .86, 1))) * mix(.3, 1, soft(near))
+  return { x, y, r: clamp(p * 5) * clamp((1 - p) * 5) * Math.atan2(y1 - y0, Math.max(20, x1 - x0)) * 180 / Math.PI * .28, sx: s, sy: s, o: t < a || t > b ? 0 : Math.min(part(p, 0, .07), 1 - part(p, .94, 1), clamp(near * 4)) } }
+for (const app of Object.keys(APPS)) { const mine = TRIPS.filter(f => f.app === app)
+  T['q-' + app] = fly(mine, 0); T['a-' + app] = fly(mine, 1)
+  T['l-' + app] = t => ({ o: Math.max(...mine.map(f => { const w = f.there - f.from; return Math.max(during(t, f.from, f.from + w * .4, .2, .35), during(t, f.back + w * .5, f.home, .2, .4)) })) })
+  // the small sign that an answer has come
+  T['ok-' + app] = t => { const p = Math.max(...mine.map((f, i) => { const until = mine[i + 1] ? mine[i + 1].from - .25 : LONG - .35; return part(t, f.home - .06, f.home + .28, out3) * (1 - part(t, until, until + .25)) })); return { sx: mix(.4, 1, p), sy: mix(.4, 1, p), o: clamp(p * 1.4) } } }
+for (const ai of Object.keys(AIS)) { const mine = TRIPS.filter(f => f.ai === ai); if (!mine.length) continue
+  T['l-' + ai] = t => ({ o: Math.max(...mine.map(f => { const w = f.there - f.from; return Math.max(during(t, f.from + w * .5, f.there, .2, .35), during(t, f.back, f.back + w * .4, .2, .35)) })) })
+  T['n-' + ai] = t => ({ o: Math.max(...mine.map(f => during(t, f.there - .15, f.back + .1, .2, .5))) }) }
+// the owl looks at the first two, and at nothing in particular when all fly at once
+const LOOK = [[0, [0, 0]], [.75, [-2.1, -.8]], [1.3, [-1.4, -.6]], [1.85, [2, -.7]], [2.6, [2.1, -1]], [3.3, [2, -1]], [3.8, [-.8, -.6]], [4.4, [-2.1, -.8]], [5, [-2.1, -.7]], [5.6, [1.6, .5]], [6.3, [2.1, 1]], [6.8, [.4, 0]], [7.5, [-2, -.7]], [8.1, [0, -.2]], [LONG, [0, 0]]]
+T.eyes = t => { let i = Math.max(0, LOOK.findLastIndex(k => k[0] <= t)); const [a, p] = LOOK[i], [b, q] = LOOK[i + 1] || LOOK[i], e = part(t, Math.max(a, b - .4), b); return { x: mix(p[0], q[0], e), y: mix(p[1], q[1], e) } }
+T.lids = t => ({ sy: 1 - .94 * during(t, 4.42, 4.52, .08, .12) })
 
 // ---- the drawing
+const curve = (p, ...q) => { while (q.length > 1) q = q.slice(1).map((e, i) => [mix(q[i][0], e[0], p), mix(q[i][1], e[1], p)]); return q[0] }
+const bone = p => curve(p, [-15, -47], [-8, -40], [8, -26], [3, 0]), tip = p => curve(p, [-58, -80], [-92, -62], [-84, -14], [-42, 14], [-16, 8])
+const feathers = (from, to, many, long, w) => Array.from({ length: many }, (_, i) => { const p = mix(from, to, (many - 1 - i) / (many - 1)), [x, y] = bone(p), [u, v] = tip(p), dx = (u - x) * long, dy = (v - y) * long, l = Math.hypot(dx, dy)
+  return `<path transform="translate(${n(x, 1)} ${n(y, 1)}) rotate(${n(Math.atan2(dy, dx) * 180 / Math.PI, 1)})" d="M0 0C${n(l * .22, 1)} ${n(-w * .62, 1)} ${n(l * .8, 1)} ${n(-w * .72, 1)} ${n(l, 1)} ${n(-w * .05, 1)}C${n(l * .94, 1)} ${n(w * .62, 1)} ${n(l * .4, 1)} ${n(w * .78, 1)} 0 0z"/>` }).join('')
+const WING = feathers(0, .96, 7, 1, 17) + feathers(.05, .95, 5, .55, 16), BEAT = .56, UP = 2, DOWN = -44
 const draw = (c, still) => {
-  const used = {}
-  const g = (id, x, y, inner) => { const list = tracks[id], s = still === undefined && STAND[id] || at(list, still ?? 0); used[id] = 1
-    return `<g transform="translate(${x} ${y})"><g ${still === undefined ? `class="m ${id}" ` : ''}transform="translate(${n(s.x)} ${n(s.y)}) scale(${n(s.sx)} ${n(s.sy)})" opacity="${n(Math.max(0, Math.min(1, s.o)))}">${inner}</g></g>` }
-  const pill = (x, i, cls) => `<rect x="${x}" y="${X.top + i * X.step}" width="${X.w}" height="${X.h}" rx="24" class="${cls}"/>`
-  const lit = (id, x, i) => tracks[id] ? g(id, 0, 0, `<rect x="${x}" y="${X.top + i * X.step}" width="${X.w}" height="${X.h}" rx="24" class="${id.startsWith('ai') ? 'think' : 'got'}"/>`) : ''
-  const label = i => `<g transform="translate(${X.app + 15} ${rowY(i) - 16})" class="icon">${APPS[i][1]}</g><text x="${X.app + 57}" y="${rowY(i) + 9}">${APPS[i][0]}</text>`
-  const app = i => { const last = i === APPS.length, y = X.top + i * X.step
-    return pill(X.app, i, last ? 'more' : 'box') + lit(`app${i}`, X.app, i) + (last ? `<text x="126" y="${y + 33}" class="mid on">+ any other</text>` : i ? label(i) : '') }
-  const ai = i => { const last = i === AIS.length, y = X.top + i * X.step
-    return pill(X.ai, i, last ? 'more' : 'box') + lit(`ai${i}`, X.ai, i) + (last ? `<text x="674" y="${y + 33}" class="mid on">${MORE}+ more</text>`
-      : `<circle cx="${X.ai + 26}" cy="${y + 24}" r="7" class="ready"/><text x="${X.ai + 46}" y="${y + 33}">${AIS[i]}</text>`) }
-  const wire = p => `<path d="${d(p)}" class="wire"/>`
-  const rows = [0, 1, 2, 3, 4]
-  const q = i => g(`q${i}`, 0, 0, '<path d="M0-21a21 21 0 1 1-9 40l-13 5 4-12A21 21 0 0 1 0-21z" class="q"/><path d="M-6-5.5a6.2 6.2 0 1 1 9 5.5q-3 1.7-3 4.5M0 10.5v.1" class="qm"/>')
-  const a = i => g(`a${i}`, 0, 0, '<path d="M0-21a21 21 0 1 0 9 40l13 5-4-12A21 21 0 0 0 0-21z" class="a"/><path d="M-9.5-7h19M-9.5 1h19M-9.5 9h9" class="am"/>')
-  const owl = g('owl', 400, 341, `<g transform="translate(-54 -108) scale(3.4)">${head}${white1}${white2}` +
-    g('open', 0, 0, g('eyes', 0, 0, pupil1 + pupil2 + glint1 + glint2)) + g('glad', 0, 0, '<path d="M6.5 17q3.5-4.5 7 0M18.5 17q3.5-4.5 7 0" fill="none" stroke="#12332b" stroke-width="2.2" stroke-linecap="round"/>') + beak + '</g>')
-  const steps = ['Install AnyOwl', 'Allow an app', 'Use your AI'].map((t, i) => { const x = [36, 312, 556][i]
-    const dot = `<circle r="20" class="dot"/><text y="9" class="n">${i + 1}</text>`
-    return (i ? g(`glow${i + 1}`, 0, 0, `<rect x="${x - 8}" y="501" width="${[0, 238, 224][i]}" height="56" rx="28" class="got"/>`) : '') + (i ? g(['two', 'three'][i - 1], x + 20, 529, dot) : `<g transform="translate(${x + 20} 529)">${dot}</g>`) + `<text x="${x + 52}" y="538" class="step">${t}</text>` }).join('')
-  const body = `<rect class="page" width="800" height="572" rx="28"/>
-<text x="400" y="62" class="title">Any app asks. Your own AI answers.</text>
-<text x="126" y="116" class="head">Any app</text><text x="126" y="147" class="head">or website</text>
-<text x="674" y="116" class="head">The AI you</text><text x="674" y="147" class="head">already have</text>
-${g('away', 0, 0, rows.slice(1).map(i => wire(appWire(i))).join(''))}${g('quiet', 0, 0, rows.slice(1).map(i => wire(aiWire(i))).join(''))}${wire(appWire(0))}${wire(aiWire(0))}
-<path d="M290 356h220l-7 13a8 8 0 0 1-7 4H304a8 8 0 0 1-7-4z" class="foot"/><rect x="309" y="219" width="182" height="137" rx="15" class="lid"/>
-${trips.map((_, i) => i ? a(i) + q(i) : '').join('')}
-<text x="400" y="415" class="name">AnyOwl</text><text x="400" y="447" class="small">on your computer</text>
-${rows.map(app).join('')}
-${ai(0)}${g('quiet', 0, 0, rows.slice(1).map(ai).join(''))}
-${g('sheet', X.app, X.top, `<rect width="212" height="292" rx="24" class="sheet"/>`)}${label(0)}
-${g('ask', 236, 262, '<rect x="-188" y="-40" width="178" height="78" rx="18" class="q"/><text x="-172" y="-9">Dinner with</text><text x="-172" y="23">3 eggs?</text>')}
-${g('wait', 0, 0, '<path d="M70 372h.1M94 372h.1M118 372h.1" class="dots"/>')}
-${g('reply', 60, 372, '<rect x="-12" y="-44" width="188" height="84" rx="18" class="a"/><text x="5" y="-11" class="dark">An omelette</text><text x="5" y="22" class="dark">in 5 minutes</text>')}
-${a(0)}${q(0)}
-${g('desk', 0, 0, owl)}
-${g('allow', 400, 337, '<rect x="-100" y="-24" width="200" height="48" rx="14" class="press"/><text y="9" class="yes">Allow Recipes</text>')}
-${g('hand', 486, 350, '<path d="M0 0v31l7.5-7 5 11.5 6-2.6-5-11.300H24z" class="hand"/>')}
-<path d="M36 484h728" class="rule"/>
-${steps}`
-  const moves = still !== undefined ? '' : Object.keys(used).map(id => { const list = tracks[id].filter((k, i, l) => !i || k[0] > l[i - 1][0] || i === l.length - 1)
-    const frames = []
-    const same = k => list.every(f => f[1][k] === list[0][1][k]), still = ['x', 'y', 'sx', 'sy'].every(same), solid = same('o')
-    const one = v => String(+v.toFixed(1)).replace(/^(-?)0\./, '$1.')
-    list.forEach(([t, s, e]) => { const size = s.sx === 1 && s.sy === 1 ? '' : s.sx === s.sy ? ` scale(${n(s.sx)})` : ` scale(${n(s.sx)},${n(s.sy)})`
-      const css = [still ? '' : `transform:translate(${one(s.x)}px,${one(s.y)}px)${size}`, solid ? '' : `opacity:${n(s.o)}`, e === 'hold' ? 'animation-timing-function:step-end' : EASE[e] ? `animation-timing-function:cubic-bezier(${EASE[e].map(n).join()})` : '']
-      frames.push(`${one(t / LONG * 100)}%{${css.filter(Boolean).join(';')}}`) })
-    return `@keyframes ${id}{${frames.join('')}}.${id}{animation-name:${id}}` }).join('\n')
+  const night = c.night, used = new Set(), t0 = still ?? STILL, gold = night ? '#ffd15c' : '#f0a51e'
+  const g = (id, x, y, inner) => { const s = { ...FULL, ...T[id](t0) }; used.add(id)
+    return `<g transform="translate(${n(x)} ${n(y)})"><g ${still === undefined ? `class="m ${id}" ` : ''}transform="translate(${n(s.x)} ${n(s.y)}) rotate(${n(s.r)}) scale(${n(s.sx, 3)} ${n(s.sy, 3)})" opacity="${n(clamp(s.o))}">${inner}</g></g>` }
+  const stop = (o, k, a = 1) => `<stop offset="${o}" stop-color="${k}"${a === 1 ? '' : ` stop-opacity="${a}"`}/>`
+  const icon = (k, w) => `<g fill="none" stroke="#fff" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${APPS[k][6]}</g>`
+  const tile = k => { const [x, y, z, near] = APPS[k]; return `<g transform="translate(${x} ${y}) scale(${n(z / 56, 3)})" opacity="${near}"><rect x="-28" y="-23" width="56" height="54" rx="16" fill="#0a1330" opacity="${night ? .35 : .14}"/><rect x="-28" y="-28" width="56" height="56" rx="16" fill="url(#${k})"/>${icon(k, 2.2)}</g>` }
+  const sign = k => { const [x, y, z] = APPS[k]; return g('ok-' + k, x + z * .43, y - z * .43, `<circle r="${n(Math.max(8, z * .17), 1)}" fill="${gold}" stroke="${c.sky[1]}" stroke-width="2.5"/><path transform="scale(${n(Math.max(8, z * .17) / 10, 2)})" d="M-4 .3l2.900 3L4.300-3.300" fill="none" stroke="#3a2600" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`) }
+  const a0 = still === undefined ? -20 : mix(UP, DOWN, .5 - .5 * Math.cos(t0 / BEAT * 2 * Math.PI))
+  const flap = `<g ${still === undefined ? 'class="f" ' : ''}transform="rotate(${n(a0)})"><use href="#wing"/></g>`
+  const wings = `<g transform="translate(-10 -3) scale(.3)">${flap}</g><g transform="translate(10 -3) scale(-.3 .3)">${flap}</g>`
+  const question = k => g('q-' + k, 0, 0, `${wings}<g transform="scale(.46)"><rect x="-28" y="-28" width="56" height="56" rx="17" fill="url(#${k})" stroke="#fff" stroke-width="4"/>${icon(k, 3.2)}</g>`)
+  const answer = k => g('a-' + k, 0, 0, `${wings}<rect x="-13" y="-10.500" width="26" height="21" rx="6" fill="url(#gold)" stroke="#fff" stroke-width="1.800"/><path d="M-7-3H7M-7 3h9" stroke="#5a3a00" stroke-width="2.400" stroke-linecap="round"/>`)
+  const line = (k, tone, near) => `<path d="${path(lines[k])}" stroke="${tone}" stroke-width="${n(mix(1, 1.8, near))}" opacity="${n((night ? .42 : .5) * near)}"/>`
+  const lit = (k, tone) => T['l-' + k] ? g('l-' + k, 0, 0, `<path d="${path(lines[k])}" stroke="${tone}" stroke-width="2.600"/>`) : ''
+  const name = k => { const [x, y, z, near] = AIS[k], text = o => `<text x="${x}" y="${y}" font-size="${z}" letter-spacing="${n(-z * .015)}"${o < 1 ? ` opacity="${n(o)}"` : ''}>${k}</text>`; return text(near * .86) + (T['n-' + k] ? g('n-' + k, 0, 0, text(1) + `<circle cx="${x - 9}" cy="${n(y - z * .34)}" r="3.600" fill="${gold}"/>`) : '') }
+  const apps = Object.keys(APPS), ais = Object.keys(AIS)
+  const dust = (() => { let z = 11, s = ''; const r = () => (z = z * 16807 % 2147483647) / 2147483647; r(); r(); for (let i = 0; i < 34; i++) { const k = r(); s += `<circle cx="${n(r() * W, 0)}" cy="${n(r() * H, 0)}" r="${n(.5 + k * k, 1)}" opacity="${n(.1 + r() * .35)}"/>` } return s })()
+  const body = `<g clip-path="url(#frame)"><rect width="${W}" height="${H}" fill="url(#sky)"/>${night ? `<g fill="#fff">${dust}</g>` : ''}<circle cx="${OWL.x}" cy="${OWL.y}" r="330" fill="url(#moon)"/>
+<g fill="none" stroke-linecap="round">${apps.map(k => line(k, night ? APPS[k][4] : APPS[k][5], APPS[k][3])).join('')}${ais.map(k => line(k, gold, AIS[k][3])).join('')}
+${apps.map(k => lit(k, night ? APPS[k][4] : APPS[k][5])).join('')}${ais.map(k => lit(k, gold)).join('')}</g>
+${ais.map(name).join('')}
+${apps.map(answer).join('')}${apps.map(question).join('')}
+${apps.map(tile).join('')}${apps.map(sign).join('')}
+<g transform="translate(${OWL.x} ${OWL.y}) scale(${OWL.s}) translate(-16 -17)">${head.replace('#ffc83d', 'url(#owl)')}${white1}${white2}${g('lids', 0, 15.5, `<g transform="translate(0 -15.500)">${g('eyes', 0, 0, pupil1 + pupil2 + glint1 + glint2)}</g>`)}${beak}</g></g>`
+  // ---- key frames: as few as follow each movement closely
+  const TOL = { x: .3, y: .3, r: .8, sx: .012, sy: .012, o: .02 }, moves = []
+  if (still === undefined) for (const id of used) { const N = LONG * 60, all = Array.from({ length: N + 1 }, (_, i) => ({ ...FULL, ...T[id](i / 60) })), keep = new Set([0, N]), keys = Object.keys(FULL)
+    all.forEach((s, i) => { if (!s.o && i && all[i - 1].o === 0) Object.assign(s, all[i - 1]) }) // what nobody sees need not move
+    for (let i = N - 1; i >= 0; i--) if (!all[i].o && all[i + 1].o) for (let j = i; j >= 0 && !all[j].o; j--) all[j] = { ...all[i + 1], o: 0 }
+    const split = (a, b) => { let worst = 1, at = -1; for (let i = a + 1; i < b; i++) for (const k of keys) { const off = Math.abs(all[i][k] - mix(all[a][k], all[b][k], (i - a) / (b - a))) / TOL[k]; if (off > worst) { worst = off; at = i } } if (at > 0) { keep.add(at); split(a, at); split(at, b) } }
+    split(0, N)
+    const same = k => all.every(s => s[k] === all[0][k]), frames = [...keep].sort((a, b) => a - b).map(i => { const s = all[i], css = [], f = []
+      if (!same('x') || !same('y')) f.push(`translate(${n(s.x, 1)}px,${n(s.y, 1)}px)`); if (!same('r')) f.push(`rotate(${n(s.r, 1)}deg)`); if (!same('sx') || !same('sy')) f.push(s.sx === s.sy ? `scale(${n(s.sx)})` : `scale(${n(s.sx)},${n(s.sy)})`)
+      if (f.length) css.push('transform:' + f.join(' ')); if (!same('o')) css.push(`opacity:${n(clamp(s.o))}`)
+      return `${n(i / N * 100)}%{${css.join(';')}}` })
+    moves.push(`@keyframes ${id}{${frames.join('')}}.${id}{animation-name:${id}}`) }
   // Safari can leave parts of what moved behind: it clears too small a place when the page shows the picture at two sizes.
   // So a cover nobody can see changes all the time, and the whole picture is drawn anew.
-  const cover = still === undefined ? '\n<rect x="-40" y="-40" width="880" height="652" class="m page cover" opacity="0"/>' : ''
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 572" role="img" aria-label="Any app or website asks a question. AnyOwl, on your computer, passes it to the AI you already have, such as ${AIS.join(', ')} or one of ${MORE}+ more, and brings the answer back. 1. Install AnyOwl. 2. Allow an app. 3. Use your AI.">
+  const cover = still === undefined ? `\n<rect width="${W}" height="${H}" rx="24" fill="${c.sky[1]}" class="m cover" opacity="0"/>` : ''
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Many apps on the left, many AIs on the right, and an owl in the middle. The mail asks Claude through the owl and gets an answer, then it asks DeepSeek, then all the apps ask different AIs at once.">
 <style>
-text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:26px;font-weight:600;fill:${c.text}}
-.title,.head,.mid,.name,.small,.n{text-anchor:middle}
-.title{font-size:38px;font-weight:700}.head{fill:${c.soft}}.on{fill:${c.main}}.name{font-size:34px;font-weight:700}.small{font-size:25px;font-weight:500;fill:${c.soft}}.step{font-size:27px}.n{font-size:25px;font-weight:700;fill:${c.onmain}}.dark{fill:#2b2005}.press{fill:${c.main};stroke:${c.box};stroke-width:3}.yes{font-size:26px;font-weight:700;fill:${c.onmain};text-anchor:middle}.dots{fill:none;stroke:${c.soft};stroke-width:11;stroke-linecap:round}.hand{fill:#14211c;stroke:#fff;stroke-width:3;stroke-linejoin:round}
-.page{fill:${c.page}}.box{fill:${c.box};stroke:${c.line};stroke-width:2}.more{fill:${c.page};stroke:${c.main};stroke-width:2.5;stroke-dasharray:7 6}.sheet{fill:${c.box};stroke:${c.main};stroke-width:3}
-.wire{fill:none;stroke:${c.wire};stroke-width:4.5;stroke-linecap:round}.icon{fill:none;stroke:${c.text};stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}.ready{fill:${c.good}}
-.think{fill:${c.tint};stroke:${c.main};stroke-width:4}.got{fill:${c.gold};stroke:#ffc83d;stroke-width:4}
-.lid{fill:${c.box};stroke:${c.main};stroke-width:6}.foot,.dot{fill:${c.main}}.rule{stroke:${c.line};stroke-width:2}
-.q{fill:${c.box};stroke:${c.main};stroke-width:3.5;stroke-linejoin:round}.qm{fill:none;stroke:${c.main};stroke-width:4;stroke-linecap:round}.a{fill:#ffc83d;stroke:${c.box};stroke-width:3}.am{fill:none;stroke:#2b2005;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-weight:500;fill:${c.text}}
 ${still !== undefined ? '' : `.m{animation:${LONG}s linear infinite}
 @keyframes cover{50%{opacity:.01}}.m.cover{animation:cover 1s linear infinite}
-${moves}
-@media (prefers-reduced-motion:reduce){.m{animation:none}}`}
+@keyframes flap{0%,to{transform:rotate(${UP}deg)}50%{transform:rotate(${DOWN}deg)}}.f{animation:flap ${BEAT}s cubic-bezier(.42,0,.58,1) infinite}
+${moves.join('\n')}
+@media (prefers-reduced-motion:reduce){.m,.f{animation:none}}`}
 </style>
+<defs><clipPath id="frame"><rect width="${W}" height="${H}" rx="24"/></clipPath><linearGradient id="sky" x2="0" y2="1">${c.sky.map((k, i) => stop(i / 2, k)).join('')}</linearGradient>
+<radialGradient id="moon">${night ? stop(0, '#7fa2ff', .42) + stop(.5, '#7fa2ff', .17) + stop(1, '#7fa2ff', 0) : stop(0, '#fff', .95) + stop(.5, '#fff', .4) + stop(1, '#fff', 0)}</radialGradient>
+<linearGradient id="owl" x2="0" y2="1">${stop(0, '#ffd769')}${stop(.55, '#ffc83d')}${stop(1, '#f2a42c')}</linearGradient><linearGradient id="gold" x2="0" y2="1">${stop(0, '#ffe08a')}${stop(1, '#ffc23a')}</linearGradient><linearGradient id="down">${stop(0, '#fff')}${stop(1, night ? '#c4d2f7' : '#a9bdf0')}</linearGradient>
+${apps.map(k => `<linearGradient id="${k}" x2="0" y2="1">${stop(0, APPS[k][4])}${stop(1, APPS[k][5])}</linearGradient>`).join('')}
+<g id="wing" fill="url(#down)" stroke="#5d78bd" stroke-opacity=".5" stroke-width="1.500">${WING}</g></defs>
 ${body}${cover}
 </svg>
 `
+  if (svg.includes('NaN')) throw Error('something has no place')
+  return svg
 }
-export const LIGHT = { page: '#eef4ef', box: '#fff', line: '#cfdad3', text: '#14211c', soft: '#4c5b54', main: '#0f6b50', onmain: '#fff', wire: '#8fc9b2', good: '#1d8a5b', tint: '#dcece6', gold: '#fff3cf' }
-export const DARK = { page: '#17211c', box: '#0e1512', line: '#3a4b43', text: '#eef5f1', soft: '#aebcb5', main: '#6fd3ad', onmain: '#0e1512', wire: '#397a63', good: '#4fc48c', tint: '#1c3a32', gold: '#3d3310' }
-export { draw, LONG, LAND }
-if (process.argv[1] === fileURLToPath(import.meta.url)) { writeFileSync(new URL('how.svg', out), draw(LIGHT)); writeFileSync(new URL('how-dark.svg', out), draw(DARK)) }
+if (TRIPS.some(f => f.home > LONG - .4)) throw Error('a trip goes on after the end of the loop')
+export { draw, LONG }
+if (process.argv[1] === fileURLToPath(import.meta.url)) { writeFileSync(new URL('how.svg', out), draw(light)); writeFileSync(new URL('how-dark.svg', out), draw(dark)) }

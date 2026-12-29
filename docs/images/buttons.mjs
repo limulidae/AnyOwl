@@ -2,6 +2,7 @@
 // pack/VERSION is the newest version that is out. As long as it is "none" there is nothing to download, and the buttons say so. A release
 // runs this (pack/texts.sh).
 import { readFileSync, writeFileSync } from 'node:fs'
+import { light } from './colours.mjs'
 
 const at = new URL('.', import.meta.url), root = new URL('../../', at)
 const out = /^\d+\.\d+\.\d+\s*$/.test(readFileSync(new URL('pack/VERSION', root), 'utf8'))
@@ -16,7 +17,7 @@ const shown = buttons.map(([name, does, to, icon]) => {
   const says = out ? does : 'Coming soon', file = name.toLowerCase() + '.svg'
   writeFileSync(new URL(file, at), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 84" role="img" aria-label="${name}: ${says}">
 <style>text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #fff }</style>
-<rect width="260" height="84" rx="18" fill="#0f6b50"/>
+<rect width="260" height="84" rx="18" fill="${light.main}"/>
 <g transform="translate(24 18)" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${icon}</g>
 <text x="92" y="41" font-size="27" font-weight="700">${name}</text>
 <text x="92" y="65" font-size="17">${says}</text>
