@@ -22,7 +22,7 @@ Coming later: Microsoft Store and WinGet for Windows, and Homebrew for Mac.
 ## Works with 39 AIs
 
 - **Tested:** Claude, Ollama
-- **Tested with a simulated AI:** ChatGPT, GitHub Copilot, OpenCode
+- **Tested with a simulated AI:** ChatGPT, GitHub Copilot, Grok, OpenCode
 - **Not tested yet:** Gemini, Grok, DeepSeek, Mistral, Kimi, LM Studio and more
 
 [All of them, and what each company allows](docs/ways.md)

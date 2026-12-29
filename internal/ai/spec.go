@@ -47,8 +47,9 @@ type Spec struct {
 	Args      []Part            `json:"args,omitempty"`
 	Input     *Input            `json:"input,omitempty"`
 	Read      []Rule            `json:"read,omitempty"`
-	Report    *Report           `json:"report,omitempty"` // Where a program writes how many tokens an answer took, when its lines do not say.
-	Forget    *Probe            `json:"forget,omitempty"` // Run after a question whose conversation is not kept, where the program keeps it anyway.
+	Report    *Report           `json:"report,omitempty"`   // Where a program writes how many tokens an answer took, when its lines do not say.
+	Mentions  bool              `json:"mentions,omitempty"` // It puts a file in the place of "@name" anywhere in a question, so no @ reaches it as one.
+	Forget    *Probe            `json:"forget,omitempty"`   // Run after a question whose conversation is not kept, where the program keeps it anyway.
 	Gone      *Gone             `json:"gone,omitempty"`
 	Reply     *Reply            `json:"reply,omitempty"`
 	Kinds     map[string]string `json:"kinds,omitempty"`
@@ -113,6 +114,7 @@ type Probe struct {
 	Back string            `json:"back,omitempty"`
 	When map[string]any    `json:"when,omitempty"`
 	Has  []string          `json:"has,omitempty"`
+	Not  []string          `json:"not,omitempty"`
 	JSON map[string]any    `json:"json,omitempty"`
 }
 

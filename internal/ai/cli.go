@@ -176,6 +176,11 @@ func (c *CLI) probe(ctx context.Context, command, env []string, p Probe) (bool, 
 			return false, fmt.Sprintf("%q is missing from the output of %q", w, strings.Join(p.Run, " "))
 		}
 	}
+	for _, w := range p.Not {
+		if strings.Contains(said, w) {
+			return false, fmt.Sprintf("%q is in the output of %q", w, strings.Join(p.Run, " "))
+		}
+	}
 	if p.JSON != nil {
 		var v any
 		if json.Unmarshal([]byte(said), &v) != nil || !fits(v, p.JSON) {
@@ -423,9 +428,7 @@ func (c *CLI) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks Hoo
 		}
 		return Result{}, t
 	}
-	for n, v := range h.spec.Env {
-		env = append(env, n+"="+words(filled(v, values)))
-	}
+	env = append(env, h.spec.env(values)...)
 	if !r.look(ctx, env, values) {
 		return Result{}, &Trouble{Forgot, h.spec.Name + " no longer has this conversation"}
 	}
@@ -533,6 +536,16 @@ func (r *run) gone(said string) bool {
 	return ok
 }
 
+// env is what the adapter sets for a question. What comes to nothing is not set.
+func (s Spec) env(values map[string]any) (out []string) {
+	for n, v := range s.Env {
+		if v = words(filled(v, values)); v != "" {
+			out = append(out, n+"="+v)
+		}
+	}
+	return
+}
+
 // look asks a program that would quietly begin anew whether it still has the conversation.
 func (r *run) look(ctx context.Context, env []string, values map[string]any) bool {
 	if g := r.h.spec.Gone; r.job.Resume == "" || g == nil || len(g.Look) == 0 {
@@ -625,7 +638,10 @@ func mapValues(m map[string]string) (out []string) {
 // prepare writes the files a question needs and puts its arguments together.
 func (r *run) prepare(ctx context.Context, env []string, set Set) ([]string, map[string]any, *Trouble) {
 	job, spec := r.job, r.h.spec
-	told := instruction(job)
+	told, text := plain(instruction(job)), plain(job.Text)
+	if spec.Mentions {
+		told, text = mention.ReplaceAllString(told, "$1@\u2060"), mention.ReplaceAllString(text, "$1@\u2060")
+	}
 	r.on = map[string]bool{
 		"ask": job.Commands == keep.CommandsAsk, "box": job.Commands == keep.CommandsBox, "commands": job.Folder != "" && job.Commands != keep.CommandsNo,
 		"continue": job.Resume != "", "effort": job.Effort != "", "folder": job.Folder != "", "images": len(job.Images) > 0, "instruction": told != "",
@@ -655,13 +671,17 @@ func (r *run) prepare(ctx context.Context, env []string, set Set) ([]string, map
 	}
 	values := map[string]any{
 		"closing": closing, "effort": job.Effort, "folder": job.Folder, "images": images, "instruction": told, "instructionToml": toml(told),
-		"model": job.Model, "name": keep.Name, "random": keep.Random(24), "report": filepath.Join(job.Scratch, "report.json"), "session": job.Resume, "shut": shut, "text": r.c.uncalled(plain(job.Text), spec, set), "uuid": keep.UUID(),
+		"model": job.Model, "name": keep.Name, "random": keep.Random(24), "report": filepath.Join(job.Scratch, "report.json"), "scratch": job.Scratch, "session": job.Resume, "shut": shut, "text": r.c.uncalled(text, spec, set), "uuid": keep.UUID(),
 	}
 	real := r.h.command[len(r.h.command)-1]
 	if p, err := filepath.EvalSymlinks(real); err == nil {
 		real = p
 	}
 	values["listed"] = listed
+	values["apart"] = filepath.Join(r.c.Apart, spec.AI)
+	if spec.Own != nil {
+		values["own"], _ = r.c.own(*spec.Own, set)
+	}
 	values["programToml"] = toml(home(real))
 	keys := []any{}
 	for _, k := range keyFiles {

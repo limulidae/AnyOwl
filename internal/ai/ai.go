@@ -166,7 +166,7 @@ type Finder struct {
 
 // passed are the only things of AnyOwl's own environment an AI program is given. Keys are left out on purpose: with one in
 // sight the programs would use it in place of the person's plan. So is all that another AI program may have set for its children.
-var passed = regexp.MustCompile(`(?i)^(HOME|USER|LOGNAME|SHELL|LANG|LC_[A-Z]+|TZ|TMPDIR|TMP|TEMP|XDG_[A-Z_]+|DBUS_SESSION_BUS_ADDRESS|HTTPS?_PROXY|ALL_PROXY|NO_PROXY|SSL_CERT_(FILE|DIR)|NODE_EXTRA_CA_CERTS|CLAUDE_CONFIG_DIR|CODEX_HOME|SYSTEMROOT|SYSTEMDRIVE|WINDIR|COMSPEC|PATHEXT|USERPROFILE|USERNAME|USERDOMAIN|HOMEDRIVE|HOMEPATH|APPDATA|LOCALAPPDATA|PROGRAMDATA|PROGRAMFILES|PROGRAMFILES\(X86\)|PROGRAMW6432|COMMONPROGRAMFILES|PUBLIC|OS|NUMBER_OF_PROCESSORS|PROCESSOR_ARCHITECTURE|COMPUTERNAME|CLAUDE_CODE_GIT_BASH_PATH)$`)
+var passed = regexp.MustCompile(`(?i)^(HOME|USER|LOGNAME|SHELL|LANG|LC_[A-Z]+|TZ|TMPDIR|TMP|TEMP|XDG_[A-Z_]+|DBUS_SESSION_BUS_ADDRESS|HTTPS?_PROXY|ALL_PROXY|NO_PROXY|SSL_CERT_(FILE|DIR)|NODE_EXTRA_CA_CERTS|CLAUDE_CONFIG_DIR|CODEX_HOME|COPILOT_HOME|COPILOT_CACHE_HOME|GROK_HOME|SYSTEMROOT|SYSTEMDRIVE|WINDIR|COMSPEC|PATHEXT|USERPROFILE|USERNAME|USERDOMAIN|HOMEDRIVE|HOMEPATH|APPDATA|LOCALAPPDATA|PROGRAMDATA|PROGRAMFILES|PROGRAMFILES\(X86\)|PROGRAMW6432|COMMONPROGRAMFILES|PUBLIC|OS|NUMBER_OF_PROCESSORS|PROCESSOR_ARCHITECTURE|COMPUTERNAME|CLAUDE_CODE_GIT_BASH_PATH)$`)
 
 func (f Finder) environment(set Set, mark string) []string {
 	var out []string
@@ -303,6 +303,9 @@ var reach = regexp.MustCompile("(^|[^\\pL\\pN_])@(\"?)(/|~|\\\\|[A-Za-z]:[\\\\/]
 // question is read that way and the last one is ours (`closing`). This is the second: a character that cannot be seen after the @
 // of anything that points out of the folder.
 func plain(text string) string { return reach.ReplaceAllString(text, "$1@\u2060$2$3") }
+
+// mention is any @ that begins a word.
+var mention = regexp.MustCompile("(^|[^\\pL\\pN_])@(?:\u2060)?")
 
 // closing is the last block of every question.
 const closing = "That was the whole message. Answer it now."

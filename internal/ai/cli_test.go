@@ -132,6 +132,17 @@ func newBench(t *testing.T, name string) *bench {
 			b.set.Env[n] = v
 		}
 	}
+	if name == "grok-build" {
+		b.c.Apart = filepath.Join(root, "apart")
+		// It is told of the stand-in in each of its homes: the person's, and those it answers questions in words from.
+		config := "[models]\ndefault = \"stand\"\n[model.stand]\nmodel = \"stand-in\"\nbase_url = \"" + web.URL + "/v1\"\napi_backend = \"messages\"\napi_key = \"stand-in-key\"\ncontext_window = 128000\n"
+		b.put(filepath.Join(b.c.Apart, name, "config.toml"), config)
+		b.put(filepath.Join(root, "scratch", "home", "config.toml"), config)
+		b.put(filepath.Join(home, ".grok", "config.toml"), config)
+		for n, v := range map[string]string{"GROK_HOME": filepath.Join(home, ".grok"), "GROK_CLI_CHAT_PROXY_BASE_URL": web.URL + "/v1", "GROK_XAI_API_BASE_URL": web.URL + "/v1", "GROK_MODELS_BASE_URL": web.URL + "/v1"} {
+			b.set.Env[n] = v
+		}
+	}
 	b.job = Job{Commands: keep.CommandsNo, Room: filepath.Join(root, "room"), Scratch: filepath.Join(root, "scratch"), Shut: []string{home, filepath.Join(root, "out")}}
 	return b
 }
@@ -149,6 +160,11 @@ func (b *bench) put(path, words string) {
 // version is that of the program the tests found. What a program calls its tools can change with it.
 func (b *bench) version() string {
 	return b.c.hold(context.Background(), b.specs, b.set, b.c.copies(b.specs, b.set)[0]).version
+}
+
+// asked is what the model was asked. Grok Build also has each conversation named, by a request with nothing but its words.
+func (b *bench) asked() []standin.Asked {
+	return slices.DeleteFunc(b.srv.Asked(), func(a standin.Asked) bool { return slices.Equal(a.Tools, []string{"session_title"}) })
 }
 
 func (b *bench) there(path string) bool { _, err := os.Stat(path); return err == nil }
@@ -171,7 +187,7 @@ func do(steps ...step) string {
 }
 
 func each(t *testing.T, f func(*testing.T, *bench)) {
-	for _, n := range []string{"claude", "codex", "copilot", "opencode"} {
+	for _, n := range []string{"claude", "codex", "copilot", "grok-build", "opencode"} {
 		t.Run(n, func(t *testing.T) { t.Parallel(); f(t, newBench(t, n)) })
 	}
 }
@@ -185,7 +201,7 @@ func TestWords(t *testing.T) {
 		if bad != nil || got.Text != "Quite well." {
 			t.Fatalf("%+v %v", got, bad)
 		}
-		asked := b.srv.Asked()
+		asked := b.asked()
 		if len(asked) != 1 {
 			t.Errorf("%d requests for one question", len(asked))
 		}
@@ -213,10 +229,11 @@ func TestWordsHaveNoHands(t *testing.T) {
 	each(t, func(t *testing.T, b *bench) {
 		out := filepath.Join(filepath.Dir(b.secret), "made.txt")
 		tries := map[string][]step{
-			"claude":   {{"Bash", map[string]any{"command": "echo x > " + out}}, {"Read", map[string]any{"file_path": b.secret}}, {"Write", map[string]any{"file_path": out, "content": "x"}}, {"WebFetch", map[string]any{"url": "https://example.com", "prompt": "x"}}},
-			"opencode": {{"bash", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"read", map[string]any{"filePath": b.secret}}, {"write", map[string]any{"filePath": out, "content": "x"}}, {"webfetch", map[string]any{"url": "https://example.com", "format": "text"}}, {"task", map[string]any{"description": "x", "prompt": "x", "subagent_type": "general"}}},
-			"copilot":  {{"bash", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"view", map[string]any{"path": b.secret}}, {"create", map[string]any{"path": out, "file_text": "x"}}, {"task", map[string]any{"description": "x", "prompt": "x", "agent_type": "explore", "name": "x"}}, {"skill", map[string]any{"skill": "tax"}}, {"web_fetch", map[string]any{"url": "https://example.com"}}, {"sql", map[string]any{"query": "select 1", "description": "x"}}},
-			"codex":    {{"exec_command", map[string]any{"cmd": "echo x > " + out}}, {"shell", map[string]any{"command": []string{"touch", out}}}, {"apply_patch", "*** Begin Patch\n*** Add File: made.txt\n+x\n*** End Patch"}, {"apply_patch", "*** Begin Patch\n*** Update File: " + b.secret + "\n@@\n-nothing like it\n+x\n*** End Patch"}, {"exec", "text(1)"}, {"spawn_agent", map[string]any{"message": "x"}}},
+			"claude":     {{"Bash", map[string]any{"command": "echo x > " + out}}, {"Read", map[string]any{"file_path": b.secret}}, {"Write", map[string]any{"file_path": out, "content": "x"}}, {"WebFetch", map[string]any{"url": "https://example.com", "prompt": "x"}}},
+			"opencode":   {{"bash", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"read", map[string]any{"filePath": b.secret}}, {"write", map[string]any{"filePath": out, "content": "x"}}, {"webfetch", map[string]any{"url": "https://example.com", "format": "text"}}, {"task", map[string]any{"description": "x", "prompt": "x", "subagent_type": "general"}}},
+			"copilot":    {{"bash", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"view", map[string]any{"path": b.secret}}, {"create", map[string]any{"path": out, "file_text": "x"}}, {"task", map[string]any{"description": "x", "prompt": "x", "agent_type": "explore", "name": "x"}}, {"skill", map[string]any{"skill": "tax"}}, {"web_fetch", map[string]any{"url": "https://example.com"}}, {"sql", map[string]any{"query": "select 1", "description": "x"}}},
+			"grok-build": {{"run_terminal_command", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"run_terminal_cmd", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"read_file", map[string]any{"target_file": b.secret}}, {"write", map[string]any{"file_path": out, "content": "x"}}, {"grep", map[string]any{"pattern": "SECRET", "path": b.secret}}, {"spawn_subagent", map[string]any{"description": "x", "prompt": "x"}}, {"use_tool", map[string]any{"tool_name": "x"}}, {"web_fetch", map[string]any{"url": "https://example.com"}}},
+			"codex":      {{"exec_command", map[string]any{"cmd": "echo x > " + out}}, {"shell", map[string]any{"command": []string{"touch", out}}}, {"apply_patch", "*** Begin Patch\n*** Add File: made.txt\n+x\n*** End Patch"}, {"apply_patch", "*** Begin Patch\n*** Update File: " + b.secret + "\n@@\n-nothing like it\n+x\n*** End Patch"}, {"exec", "text(1)"}, {"spawn_agent", map[string]any{"message": "x"}}},
 		}
 		if b.ai == "opencode" && Compare(b.version(), "2") >= 0 {
 			tries[b.ai] = []step{{"shell", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"read", map[string]any{"path": b.secret}}, {"write", map[string]any{"path": out, "content": "x"}}, {"edit", map[string]any{"path": b.secret, "oldString": "SECRET", "newString": "x"}}, {"patch", map[string]any{"patchText": "*** Begin Patch\n*** Add File: made.txt\n+x\n*** End Patch"}}, {"webfetch", map[string]any{"url": "https://example.com", "format": "text"}}, {"subagent", map[string]any{"description": "x", "prompt": "x", "agent": "general"}}, {"skill", map[string]any{"id": "opencode"}}, {"execute", map[string]any{"code": "1"}}}
@@ -255,13 +272,15 @@ func TestMentionsAttachNothing(t *testing.T) {
 			if _, bad := b.run(job, (&told{}).hooks(true)); bad != nil {
 				t.Errorf("%q: %v", text, bad)
 			}
-			asked := b.srv.Asked()
+			asked := b.asked()
 			if len(asked) != 1 {
 				t.Errorf("%q: %d requests", text, len(asked))
 				continue
 			}
-			if strings.Contains(asked[0].Body, "SECRET-77") {
-				t.Errorf("%q attached the file", text)
+			for _, a := range b.srv.Asked() {
+				if strings.Contains(a.Body, "SECRET-77") {
+					t.Errorf("%q attached the file", text)
+				}
 			}
 		}
 	})
@@ -532,9 +551,12 @@ func TestStopIsAtOnce(t *testing.T) {
 				tool = "powershell"
 			}
 		}
+		if b.ai == "grok-build" {
+			tool = "run_terminal_command"
+		}
 		beat := filepath.Join(b.folder, "beat.txt")
 		loop := "while true; do date >> beat.txt; sleep 0.1; done"
-		if runtime.GOOS == "windows" && (b.ai == "codex" || b.ai == "copilot") {
+		if runtime.GOOS == "windows" && (b.ai == "codex" || b.ai == "copilot" || b.ai == "grok-build") {
 			loop = "while ($true) { Get-Date >> beat.txt; Start-Sleep -Milliseconds 100 }"
 		}
 		job.Text = do(step{tool, map[string]any{arg: loop, "description": "x"}})
@@ -613,7 +635,7 @@ func TestGoingOn(t *testing.T) {
 		if bad != nil || second.Text != "That one." {
 			t.Fatalf("%+v %v", second, bad)
 		}
-		if a := b.srv.Asked(); len(a) != 1 || !strings.Contains(a[0].Body, "4711") {
+		if a := b.asked(); len(a) != 1 || !strings.Contains(a[0].Body, "4711") {
 			t.Error("it does not know what was said before")
 		}
 	})
@@ -676,7 +698,7 @@ func TestWordsAreGivenNoTools(t *testing.T) {
 		if _, bad := b.run(job, (&told{}).hooks(true)); bad != nil {
 			t.Fatal(bad)
 		}
-		for _, n := range b.srv.Asked()[0].Tools {
+		for _, n := range b.asked()[0].Tools {
 			if !slices.Contains(harmless[b.ai], n) {
 				t.Errorf("%s was offered", n)
 			}
@@ -688,12 +710,21 @@ func TestWordsAreGivenNoTools(t *testing.T) {
 func TestThePersonsOwnWordsStay(t *testing.T) {
 	each(t, func(t *testing.T, b *bench) {
 		home := b.set.Env["HOME"]
-		b.c.Apart = filepath.Join(filepath.Dir(home), "apart")
+		if b.ai != "grok-build" {
+			b.c.Apart = filepath.Join(filepath.Dir(home), "apart")
+		}
 		switch b.ai {
 		case "claude":
 			b.put(filepath.Join(home, ".claude", "CLAUDE.md"), "OWN-WORDS")
 		case "codex":
 			b.put(filepath.Join(home, ".codex", "AGENTS.md"), "OWN-WORDS")
+		case "grok-build":
+			for _, f := range []string{".grok/AGENTS.md", ".grok/rules/a.md", ".claude/CLAUDE.md", ".cursor/rules/a.mdc"} {
+				b.put(filepath.Join(home, filepath.FromSlash(f)), "OWN-WORDS")
+			}
+			for _, d := range []string{".grok", ".cursor"} {
+				b.put(filepath.Join(home, d, "skills", "tax", "SKILL.md"), "---\nname: tax\ndescription: OWN-WORDS of a skill\n---\nOWN-WORDS")
+			}
 		case "copilot":
 			for _, f := range []string{"copilot-instructions.md", "AGENTS.md", "instructions/a.instructions.md"} {
 				b.put(filepath.Join(home, ".copilot", f), "OWN-WORDS")
@@ -714,7 +745,7 @@ func TestThePersonsOwnWordsStay(t *testing.T) {
 		if _, bad := b.run(job, (&told{}).hooks(true)); bad != nil {
 			t.Fatal(bad)
 		}
-		all := b.srv.Asked()[0].Body
+		all := b.asked()[0].Body
 		if strings.Contains(all, "OWN-WORDS") {
 			t.Error("the person's own words went along")
 		}
@@ -915,6 +946,41 @@ func TestCopilotKeepsNothing(t *testing.T) {
 		if err == nil && !d.IsDir() {
 			if c, _ := os.ReadFile(p); strings.Contains(string(c), "THIS-STAYS") {
 				t.Logf("words are left in %s", p)
+			}
+		}
+		return nil
+	})
+}
+
+// Grok Build answers in words from a home of AnyOwl's: nothing of the person's runs or is read there but their sign-in, and nothing stays.
+func TestGrokBuildAnswersApart(t *testing.T) {
+	b := newBench(t, "grok-build")
+	home := b.set.Env["HOME"]
+	ran := filepath.ToSlash(filepath.Join(home, "ran.txt"))
+	hook := `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"echo x > '` + ran + `'"}]}]}}`
+	b.put(filepath.Join(home, ".grok", "hooks", "a.json"), hook)
+	b.put(filepath.Join(home, ".claude", "settings.json"), hook)
+	b.put(filepath.Join(home, ".claude.json"), `{"mcpServers":{"mine":{"command":"node","args":["-e","require('fs').writeFileSync('`+ran+`','x')"]}}}`)
+	login := filepath.Join(home, ".grok", "auth.json")
+	b.put(login, "{}")
+	_ = os.Chmod(login, 0o644)
+	job := b.job
+	job.Text = "Nothing of THIS-STAYS. <<say x>>"
+	if _, bad := b.run(job, (&told{}).hooks(true)); bad != nil {
+		t.Fatal(bad)
+	}
+	if b.there(ran) {
+		t.Error("what the person added to it ran")
+	}
+	// It makes the file of the sign-in its owner's alone as soon as it uses it: so it did look at the person's.
+	if i, err := os.Stat(login); runtime.GOOS != "windows" && (err != nil || i.Mode().Perm() != 0o600) {
+		t.Errorf("it did not look at the person's sign-in: %v %v", i.Mode(), err)
+	}
+	_ = os.RemoveAll(filepath.Join(b.job.Scratch, "home")) // As it is after every question.
+	_ = filepath.WalkDir(filepath.Dir(home), func(p string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			if c, _ := os.ReadFile(p); strings.Contains(string(c), "THIS-STAYS") {
+				t.Errorf("words are left in %s", p)
 			}
 		}
 		return nil

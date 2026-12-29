@@ -7,7 +7,7 @@ on:
     inputs:
       ai:
         type: choice
-        options: [claude, codex, copilot, opencode]
+        options: [claude, codex, copilot, grok-build, opencode]
         required: true
       from:
         description: The first version to try
