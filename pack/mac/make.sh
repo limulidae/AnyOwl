@@ -33,11 +33,15 @@ case $given in
     done
     exit 1 ;;
 esac
+# What was pasted on another system may carry the ends of its lines.
+bare() { printf %s "$1" | tr -d '\r\n\t '; }
+# Who a certificate belongs to stays out of the log: only its kind is said.
+kinds() { sed -n 's/.*"\([^:"]*\).*/  \1/p' | sort -u; }
 by=- stamp=--timestamp=none
 if [ -n "$apple" ] || [ -n "${REHEARSE:-}" ]; then
   if [ -n "$apple" ]; then
-    printf %s "$MAC_CERTIFICATE" | base64 -D > "$tmp/cert.p12" || { echo "MAC_CERTIFICATE is not a file in base64" >&2; exit 1; }
-    word=$MAC_CERTIFICATE_PASSWORD stamp=--timestamp
+    bare "$MAC_CERTIFICATE" | base64 -D > "$tmp/cert.p12" || { echo "MAC_CERTIFICATE is not a file in base64" >&2; exit 1; }
+    word=$(printf %s "$MAC_CERTIFICATE_PASSWORD" | tr -d '\r\n') stamp=--timestamp
   else
     word=rehearsal
     printf '[req]\ndistinguished_name=n\nx509_extensions=e\nprompt=no\n[n]\nCN=Rehearsal, not Apple\n[e]\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=critical,codeSigning\nbasicConstraints=critical,CA:false\n' > "$tmp/req"
@@ -50,11 +54,22 @@ if [ -n "$apple" ] || [ -n "${REHEARSE:-}" ]; then
   security set-keychain-settings -t 3600 "$chain"
   security unlock-keychain -p "$lock" "$chain"
   security import "$tmp/cert.p12" -k "$chain" -P "$word" -T /usr/bin/codesign >/dev/null || { echo "The certificate does not open with MAC_CERTIFICATE_PASSWORD" >&2; exit 1; }
+  # The link between such a certificate and Apple's root. Not every Mac has it, and not every .p12 brings it.
+  if curl -fsS --retry 3 --max-time 60 -o "$tmp/link.cer" https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer; then
+    security import "$tmp/link.cer" -k "$chain" >/dev/null 2>&1 || echo "Apple's intermediate certificate was not taken, or it is here already."
+  else
+    echo "Apple's intermediate certificate could not be fetched."
+  fi
   security set-key-partition-list -S apple-tool:,apple: -s -k "$lock" "$chain" >/dev/null
   eval "security list-keychains -d user -s \"\$chain\" $before"
   if [ -n "$apple" ]; then
     by=$(security find-identity -v -p codesigning "$chain" | sed -n 's/.*) \([0-9A-F]\{40\}\) "Developer ID Application: .*/\1/p' | head -1)
-    [ -n "$by" ] || { echo "MAC_CERTIFICATE holds no valid \"Developer ID Application\" certificate with its key" >&2; security find-identity -p codesigning "$chain" | sed 's/^/  /' >&2; exit 1; }
+    if [ -z "$by" ]; then
+      echo "MAC_CERTIFICATE holds no valid \"Developer ID Application\" certificate with its key. It holds:" >&2
+      { security find-identity "$chain"; security find-certificate -a "$chain" | grep '"alis"' | sed 's/"alis"<blob>=//'; } | kinds >&2
+      echo "With a key, for signing: $(security find-identity -p codesigning "$chain" | grep -c '^ *[0-9]*) ' || true), and valid: $(security find-identity -v -p codesigning "$chain" | grep -c '^ *[0-9]*) ' || true)" >&2
+      exit 1
+    fi
   else
     by=$(security find-identity -p codesigning "$chain" | sed -n 's/.*) \([0-9A-F]\{40\}\) .*/\1/p' | head -1)
   fi
@@ -103,14 +118,16 @@ if [ -n "$apple" ]; then
   mkdir "$tmp/all"
   cp -R "$app" "$tmp"/a??64 "$tmp/all/"
   ditto -c -k "$tmp/all" "$tmp/all.zip"
-  printf '%s\n' "$MAC_NOTARY_KEY" > "$tmp/key.p8"
-  set -- --key "$tmp/key.p8" --key-id "$MAC_NOTARY_KEY_ID" --issuer "$MAC_NOTARY_ISSUER"
+  printf '%s\n' "$MAC_NOTARY_KEY" | tr -d '\r' > "$tmp/key.p8"
+  /usr/bin/openssl pkey -in "$tmp/key.p8" -noout 2>/dev/null || { echo "MAC_NOTARY_KEY is not the whole text of a .p8 file" >&2; exit 1; }
+  set -- --key "$tmp/key.p8" --key-id "$(bare "$MAC_NOTARY_KEY_ID")" --issuer "$(bare "$MAC_NOTARY_ISSUER")"
   xcrun notarytool submit "$tmp/all.zip" "$@" --wait --timeout 45m --output-format json > "$tmp/said" || { cat "$tmp/said" >&2; echo "Apple did not take it" >&2; exit 1; }
   id=$(plutil -extract id raw -o - "$tmp/said") said=$(plutil -extract status raw -o - "$tmp/said")
   xcrun notarytool log "$id" "$@" || true
   [ "$said" = Accepted ] || { echo "Apple says: $said" >&2; exit 1; }
   xcrun stapler staple "$app"
-  spctl --assess --type execute --verbose=2 "$app"
+  spctl --assess --type execute --verbose=2 "$app" 2>&1 | grep -v ^origin= | tee "$tmp/gate"
+  grep -q "source=Notarized Developer ID" "$tmp/gate" || { echo "A Mac would still warn" >&2; exit 1; }
   echo "Signed, and checked by Apple."
 elif [ "$by" != - ]; then
   echo "A rehearsal: signed with a certificate that was made up. Apple has not seen it."
