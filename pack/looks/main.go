@@ -217,7 +217,7 @@ func details(version string) []byte {
 		fixed = le.AppendUint32(fixed, v)
 	}
 	var words [][]byte
-	for _, w := range [][2]string{{"FileDescription", keep.Title}, {"FileVersion", version}, {"LegalCopyright", "MIT License"}, {"ProductName", keep.Title}, {"ProductVersion", version}} {
+	for _, w := range [][2]string{{"FileDescription", keep.Title}, {"FileVersion", version}, {"LegalCopyright", "Apache License 2.0"}, {"ProductName", keep.Title}, {"ProductVersion", version}} {
 		words = append(words, block(w[0], true, wide(w[1])))
 	}
 	return block("VS_VERSION_INFO", false, fixed,

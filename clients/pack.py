@@ -57,7 +57,7 @@ def npm(found: dict[str, dict[str, bytes]]) -> None:
         shutil.copy(root / "LICENSE", at)
         platform, arch = name.split("-")
         (at / "package.json").write_text(json.dumps({
-            "name": f"@{NAME}/{name}", "version": version, "description": f"{NAME} for {name}", "license": "MIT",
+            "name": f"@{NAME}/{name}", "version": version, "description": f"{NAME} for {name}", "license": "Apache-2.0",
             "repository": "github:limulidae/AnyOwl", "os": [platform], "cpu": [arch], "files": sorted(files),
         }, indent=2))
         made.append(f"@{NAME}/{name}")
@@ -87,7 +87,7 @@ def wheels(found: dict[str, dict[str, bytes]]) -> None:
         inside = {f"{name}/{f.name}": f.read_bytes() for f in sorted((at / "anyowl").glob("*")) if f.suffix in (".py", ".typed")}
         inside |= {f"{name}/bin/{n}": b for n, b in files.items()}
         inside[f"{info}/METADATA"] = (f"Metadata-Version: 2.4\nName: {NAME}\nVersion: {version}\nSummary: {about}\nRequires-Python: {python}\n"
-                                      f"License-Expression: MIT\nDescription-Content-Type: text/markdown\n\n{(at / 'README.md').read_text('utf-8')}").encode()
+                                      f"License-Expression: Apache-2.0\nDescription-Content-Type: text/markdown\n\n{(at / 'README.md').read_text('utf-8')}").encode()
         inside[f"{info}/WHEEL"] = ("Wheel-Version: 1.0\nGenerator: pack.py\nRoot-Is-Purelib: false\n" + "".join(f"Tag: py3-none-{t}\n" for t in tags)).encode()
         inside[f"{info}/licenses/LICENSE"] = (root / "LICENSE").read_bytes()
         record = "".join(f"{n},sha256={base64.urlsafe_b64encode(hashlib.sha256(b).digest()).decode().rstrip('=')},{len(b)}\n" for n, b in inside.items())

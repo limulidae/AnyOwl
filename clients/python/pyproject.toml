@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "anyowl"
 version = "0.1.0"
 description = "Let your app use the AI its person already has: their subscription, their key, or a model on their own computer."
-license = "MIT"
+license = "Apache-2.0"
 requires-python = ">=3.10"
 classifiers = ["Private :: Do Not Upload"]
 

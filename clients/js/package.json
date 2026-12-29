@@ -2,7 +2,7 @@
   "name": "anyowl",
   "version": "0.1.0",
   "description": "Let your app use the AI its person already has: their subscription, their key, or a model on their own computer.",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "type": "module",
   "private": true,
   "sideEffects": false,

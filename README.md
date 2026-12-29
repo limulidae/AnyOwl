@@ -33,4 +33,4 @@ Coming later: Microsoft Store and WinGet for Windows, and Homebrew for Mac.
 
 ---
 
-[Help](docs/use.md) · [Your safety](docs/safety.md) · [Contributing](.github/CONTRIBUTING.md) · [Report a security problem](.github/SECURITY.md) · [MIT](LICENSE)
+[Help](docs/use.md) · [Your safety](docs/safety.md) · [Contributing](.github/CONTRIBUTING.md) · [Report a security problem](.github/SECURITY.md) · [Apache 2.0](LICENSE)
