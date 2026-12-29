@@ -397,7 +397,7 @@ func (s *Server) everything() map[string]any {
 	_, newer := s.Newer.Now()
 	return map[string]any{
 		"adapters": newer, "ai": ais, "apps": apps, "going": s.d.Going(), "links": links, "mended": s.k.Mended, "name": keep.Name, "port": s.port, "settings": s.k.Settings(),
-		"screen": boot.HasScreen(), "system": ai.System(), "version": keep.Version, "wishes": s.d.Wishes(),
+		"screen": boot.HasScreen(), "system": ai.System(), "version": keep.Version, "managed": boot.Managed(), "wishes": s.d.Wishes(),
 	}
 }
 

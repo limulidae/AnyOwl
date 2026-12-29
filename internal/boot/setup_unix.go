@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 
 	"github.com/limulidae/AnyOwl/internal/keep"
 )
@@ -63,11 +64,19 @@ func Ask(string) (yes, known bool) { return false, true }
 // ShowApps is for Windows.
 func ShowApps() error { return errors.New("only on Windows") }
 
-// Next is for Windows.
-func Next() {}
+// Next goes on as the newer version that lies here now. On a Mac there is none.
+func Next() {
+	if managed {
+		_ = syscall.Exec(byAPT, []string{byAPT, "run"}, os.Environ())
+	}
+}
 
-// Gone tells whether the person has thrown the application away, as one removes a program on a Mac.
+// Gone tells whether the person has thrown the application away, as one removes a program on a Mac, or had APT remove it.
 func Gone() bool {
+	if managed {
+		_, err := os.Stat(byAPT)
+		return errors.Is(err, os.ErrNotExist)
+	}
 	if runtime.GOOS != "darwin" || !Installed() {
 		return false
 	}

@@ -178,7 +178,7 @@ function draw() {
 const alone = (...kids) => h('main', { class: 'alone' }, h('section', { class: 'card' }, h('span', { class: 'logo big', 'aria-hidden': 'true' }), kids, languages()))
 
 function whole() {
-  if (left) return h('main', { class: 'alone' }, h('section', { class: 'card' }, h('span', { class: 'logo big', 'aria-hidden': 'true' }), h('h1', {}, t('leave.done')), h('p', {}, t('leave.close'))))
+  if (left) return h('main', { class: 'alone' }, h('section', { class: 'card' }, h('span', { class: 'logo big', 'aria-hidden': 'true' }), h('h1', {}, t('leave.done')), h('p', {}, t(S?.managed ? 'leave.managed' : 'leave.close'))))
   if (barred && elsewhere) return alone(h('h1', {}, t('alone.elsewhere')), h('p', {}, t('alone.close')))
   if (barred) return alone(h('h1', {}, t('alone.unknown')), h('p', {}, t('alone.why')), wake())
   if (!S) return away ? alone(h('h1', {}, t('home.away')), wake()) : h('main', { class: 'alone' })

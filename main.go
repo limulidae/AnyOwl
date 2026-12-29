@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -83,6 +84,9 @@ func command(args []string) error {
 		return show("", "")
 	case "link":
 		// The button of a website gives the whole address: anyowl://link?site=…&code=…
+		if len(args) == 0 { // From the list of programs on Linux, which has one entry for both.
+			return show("", "")
+		}
 		pressed := len(args) == 1
 		if pressed {
 			u, err := url.Parse(args[0])
@@ -331,6 +335,12 @@ func page(site, code string) (string, error) {
 }
 
 func show(site, code string) error {
+	// A package is installed for the whole computer. What belongs to this person is put into place when they open it.
+	if _, err := os.Stat(filepath.Join(home(), "installed")); err != nil && boot.Managed() {
+		if err := install(); err != nil {
+			return err
+		}
+	}
 	if err := ensure(); err != nil {
 		return err
 	}
@@ -665,7 +675,9 @@ func takeOut(all bool) error {
 		return err
 	}
 	gone := "AnyOwl was removed."
-	if _, err := os.Stat(filepath.Join(filepath.Dir(self), "go.mod")); err == nil {
+	if boot.Managed() {
+		gone = "AnyOwl has stopped and no longer starts by itself. To remove the program too: sudo apt remove " + keep.Name
+	} else if _, err := os.Stat(filepath.Join(filepath.Dir(self), "go.mod")); err == nil {
 		gone += " The program you built is still there: " + self
 	} else if err := boot.RemoveSelf(self); err != nil {
 		return err
@@ -745,6 +757,20 @@ func run() error {
 		end()
 	}
 	go thrown(ctx, s.Leave)
+	var again atomic.Bool
+	go func() {
+		for !again.Load() {
+			select {
+			case <-time.After(10 * time.Second):
+			case <-ctx.Done():
+				return
+			}
+			if boot.Newer() && len(d.Going()) == 0 {
+				again.Store(true)
+				end()
+			}
+		}
+	}()
 	go look(ctx, k, s)
 	if err := web.Key(k); err != nil {
 		return err
@@ -785,10 +811,15 @@ func run() error {
 		return takeOut(all)
 	default:
 	}
+	if again.Load() {
+		_ = os.Remove(filepath.Join(dir, "daemon.json"))
+		free()
+		boot.Next()
+	}
 	return nil
 }
 
-// thrown ends AnyOwl once the system has removed it: on a Mac by the person's putting it into the Bin, and as a package on Windows.
+// thrown ends AnyOwl once the system has removed it: on a Mac by the person's putting it into the Bin, and as a package on Windows and Linux.
 func thrown(ctx context.Context, leave func(all bool)) {
 	for missed := 0; missed < 6; missed++ {
 		select {

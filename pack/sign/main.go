@@ -1,12 +1,20 @@
-// Command sign makes the bundle of adapters that AnyOwl fetches: go run ./pack/sign <serial> > adapters.json
-// ADAPTERS_KEY holds the private key. go run ./pack/sign new makes a pair.
+// Command sign signs what AnyOwl gives out. All keys come from one secret, SIGNING_KEY: a long random text.
+//
+//	go run ./pack/sign adapters <serial> > adapters.json   the bundle of adapters that AnyOwl fetches; the serial goes up
+//	go run ./pack/sign adapters-key                        what belongs into internal/update/update.go, as PublicKey
+//	go run ./pack/sign apt-key > anyowl.asc                the key by which APT knows our packages
+//	go run ./pack/sign apt < Release > InRelease           a list for APT, with its signature
 package main
 
 import (
 	"crypto/ed25519"
+	"crypto/pbkdf2"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"strconv"
@@ -17,50 +25,95 @@ import (
 )
 
 func main() {
-	if err := run(); err != nil {
+	if err := run(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func run() error {
-	if len(os.Args) == 2 && os.Args[1] == "new" {
-		public, private, err := ed25519.GenerateKey(nil)
+// key gives each use a key of its own, always the same one from the same secret.
+func key(use string) (ed25519.PrivateKey, error) {
+	secret := os.Getenv("SIGNING_KEY")
+	seen := map[rune]bool{}
+	for _, c := range secret {
+		seen[c] = true
+	}
+	if len(secret) < 40 || len(seen) < 16 {
+		return nil, errors.New("the secret SIGNING_KEY is missing, or it is not a long random text (40 characters or more)")
+	}
+	seed, err := pbkdf2.Key(sha256.New, secret, []byte("AnyOwl "+use), 1_000_000, ed25519.SeedSize)
+	if err != nil {
+		return nil, err
+	}
+	return ed25519.NewKeyFromSeed(seed), nil
+}
+
+func run(args []string) error {
+	what := ""
+	if len(args) > 0 {
+		what = args[0]
+	}
+	switch {
+	case what == "adapters" && len(args) == 2:
+		serial, err := strconv.Atoi(args[1])
 		if err != nil {
 			return err
 		}
-		fmt.Printf("Into internal/update/update.go, as PublicKey: %s\nA secret of the repository, ADAPTERS_KEY:       %s\n",
-			base64.StdEncoding.EncodeToString(public), base64.StdEncoding.EncodeToString(private))
-		return nil
-	}
-	if len(os.Args) != 2 {
-		return fmt.Errorf("use: sign <serial>, a number that goes up")
-	}
-	serial, err := strconv.Atoi(os.Args[1])
-	if err != nil {
+		k, err := key("adapters")
+		if err != nil {
+			return err
+		}
+		out, err := bundle(serial, k)
+		if err != nil {
+			return err
+		}
+		_, err = os.Stdout.Write(out)
+		return err
+	case what == "adapters-key" && len(args) == 1:
+		k, err := key("adapters")
+		if err == nil {
+			fmt.Println(public(k))
+		}
+		return err
+	case what == "apt-key" && len(args) == 1:
+		k, err := key("apt")
+		if err == nil {
+			fmt.Print(armor("PUBLIC KEY BLOCK", newPGP(k).public()))
+		}
+		return err
+	case what == "apt" && len(args) == 1:
+		k, err := key("apt")
+		if err != nil {
+			return err
+		}
+		text, err := io.ReadAll(os.Stdin)
+		if err == nil {
+			fmt.Print(newPGP(k).clearsign(string(text), time.Now()))
+		}
 		return err
 	}
-	key, err := base64.StdEncoding.DecodeString(os.Getenv("ADAPTERS_KEY"))
-	if err != nil || len(key) != ed25519.PrivateKeySize {
-		return fmt.Errorf("ADAPTERS_KEY is not a private key")
-	}
+	return errors.New("use: sign adapters <serial> | adapters-key | apt-key | apt")
+}
+
+func public(k ed25519.PrivateKey) string {
+	return base64.StdEncoding.EncodeToString(k.Public().(ed25519.PublicKey))
+}
+
+func bundle(serial int, k ed25519.PrivateKey) ([]byte, error) {
 	b := update.Bundle{Serial: serial, Made: time.Now().UTC().Format("2006-01-02")}
 	files, _ := fs.Glob(adapters.Files, "*/*.json")
 	for _, f := range files {
 		raw, err := fs.ReadFile(adapters.Files, f)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		b.Adapters = append(b.Adapters, json.RawMessage(raw))
 	}
-	update.PublicKey = base64.StdEncoding.EncodeToString(ed25519.PrivateKey(key).Public().(ed25519.PublicKey))
-	out, err := update.Sign(b, key)
+	update.PublicKey = public(k)
+	out, err := update.Sign(b, k)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if _, _, err := update.Open(out); err != nil {
-		return err
-	}
-	_, err = os.Stdout.Write(out)
-	return err
+	_, _, err = update.Open(out)
+	return out, err
 }

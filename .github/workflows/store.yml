@@ -1,11 +1,11 @@
-# The package for the Microsoft Store and the file for WinGet: made and tried on a computer that is thrown away. Nothing is sent anywhere.
+# The packages for the Microsoft Store, WinGet and APT: made and tried on computers that are thrown away. Nothing is sent anywhere.
 name: store
 
 on:
   workflow_dispatch:
   push:
     branches: ["**"]
-    paths: [pack/**, internal/boot/**, main.go, test/store.ps1, test/winget.ps1, .github/workflows/store.yml]
+    paths: [pack/**, internal/boot/**, main.go, test/store.ps1, test/winget.ps1, test/apt.sh, .github/workflows/store.yml]
 
 permissions:
   contents: read
@@ -36,3 +36,19 @@ jobs:
         shell: pwsh
       - run: powershell -NoProfile -ExecutionPolicy Bypass -File test/store.ps1
         shell: pwsh
+
+  apt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: apt-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: sh test/apt.sh

@@ -7,7 +7,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
+
+	"github.com/limulidae/AnyOwl/internal/keep"
 )
 
 // Open shows an address in the person's browser.
@@ -38,3 +41,23 @@ func Self() (string, error) {
 	}
 	return filepath.EvalSymlinks(p)
 }
+
+// Managed tells whether the system's package manager put this program here. Then only that may remove or replace it.
+func Managed() bool { return managed }
+
+const byAPT = "/usr/bin/" + keep.Name
+
+// It is asked once, because a program that was replaced no longer finds itself.
+var managed = func() bool {
+	self, err := Self()
+	return err == nil && runtime.GOOS == "linux" && self == byAPT
+}()
+
+// Newer tells whether the package manager has put another version here since this one started.
+var Newer = func() func() bool {
+	was, err := os.Stat(byAPT)
+	return func() bool {
+		is, e := os.Stat(byAPT)
+		return managed && err == nil && e == nil && !os.SameFile(was, is)
+	}
+}()
