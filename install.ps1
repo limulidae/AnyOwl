@@ -16,14 +16,17 @@
       if ($from -like 'https://*') { Invoke-WebRequest -UseBasicParsing "$from/$f" -OutFile (Join-Path $tmp $f) } else { Copy-Item (Join-Path $from $f) $tmp }
     }
     $want = (Get-Content (Join-Path $tmp 'SHA256SUMS') | Where-Object { $_ -match "\s\*?$([regex]::Escape($file))$" }) -replace '\s.*'
-    $have = (Get-FileHash -Algorithm SHA256 (Join-Path $tmp $file)).Hash
+    # Not with Get-FileHash and Expand-Archive: a PowerShell 5 that was started from a newer one does not find them.
+    $have = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes((Join-Path $tmp $file)))) -replace '-'
     if (-not $want -or $want -ne $have) { throw 'AnyOwl: the downloaded file does not match the published checksum. Nothing was installed.' }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $tmp $file), (Join-Path $tmp 'new'))
     $old = Join-Path $to 'anyowl.exe'
     if (Test-Path $old) { & $old stop }
     New-Item -ItemType Directory -Force $to | Out-Null
     # Windows unlocks the file of a program a moment after the program has ended.
     for ($i = 0; ; $i++) {
-      try { Expand-Archive -Force (Join-Path $tmp $file) $to; break } catch { if ($i -ge 20) { throw }; Start-Sleep -Milliseconds 250 }
+      try { Copy-Item -Force (Join-Path $tmp 'new\*') $to; break } catch { if ($i -ge 20) { throw }; Start-Sleep -Milliseconds 250 }
     }
     & $old install
     if ($LASTEXITCODE) { throw 'AnyOwl: AnyOwl did not start.' }

@@ -115,7 +115,7 @@ if [ -n "$apple" ]; then
 elif [ "$by" != - ]; then
   echo "A rehearsal: signed with a certificate that was made up. Apple has not seen it."
 else
-  echo "There are no secrets of an Apple account, so nobody signed this. A Mac will warn before it opens it."
+  echo "${GITHUB_ACTIONS:+::warning::}The secrets of an Apple account are missing (MAC_CERTIFICATE and four more), so nobody signed this. A Mac will warn before it opens it."
 fi
 
 ditto -c -k --keepParent "$app" dist/AnyOwl-Mac.zip
