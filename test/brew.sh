@@ -12,7 +12,8 @@ at="$(brew --repository "$tap")/Casks"
 mkdir -p "$at"
 sh pack/mac/homebrew/make.sh "$version" dist/AnyOwl-Mac.zip > "$at/anyowl.rb"
 brew trust "$tap" 2>/dev/null || true
-brew style "$at/anyowl.rb" && ok "is written as Homebrew wants it"
+brew style "$at/anyowl.rb" || no "is not written as Homebrew wants it"
+ok "is written as Homebrew wants it"
 # The real address has no file yet.
 sed -i '' "s#url \".*\"#url \"file://$PWD/dist/AnyOwl-Mac.zip\"#" "$at/anyowl.rb"
 grep -q file:// "$at/anyowl.rb" || no "the address was not changed"

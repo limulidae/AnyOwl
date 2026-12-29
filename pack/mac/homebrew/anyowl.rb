@@ -8,7 +8,7 @@ cask "anyowl" do
   desc "Lets any app use the AI you already have"
   homepage "https://github.com/limulidae/AnyOwl"
 
-  depends_on macos: ">= :monterey"
+  depends_on macos: :monterey
 
   # The same as a double click: AnyOwl goes to its place, starts, and starts again when you sign in.
   installer script: {
