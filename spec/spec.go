@@ -65,6 +65,7 @@ func play(ctx context.Context, door string, steps []step, known map[string]strin
 			c.Close(1000, "")
 		}
 	}()
+	answer := "" // For a question with a schema: an answer that fits it.
 	for i, s := range steps {
 		at := func(f string, a ...any) error { return fmt.Errorf("step %d: %s", i+1, fmt.Sprintf(f, a...)) }
 		switch {
@@ -105,7 +106,18 @@ func play(ctx context.Context, door string, steps []step, known map[string]strin
 				return at("the site did not close the connection")
 			}
 		case s.Owl != nil:
-			b, _ := json.Marshal(fill(s.Owl, known))
+			say := fill(s.Owl, known).(map[string]any)
+			if answer != "" && say["id"] == known["id"] {
+				switch say["type"] {
+				case "text": // The first piece, and later the rest.
+					if say["text"] = answer[:1]; s.Owl["n"] != 2.0 {
+						say["text"] = answer[1:]
+					}
+				case "done":
+					say["text"], say["json"] = answer, json.RawMessage(answer)
+				}
+			}
+			b, _ := json.Marshal(say)
 			if err := c.Send(b); err != nil {
 				return at("the site closed the connection")
 			}
@@ -134,6 +146,10 @@ func play(ctx context.Context, door string, steps []step, known map[string]strin
 					}
 					return at("expected %s, but got %s: %s", short(s.Site), short(m), why)
 				}
+				if schema, ok := m["schema"]; ok && m["type"] == "ask" {
+					b, _ := json.Marshal(Sample(schema, whole(steps)))
+					answer = string(b)
+				}
 				break
 			}
 		case s.Do == "ask" && person.Ask != nil:
@@ -141,12 +157,26 @@ func play(ctx context.Context, door string, steps []step, known map[string]strin
 		case s.Do == "stop" && person.Stop != nil:
 			person.Stop()
 		case s.Shows != "" && person.Shows != nil:
-			if err := person.Shows(s.Shows); err != nil {
+			shows := s.Shows
+			if answer != "" && !strings.Contains(answer, shows) {
+				shows = "" // The schema has no place for words.
+			}
+			if err := person.Shows(shows); err != nil {
 				return at("%v", err)
 			}
 		}
 	}
 	return nil
+}
+
+// whole is the answer that a case gives in words.
+func whole(steps []step) string {
+	for _, s := range steps {
+		if t, ok := s.Owl["text"].(string); ok && s.Owl["type"] == "done" {
+			return t
+		}
+	}
+	return ""
 }
 
 // lacks says in words what a site did not do.

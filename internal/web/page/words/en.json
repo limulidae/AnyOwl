@@ -100,6 +100,7 @@
     "chat.paused": "AnyOwl is paused on your computer",
     "chat.paused_how": "Go on there, and this page can ask again.",
     "chat.paused_short": "Paused",
+    "chat.refused": "You said no in AnyOwl. If you change your mind, press the button again.",
     "chat.same": "AnyOwl shows the same four characters before you allow it.",
     "chat.say": "Write a message",
     "chat.send": "Send",

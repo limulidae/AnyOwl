@@ -210,6 +210,38 @@ class Site(unittest.IsolatedAsyncioTestCase):
         self.server.should_exit = True
         await self.running
 
+    async def test_no_and_one_of_several(self):
+        for n in (1, 2):
+            store, shared = MemoryStore(), MemoryBus()
+            sites = [OwlSite("Tea house", f"http://localhost:{9882 + n}/owl", store=store, bus=FarBus(shared) if n > 1 else shared) for _ in range(n)]
+            a, b = sites[0], sites[-1]
+            await self.serve(sites, 9882 + n)
+
+            async def until(f):
+                for _ in range(100):
+                    if f(s := await b.status("ida")):
+                        return s
+                    await asyncio.sleep(0.02)
+                self.fail(s)
+
+            code = await a.link("ida")
+            await asyncio.to_thread(self.person.call, "POST", "/ui/knock", {"site": code["site"], "code": code["code"]})
+            await until(lambda s: s["asking"] and not s["refused"] and not s["linked"])
+            asked = (await asyncio.to_thread(self.person.call, "GET", "/ui/state?rev=-1"))["links"][0]
+            await asyncio.to_thread(self.person.call, "POST", "/ui/links/" + asked["id"], {"yes": False})
+            await until(lambda s: s["refused"] and not s["asking"])
+            await b.link("ida")
+            await until(lambda s: not s["refused"])
+            await self.link(a, "ida")
+            await self.link(a, "ida")
+            s = await until(lambda s: len(s["computers"]) == 2 and all(c["on"] and c["name"] for c in s["computers"]))
+            await b.unlink("ida", s["computers"][0]["id"])
+            await until(lambda s: len(s["computers"]) == 1 and s["computers"][0]["on"])
+            await a.unlink("ida")
+            await until(lambda s: not s["linked"])
+            self.server.should_exit = True
+            await self.running
+
     async def test_unlinked_while_it_calls(self):
         store = MemoryStore()
         site = OwlSite("Tea house", "http://localhost/owl", store=store)

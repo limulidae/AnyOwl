@@ -6,6 +6,7 @@ const $ = id => document.getElementById(id)
 const w = {
   title: 'Chat with the AI you already have',
   why: 'This site has no AI and never asks for a key. AnyOwl on your computer answers with your own AI, and you decide what it may do.',
+  refused: 'You said no in AnyOwl. If you change your mind, press the button again.',
   code: 'code',
   same: 'AnyOwl shows the same four characters before you allow it.',
   open: 'Open AnyOwl',
@@ -33,7 +34,7 @@ const w = {
   lost: 'The connection to this site was lost. Try again.',
 }
 Object.assign(w, self.words) // A site in more languages puts its own words here, before this file.
-let me = null, code = null, after = '', going = null, off = 0, dropped = false
+let me = null, code = null, no = false, after = '', going = null, off = 0, dropped = false
 
 const api = async (path, body) => {
   const r = await fetch('/api/' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {})
@@ -45,6 +46,7 @@ function draw() {
   for (const el of document.querySelectorAll('[data-t]')) el.textContent = w[el.dataset.t]
   $('text').placeholder = w.say
   $('send').textContent = going ? w.stop : w.send
+  document.querySelector('#link > p').textContent = no ? w.refused : w.why
   if (!me) return
   if (me.app) document.title = $('name').textContent = me.app
   const s = me.status, first = s && s.ai.find(a => a.ready)
@@ -146,6 +148,8 @@ async function follow() {
       const was = me && me.linked, there = me && me.status
       me = await api('me')
       off = me.linked && !me.status ? off || Date.now() : 0
+      if (me.refused) { no = true; code = null } // A code is good for one question only.
+      if (me.linked && !gone()) no = false
       if ((!me.linked || gone()) && (!code || Date.now() - code.at > 9 * 60e3)) code = { ...await api('link', {}), at: Date.now() }
       if (me.linked && !gone()) code = null
       if (me.linked && was === false) { after = ''; $('talk').replaceChildren() } // A new link knows nothing of what was said before.
@@ -166,7 +170,7 @@ const tell = (which, kind) => { document.querySelector('#new p').dataset.t = whi
 if (phone) { tell('new_phone', 'phone'); $('open').hidden = true }
 $('get').onclick = () => tell('new_got', 'got')
 // A browser does not say whether AnyOwl opened. But when it does, or when the browser asks about it, this page loses the focus.
-$('open').onclick = () => setTimeout(() => { if (document.hasFocus()) tell('new_silent', 'silent') }, 2500)
+$('open').onclick = () => { no = false; draw(); setTimeout(() => { if (document.hasFocus()) tell('new_silent', 'silent') }, 2500) }
 
 draw()
 follow()

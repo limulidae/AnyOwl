@@ -35,7 +35,7 @@ func (s *Site) Chat(owl, door string) http.Handler {
 	m.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }) // Asked for before the page is read.
 	m.Handle("GET /owl", s)
 	m.HandleFunc("GET /api/me", func(w http.ResponseWriter, r *http.Request) {
-		give(w, map[string]any{"app": s.words(r)["app"], "linked": s.Linked(me), "status": s.Status(me)})
+		give(w, map[string]any{"app": s.words(r)["app"], "linked": s.Linked(me), "refused": s.Refused(me), "status": s.Status(me)})
 	})
 	m.HandleFunc("POST /api/link", func(w http.ResponseWriter, _ *http.Request) {
 		code := s.Code(me)

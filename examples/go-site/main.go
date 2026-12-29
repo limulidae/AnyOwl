@@ -68,6 +68,7 @@ type question struct {
 var (
 	mu        sync.Mutex
 	codes     = map[string]string{}    // code => account
+	refused   = map[string]bool{}      // the accounts that said no in AnyOwl
 	computers = map[string]*computer{} // by the SHA-256 of the token, so that nobody can use a stolen file
 	questions = map[string]*question{}
 )
@@ -93,7 +94,7 @@ func main() {
 
 func showMe(w http.ResponseWriter, r *http.Request) {
 	mu.Lock()
-	answer := object{"linked": false, "status": nil}
+	answer := object{"linked": false, "refused": refused[me(r)], "status": nil}
 	if c := choose(me(r)); c != nil {
 		answer = object{"linked": true, "status": c.status}
 	}
@@ -108,6 +109,7 @@ func newCode(w http.ResponseWriter, r *http.Request) {
 	code, site := rand.Text()[:10], address+"/owl"
 	mu.Lock()
 	codes[code] = me(r)
+	delete(refused, me(r))
 	mu.Unlock()
 	time.AfterFunc(10*time.Minute, func() { useCode(code) })
 	open := "anyowl://link?site=" + url.QueryEscape(site) + "&code=" + code
@@ -293,6 +295,11 @@ func door(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			l.say(object{"type": "who", "app": name, "about": about, "account": account})
+		case c == nil && m.Type == "no" && account != "":
+			mu.Lock()
+			refused[account] = true
+			mu.Unlock()
+			return
 		case c == nil && m.Type == "agree" && account != "":
 			token := rand.Text() + rand.Text()
 			mu.Lock()

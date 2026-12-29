@@ -33,15 +33,20 @@ export interface Line {
   on(event: 'close', f: () => void): unknown
 }
 
+/** One of the person's computers. `id` is only for unlink(): nobody can sign in with it. */
+export interface Computer { id: string; name: string; since: number; on: boolean; ready: boolean; paused: boolean }
+
 export interface Site {
   upgrade(req: IncomingMessage, socket: Duplex, head: Buffer): boolean
   accept(line: Line): void
   link(account: string, more?: { name?: string }): Promise<{ code: string; check: string; site: string; open: string; openRunning: string }>
-  status(account: string): Promise<{ linked: boolean; on: boolean; ready: boolean; paused: boolean; computer?: string; ai: About[]; left: number }>
+  /** `asking`: AnyOwl is asking the person at this moment. `refused`: they did not allow the connection. A new link() clears this. */
+  status(account: string): Promise<{ linked: boolean; on: boolean; ready: boolean; paused: boolean; computer?: string; ai: About[]; left: number; asking: boolean; refused: boolean; computers: Computer[] }>
   ai(account: string): AI
   /** Stops a question by its `id`. You can call it from any request or server. */
   stop(account: string, id: string): void
-  unlink(account: string): Promise<void>
+  /** Disconnects all computers of the account, or only the one with this `id` from status(). */
+  unlink(account: string, computer?: string): Promise<void>
   close(): void
 }
 

@@ -100,6 +100,7 @@ class OwlSite:
         self.store, self.bus = store or MemoryStore(), bus or MemoryBus()
         self.delay = getattr(self.bus, "delay", 0.3)
         self._later: set[asyncio.Task] = set()
+        self._asked: dict[str, "_Asked"] = {}
 
     async def _tell(self, channel: str, v: dict) -> None:
         await _settled(self.bus.publish("owl:" + channel, json.dumps(v)))
@@ -153,10 +154,19 @@ class OwlSite:
                 return await say({"type": "refused"})
             who = {"type": "who", "app": self.app, "account": link.get("name") or link["account"]}
             await say({**who, **{k: v for k, v in (("about", self.about), ("needs", self.needs)) if v}})
-            m = await hear(15 * 60)
+            await self._ask(link["account"], "asking")
+            m = None
+            try:
+                m = await hear(16 * 60)
+            finally:
+                if m and m.get("type") == "no":
+                    await self._ask(link["account"], "no")
+                elif (a := self._asked.get(link["account"])) and a.state == "asking":
+                    await a.end()
             if m and m.get("type") == "agree":
                 token = secrets.token_urlsafe(32)
                 await self.store.put_token(_digest(token), {"account": link["account"], "computer": str(m.get("computer", ""))[:100], "since": time.time()})
+                await self._tell("new:" + link["account"], {"linked": True})
                 await say({"type": "linked", "token": token})
             return
         key = _digest(str(m.get("token", "")))
@@ -214,24 +224,43 @@ class OwlSite:
                 await off()
             await here(gone=True)
 
+    async def _ask(self, account: str, state: str) -> None:
+        if old := self._asked.get(account):
+            await old.end()
+        self._asked[account] = a = _Asked(self, account, state)
+        await a.begin()
+
     async def link(self, account: str, name: str | None = None) -> dict:
         """A code for the person who is signed in, good once and for ten minutes. `name` is how they know their account."""
         code = "".join(secrets.choice(_LETTERS) for _ in range(10))
         await self.store.put_code(_digest(code), {"account": account, "name": name, "until": time.time() + 600})
+        await self._tell("new:" + account, {})
         to = f"site={quote(self.url, safe='')}&code={code}"
         return {"code": code, "check": code[:4], "site": self.url, "open": "anyowl://link?" + to, "open_running": "http://127.0.0.1:7717/connect#" + to}
 
     async def status(self, account: str) -> dict:
         """Whether the person linked a computer, and what the one that would answer says of itself: `linked`, `on` (it is connected now),
-        `ready` (it can answer), `paused` (the person paused it), `computer` (its name), `ai` (what can answer, with `can`) and `left` (questions left today)."""
+        `ready` (it can answer), `paused` (the person paused it), `computer` (its name), `ai` (what can answer, with `can`), `left` (questions left today),
+        `asking` (AnyOwl is asking the person at this moment), `refused` (they did not allow the connection; a new link() clears this) and `computers`
+        (all of them, each with `id`, `name`, `since`, `on`, `ready` and `paused`)."""
+        last: dict = {}
+        off = await self._listen("asked:" + account, lambda a: last.update(a) if a["at"] >= last.get("at", 0) else None)
+        try:
+            return await self._status(account, last)
+        finally:
+            await off()
+
+    async def _status(self, account: str, last: dict) -> dict:
+        kept = await self.store.list_tokens(account)
         async with _Follow(self, account) as f:
             end = time.monotonic() + self.delay
-            while not (f.now() and f.now()["status"]["ready"]) and (left := end - time.monotonic()) > 0:
+            while not (f.now() and f.now()["status"]["ready"] and len(f.all()) >= len(kept)) and (left := end - time.monotonic()) > 0:
                 await f.news(left)
             await asyncio.sleep(0)
-            here = f.now()
+            here, said = f.now(), {v["key"]: v["status"] for v in f.all()}
         s = here["status"] if here else {}
-        return {"linked": bool(here) or bool(await self.store.list_tokens(account)), "on": bool(here), "ready": bool(s.get("ready")), "paused": bool(s.get("paused")), "computer": here and here["computer"], "ai": s.get("ai", []), "left": s.get("left", 0)}
+        computers = [{"id": k["digest"], "name": k.get("computer"), "since": k.get("since"), "on": k["digest"] in said, "ready": bool(said.get(k["digest"], {}).get("ready")), "paused": bool(said.get(k["digest"], {}).get("paused"))} for k in kept]
+        return {"asking": last.get("state") == "asking", "refused": last.get("state") == "no", "computers": computers, "linked": bool(here or kept), "on": bool(here), "ready": bool(s.get("ready")), "paused": bool(s.get("paused")), "computer": here and here["computer"], "ai": s.get("ai", []), "left": s.get("left", 0)}
 
     def ai(self, account: str) -> "SiteAI":
         """The person's own AI."""
@@ -242,15 +271,53 @@ class OwlSite:
         self._stop_later(account, id, None)
 
     def _stop_later(self, account: str, id: str, key: str | None) -> None:
-        task = asyncio.ensure_future(SiteAI(self, account)._stop(id, key))
+        self._keep(SiteAI(self, account)._stop(id, key))
+
+    def _keep(self, work) -> None:
+        task = asyncio.ensure_future(work)
         self._later.add(task)
         task.add_done_callback(self._later.discard)
 
-    async def unlink(self, account: str) -> None:
-        """Forgets all of a person's computers."""
+    async def unlink(self, account: str, computer: str | None = None) -> None:
+        """Forgets all of a person's computers, or the one with this `id` from status()."""
         for t in await self.store.list_tokens(account):
+            if computer is not None and t["digest"] != computer:
+                continue
             await self.store.drop_token(t["digest"])
             await self._tell("to:" + t["digest"], {"type": "bye"})
+
+
+class _Asked:
+    """Somebody who is being asked by their AnyOwl, or said no. The server that held the line knows it, and answers for it when one asks who is here."""
+
+    def __init__(self, site: OwlSite, account: str, state: str):
+        self._site, self._account, self.state, self._at, self._offs, self._late = site, account, state, time.time(), [], None
+
+    async def begin(self) -> None:
+        loop = asyncio.get_running_loop()
+
+        def soon(f):
+            loop.call_soon_threadsafe(lambda: self._site._keep(f()))
+
+        self._offs = [
+            await self._site._listen("who:" + self._account, lambda _: soon(self._tell)),
+            await self._site._listen("new:" + self._account, lambda m: soon(self.end) if m.get("linked") or self.state == "no" else None),
+        ]
+        self._late = loop.call_later(15 * 60, lambda: self._site._keep(self.end()))
+        await self._tell()
+
+    async def _tell(self) -> None:
+        if self._site._asked.get(self._account) is self:
+            await self._site._tell("asked:" + self._account, {"state": self.state, "at": self._at})
+
+    async def end(self) -> None:
+        if self._site._asked.get(self._account) is self:
+            del self._site._asked[self._account]
+        if self._late:
+            self._late.cancel()
+        offs, self._offs = self._offs, []
+        for off in offs:
+            await off()
 
 
 class _Follow:

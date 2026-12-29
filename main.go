@@ -512,9 +512,14 @@ func checkSite(args []string) error {
 		return errors.New("this is not the WebSocket address of a website; " + use)
 	}
 	person := spec.Person{
-		Ask:   func() { fmt.Println("     Now ask a question on your site.") },
-		Stop:  func() { fmt.Println("     Now stop the question.") },
-		Shows: func(words string) error { fmt.Printf("     Your site should show: %s\n", words); return nil },
+		Ask:  func() { fmt.Println("     Now ask a question on your site.") },
+		Stop: func() { fmt.Println("     Now stop the question.") },
+		Shows: func(words string) error {
+			if words != "" {
+				fmt.Printf("     Your site should show: %s\n", words)
+			}
+			return nil
+		},
 	}
 	if asks == "" {
 		fmt.Println("You are the user of your site. When this test tells you to, ask a question on your site, or stop it. You have two minutes for each.")
@@ -542,7 +547,7 @@ func checkSite(args []string) error {
 		}
 		person.Shows = func(words string) error {
 			_ = c.Wait()
-			if strings.Contains(words, "stopped") {
+			if words == "" || strings.Contains(words, "stopped") {
 				return nil // It was ended to stop it, and shows nothing any more.
 			}
 			if strings.Contains(said.String(), "NOT THIS") || !strings.Contains(strings.Join(strings.Fields(said.String()), " "), words) {

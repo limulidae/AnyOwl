@@ -60,6 +60,7 @@ public class Server {
 
     static final Map<String, Object> STOP = Map.of();
     static final Map<String, Code> codes = new ConcurrentHashMap<>();
+    static final Set<String> refused = ConcurrentHashMap.newKeySet(); // The accounts that said no in AnyOwl
     static final Map<String, Question> questions = new ConcurrentHashMap<>(); // By account and id, so that nobody can reach another person's question.
     static final SecureRandom random = new SecureRandom();
 
@@ -98,7 +99,7 @@ public class Server {
                 case "GET /api/me" -> {
                     Computer computer = newest(account);
                     reply(out, "200 OK", "application/json", Json.write(object("linked", computersOf(account).findAny().isPresent(),
-                        "status", computer == null ? null : computer.line.status)));
+                        "refused", refused.contains(account), "status", computer == null ? null : computer.line.status)));
                 }
                 case "POST /api/link" -> {
                     String code = newCode(account);
@@ -139,6 +140,7 @@ public class Server {
         codes.values().removeIf(c -> c.until < now);
         String code = random.ints(8, 0, 31).mapToObj(i -> "ABCDEFGHJKMNPQRSTUVWXYZ23456789".substring(i, i + 1)).collect(joining());
         codes.put(code, new Code(account, now + 600_000));
+        refused.remove(account);
         return code;
     }
 
@@ -259,7 +261,10 @@ public class Server {
                 return;
             }
             say(object("type", "who", "app", NAME, "about", ABOUT, "account", code.account));
-            while (!text(hear(), "type").equals("agree")) continue; // If the person says no, AnyOwl closes the connection.
+            if (!text(hear(), "type").equals("agree")) { // The person said no.
+                refused.add(code.account);
+                return;
+            }
             byte[] secret = new byte[32];
             random.nextBytes(secret);
             String token = HexFormat.of().formatHex(secret);

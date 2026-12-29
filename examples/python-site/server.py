@@ -68,7 +68,7 @@ def me(request):
 
 async def about_me(request):
     s = await owl.status(me(request))
-    return JSONResponse({"linked": s["linked"], "status": s if s["on"] else None})
+    return JSONResponse({"linked": s["linked"], "refused": s["refused"], "status": s if s["on"] else None})
 
 
 async def link(request):

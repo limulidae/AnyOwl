@@ -51,9 +51,22 @@ export function owlSite({ app, about, needs, url, store = memoryStore(), bus = m
     return Object.assign(() => Promise.resolve(off).then(f => f?.()), { ready: off })
   }
 
+  // Who is being asked by their AnyOwl, and who said no. The server that held the line knows it, and answers for it when one asks who is here.
+  const asked = new Map()
+  function ask(account, state) {
+    asked.get(account)?.end()
+    const at = Date.now(), here = () => tell('asked:' + account, { state, at })
+    const end = () => { clearTimeout(late); for (const off of offs) off(); if (asked.get(account)?.end === end) asked.delete(account) }
+    const offs = [listen('who:' + account, here), listen('new:' + account, m => { if (m.linked || state === 'no') end() })]
+    const late = setTimeout(end, 15 * 60_000)
+    late.unref?.()
+    asked.set(account, { state, end })
+    here()
+  }
+
   /** One line, from hello to the end. `line` has send(text) and close(code), and tells on('message') and on('close'). */
   function accept(line) {
-    let link = null, me = null, turn = Promise.resolve(), over = false
+    let link = null, me = null, turn = Promise.resolve(), over = false, answered = false
     const offs = []
     const say = v => { if (!over) line.send(JSON.stringify(v)) }
     const late = setTimeout(() => { if (!me && !link) line.close(1002) }, 10_000)
@@ -66,15 +79,19 @@ export function owlSite({ app, about, needs, url, store = memoryStore(), bus = m
       over = true
       clearTimeout(late)
       lines.delete(line)
+      if (link && !answered && asked.get(link.account)?.state === 'asking') asked.get(link.account).end()
       for (const off of offs) off()
       if (me) tell('at:' + me.account, { key: me.key, since: me.since, status: null })
     }
 
     async function first(m) {
       if (link) {
+        answered = true
+        if (m.type === 'no') { ask(link.account, 'no'); return line.close(1000) }
         if (m.type !== 'agree') return line.close(1002)
         const token = randomBytes(32).toString('base64url')
         await store.putToken(digest(token), { account: link.account, computer: String(m.computer || '').slice(0, 100), since: Date.now() })
+        tell('new:' + link.account, { linked: true })
         say({ type: 'linked', token })
         return line.close(1000)
       }
@@ -83,6 +100,8 @@ export function owlSite({ app, about, needs, url, store = memoryStore(), bus = m
         const l = await store.takeCode(digest(String(m.code).toUpperCase()))
         if (!l || l.until < Date.now()) { say({ type: 'refused' }); return line.close(1000) }
         link = l
+        if (over) return
+        ask(link.account, 'asking')
         return say({ type: 'who', app, about, needs, account: l.name || l.account })
       }
       const key = digest(m.token || ''), l = await store.getToken(key)
@@ -161,29 +180,38 @@ export function owlSite({ app, about, needs, url, store = memoryStore(), bus = m
     async link(account, { name } = {}) {
       const all = code(10)
       await store.putCode(digest(all), { account, name, until: Date.now() + 10 * 60_000 })
+      tell('new:' + account, {})
       const to = `site=${encodeURIComponent(url)}&code=${all}`
       return { code: all, check: all.slice(0, 4), site: url, open: 'anyowl://link?' + to, openRunning: 'http://127.0.0.1:7717/connect#' + to }
     },
 
-    /** Whether the person linked a computer, and what the one that would answer says of itself. */
+    /** Whether the person linked a computer, what the one that would answer says of itself, and which others there are. */
     async status(account) {
-      const f = follow(account)
+      let last = null
+      const f = follow(account), off = listen('asked:' + account, a => { if (!last || a.at >= last.at) last = a })
       try {
+        const kept = await store.listTokens(account)
+        await off.ready
         await f.ask()
-        for (const end = Date.now() + delay; !f.now()?.status.ready && Date.now() < end;) await f.news(end - Date.now())
+        for (const end = Date.now() + delay; !(f.now()?.status.ready && f.all().length >= kept.length) && Date.now() < end;) await f.news(end - Date.now())
         const l = f.now()
-        return { linked: !!l || (await store.listTokens(account)).length > 0, on: !!l, ready: !!l?.status.ready, paused: !!l?.status.paused, computer: l?.computer, ai: l?.status.ai ?? [], left: l?.status.left ?? 0 }
-      } finally { f.off() }
+        return {
+          linked: !!l || kept.length > 0, on: !!l, ready: !!l?.status.ready, paused: !!l?.status.paused, computer: l?.computer, ai: l?.status.ai ?? [], left: l?.status.left ?? 0,
+          asking: last?.state === 'asking', refused: last?.state === 'no',
+          computers: kept.map(k => { const s = f.now(k.digest)?.status; return { id: k.digest, name: k.computer, since: k.since, on: !!s, ready: !!s?.ready, paused: !!s?.paused } }),
+        }
+      } finally { f.off(); off() }
     },
 
     /** The person's own AI. */
     ai: account => new AI(question => {
       const id = question.id ?? randomUUID(), got = []
-      let wake = () => {}, stopped = false, to = null, ended = () => {}
+      let wake = () => {}, stopped = false, to = null, over = false, ended = () => {}
       const end = new Promise(r => { ended = r })
       const come = e => { got.push(e); wake() }
       return {
         async stop() {
+          if (over) return
           stopped = true
           if (!to) come({ type: 'error', code: 'stopped', message: 'The question was stopped.', fix: 'Ask again if you still want an answer.' })
           if (to || question.id) stopAt(account, to?.key, id) // Asked before under this name, it may be running at one of them.
@@ -207,8 +235,9 @@ export function owlSite({ app, about, needs, url, store = memoryStore(), bus = m
             for (let lost = began; ;) {
               while (got.length) {
                 const e = got.shift()
+                over = e.type === 'done' || e.type === 'error'
                 yield e
-                if (e.type === 'done' || e.type === 'error') return
+                if (over) return
               }
               // Asked of one computer, it stays with that one; when its line comes back, it goes on from what was seen.
               const l = f.now(to?.key)
@@ -229,9 +258,10 @@ export function owlSite({ app, about, needs, url, store = memoryStore(), bus = m
     /** Stops a question by the `id` it was asked with, from anywhere: another request, or after this server was started anew. */
     stop(account, id) { stopAt(account, null, id).catch(() => {}) },
 
-    /** Forgets all of a person's computers. */
-    async unlink(account) {
+    /** Forgets all of a person's computers, or the one with this `id` from status(). */
+    async unlink(account, computer) {
       for (const t of await store.listTokens(account)) {
+        if (computer !== undefined && t.digest !== computer) continue
         await store.dropToken(t.digest)
         tell('to:' + t.digest, { type: 'bye' })
       }

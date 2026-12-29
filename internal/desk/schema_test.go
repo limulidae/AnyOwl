@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/limulidae/AnyOwl/spec"
 )
 
 func TestAnswerIsHeldToItsSchema(t *testing.T) {
@@ -85,4 +87,22 @@ func FuzzSchema(f *testing.F) {
 			t.Fatal(d)
 		}
 	})
+}
+
+// What a site is given for a question with a schema, when it is checked, fits that schema.
+func TestSample(t *testing.T) {
+	for _, s := range []string{
+		`{"type":"object","properties":{"title":{"type":"string"},"n":{"type":"integer","minimum":3},"tags":{"type":"array","minItems":2,"items":{"enum":["a","b"]}}},"required":["title","n","tags"],"additionalProperties":false}`,
+		`{"$defs":{"node":{"type":"object","properties":{"name":{"type":"string","maxLength":5},"kids":{"type":"array","items":{"$ref":"#/$defs/node"}}},"required":["name","kids"]}},"$ref":"#/$defs/node"}`,
+		`{"type":["string","null"],"minLength":60}`, `{"anyOf":[{"type":"number","exclusiveMinimum":1},{"type":"null"}]}`, `{"type":"array","maxItems":0}`, `{"const":{"a":1}}`, `{"type":"boolean"}`, `{"allOf":[{"type":"object","properties":{"a":{"type":"null"}},"required":["a"]},{"type":"object","required":["b"]}]}`, `true`,
+	} {
+		var v any
+		if err := json.Unmarshal([]byte(s), &v); err != nil {
+			t.Fatal(err)
+		}
+		b, _ := json.Marshal(spec.Sample(v, "One two three four."))
+		if bad := fits(json.RawMessage(s), b); bad != "" || len(b) > 100_000 {
+			t.Errorf("%s: %s: %.200s", s, bad, b)
+		}
+	}
 }

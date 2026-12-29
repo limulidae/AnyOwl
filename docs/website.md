@@ -68,11 +68,11 @@ async for words in owl.ai("mei").stream("Hello"):
 <!-- tabs -->
 ```js Node
 const s = await owl.status('mei')
-const show = !s.linked ? 'button' : !s.on ? 'your computer is off' : s.paused ? 'you paused AnyOwl' : !s.ready ? 'no AI is ready' : 'chat'
+const show = s.asking ? 'look at AnyOwl' : s.refused ? 'button, and: you said no' : !s.linked ? 'button' : !s.on ? 'your computer is off' : s.paused ? 'you paused AnyOwl' : !s.ready ? 'no AI is ready' : 'chat'
 ```
 ```python Python
 s = await owl.status("mei")
-show = "button" if not s["linked"] else "your computer is off" if not s["on"] else "you paused AnyOwl" if s["paused"] else "no AI is ready" if not s["ready"] else "chat"
+show = "look at AnyOwl" if s["asking"] else "button, and: you said no" if s["refused"] else "button" if not s["linked"] else "your computer is off" if not s["on"] else "you paused AnyOwl" if s["paused"] else "no AI is ready" if not s["ready"] else "chat"
 ```
 <!-- /tabs -->
 
@@ -97,7 +97,9 @@ This is one small chat, the same in each language. It is complete: the button, t
 - **Restart during an answer.** After a restart, the package does not know the open questions any more. If an answer must survive a restart, save the question with your own `id`. When the server runs again, ask the question again with the same `id` within 20 minutes. AnyOwl gives the same answer and does not ask the AI twice.
 - **Stop.** In Node, call `answer.stop()`. In Python, leave the loop or cancel its task. From another request, or after a restart, call `owl.stop(account, id)`.
 - **Another computer.** If the person's computer has been disconnected for some time, keep the button easy to find. They may not have the old computer any more.
-- **Disconnect.** `owl.unlink(account)` disconnects all computers of a person.
+- **No.** If the person does not allow the connection, `status` says `refused`. Create a new code then: a code works only once.
+- **Several computers.** `status` lists them in `computers`, each with a name and whether it is on.
+- **Disconnect.** `owl.unlink(account)` disconnects all computers of a person. `owl.unlink(account, id)` disconnects one, with its `id` from `computers`.
 - **Python:** `pip install uvicorn` alone does not support WebSocket. Install `websockets` too.
 
 ## Test your website

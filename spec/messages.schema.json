@@ -103,7 +103,7 @@
         { "type": "object", "required": ["type"], "properties": { "type": { "const": "agree" }, "computer": { "type": "string" } } },
         { "type": "object", "required": ["type", "ready", "paused", "left"], "properties": { "type": { "const": "status" }, "ready": { "type": "boolean" }, "paused": { "type": "boolean" }, "left": { "type": "integer" }, "ai": { "type": "array", "items": { "$ref": "#/$defs/about" } } } },
         { "$ref": "#/$defs/event" },
-        { "type": "object", "required": ["type"], "properties": { "type": { "enum": ["pong", "bye"] } } }
+        { "type": "object", "required": ["type"], "properties": { "type": { "enum": ["no", "pong", "bye"] } } }
       ]
     },
     "site says": {

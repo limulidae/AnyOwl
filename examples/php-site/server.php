@@ -45,6 +45,7 @@ final class Question {
 final class Site {
     private array $connections = [];
     private array $codes = [];      // code => [account, valid until]
+    private array $refused = [];    // account => true, after the person said no in AnyOwl
     private array $tokens = [];     // SHA-256 of a token => account
     private array $computers = [];  // SHA-256 of a token => its connection. The one that connected last is at the end.
     private array $questions = [];  // "account id" => Question, until it is answered
@@ -62,11 +63,12 @@ final class Site {
         if (!str_starts_with($what, 'GET ') && ($headers['sec-fetch-site'] ?? 'same-origin') !== 'same-origin') {
             $c->reply(403); // The request comes from the page of another website.
         } elseif ($what === 'GET /api/me') {
-            $me = ['linked' => in_array($account, $this->tokens, true), 'status' => $this->computerOf($account)?->status];
+            $me = ['linked' => in_array($account, $this->tokens, true), 'refused' => isset($this->refused[$account]), 'status' => $this->computerOf($account)?->status];
             $c->reply(200, 'application/json', json($me));
         } elseif ($what === 'POST /api/link') {
             $code = strtoupper(bin2hex(random_bytes(6)));
             $this->codes = array_filter($this->codes, fn($known) => $known[1] > time()) + [$code => [$account, time() + 600]];
+            unset($this->refused[$account]);
             $open = 'anyowl://link?site=' . rawurlencode($this->door) . "&code=$code";
             $c->reply(200, 'application/json', json(['code' => $code, 'site' => $this->door, 'open' => $open]));
         } elseif ($what === 'POST /api/ask') {
@@ -143,6 +145,9 @@ final class Site {
         $type = field($m, 'type');
         if ($type === 'hello' && $c->account === '') {
             $this->hello($c, field($m, 'code'), hash('sha256', field($m, 'token')));
+        } elseif ($type === 'no' && $c->account !== '' && $c->computer === '') {
+            $this->refused[$c->account] = true;
+            $this->drop($c);
         } elseif ($type === 'agree' && $c->account !== '' && $c->computer === '') {
             $token = bin2hex(random_bytes(32));
             $this->keep([hash('sha256', $token) => $c->account] + $this->tokens);

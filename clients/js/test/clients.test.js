@@ -142,7 +142,7 @@ const link = async (s, account) => {
 test('a site is answered by the person\'s own computer, through a broken line too', async t => {
   const { sites: [s], move, end } = await site()
   t.after(end)
-  assert.deepEqual(await s.status('mei'), { linked: false, on: false, ready: false, paused: false, computer: undefined, ai: [], left: 0 })
+  assert.deepEqual(await s.status('mei'), { linked: false, on: false, ready: false, paused: false, computer: undefined, ai: [], left: 0, asking: false, refused: false, computers: [] })
   const l = await link(s, 'mei')
   await assert.rejects(person('POST', '/ui/knock', { site: l.site, code: l.code }), /site_code/)
   const ai = s.ai('mei')
@@ -175,6 +175,30 @@ test('a site is answered by the person\'s own computer, through a broken line to
   await s.unlink('mei')
   await wait(300)
   assert.equal((await s.status('mei')).linked, false)
+})
+
+for (const n of [1, 2]) test(`a no is known at once, and one of several computers can be unlinked, with ${n} server${n > 1 ? 's' : ''}`, async t => {
+  const { sites, end } = await site(n), a = sites[0], b = sites.at(-1)
+  t.after(end)
+  const until = async f => { for (let i = 0; !f(await b.status('ida')); i++) { assert.ok(i < 100, JSON.stringify(await b.status('ida'))); await wait(20) } }
+  const l = await a.link('ida')
+  assert.equal((await b.status('ida')).asking, false)
+  await person('POST', '/ui/knock', { site: l.site, code: l.code })
+  await until(s => s.asking && !s.refused && !s.linked)
+  await person('POST', '/ui/links/' + (await person('GET', '/ui/state?rev=-1')).links[0].id, { yes: false })
+  await until(s => !s.asking && s.refused && !s.linked)
+  assert.equal((await b.status('tom')).refused, false)
+  await b.link('ida')
+  await until(s => !s.refused)
+  await link(a, 'ida')
+  await link(a, 'ida')
+  await until(s => s.computers.length === 2 && s.computers.every(c => c.on && c.ready && c.name) && !s.asking && !s.refused)
+  await b.unlink('tom', (await b.status('ida')).computers[0].id)
+  assert.equal((await b.status('ida')).computers.length, 2)
+  await b.unlink('ida', (await b.status('ida')).computers[0].id)
+  await until(s => s.computers.length === 1 && s.computers[0].on)
+  await a.unlink('ida')
+  await until(s => !s.linked)
 })
 
 test('a computer that is unlinked is gone at once, also when it was just calling, or is slow to hang up', async () => {

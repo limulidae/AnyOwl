@@ -207,7 +207,10 @@ func line(s string, most int) string {
 func Line(s string, most int) string { return line(s, most) }
 
 // No turns a site away.
-func (w *Waiting) No() { w.conn.Close(1000, "the person said no") }
+func (w *Waiting) No() {
+	_ = say(w.conn, map[string]any{"type": "no"})
+	w.conn.Close(1000, "the person said no")
+}
 
 // Yes links the site: only now is it told which computer this is, and only now does it give what we come back with.
 func (l *Lines) Yes(w *Waiting, rights keep.Rights) (keep.App, error) {

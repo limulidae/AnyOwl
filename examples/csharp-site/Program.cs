@@ -27,6 +27,7 @@ void Save() => File.WriteAllText(file, JsonSerializer.Serialize(computers.ToDict
 string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
 var codes = new Dictionary<string, (string Account, DateTime Until)>();
+var refused = new HashSet<string>(); // The accounts that said no in AnyOwl
 var questions = new Dictionary<string, Question>(); // The questions that have no answer yet, by id.
 var door = new object(); // Lock this before you read or change any of these.
 
@@ -46,7 +47,7 @@ app.UseWebSockets();
 
 app.MapGet("/api/me", (HttpContext http) =>
 {
-    lock (door) return Results.Json(new { linked = computers.Values.Any(c => c.Account == Me(http)), status = Best(Me(http))?.Status?.DeepClone() });
+    lock (door) return Results.Json(new { linked = computers.Values.Any(c => c.Account == Me(http)), refused = refused.Contains(Me(http)), status = Best(Me(http))?.Status?.DeepClone() });
 });
 
 app.MapPost("/api/link", (HttpContext http) =>
@@ -56,6 +57,7 @@ app.MapPost("/api/link", (HttpContext http) =>
     {
         foreach (var old in codes.Where(c => c.Value.Until < DateTime.UtcNow)) codes.Remove(old.Key);
         codes[code] = (Me(http), DateTime.UtcNow.AddMinutes(10));
+        refused.Remove(Me(http));
     }
     // YOURS: behind a proxy, write your public address here, as https://your.site/owl
     var site = $"{http.Request.Scheme}://{http.Request.Host}/owl";
@@ -124,7 +126,9 @@ async Task<Computer?> Meet(Line line)
         {
             // YOURS: the name of your site, and what it uses the AI for.
             await line.Say(new { type = "who", app = "Small talk", account = link.Account, about = "A small chat" });
-            if ((string?)(await line.Hear(TimeSpan.FromMinutes(10)))?["type"] != "agree") return null;
+            var said = (string?)(await line.Hear(TimeSpan.FromMinutes(16)))?["type"];
+            if (said == "no") lock (door) refused.Add(link.Account);
+            if (said != "agree") return null;
             var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
             computer = new Computer(Hash(token), link.Account);
             lock (door) { computers[computer.Hash] = computer; Save(); }

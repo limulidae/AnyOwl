@@ -20,7 +20,7 @@ const going = new Map()
 const api = {
   async 'GET /api/me'(req, res) {
     const s = await owl.status(me(req))
-    json(res, { app, linked: s.linked, status: s.on ? s : null })
+    json(res, { app, linked: s.linked, refused: s.refused, status: s.on ? s : null })
   },
   async 'POST /api/link'(req, res) {
     const { code, site, open } = await owl.link(me(req))

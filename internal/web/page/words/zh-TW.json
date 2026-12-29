@@ -100,6 +100,7 @@
     "chat.paused": "你電腦上的 AnyOwl 暫停了",
     "chat.paused_how": "在那裡按「恢復」，就能再問。",
     "chat.paused_short": "暫停中",
+    "chat.refused": "你在 AnyOwl 選了不要。改變心意的話，再按一次按鈕。",
     "chat.same": "按允許以前，AnyOwl 會顯示一樣的四個字。",
     "chat.say": "寫點什麼",
     "chat.send": "送出",

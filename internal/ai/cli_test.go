@@ -556,8 +556,11 @@ func TestStopIsAtOnce(t *testing.T) {
 		}
 		beat := filepath.Join(b.folder, "beat.txt")
 		loop := "while true; do date >> beat.txt; sleep 0.1; done"
-		if runtime.GOOS == "windows" && (b.ai == "codex" || b.ai == "copilot" || b.ai == "grok-build") {
+		if runtime.GOOS == "windows" && (b.ai == "codex" || b.ai == "copilot") {
 			loop = "while ($true) { Get-Date >> beat.txt; Start-Sleep -Milliseconds 100 }"
+		}
+		if b.ai == "grok-build" {
+			loop = `node -e "setInterval(() => require('fs').appendFileSync('beat.txt', 'x'), 100)"` // In whichever shell it finds.
 		}
 		job.Text = do(step{tool, map[string]any{arg: loop, "description": "x"}})
 		ctx, stop := context.WithCancel(context.Background())

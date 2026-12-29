@@ -221,7 +221,7 @@ site   ▶ { "type": "linked", "token": "…" }
 
 Your site makes the token. It must be random and have at least 32 characters. Store only its SHA-256, together with the account it belongs to. After `linked`, the owl closes the connection and connects again with the token.
 
-A code is used up by the `hello` that contains it, whatever happens after that. If a code is wrong, used or expired, send `{ "type": "refused" }` and close the connection. Close the connection after every `refused`. Between `who` and `agree`, the person decides. This can take up to 15 minutes. If the person says no, the owl just closes the connection.
+A code is used up by the `hello` that contains it, whatever happens after that. If a code is wrong, used or expired, send `{ "type": "refused" }` and close the connection. Close the connection after every `refused`. Between `who` and `agree`, the person decides. This can take up to 15 minutes. If the person says no, the owl sends `{ "type": "no" }` and closes the connection. Your page can say so then, instead of waiting. To ask again, it needs a new code.
 
 ### 2. Every time
 

@@ -27,6 +27,7 @@ type Site struct {
 	File       string                              // Where the links are kept; empty to forget them at the end.
 	mu         sync.Mutex
 	codes      map[string]pass
+	refused    map[string]bool   // Who said no when their AnyOwl asked, until they get a new code.
 	tokens     map[string]string // Digest of the token, and whose it is.
 	lines      []*computer       // The one that connected last comes first.
 	open       map[string]*Asked
@@ -56,7 +57,7 @@ type Asked struct {
 }
 
 func NewSite(app string) *Site {
-	return &Site{App: app, came: make(chan struct{}), codes: map[string]pass{}, open: map[string]*Asked{}, tokens: map[string]string{}}
+	return &Site{App: app, came: make(chan struct{}), codes: map[string]pass{}, open: map[string]*Asked{}, refused: map[string]bool{}, tokens: map[string]string{}}
 }
 
 func hash(s string) string {
@@ -92,11 +93,19 @@ func (s *Site) Linked(user string) bool {
 	return false
 }
 
+// Refused tells whether a person said no since they got their last code.
+func (s *Site) Refused(user string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.refused[user]
+}
+
 // Code is for the person who is signed in: good once, for ten minutes.
 func (s *Site) Code(user string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	code := keep.Code(10)
+	delete(s.refused, user)
 	s.codes[code] = pass{user, time.Now().Add(10 * time.Minute)}
 	return code
 }
@@ -133,7 +142,10 @@ func (s *Site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		_ = say(map[string]any{"type": "who", "app": s.App, "about": s.About, "account": p.user, "needs": map[string]any{"daily": 50, "web": s.Web}})
-		if hear().Type != "agree" {
+		if a := hear().Type; a != "agree" {
+			s.mu.Lock()
+			s.refused[p.user] = a == "no"
+			s.mu.Unlock()
 			return
 		}
 		token := keep.Random(32)
