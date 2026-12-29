@@ -298,24 +298,57 @@ dialog::backdrop { background: rgb(10 20 17 / .5) }
 .toast.up { opacity: 1; transform: translate(-50%, 0) }
 .toast.bad { background: var(--bad); color: var(--paper) }
 
-@media (max-width: 680px) {
+/* Usage: a list of apps, the biggest first, and one of them day by day */
+.usage .top { flex-wrap: wrap }
+.spans { display: flex; gap: 2px; padding: 3px; background: var(--sunk); border-radius: 11px }
+.spans button { border: 0; background: none; min-height: 34px; padding: 4px 15px; border-radius: 8px; color: var(--soft) }
+.spans button.here { background: var(--paper); color: var(--ink); box-shadow: 0 1px 2px rgb(16 33 28 / .14) }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 14px }
+.tile { display: grid; justify-items: start; justify-content: start; align-content: start; gap: 2px; text-align: left; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); box-shadow: var(--shadow); white-space: normal; font-weight: 400 }
+.tile strong { font-size: 15px; font-weight: 560; line-height: 1.35 } .tile strong b { font-size: 25px; font-weight: 680; letter-spacing: -.02em; font-variant-numeric: tabular-nums }
+.tile .untold { display: inline-block; padding: 6px 0; color: var(--soft) }
+button.tile.here { border-color: var(--main); box-shadow: inset 0 0 0 1px var(--main) }
+.row .take { gap: 14px; padding: 15px 16px; white-space: normal } .take > .icon { color: var(--soft) } .take .face { align-self: flex-start; margin-top: 1px }
+.what { flex: 1; min-width: 0; display: grid; gap: 7px } .what .bar { height: 8px; border-radius: 4px } .what .bar::before { border-radius: 4px }
+.line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px } .line > b { font-weight: 620; overflow-wrap: anywhere } .line > strong { margin-left: auto; font-weight: 620; font-variant-numeric: tabular-nums } .line .part { margin-left: auto; text-align: right }
+.line .whole-word:not(:last-child)::after { content: ' · '; white-space: pre }
+.mark-bad, .mark-wait { font-size: 13px; font-weight: 600; color: var(--bad) } .mark-wait { color: var(--wait) }
+.explain { margin: 14px 2px; max-width: 92ch } button.link.soft { color: var(--soft); font-weight: 400 }
+.day { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; margin-top: 20px !important } .day span { font-variant-numeric: tabular-nums }
+.days { display: flex; gap: 8px; height: 156px } .days.many { gap: 2px }
+.days button { flex: 1 1 0; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 6px; background: none; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px }
+.days i { width: 100%; max-width: 34px; height: calc((100% - 24px) * var(--fill) / 100%); min-height: 3px; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--main) 45%, var(--paper)) } .days i.zero { background: var(--line); border-radius: 2px }
+.days button.here i:not(.zero), .days button:hover i:not(.zero) { background: var(--main) } .days button.here small { color: var(--ink); font-weight: 600 }
+.days small { font-size: 12px; line-height: 18px; height: 18px; white-space: nowrap; font-weight: 400 } .days.many small { width: 0; display: flex; justify-content: center } .days.many button:last-child small { width: 100%; justify-content: flex-end }
+.models li { display: flex; align-items: center; gap: 12px; padding: 9px 0 } .models li + li { border-top: 1px solid var(--line) } .models .figures { text-align: right } .models .figures > * { display: block; font-variant-numeric: tabular-nums } .models b { font-weight: 600 }
+.limit > small { display: block; margin-top: 6px; min-height: 20px } .limit .bar { display: block; margin-top: 5px } .use .limits { align-items: start }
+
+@media (max-width: 880px) { nav .icon { display: none } }
+@media (max-width: 800px) {
   header .in { padding: 0 14px; gap: 8px; height: 54px }
   nav { position: fixed; inset: auto 0 0 0; height: calc(58px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: var(--paper); border-top: 1px solid var(--line); z-index: 6 }
   /* A blurred header would hold the bar inside itself. */
   header { backdrop-filter: none; background: var(--ground) }
   nav button { flex: 1; flex-direction: column; gap: 1px; font-size: 12px; border: 0; padding: 0 }
   nav button.here { color: var(--main) }
-  nav .icon { width: 20px; height: 20px }
+  nav .icon { display: block; width: 20px; height: 20px }
   main { padding: 20px 14px 100px }
+  .toast { bottom: calc(74px + env(safe-area-inset-bottom)) }
+}
+@media (max-width: 680px) {
   h1 { font-size: 23px }
   .card, .ask { padding: 20px 18px }
   .row .head { padding: 12px 14px } .more { padding: 2px 14px 18px }
   dl { grid-template-columns: 1fr; gap: 2px } dd { margin-bottom: 9px }
   .limits { grid-template-columns: 1fr }
+  .use .limits { grid-template-columns: 1fr 1fr }
+  .spans { width: 100% } .spans button { flex: 1 }
+  .tiles { grid-template-columns: 1fr 1fr; gap: 9px } .tile { padding: 12px 13px } .tile strong b { font-size: 21px } .tile:first-child:nth-last-child(odd) { grid-column: 1 / -1 }
   .folder { flex-wrap: wrap } .folder code { flex-basis: 100% } .folder select { flex: 1 }
   .home .say h1 { font-size: 25px }
   .won { grid-template-columns: auto 1fr } .won .actions { grid-column: 1 / -1; margin-top: 8px }
-  .toast { bottom: calc(74px + env(safe-area-inset-bottom)) }
+  .take .part { order: -1; flex-basis: 100%; margin: 0; text-align: left } .line .whole-word { display: block } .line .whole-word:not(:last-child)::after { content: none }
+  .take .mark-bad, .take .mark-wait { order: 1; flex-basis: 100% }
   input:not([type=checkbox]), select { font-size: 16px } .globe select, .first select { font-size: 13px }
   .actions .quiet { margin-left: 0 }
   .ask .actions button { flex: 1 }

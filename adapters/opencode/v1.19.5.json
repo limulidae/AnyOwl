@@ -51,6 +51,6 @@
     { "when": { "type": "tool_use" }, "is": "tool", "get": { "id": "part.callID", "name": "part.tool" }, "what": ["part.state.input.command", "part.state.input.filePath", "part.state.input.url", "part.state.input"] },
     { "when": { "type": "text" }, "is": "delta", "get": { "text": "part.text" } },
     { "when": { "type": "error" }, "is": "fail", "get": { "words": "error.data.message" } },
-    { "when": { "type": "step_finish", "part.reason": ["stop", "length", "content-filter", "other", "unknown"] }, "is": "done", "get": { "in": "part.tokens.input+part.tokens.cache.read+part.tokens.cache.write", "out": "part.tokens.output+part.tokens.reasoning" } }
+    { "when": { "type": "step_finish", "part.reason": ["stop", "length", "content-filter", "other", "unknown"] }, "is": "done", "get": { "in": "part.tokens.input+part.tokens.cache.read+part.tokens.cache.write", "cached": "part.tokens.cache.read", "out": "part.tokens.output+part.tokens.reasoning" } }
   ]
 }

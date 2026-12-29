@@ -4,6 +4,10 @@ name: look
 
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: Only the usage page
+        type: boolean
 
 permissions:
   contents: read
@@ -26,14 +30,18 @@ jobs:
       - run: |
           for _ in 1 2 3; do timeout 100 sudo apt-get install -y -q fonts-noto-cjk ffmpeg && break; done
           npm install --no-save --no-fund --no-audit playwright-core@1.63.0
-          npx playwright-core install ffmpeg
+          ${{ inputs.only && 'true ' || '' }}npx playwright-core install ffmpeg
           sudo install -d -o "$USER" /home/sam/garden
+      - run: node test/usage.mjs
+        env:
+          PRINT_PICTURES: 1
       - run: node test/page.mjs
+        if: ${{ !inputs.only && !cancelled() }}
         env:
           GARDEN: /home/sam/garden
           PRINT_PICTURES: 1
       - name: The recording
-        if: always()
+        if: ${{ !inputs.only && !cancelled() }}
         run: node test/page.mjs
         env:
           GARDEN: /home/sam/garden

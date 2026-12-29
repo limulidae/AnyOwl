@@ -320,7 +320,7 @@ func OpenAI() Driver {
 				got.Model = m
 			}
 			if n := number(v, "usage.prompt_tokens"); n > 0 {
-				got.Used = Tokens{n, number(v, "usage.completion_tokens")}
+				got.Used = Tokens{In: n, Out: number(v, "usage.completion_tokens"), Cached: number(v, "usage.prompt_tokens_details.cached_tokens")}
 			}
 			if w, ok := at(v, "choices.0.delta.content").(string); ok && w != "" {
 				got.Text += w
@@ -374,6 +374,7 @@ func Anthropic() Driver {
 					got.Model = m
 				}
 				got.Used.In = number(v, "message.usage.input_tokens+message.usage.cache_creation_input_tokens+message.usage.cache_read_input_tokens")
+				got.Used.Cached = number(v, "message.usage.cache_read_input_tokens")
 			case "content_block_delta":
 				if w, ok := at(v, "delta.text").(string); ok {
 					got.Text += w

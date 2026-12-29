@@ -33,9 +33,18 @@ To see it work first, press **Try Small talk**. It is a small chat that comes wi
 
 The page says in a few sentences what the app can do. Press **Change** to give it less, or more. Click an app at any time to change this, to pause it, or to remove it.
 
+## See what each app uses
+
+The **Usage** page shows which app uses your AI the most: today, in the last 7 days, or in the last 30 days. Click an app to see each day, which AI and model answered, and its limits. You can change the limits there.
+
+- **Questions** are added up over all your AIs.
+- **Tokens** are how an AI measures text. Each AI counts them in its own way, so AnyOwl shows them for each AI separately. Some AIs do not report them.
+- **Text that an AI reads again** from its cache is shown separately, because it usually weighs much less. The limit **Tokens a day** does include it.
+- **The percentages compare your apps with each other.** No AI company tells how much of your plan one app has used, so AnyOwl does not show it.
+
 ## What AnyOwl stores
 
-AnyOwl stores its data in one folder, `.anyowl`, in your home folder. Each program that you connect stores its own token, usually in `~/.config/<name of the program>/`. `anyowl uninstall --all` does not delete these files, but the tokens in them no longer work. Claude Code, Codex and similar programs may keep their own records, as they do when you use them yourself. The history of questions stays on your computer for 14 days. You can delete it. You can also choose that AnyOwl does not keep the text.
+AnyOwl stores its data in one folder, `.anyowl`, in your home folder. Each program that you connect stores its own token, usually in `~/.config/<name of the program>/`. `anyowl uninstall --all` does not delete these files, but the tokens in them no longer work. Claude Code, Codex and similar programs may keep their own records, as they do when you use them yourself. The history of questions stays on your computer for 14 days. You can delete it. You can also choose that AnyOwl does not keep the text. The numbers on the **Usage** page stay for 60 days: how many questions and tokens each app used on each day, without any text. If you remove an app, its name and numbers stay for that time. **Start counting from zero** on that page deletes them all.
 
 AnyOwl does not tell anyone how you use it. It connects to the websites you connected and to the AI companies you set up. Once a day it also checks whether it can support newer versions of the AIs. You can turn this check off in **Settings**.
 

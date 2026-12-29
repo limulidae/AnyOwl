@@ -121,6 +121,12 @@ func (s *Server) page(m *http.ServeMux) {
 		s.d.Changed()
 		w.WriteHeader(http.StatusNoContent)
 	}))
+	m.HandleFunc("GET /ui/usage", mine(func(w http.ResponseWriter, _ *http.Request) { give(w, 200, s.usage()) }))
+	m.HandleFunc("DELETE /ui/usage", mine(func(w http.ResponseWriter, _ *http.Request) {
+		s.k.ClearUsage()
+		s.d.Changed()
+		w.WriteHeader(http.StatusNoContent)
+	}))
 	m.HandleFunc("POST /ui/knock", mine(s.knock))
 	m.HandleFunc("POST /ui/demo", mine(s.tryDemo))
 	m.HandleFunc("POST /ui/look", mine(func(w http.ResponseWriter, _ *http.Request) {
@@ -395,9 +401,29 @@ func (s *Server) everything() map[string]any {
 	slices.SortFunc(links, func(a, b Link) int { return a.At.Compare(b.At) })
 	_, newer := s.Newer.Now()
 	return map[string]any{
-		"adapters": newer, "ai": ais, "apps": apps, "going": s.d.Going(), "links": links, "mended": s.k.Mended, "name": keep.Name, "port": s.port, "settings": s.k.Settings(),
+		"adapters": newer, "ai": ais, "apps": apps, "day": keep.Today(), "going": s.d.Going(), "links": links, "mended": s.k.Mended, "name": keep.Name, "port": s.port, "settings": s.k.Settings(),
 		"screen": boot.HasScreen(), "system": ai.System(), "version": keep.Version, "managed": boot.Managed(), "wishes": s.d.Wishes(),
 	}
+}
+
+// TookView is what an app took, as the page shows it.
+type TookView struct {
+	keep.Took
+	Called string `json:"called,omitempty"` // The model, as people call it.
+}
+
+// usage is what was counted: numbers, by day, app, AI and model.
+func (s *Server) usage() map[string]any {
+	since, took, by := s.k.Usage()
+	out := make([]TookView, 0, len(took))
+	for _, t := range took {
+		v := TookView{Took: t}
+		if specs := s.d.Shelf.Specs(t.AI); t.Model != "" && len(specs) > 0 {
+			v.Called = s.d.Shelf.State(t.AI).CalledBy(specs[0], t.Model)
+		}
+		out = append(out, v)
+	}
+	return map[string]any{"by": by, "day": keep.Today(), "days": keep.UsageDays, "since": since, "took": out}
 }
 
 // state answers at once when the page is behind, and otherwise when something changes.

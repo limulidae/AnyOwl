@@ -111,7 +111,7 @@
     { "when": { "type": "control_request", "request.subtype": "can_use_tool" }, "is": "ask", "get": { "id": "request_id", "name": "request.tool_name", "input": "request.input" }, "what": ["request.input.command", "request.input.file_path", "request.input.notebook_path", "request.input.url", "request.input.host", "request.input"] },
     { "when": { "type": "control_request", "request.subtype": ["hook_callback", "mcp_message", "elicitation"] }, "is": "unknown", "get": { "id": "request_id" } },
     { "when": { "type": "result" }, "is": "session", "get": { "id": "session_id" } },
-    { "when": { "type": "result" }, "is": "done", "get": { "text": "result", "failed": "is_error", "ok": "subtype", "words": "errors", "in": "usage.input_tokens+usage.cache_creation_input_tokens+usage.cache_read_input_tokens", "out": "usage.output_tokens" } }
+    { "when": { "type": "result" }, "is": "done", "get": { "text": "result", "failed": "is_error", "ok": "subtype", "words": "errors", "in": "usage.input_tokens+usage.cache_creation_input_tokens+usage.cache_read_input_tokens", "cached": "usage.cache_read_input_tokens", "out": "usage.output_tokens" } }
   ],
   "reply": {
     "yes": { "type": "control_response", "response": { "subtype": "success", "request_id": "{{id}}", "response": { "behavior": "allow", "updatedInput": "{{input}}" } } },

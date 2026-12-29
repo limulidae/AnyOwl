@@ -499,6 +499,20 @@ func System() string {
 	return runtime.GOOS
 }
 
+// sinceConversation is what a rule for "done" says of a program whose numbers are for all of the conversation, and not for the last
+// question alone. It is a word in "get" and no field of its own, so that an AnyOwl which does not know it can still read the adapter.
+const sinceConversation = "conversation"
+
+// done gives what the rule for the end of an answer says under a name.
+func (s Spec) done(name string) string {
+	for _, r := range s.Read {
+		if v := r.Get[name]; r.Is == "done" && v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
 // Tells says what an AI tells about its own use: how much of the plan is gone, and how many tokens an answer took. A limit can only
 // be held where the AI tells.
 func (s Spec) Tells() (plan, tokens bool) {

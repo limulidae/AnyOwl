@@ -76,7 +76,7 @@
     { "when": { "type": "tool_call_update", "status": ["completed", "failed"] }, "is": "result", "get": { "id": "toolCallId", "failed": "status" } },
     { "when": { "type": "error" }, "is": "fail", "get": { "words": "message" } },
     { "when": { "type": "end" }, "is": "session", "get": { "id": "sessionId" } },
-    { "when": { "type": "end" }, "is": "done", "get": { "in": "usage.input_tokens+usage.cache_read_input_tokens+usage.cache_creation_input_tokens", "out": "usage.output_tokens" } }
+    { "when": { "type": "end" }, "is": "done", "get": { "in": "usage.input_tokens+usage.cache_read_input_tokens+usage.cache_creation_input_tokens", "cached": "usage.cache_read_input_tokens", "out": "usage.output_tokens" } }
   ],
   "kinds": { "read_file": "read", "list_dir": "read", "grep": "read", "write": "file", "search_replace": "file", "run_terminal_cmd": "command", "run_terminal_command": "command", "web_search": "web", "web_fetch": "web" }
 }

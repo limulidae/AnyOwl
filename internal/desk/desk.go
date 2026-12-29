@@ -784,7 +784,7 @@ func (d *Desk) answer(r *Run) {
 	last.Did = slices.Clone(r.did)
 	line := keep.Done{App: r.App.ID, At: r.At, AI: r.ai, Code: last.Code, Did: last.Did, Folder: r.Q.Folder, ID: r.Q.ID, Model: r.model, Ms: last.Ms, Name: r.App.Name, Title: r.title()}
 	if last.Used != nil {
-		line.In, line.Out = last.Used.In, last.Used.Out
+		line.In, line.Out, line.Cached = last.Used.In, last.Used.Out, last.Used.Cached
 	}
 	r.mu.Unlock()
 	if !r.Q.Private && !d.k.Settings().NoWords {
@@ -877,6 +877,7 @@ func (d *Desk) run(r *Run) Event {
 		}
 		ids = left
 	}
+	day := keep.Today()
 	if !d.k.Count(now.ID) {
 		return Say(DailyLimit, fmt.Sprint(now.Rights.Most))
 	}
@@ -930,6 +931,7 @@ func (d *Desk) run(r *Run) Event {
 		}
 		r.add(Event{Type: "moving", AI: ids[i+1], Name: d.Shelf.told(ids[i+1]), Said: bad.Words})
 	}
+	took := keep.Took{Day: day, In: got.Used.In, Out: got.Used.Out, Cached: got.Used.Cached}
 	if got.Used == (ai.Tokens{}) {
 		// It did not say: it was stopped before its end, or it never does. What went back and forth is counted by its length.
 		r.mu.Lock()
@@ -939,13 +941,17 @@ func (d *Desk) run(r *Run) Event {
 		}
 		r.mu.Unlock()
 		if asked {
+			took.Untold = 1
 			d.k.Spend(now.ID, int64(size+len(q.Text)+len(q.System))/4+1)
 		}
 	}
 	d.k.Spend(now.ID, got.Used.In+got.Used.Out)
 	r.mu.Lock()
 	id, isLate := r.ai, late
+	took.AI, took.Model = id, cmp.Or(got.Model, r.model)
 	r.mu.Unlock()
+	took.Model = cmp.Or(took.Model, d.model(now, q, id))
+	d.k.Tally(now, took)
 	if bad != nil {
 		if isLate {
 			return Say(TookLong, "")
@@ -974,7 +980,7 @@ func (d *Desk) run(r *Run) Event {
 }
 
 func (d *Desk) remember(r *Run, id, folder string, got ai.Result, talk *keep.Talk) string {
-	t := keep.Talk{AI: id, App: r.App.ID, Folder: folder, Real: got.Session, System: r.Q.System}
+	t := keep.Talk{AI: id, App: r.App.ID, Folder: folder, Real: got.Session, System: r.Q.System, Count: keep.Count{In: got.Counted.In, Out: got.Counted.Out, Cached: got.Counted.Cached}}
 	if talk != nil {
 		t.System, t.Turns = talk.System, talk.Turns
 	}
@@ -1044,6 +1050,7 @@ func (d *Desk) ask(r *Run, a keep.App, id, folder string, talk *keep.Talk) (ai.R
 	}
 	if talk != nil {
 		job.Resume, job.Past = talk.Real, talk.Turns
+		job.Before = ai.Tokens{In: talk.Count.In, Out: talk.Count.Out, Cached: talk.Count.Cached}
 		if job.System == "" {
 			job.System = talk.System
 		}

@@ -219,6 +219,10 @@ func TestWords(t *testing.T) {
 		if got.Used.In == 0 || got.Used.Out == 0 {
 			t.Errorf("it is not known what it took: %+v", got.Used)
 		}
+		// What it had read before is a part of what it read, and counted once.
+		if got.Used.Cached != standin.Cached || got.Used.In <= got.Used.Cached {
+			t.Errorf("of what it took it is not known what it had read before: %+v", got.Used)
+		}
 		if got.Model == "" && b.ai == "claude" {
 			t.Error("no model named")
 		}
@@ -632,7 +636,7 @@ func TestGoingOn(t *testing.T) {
 		if bad != nil || first.Session == "" {
 			t.Fatalf("%+v %v", first, bad)
 		}
-		job.Resume, job.Text = first.Session, "Which number? <<say That one.>>"
+		job.Resume, job.Before, job.Text = first.Session, first.Counted, "Which number? <<say That one.>>"
 		b.srv.Forget()
 		second, bad := b.run(job, (&told{}).hooks(true))
 		if bad != nil || second.Text != "That one." {
@@ -640,6 +644,9 @@ func TestGoingOn(t *testing.T) {
 		}
 		if a := b.asked(); len(a) != 1 || !strings.Contains(a[0].Body, "4711") {
 			t.Error("it does not know what was said before")
+		}
+		if second.Used.Out != first.Used.Out || second.Used.Cached != first.Used.Cached || second.Used.In < first.Used.In || second.Used.In > first.Used.In*3/2 {
+			t.Errorf("the first question is counted again with the second: %+v, then %+v", first.Used, second.Used)
 		}
 	})
 }

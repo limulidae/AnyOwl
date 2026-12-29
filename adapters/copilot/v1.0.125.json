@@ -92,7 +92,7 @@
     { "when": { "type": "tool.execution_complete" }, "is": "result", "get": { "id": "data.toolCallId", "name": "data.toolName", "ok": "data.success" } },
     { "when": { "type": "model.call_failure", "data.statusCode": 429, "data.retryAttempt": 1 }, "is": "fail", "get": { "words": "data.errorMessage" } },
     { "when": { "type": "session.error" }, "is": "fail", "get": { "words": "data.message" } },
-    { "when": { "type": "result", "exitCode": 0 }, "is": "done" }
+    { "when": { "type": "result", "exitCode": 0 }, "is": "done", "get": { "cached": "metrics.usage.cacheReadTokens", "since": "conversation" } }
   ],
   "kinds": { "view": "read", "glob": "read", "grep": "read", "create": "file", "edit": "file", "apply_patch": "file", "bash": "command", "powershell": "command", "web_fetch": "web", "web_search": "web" }
 }

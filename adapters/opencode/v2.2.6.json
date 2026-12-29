@@ -67,7 +67,7 @@
     { "when": { "type": "text" }, "is": "delta", "get": { "text": "part.text" } },
     { "when": { "type": "error" }, "is": "fail", "get": { "words": "error.message" } },
     { "when": { "type": "retry", "attempt": 4, "error.type": "provider.rate-limit" }, "is": "fail", "get": { "words": "error.message" } },
-    { "when": { "type": "step_finish", "part.reason": { "not": ["tool-calls", "error"] } }, "is": "done", "get": { "in": "part.tokens.input+part.tokens.cache.read+part.tokens.cache.write", "out": "part.tokens.output+part.tokens.reasoning" } }
+    { "when": { "type": "step_finish", "part.reason": { "not": ["tool-calls", "error"] } }, "is": "done", "get": { "in": "part.tokens.input+part.tokens.cache.read+part.tokens.cache.write", "cached": "part.tokens.cache.read", "out": "part.tokens.output+part.tokens.reasoning" } }
   ],
   "kinds": { "read": "read", "glob": "read", "grep": "read", "edit": "file", "write": "file", "patch": "file", "shell": "command", "webfetch": "web", "websearch": "web" }
 }

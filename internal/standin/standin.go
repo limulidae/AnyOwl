@@ -20,6 +20,9 @@ import (
 	"time"
 )
 
+// Cached is how many tokens of a question it says it had read before.
+const Cached = 30
+
 // Asked is one request as it arrived.
 type Asked struct {
 	Model string   `json:"model"`
@@ -206,7 +209,7 @@ func (s *Server) anthropic(w http.ResponseWriter, r *http.Request, body []byte) 
 		}
 		delta = map[string]any{"type": "text_delta", "text": say}
 	}
-	usage := map[string]any{"input_tokens": max(100, len(body)/4), "output_tokens": 20}
+	usage := map[string]any{"input_tokens": max(100, len(body)/4), "output_tokens": 20, "cache_read_input_tokens": Cached, "cache_creation_input_tokens": 7}
 	message := map[string]any{"id": fmt.Sprintf("msg_%d", time.Now().UnixNano()), "type": "message", "role": "assistant", "model": in.Model, "content": []any{}, "stop_reason": nil, "stop_sequence": nil, "usage": usage}
 	if !in.Stream {
 		if stop == "tool_use" {
@@ -314,7 +317,7 @@ func (s *Server) openai(w http.ResponseWriter, r *http.Request, body []byte) {
 	send("response.created", map[string]any{"response": map[string]any{"id": id, "status": "in_progress"}})
 	send("response.output_item.added", map[string]any{"output_index": 0, "item": item})
 	send("response.output_item.done", map[string]any{"output_index": 0, "item": item})
-	send("response.completed", map[string]any{"response": map[string]any{"id": id, "status": "completed", "usage": map[string]any{"input_tokens": 100, "output_tokens": 20, "total_tokens": 120, "input_tokens_details": map[string]any{"cached_tokens": 0}, "output_tokens_details": map[string]any{"reasoning_tokens": 0}}}})
+	send("response.completed", map[string]any{"response": map[string]any{"id": id, "status": "completed", "usage": map[string]any{"input_tokens": 100, "output_tokens": 20, "total_tokens": 120, "input_tokens_details": map[string]any{"cached_tokens": Cached}, "output_tokens_details": map[string]any{"reasoning_tokens": 0}}}})
 }
 
 // chat is the format most others took over from OpenAI. Words come a few letters at a time.
@@ -373,7 +376,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request, body []byte) {
 	}
 	send(map[string]any{}, "stop")
 	if strings.Contains(string(body), "include_usage") {
-		_, _ = io.WriteString(w, `data: {"choices":[],"model":"","usage":{"prompt_tokens":90,"completion_tokens":10}}`+"\n\n")
+		_, _ = io.WriteString(w, `data: {"choices":[],"model":"","usage":{"prompt_tokens":90,"completion_tokens":10,"prompt_tokens_details":{"cached_tokens":`+strconv.Itoa(Cached)+`}}}`+"\n\n")
 	}
 	_, _ = io.WriteString(w, "data: [DONE]\n\n")
 }

@@ -27,6 +27,7 @@ type Job struct {
 	Only      bool        // Whether nobody but this model may see any of it.
 	Past      []keep.Turn // What was said before, for an AI that keeps nothing itself.
 	Resume    string
+	Before    Tokens // What the program had counted when it last answered in this conversation, for one that counts all of it.
 	Room      string // An empty folder, for a question in words.
 	Schema    string
 	Scratch   string   // Where files for this question alone are put.
@@ -92,13 +93,15 @@ type Result struct {
 	Session string // The program's own name for the conversation.
 	Text    string
 	Used    Tokens
-	whole   bool // The last word was heard; what may still come is the count.
+	Counted Tokens // What the program has counted since the conversation began, for one that counts so.
+	whole   bool   // The last word was heard; what may still come is the count.
 }
 
 // Tokens is how much an answer took, where the AI says so.
 type Tokens struct {
-	In  int64 `json:"in"`
-	Out int64 `json:"out"`
+	In     int64 `json:"in"`
+	Out    int64 `json:"out"`
+	Cached int64 `json:"-"` // Those among In that the AI had read before and took from its cache, where it says so.
 }
 
 // Model is one the person can choose.

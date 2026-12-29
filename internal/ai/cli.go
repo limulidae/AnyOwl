@@ -483,6 +483,7 @@ func (c *CLI) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks Hoo
 	}
 	failed := p.wait()
 	r.count(words(values["report"]))
+	r.apart()
 	if ctx.Err() != nil {
 		<-stopped
 		return r.got, &Trouble{Stopped, ""}
@@ -573,12 +574,30 @@ func (r *run) count(file string) {
 	}
 	each, _ := at(v, r.h.spec.Report.Each).([]any)
 	var all Tokens
+	cached := r.h.spec.done("cached")
 	for _, e := range each {
+		all.Cached += number(e, cached)
 		all.In += number(e, r.h.spec.Report.In)
 		all.Out += number(e, r.h.spec.Report.Out)
 	}
 	if all != (Tokens{}) {
 		r.got.Used = all
+	}
+}
+
+// apart takes what was counted for earlier questions out of the numbers of a program that counts the whole conversation.
+func (r *run) apart() {
+	if r.h.spec.done("since") != sinceConversation || r.got.Used == (Tokens{}) {
+		return
+	}
+	all, before := r.got.Used, r.job.Before
+	r.got.Counted = all
+	switch {
+	case r.job.Resume == "":
+	case before == (Tokens{}):
+		r.got.Used = Tokens{} // How much of it is new cannot be known.
+	case all.In >= before.In && all.Out >= before.Out && all.Cached >= before.Cached: // Otherwise it began to count anew.
+		r.got.Used = Tokens{In: all.In - before.In, Out: all.Out - before.Out, Cached: all.Cached - before.Cached}
 	}
 }
 
@@ -916,7 +935,7 @@ func (r *run) hear(rule Rule, line any) {
 			r.finish(5 * time.Second)
 		case "done":
 			r.done = true
-			r.got.Used = Tokens{number(v, rule.Get["in"]), number(v, rule.Get["out"])}
+			r.got.Used = Tokens{In: number(v, rule.Get["in"]), Out: number(v, rule.Get["out"]), Cached: number(v, rule.Get["cached"])}
 			if s := strings.TrimSpace(words(get("text"))); s != "" {
 				r.got.Text = s
 			}

@@ -172,16 +172,19 @@ const removeApp = a => ask(() => ({ title: t('app.remove_title', { name: a.name 
 
 const sheet = f => { dialog = f; draw() }
 
+// appRights are an app's rights as they are being changed.
+const appRights = a => rightsOf(a.id, { ...a.rights, folders: a.rights.folders || [], share: a.rights.share || 0, tokens: a.rights.tokens || 0, ai: a.ai || '', model: a.model || '' })
+
 // appSheet is everything about one app: what it may do, and how to take that back.
 function appSheet(id) {
   const a = S.apps.find(x => x.id === id)
   if (!a) { setTimeout(shut); return h('div', {}) }
-  const r = rightsOf(id, { ...a.rights, folders: a.rights.folders || [], share: a.rights.share || 0, tokens: a.rights.tokens || 0, ai: a.ai || '', model: a.model || '' })
+  const r = appRights(a)
   if (r.changed && !r.timer) r.timer = setTimeout(keepRights, 800, id, r)
   return h('div', { class: 'about' }, h('h2', {}, a.name), h('p', { class: 'from' }, light(...appState(a)), h('span', {}, whereOf(a))),
     h('h3', {}, t('gives.title')),
     allowed(id, r, a.kind),
-    h('p', { class: 'note' }, t('app.today', { n: a.today })),
+    h('p', { class: 'note' }, t('app.today', { n: a.today }), ' ', button(t('usage.see'), async () => { view = 'usage'; chosenDay = ''; await loadUsage(); sheet(() => useSheet(a.id)) }, 'link')),
     h('div', { class: 'actions' }, button(a.paused ? t('go_on') : t('pause'), () => pauseApp(a), a.paused ? 'main' : 'plain'), button(t('remove'), () => removeApp(a), 'danger')))
 }
 

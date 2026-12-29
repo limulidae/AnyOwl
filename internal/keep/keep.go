@@ -150,7 +150,8 @@ type Done struct {
 	AI     string    `json:"ai,omitempty"`
 	Folder string    `json:"folder,omitempty"`
 	ID     string    `json:"id"`
-	In     int64     `json:"in,omitempty"` // The tokens it took, where the AI says.
+	In     int64     `json:"in,omitempty"`     // The tokens it took, where the AI says.
+	Cached int64     `json:"cached,omitempty"` // Those among In that came from the AI's cache.
 	Model  string    `json:"model,omitempty"`
 	Ms     int64     `json:"ms"`
 	Out    int64     `json:"out,omitempty"`
@@ -182,6 +183,7 @@ type Keeper struct {
 	now    state
 	log    []Done
 	file   *os.File
+	usage  usage
 }
 
 // Home is the folder, unless the environment names another (tests, or two people sharing an account).
@@ -224,6 +226,7 @@ func Open(dir string) (*Keeper, error) {
 		_ = os.Remove(f)
 	}
 	k.readLog()
+	k.readUsage()
 	old := time.Now().AddDate(0, 0, -talkDays)
 	k.dropTalks(func(t Talk) bool { return t.At.Before(old) })
 	return k, nil
@@ -576,11 +579,19 @@ type Turn struct {
 	Text   string `json:"text"`
 }
 
+// Count is a number of tokens: read, written, and those among the read that came from a cache.
+type Count struct {
+	In     int64 `json:"in"`
+	Out    int64 `json:"out"`
+	Cached int64 `json:"cached"`
+}
+
 // Talk is a conversation an app may go on with. The AI's own name for it never leaves this computer.
 type Talk struct {
 	AI     string    `json:"ai"`
 	App    string    `json:"app"`
 	At     time.Time `json:"at"`
+	Count  Count     `json:"count,omitzero"` // What its program had counted by then, where it counts the whole conversation.
 	Folder string    `json:"folder"`
 	Real   string    `json:"real,omitempty"`
 	System string    `json:"system,omitempty"`

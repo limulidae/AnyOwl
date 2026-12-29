@@ -176,6 +176,54 @@ func TestProgram(t *testing.T) {
 	}
 }
 
+// What the page is told an app took: the questions an AI had, and their tokens as far as it said, by day and model.
+func TestUsage(t *testing.T) {
+	h := newHouse(t)
+	token := h.app(`{}`, `{"most":3}`)
+	h.json("POST", "/v1/ask", `{"text":"secret words","private":true}`, token)
+	h.json("POST", "/v1/ask", `{"text":"x","web":true}`, token) // Refused.
+	r := h.do("POST", "/v1/ask", `{"id":"s","text":"<<wait 20>> x","stream":true}`, map[string]string{"Authorization": "Bearer " + token})
+	if s := bufio.NewScanner(r.Body); !s.Scan() || !strings.Contains(s.Text(), `"start"`) {
+		t.Fatal(s.Text())
+	}
+	h.json("DELETE", "/v1/ask/s", "", token)
+	h.json("POST", "/v1/ask", `{"text":"x"}`, token)
+	if _, v := h.json("POST", "/v1/ask", `{"text":"x"}`, token); v["code"] != "daily_limit" {
+		t.Fatal(v)
+	}
+	usage := func() (map[string]any, []any) {
+		_, v := h.json("GET", "/ui/usage", "", "")
+		return v, v["took"].([]any)
+	}
+	v, took := usage()
+	if len(took) != 1 || v["since"] != v["day"] {
+		t.Fatal(v)
+	}
+	one := took[0].(map[string]any)
+	if one["count"] != 3.0 || one["in"] != 180.0 || one["cached"] != 60.0 || one["out"] != 20.0 || one["untold"] != 1.0 || one["ai"] != "ollama" || one["model"] != "stand-in-small" {
+		t.Error(one)
+	}
+	// Deleting the history leaves the numbers, and deleting the numbers leaves the limit.
+	h.json("DELETE", "/ui/log", "", "")
+	if _, took = usage(); len(took) != 1 {
+		t.Error("the numbers went with the history")
+	}
+	if code, _ := h.json("DELETE", "/ui/usage", "", ""); code != 204 {
+		t.Error(code)
+	}
+	if _, took = usage(); len(took) != 0 {
+		t.Error(took)
+	}
+	if _, v := h.json("POST", "/v1/ask", `{"text":"x"}`, token); v["code"] != "daily_limit" {
+		t.Error("the limit was lifted", v)
+	}
+	// An app learns nothing of it.
+	h.key = ""
+	if code, _ := h.json("GET", "/ui/usage", "", token); code != 401 {
+		t.Error(code)
+	}
+}
+
 func TestRefusals(t *testing.T) {
 	h := newHouse(t)
 	token := h.app(`{}`, `{"most":100}`)

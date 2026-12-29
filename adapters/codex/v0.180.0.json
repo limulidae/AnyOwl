@@ -90,7 +90,7 @@
     { "when": { "type": "item.completed", "item.type": ["tool_call", "mcp_tool_call", "collab_tool_call", "image_generation"] }, "is": "result", "name": "Tool", "get": { "id": "item.id", "name": "item.tool", "failed": "item.status" } },
     { "when": { "type": ["item.started", "item.completed"], "item.type": { "not": ["agent_message", "reasoning", "error", "todo_list", "command_execution", "file_change", "web_search", "tool_call", "mcp_tool_call", "collab_tool_call", "image_generation"] } }, "is": "tool", "get": { "id": "item.id", "name": "item.type" } },
     { "when": { "type": "turn.failed" }, "is": "fail", "get": { "words": "error.message" } },
-    { "when": { "type": "turn.completed" }, "is": "done", "get": { "in": "usage.input_tokens", "out": "usage.output_tokens" } }
+    { "when": { "type": "turn.completed" }, "is": "done", "get": { "in": "usage.input_tokens", "cached": "usage.cached_input_tokens", "since": "conversation", "out": "usage.output_tokens" } }
   ],
   "kinds": { "Shell": "command", "Edit": "file", "WebSearch": "web" },
   "gone": { "says": "no rollout found for thread id" },

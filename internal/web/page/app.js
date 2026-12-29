@@ -112,7 +112,7 @@ function logRow(d) {
       d.answer && [h('h3', {}, t('log.answered')), h('pre', {}, d.answer)],
       d.code && d.code !== 'stopped' && h('div', { class: 'careful' }, h('span', {}, failed(d.code), d.code === 'not_allowed' && desired(d.said)), mend(d)),
       !d.text && !d.answer && !d.code && h('p', { class: 'note' }, t('log.no_words')),
-      h('p', { class: 'note' }, [d.ai && nameOf(d.ai), d.ms > 99 && took(d.ms), (d.in || d.out) && t('log.tokens', { n: (d.in || 0) + (d.out || 0) }), d.code !== 'not_allowed' && d.said].filter(Boolean).join(' · '))))
+      h('p', { class: 'note' }, [d.ai && nameOf(d.ai), d.ms > 99 && took(d.ms), (d.in || d.out) && t('usage.tokens', { n: number(newTokens(d)) }), d.code !== 'not_allowed' && d.said].filter(Boolean).join(' · '))))
 }
 
 const log = () => h('div', {},
@@ -159,6 +159,7 @@ function ask(make) {
 function go(to) {
   view = to
   if (to === 'log') loadHistory()
+  if (to === 'usage') loadUsage()
   scrollTo(0, 0)
   draw()
 }
@@ -189,20 +190,20 @@ function whole() {
   return h('div', { class: 'whole' },
     h('header', {}, h('div', { class: 'in' },
       h('a', { class: 'mark', href: '#', onclick: e => { e.preventDefault(); go('home') } }, h('span', { class: 'logo', 'aria-hidden': 'true' }), 'AnyOwl'),
-      h('nav', {}, tab('home', t('home')), tab('log', t('log')), tab('settings', t('settings'))),
+      h('nav', {}, tab('home', t('home')), tab('log', t('log')), tab('usage', t('usage')), tab('settings', t('settings'))),
       h('div', { class: 'end' }, languages(), pressing('all', S.settings.paused ? t('go_on') : t('pause_all'), () => call('PATCH', '/ui/settings', { paused: !S.settings.paused }), S.settings.paused ? 'main small' : 'small', away)))),
     h('main', {},
       away && view !== 'home' && h('div', { class: 'strip bad' }, h('b', {}, t('home.away')), wake()),
       S.settings.paused && view !== 'home' && h('p', { class: 'strip' }, t('home.paused')),
       S.mended && h('p', { class: 'strip' }, parts('mended', { file: h('code', {}, S.mended) })),
       h('div', { class: 'waits', 'aria-live': 'polite' }, S.wishes.map(wishCard), came && cameCard(), S.links.map(linkCard)),
-      view === 'log' ? log() : view === 'settings' ? settings() : waits ? null : home()),
+      view === 'log' ? log() : view === 'usage' ? usagePage() : view === 'settings' ? settings() : waits ? null : home()),
     h('dialog', { onclose: () => { if (dialog) shut() }, onclick: e => { if (e.target.tagName === 'DIALOG') shut() } }, dialog && h('div', { class: 'sheet' }, button(icon('x'), shut, 'icon-button shut', { 'aria-label': t('close') }), dialog())),
     h('div', { class: 'toast' + (toast ? ' up' : '') + (toast && toast.bad ? ' bad' : ''), role: 'status' }, toast ? toast.text : ''))
 }
 
 async function follow() {
-  let rev = -1, count = -1
+  let rev = -1, count = ''
   for (;;) {
     try {
       const v = await call('GET', '/ui/state?rev=' + rev), waits = S ? S.links.length : 0
@@ -211,8 +212,11 @@ async function follow() {
       if (v.links.length > waits && adding) { dialog = adding = null; view = 'home'; scrollTo(0, 0) } // What the open sheet waited for is here.
       rev = v.rev
       away = false
-      if (view === 'log' && count !== v.going.length) loadHistory()
-      count = v.going.length
+      // One that was asked and answered between two looks shows only in what its app asked today.
+      const asked = [v.day, v.going.length, ...v.apps.map(a => a.id + a.today)].join()
+      if (view === 'log' && count !== asked) loadHistory()
+      if (view === 'usage' && count !== asked) loadUsage()
+      count = asked
       draw()
     } catch {
       if (barred || left) return

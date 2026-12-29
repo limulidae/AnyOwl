@@ -129,7 +129,7 @@ AnyOwl replaces `{{name}}` in `args`, `files`, `input` and `reply`. If a text is
 | `input` | `text`, or `lines` of JSON. `image`: the format of one image, used in place of `{{images}}`. `open`: the input stays open, for a program that asks for permission. |
 | `forget` | For a program that has no argument to keep a conversation out of its own list: how to delete it, in the same form as `signedIn`. AnyOwl does this after every question that is not kept, also after one that was stopped. Give the conversation a name with `{{random}}` or `{{uuid}}` in `args`, so that the command knows it. |
 | `gone` | Needed if `can.continue` is set. A program may delete its own record of a conversation. `says` is a pattern for its words when it no longer has one. `look` is for a program that would quietly begin a new conversation: a command that AnyOwl runs first, and that says these words. The app then gets the error `not_found`. |
-| `report` | For a program that does not say in its output how many tokens it used, but can write it to a file. Pass `{{report}}` as the path of the file. `each` is the list in it, `in` and `out` are the numbers in each entry. |
+| `report` | For a program that does not say in its output how many tokens it used, but can write it to a file. Pass `{{report}}` as the path of the file. `each` is the list in it, `in` and `out` are the numbers in each entry. If the entries also say how much came from the cache, put its path into `cached` of the rule for `done`. |
 | `switches` | For a program that lists its own features (`list`): the features to turn off (`off`), the features that must exist so that they can be turned off (`must`), and the argument that turns one off (`flag`) |
 | `mentions` | For a program that replaces `@name` in a question with the contents of that file. AnyOwl then puts an invisible character after each `@`. |
 | `env` | Variables that are set for the program with every question. `{{…}}` works here too. A variable whose value comes out empty is not set. They are not set for `check`, `signedIn`, `models` and `usage`. |
@@ -153,7 +153,7 @@ Each rule in `read` has two parts. `when` describes what the line must look like
 | `result` | `id`, and `failed` or `code` |
 | `ask` | `id`, `name`, `input`: the program asks for permission |
 | `unknown` | `id`: the program asks for something that AnyOwl does not support. The answer is `reply.else`. |
-| `done` | `text`; `failed` or `ok`; `words`; `in`, `out` (tokens; `+` adds several paths) |
+| `done` | `text`; `failed` or `ok`; `words`; `in`, `out` (tokens; `+` adds several paths); `cached` (the part of `in` that the AI had read before and took from its cache); `since`: the word `conversation`, if these numbers are for the whole conversation so far and not for this question alone |
 | `fail` | `words`. A program that goes on after this is ended after five seconds. |
 
 With `each`, the rule applies to every member of a list. `where` selects some of them. A path that begins with `/` starts again at the top of the line.
