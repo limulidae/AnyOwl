@@ -51,11 +51,11 @@ Before a release, whoever changes something for the people who use AnyOwl writes
 
 GitHub does everything else:
 
-1. The owner opens the workflow [release](https://github.com/limulidae/AnyOwl/actions/workflows/release.yml), presses **Run workflow** and chooses `release`. The page of this run shows the number and what is new. It stops if nothing is new, if the number does not follow the last one, or if `test`, `store`, `apple` or `keys` have not passed (`pack/ready.sh`).
+1. The owner opens the workflow [release](https://github.com/limulidae/AnyOwl/actions/workflows/release.yml), presses **Run workflow** and chooses **Release the next version**. The page of this run shows the number and what is new. It stops if nothing is new, if the number does not follow the last one, or if `test`, `store`, `apple` or `keys` have not passed (`pack/ready.sh`).
 2. The owner approves. The files are signed and installed on every system. If the owner has switched this on, they appear on GitHub with the tag, and the front page and `pack/VERSION` change with them (`pack/texts.sh`).
 3. The files are downloaded again as the front page says. The owner approves once more, and they go to Homebrew, WinGet and the Microsoft Store.
 
-To rehearse this, choose `rehearsal`. It does the same and publishes nothing.
+To rehearse this, choose **Try it out**. It does the same and publishes nothing.
 
 ## Language
 

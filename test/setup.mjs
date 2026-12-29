@@ -28,6 +28,8 @@ const step = async (name, f) => {
   try { console.log(`ok   ${name}: ${await f()} (${((Date.now() - began) / 1000).toFixed(1)} s)`) } catch (e) {
     // Copilot 1.0.129 itself does not start on a Mac with an Intel processor. AnyOwl says so, and that is all it can do.
     if (/^copilot/.test(name) && process.arch === 'x64' && process.platform === 'darwin') return console.log(`its maker's  ${name}: ${e.message}`)
+    // GitHub answers only so many questions of one address in an hour, and these computers share theirs with others.
+    if (/^copilot/.test(name) && /rate limit exceeded/.test(e.message)) return console.log(`GitHub's     ${name}: ${e.message}`)
     failed = true; console.log(`NOT  ${name}: ${e.message}`) }
 }
 const said = a => `${a.state.version} by ${a.updateBy || a.company}, ${a.setup.code || 'done'}${a.setup.said ? `: ${a.setup.said}` : ''}`

@@ -5,13 +5,13 @@ set -eu
 out=${GITHUB_OUTPUT:-/dev/stdout} said=${GITHUB_STEP_SUMMARY:-/dev/stdout}
 no() { echo "::error::$*"; echo "**Not released.** $*" >> "$said"; exit 1; }
 case $CHOSEN in
-  release) ;;
-  "rehearsal, signed") signed=yes ;;
-  *) signed= ;;
+  "Release the next version (public)") real=yes signed=yes ;;
+  "Try it out, signed (publishes nothing)") real= signed=yes ;;
+  *) real= signed= ;;
 esac
-if [ "$CHOSEN" != release ]; then
+if [ -z "$real" ]; then
   printf 'version=0.0.0-rehearsal\nreal=\nsigned=%s\n' "$signed" >> "$out"
-  echo "A rehearsal. Nothing is published." >> "$said"
+  echo "Only tried out. Nothing is published." >> "$said"
   exit 0
 fi
 [ "$BY" = "$OWNER" ] || no "Only the owner of AnyOwl releases a version."

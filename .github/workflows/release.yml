@@ -10,15 +10,18 @@ on:
   workflow_dispatch:
     inputs:
       what:
-        description: A rehearsal publishes nothing
+        description: What to do
         type: choice
-        options: [rehearsal, "rehearsal, signed", release]
-        default: rehearsal
+        options:
+          - Try it out (publishes nothing)
+          - Try it out, signed (publishes nothing)
+          - Release the next version (public)
+        default: Try it out (publishes nothing)
 
 permissions: {}
 
 concurrency:
-  group: release-${{ inputs.what == 'release' && 'real' || github.run_id }} # Pressed twice, the second one waits, and then finds the version out.
+  group: release-${{ startsWith(inputs.what, 'Release') && 'real' || github.run_id }} # Pressed twice, the second one waits, and then finds the version out.
 
 jobs:
   version:
