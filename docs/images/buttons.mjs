@@ -1,6 +1,6 @@
 // Draws the three download buttons of the front page and puts them into README.md: node docs/images/buttons.mjs
-// As long as pack/VERSION holds no number there is nothing to download, and the buttons say so. In the commit that decides a version, run
-// it again: the test notices when that was forgotten.
+// pack/VERSION is the newest version that is out. As long as it is "none" there is nothing to download, and the buttons say so. A release
+// runs this (pack/texts.sh).
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const at = new URL('.', import.meta.url), root = new URL('../../', at)

@@ -4,8 +4,8 @@ name: store
 on:
   workflow_dispatch:
   push:
-    branches: ["**"]
-    paths: [pack/**, internal/boot/**, main.go, test/store.ps1, test/store.mjs, test/winget.ps1, test/apt.sh, test/msi.ps1, .github/workflows/store.yml]
+    branches: [main]
+    paths-ignore: ["**/*.md", "docs/**"]
 
 permissions:
   contents: read

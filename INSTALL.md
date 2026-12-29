@@ -1,8 +1,8 @@
 # Install AnyOwl
 
-> The first version is not out yet, so the ways marked "with the first version" do not work today. Until then, [build it yourself](#build-it-yourself).
+> The first version is not out yet. Until then, [build it yourself](#build-it-yourself).
 
-| | With the first version | Coming later |
+| | Ways to install it | Coming later |
 | --- | --- | --- |
 | **Windows** 10 and 11 | open a file, or one line in a terminal | Microsoft Store, WinGet |
 | **Mac** with macOS 12 or newer | open a file, or one line in a terminal | Homebrew |
@@ -61,7 +61,7 @@ AnyOwl stops when you sign out. To prevent this, for example on a server, run `l
 
 ## Build it yourself
 
-This works today. You need [Git](https://git-scm.com) and [Go](https://go.dev/dl/) 1.24 or newer.
+You need [Git](https://git-scm.com) and [Go](https://go.dev/dl/) 1.24 or newer.
 
 **Windows** (PowerShell)
 

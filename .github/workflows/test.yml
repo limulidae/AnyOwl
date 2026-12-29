@@ -135,6 +135,7 @@ jobs:
         if: always()
         run: |
           node docs/build.mjs && node docs/images/how.mjs && node docs/images/buttons.mjs && git diff --exit-code docs README.md
+          node pack/icons/draw.mjs check
           changed="$(git diff --name-only HEAD^ HEAD || true)"
           if echo "$changed" | grep -qE '^(spec|clients)/' && ! echo "$changed" | grep -q '^docs/'; then
             echo "::warning::The interface changed, and docs/ did not. Is there something to say in docs?"

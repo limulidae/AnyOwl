@@ -42,16 +42,20 @@ If you change the protocol, change `spec/README.md`, the schemas, both packages 
 
 ## Releases
 
-**Only the owner of AnyOwl decides that there is a release, and its version number.** Nobody else picks a number, writes it into `pack/VERSION`, starts a release or publishes anything, not even as a test. This holds for coding agents too.
+**Only the owner of AnyOwl starts a release and approves it.** Nobody else presses "release", approves it, pushes a tag or publishes anything, not even as a test. This holds for coding agents too.
 
-A push to `main` only runs the tests. When the owner has decided:
+Before a release, whoever changes something for the people who use AnyOwl writes it down:
 
-1. The number goes into `pack/VERSION`, `node docs/images/buttons.mjs` turns the buttons of the front page into downloads, `CHANGELOG.md` says what is new, and the texts stop saying that there is no release yet. This changes nothing but texts. It is pushed to the branch `release-` and the number, for example `release-0.1.0`, and not to `main`. If `main` moves on, it is merged into this branch.
-2. When `test`, `store`, `apple` and `keys` have passed for the newest commit on `main`, the owner opens the workflow [release](https://github.com/limulidae/AnyOwl/actions/workflows/release.yml), presses **Run workflow** and types the number.
-3. The workflow checks all this with `pack/ready.sh` and waits for the owner's approval. Then it signs the files, installs them on every system, puts them on GitHub with the tag if the owner has switched this on, and moves `main` to this commit.
-4. It downloads them again as the front page says, and waits for the owner's second approval. Then it sends them to Homebrew, WinGet and the Microsoft Store.
+1. `CHANGELOG.md` begins with the next version. Under it stands what is new since the last one, in words for the people who use AnyOwl. If the first version there is already out (`pack/VERSION` says which one that is), begin a new one above it.
+2. **The number:** if there are only fixes, the last digit goes up (0.1.0, 0.1.1). If something new came, the middle one goes up and the last one begins again (0.1.1, 0.2.0). The first digit is the owner's decision.
 
-To rehearse this, press **Run workflow** without a number. It does the same and publishes nothing.
+GitHub does everything else:
+
+1. The owner opens the workflow [release](https://github.com/limulidae/AnyOwl/actions/workflows/release.yml), presses **Run workflow** and chooses `release`. The page of this run shows the number and what is new. It stops if nothing is new, if the number does not follow the last one, or if `test`, `store`, `apple` or `keys` have not passed (`pack/ready.sh`).
+2. The owner approves. The files are signed and installed on every system. If the owner has switched this on, they appear on GitHub with the tag, and the front page and `pack/VERSION` change with them (`pack/texts.sh`).
+3. The files are downloaded again as the front page says. The owner approves once more, and they go to Homebrew, WinGet and the Microsoft Store.
+
+To rehearse this, choose `rehearsal`. It does the same and publishes nothing.
 
 ## Language
 

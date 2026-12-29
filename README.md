@@ -17,15 +17,9 @@
 The first version is not out yet. [How to install, step by step](INSTALL.md)
 <!-- end of downloads -->
 
-Coming later: Microsoft Store and WinGet for Windows, and Homebrew for Mac.
+## Supports the AI you have
 
-## Works with 39 AIs
-
-- **Tested:** Claude, Ollama
-- **Tested with a simulated AI:** ChatGPT, GitHub Copilot, Grok, OpenCode
-- **Not tested yet:** Gemini, Grok, DeepSeek, Mistral, Kimi, LM Studio and more
-
-[All of them, and what each company allows](docs/ways.md)
+Claude, ChatGPT, GitHub Copilot, Grok, Ollama and many more. [See them all](docs/ways.md)
 
 ## Do you make an app?
 
@@ -33,4 +27,4 @@ Coming later: Microsoft Store and WinGet for Windows, and Homebrew for Mac.
 
 ---
 
-[Help](docs/use.md) · [Your safety](docs/safety.md) · [Contributing](.github/CONTRIBUTING.md) · [Report a security problem](.github/SECURITY.md) · [Apache 2.0](LICENSE)
+[Help](docs/use.md) · [Your safety](docs/safety.md) · [What is new](CHANGELOG.md) · [Contributing](.github/CONTRIBUTING.md) · [Report a security problem](.github/SECURITY.md) · [Apache 2.0](LICENSE)
