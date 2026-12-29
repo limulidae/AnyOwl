@@ -206,7 +206,7 @@ func (s *Server) anthropic(w http.ResponseWriter, r *http.Request, body []byte) 
 		}
 		delta = map[string]any{"type": "text_delta", "text": say}
 	}
-	usage := map[string]any{"input_tokens": 100, "output_tokens": 20}
+	usage := map[string]any{"input_tokens": max(100, len(body)/4), "output_tokens": 20}
 	message := map[string]any{"id": fmt.Sprintf("msg_%d", time.Now().UnixNano()), "type": "message", "role": "assistant", "model": in.Model, "content": []any{}, "stop_reason": nil, "stop_sequence": nil, "usage": usage}
 	if !in.Stream {
 		if stop == "tool_use" {

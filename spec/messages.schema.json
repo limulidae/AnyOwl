@@ -30,7 +30,7 @@
         "connected": { "type": "boolean", "description": "The AI may also use the tools that the person connected to it, such as their mail. Needs commands." },
         "effort": { "enum": ["low", "medium", "high"] },
         "ai": { "type": "string", "description": "A preference for one AI. The person's own choice has priority." },
-        "only": { "type": "boolean", "description": "Only the AI named in `ai` may answer. Otherwise there is an error, and the question is sent to no AI." },
+        "only": { "type": "boolean", "description": "Only the AI named in `ai` may answer. With `model`, only that model of it. Otherwise there is an error, and the question is sent to no AI." },
         "model": { "type": "string" },
         "minutes": { "type": "integer", "minimum": 1, "maximum": 240 },
         "title": { "type": "string", "description": "What the person sees in their list." },

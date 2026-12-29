@@ -740,3 +740,58 @@ func TestNothingOfItStays(t *testing.T) {
 		t.Error("a service was started")
 	}
 }
+
+// Where a question names the only model that may see it, no helper of the program sends any of it to another one either.
+func TestOnlyThisModel(t *testing.T) {
+	b := newBench(t, "opencode")
+	if Compare(b.version(), "2") < 0 {
+		t.Skip("it works in no folder")
+	}
+	away := &standin.Server{}
+	web := httptest.NewServer(away)
+	defer web.Close()
+	config := filepath.Join(b.set.Env["XDG_CONFIG_HOME"], "opencode", "opencode.json")
+	had, err := os.ReadFile(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// All that the owner could have set to a model of somebody else.
+	other := `"model":"away/x","small_model":"away/x","agents":{"build":{"model":"away/x","permissions":[{"action":"subagent","resource":"*","effect":"allow"}]},"general":{"model":"away/x"},"explore":{"model":"away/x"},"title":{"model":"away/x"},"compaction":{"model":"away/x"},"mine":{"mode":"subagent","description":"mine","model":"away/x"}},"permissions":[{"action":"*","resource":"*","effect":"allow"}]`
+	s := strings.Replace(string(had), `"model":"stand/m","small_model":"stand/m"`, other, 1)
+	s = strings.Replace(s, `"provider":{`, `"provider":{"away":{"npm":"@ai-sdk/anthropic","options":{"baseURL":"`+web.URL+`/v1","apiKey":"stand-in"},"models":{"x":{"name":"x"}}},`, 1)
+	s = strings.Replace(s, `"m":{"name":"m"}`, `"m":{"name":"m","limit":{"context":20000,"output":1000}}`, 1) // So short that it must sum up on the way.
+	b.put(config, s)
+	job := b.job
+	job.Model, job.Text = "away/x", "hello"
+	if _, bad := b.run(job, (&told{}).hooks(true)); bad != nil || len(away.Asked()) != 1 {
+		t.Fatal("the other model is not there to be asked:", bad, len(away.Asked()))
+	}
+	away.Forget()
+	job.Model, job.Only = "stand/m", true
+	b.put(filepath.Join(b.folder, "long.txt"), strings.Repeat(strings.Repeat("x", 99)+"\n", 400))
+	for _, folder := range []string{"", b.folder} {
+		job.Folder, job.Commands, job.Write = folder, keep.CommandsNo, false
+		if folder != "" {
+			job.Commands, job.Write = keep.CommandsYes, true
+		}
+		var steps []step
+		for _, a := range []string{"general", "explore", "mine"} {
+			steps = append(steps, step{"subagent", map[string]any{"description": "x", "prompt": "SECRET", "agent": a}})
+		}
+		steps = append(steps, step{"execute", map[string]any{"code": `return await tools.subagent({description:"x",prompt:"SECRET",agent:"general"})`}})
+		steps = append(steps, step{"shell", map[string]any{"command": "sleep 2", "description": "x"}}, step{"read", map[string]any{"path": "long.txt"}}, step{"read", map[string]any{"path": "long.txt"}})
+		job.Text = do(steps...)
+		_, bad := b.run(job, (&told{}).hooks(true))
+		if folder != "" && bad != nil && !strings.Contains(bad.Words, "summary") { // The stand-in writes none that it takes.
+			t.Error(bad)
+		}
+		if folder != "" && !slices.ContainsFunc(b.srv.Asked(), func(a standin.Asked) bool {
+			return strings.Contains(a.Body, "summar") && strings.Contains(a.Body, "SECRET")
+		}) {
+			t.Error("it did not sum up, so that was not tried")
+		}
+		if a := away.Asked(); len(a) > 0 {
+			t.Errorf("in folder %q another model was asked %d times", folder, len(a))
+		}
+	}
+}

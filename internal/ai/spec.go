@@ -221,7 +221,7 @@ var meanings = []string{"ask", "delta", "done", "fail", "model", "result", "sess
 
 var (
 	idShape    = regexp.MustCompile(`^[a-z][a-z0-9-]{1,30}$`)
-	conditions = []string{"ask", "box", "commands", "connected", "continue", "effort", "folder", "images", "instruction", "keep", "listed", "long", "mac", "model", "schema", "web", "windows", "write", "yes"}
+	conditions = []string{"ask", "box", "commands", "connected", "continue", "effort", "folder", "images", "instruction", "keep", "listed", "long", "mac", "model", "only", "schema", "web", "windows", "write", "yes"}
 )
 
 // Valid finds what would make an adapter fail, or hold less than it says, before it is ever used.

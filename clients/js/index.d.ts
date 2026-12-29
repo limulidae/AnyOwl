@@ -13,7 +13,7 @@ export interface Question {
   connected?: boolean
   effort?: 'low' | 'medium' | 'high'
   ai?: string
-  /** Only the AI named in `ai` may answer. Otherwise there is an error, and the question is sent to no AI. */
+  /** Only the AI named in `ai` may answer, and with `model` only that model. Otherwise there is an error, and the question is sent to no AI. */
   only?: boolean
   model?: string
   minutes?: number

@@ -24,6 +24,7 @@ type Job struct {
 	Images    []Image
 	Keep      bool // Whether the conversation may be gone on with.
 	Model     string
+	Only      bool        // Whether nobody but this model may see any of it.
 	Past      []keep.Turn // What was said before, for an AI that keeps nothing itself.
 	Resume    string
 	Room      string // An empty folder, for a question in words.

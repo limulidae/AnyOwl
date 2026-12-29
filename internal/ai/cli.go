@@ -547,7 +547,7 @@ func (r *run) prepare(ctx context.Context, env []string, set Set) ([]string, map
 	r.on = map[string]bool{
 		"ask": job.Commands == keep.CommandsAsk, "box": job.Commands == keep.CommandsBox, "commands": job.Folder != "" && job.Commands != keep.CommandsNo,
 		"continue": job.Resume != "", "effort": job.Effort != "", "folder": job.Folder != "", "images": len(job.Images) > 0, "instruction": told != "",
-		"keep": job.Keep, "long": len(told) > 12_000, "mac": runtime.GOOS == "darwin", "model": job.Model != "", "schema": job.Schema != "",
+		"keep": job.Keep, "long": len(told) > 12_000, "mac": runtime.GOOS == "darwin", "model": job.Model != "", "only": job.Only, "schema": job.Schema != "",
 		"web": job.Web, "windows": runtime.GOOS == "windows", "write": job.Write, "yes": job.Commands == keep.CommandsYes,
 	}
 	listed := ""
@@ -588,6 +588,9 @@ func (r *run) prepare(ctx context.Context, env []string, set Set) ([]string, map
 	values["keys"], values["keysTogether"] = keys, strings.Join(flat(keys), ",")
 	for n, l := range spec.Lists {
 		list := gather(l, r.on)
+		for i := range list {
+			list[i] = words(filled(list[i], values))
+		}
 		values[n] = strings.Join(list, ",")
 		if n == "tools" {
 			r.may = list

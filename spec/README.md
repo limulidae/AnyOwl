@@ -41,7 +41,7 @@ A question is the same JSON over HTTP and over the WebSocket.
 | `connected` | bool | The AI may also use the tools that the person connected to it, such as their mail. It needs `commands`. With `ask`, the person is asked before each use. With `yes`, these tools are always there. They do not work inside a sandbox. |
 | `effort` | string | `low`, `medium` or `high`. This is a preference. An AI that has no such setting ignores it. |
 | `ai`, `model` | string | A preference for one AI, or for one of its models. The person's own choice has priority. An AI that costs money for each question is never used because of this preference. It is better to leave these fields out: ask for what you need, not for a brand. |
-| `only` | bool | Only the AI named in `ai` may answer. If it cannot, or if the person chose another AI for this app, you get an error, and the question is sent to no AI. |
+| `only` | bool | Only the AI named in `ai` may answer. If it cannot, or if the person chose another AI for this app, you get an error, and the question is sent to no AI. With `model`, the same holds for the model: no other model answers, also not one that the person chose. In OpenCode, whose models can come from several companies, helpers with a model of their own stay off too. Claude Code and Codex may still use a smaller model of the same company for small steps. |
 | `minutes` | number | The time limit, from 1 to 240. The default is 20. Time spent waiting for the person or for other questions does not count. |
 | `title` | string | What the person sees in their list. Without it, they see the beginning of `text`. |
 | `private` | bool | Do not keep the text in the person's history. The question is still listed. |

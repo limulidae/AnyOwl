@@ -178,6 +178,27 @@ func TestOnly(t *testing.T) {
 	if len(two.Asked()) > 0 {
 		t.Error("it was sent to another AI")
 	}
+	// The model holds as the AI does.
+	for _, c := range []struct{ ai, model, wants, code string }{
+		{"", "", "stand-in-small", ""}, {"ollama", "", "stand-in-small", ""}, {"ollama", "stand-in-small", "stand-in-small", ""},
+		{"ollama", "stand-in-large", "stand-in-small", NotAllowed}, {"", "stand-in-large", "stand-in-small", NotAllowed}, {"ollama", "stand-in-large", "", ""},
+	} {
+		one.Forget()
+		if err := k.Change(a.ID, func(b *keep.App) { b.AI, b.Model = c.ai, c.model }); err != nil {
+			t.Fatal(err)
+		}
+		e := ask(Question{Text: "x", AI: "ollama", Model: c.wants, Only: true})
+		if e.Code != c.code || c.code != "" && len(one.Asked()) > 0 || c.code == "" && c.wants != "" && e.Model != c.wants {
+			t.Errorf("%+v: %+v", c, e)
+		}
+	}
+	_ = k.SetAI("ollama", keep.AI{Address: first.URL + "/v1", Model: "stand-in-large"})
+	if err := k.Change(a.ID, func(b *keep.App) { b.Model = "" }); err != nil {
+		t.Fatal(err)
+	}
+	if e := ask(Question{Text: "x", AI: "ollama", Model: "stand-in-small", Only: true}); e.Type != "done" || e.Model != "stand-in-small" {
+		t.Error("the usual model of the AI came first", e)
+	}
 }
 
 // Waiting for a place takes nothing from the time that an app gave a question.

@@ -2,6 +2,7 @@
 package desk
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -31,7 +32,7 @@ type Question struct {
 	Images    []ai.Image      `json:"images,omitempty"`
 	Minutes   int             `json:"minutes,omitempty"`
 	Model     string          `json:"model,omitempty"`
-	Only      bool            `json:"only,omitempty"`    // No other AI than the one named, whatever comes.
+	Only      bool            `json:"only,omitempty"`    // No other AI than the one named, whatever comes, and no other model if one is named.
 	Private   bool            `json:"private,omitempty"` // Keeps the words out of the log.
 	Remember  bool            `json:"remember,omitempty"`
 	Schema    json.RawMessage `json:"schema,omitempty"`
@@ -621,6 +622,9 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 		}
 		return nil, NotAllowed, "only " + name(q.AI) + " may answer this, but " + name(one) + " is chosen for this app"
 	}
+	if m := d.model(a, q, one); q.Only && q.Model != "" && m != q.Model {
+		return nil, NotAllowed, "only " + q.Model + " may answer this, but " + cmp.Or(m, "another model") + " is chosen for this app"
+	}
 	able := func(id string) string {
 		can := d.Shelf.spec(id).Can
 		switch {
@@ -1015,6 +1019,7 @@ func (d *Desk) ask(r *Run, a keep.App, id, folder string, talk *keep.Talk) (ai.R
 	}
 	job := ai.Job{
 		Commands: keep.CommandsNo, Effort: q.Effort, Folder: folder, Images: q.Images, Keep: q.Remember || talk != nil, Model: model,
+		Only: q.Only && q.Model != "",
 		Room: empty, Schema: string(q.Schema), Scratch: scratch, System: q.System, Text: q.Text, Web: q.Web, Write: q.Write,
 	}
 	if q.Text == "" {

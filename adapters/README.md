@@ -100,6 +100,7 @@ If the last point is not possible, there can be no adapter for this program yet.
 | `commands` | The program may run commands, in one of these ways: `ask` (each command waits for the person), `box` (inside the program's own sandbox), `yes` |
 | `web`, `images`, `model`, `effort`, `schema` | The question asks for it |
 | `instruction`, `long` | There is an instruction; it is too long for an argument |
+| `only` | No other model may see the question. Set this for a program that offers models of several companies: turn off what uses another model, such as helpers and summaries |
 | `connected`, `listed` | The question may use connected tools; there is a list of them, at `{{listed}}` |
 | `keep`, `continue` | The conversation is kept; it continues an earlier one |
 | `windows`, `mac` | The operating system |
