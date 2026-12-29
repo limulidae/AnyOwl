@@ -255,8 +255,8 @@ jobs:
       version: ${{ needs.version.outputs.version }}
       signed: ${{ needs.version.outputs.signed == 'yes' }}
 
-  # Macs with an Apple chip. When none is free for 15 minutes, GitHub cancels the job, and it is asked for again. A trial that fails is not
-  # tried again.
+  # Macs with an Apple chip. When GitHub finds none for some 20 minutes, it gives the job up, and it is asked for again. A trial that began and
+  # failed is not tried again.
   apple:
     needs: [version, files]
     permissions:
@@ -268,14 +268,14 @@ jobs:
       signed: ${{ needs.version.outputs.signed == 'yes' }}
   apple-2:
     needs: [version, files, apple]
-    if: ${{ !cancelled() && needs.files.result == 'success' && needs.apple.result == 'cancelled' }}
+    if: ${{ !cancelled() && needs.files.result == 'success' && needs.apple.result != 'success' && !needs.apple.outputs.began }}
     permissions:
       contents: read
     uses: ./.github/workflows/tried.yml
     with: *apple
   apple-3:
-    needs: [version, files, apple-2]
-    if: ${{ !cancelled() && needs.files.result == 'success' && needs.apple-2.result == 'cancelled' }}
+    needs: [version, files, apple, apple-2]
+    if: ${{ !cancelled() && needs.files.result == 'success' && needs.apple.result != 'success' && !needs.apple.outputs.began && needs.apple-2.result != 'success' && !needs.apple-2.outputs.began }}
     permissions:
       contents: read
     uses: ./.github/workflows/tried.yml

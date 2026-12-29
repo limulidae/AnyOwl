@@ -13,6 +13,10 @@ on:
       signed:
         type: boolean
         required: true
+    outputs:
+      began:
+        description: A computer was found for it
+        value: ${{ jobs.installs.outputs.began }}
 
 permissions: {}
 
@@ -26,7 +30,12 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+    outputs:
+      began: ${{ steps.began.outputs.began }}
     steps:
+      - id: began
+        run: echo "began=yes" >> "$GITHUB_OUTPUT"
+        shell: bash
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
