@@ -59,7 +59,9 @@ await step('refuses a download that was changed', () => {
   writeFileSync('dist/SHA256SUMS', sums)
   if (!said || existsSync(exe)) throw new Error('it was installed')
 })
-await step('installs with one line', () => { const said = install(); if (!alive()) throw new Error('it does not run'); if (win) noWindow(); return said })
+// The installer starts AnyOwl and does not wait for it.
+const runs = () => until('it runs', alive)
+await step('installs with one line', async () => { const said = install(); await runs(); if (win) noWindow(); return said })
 // The person's half, as the page does it.
 const page = async () => {
   const [base, ticket] = run(exe, ['page']).split('\n')[0].split('/#ticket=')
@@ -77,7 +79,7 @@ await step('installs again over itself, while it runs, and keeps what the person
   await ui('PATCH', '/ui/ai/claude', { model: 'sonnet' })
   await ui('PATCH', '/ui/settings', { paused: true })
   install()
-  if (!alive()) throw new Error('it does not run')
+  await runs()
   ui = await page()
   const now = await ui('GET', '/ui/state?rev=-1')
   if (!now.settings.paused || now.ai.find(a => a.id === 'claude').model !== 'sonnet' || now.apps.length !== 1) throw new Error(JSON.stringify([now.settings, now.apps]))
@@ -169,7 +171,7 @@ if (mac) {
     if (!existsSync(join(homedir(), '.anyowl', 'state.json'))) throw new Error('nothing is left of it: ' + readdirSync(join(homedir(), '.anyowl')))
   })
   await step('is installed once more', opened)
-} else await step('is installed once more', () => { install(); if (!alive()) throw new Error('it does not run') })
+} else await step('is installed once more', () => { install(); return runs() })
 await step('is removed on its page, with all it remembers', async () => {
   const ui = await page()
   await ui('POST', '/ui/leave', { all: true })

@@ -34,7 +34,7 @@ try {
   Ask settings --enable LocalManifestFiles | Out-Null
   Step 'is installed, and runs' {
     Ask install --manifest dist\winget --silent --accept-package-agreements --accept-source-agreements
-    if ("$(& $owl status)" -notmatch ' runs at ') { throw 'it does not run' }
+    for ($i = 0; "$(& $owl status)" -notmatch ' runs at '; $i++) { if ($i -gt 60) { throw 'it does not run' }; Start-Sleep -Milliseconds 500 }
     if ("$(& $owl version)" -notmatch [regex]::Escape($version)) { throw "another version: $(& $owl version)" }
   }
   Step 'WinGet knows that it is there' { if (-not ((winget.exe list --name AnyOwl --accept-source-agreements --disable-interactivity | Out-String) -match 'AnyOwl')) { throw 'it is not in the list' } }
