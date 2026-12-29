@@ -1,19 +1,81 @@
 #!/bin/sh
 # Makes the file that a person downloads on a Mac: dist/AnyOwl-Mac.zip, with an application for both kinds of processor that installs
 # AnyOwl when it is opened. It needs a Mac, and what build.sh made. sh pack/mac/make.sh 0.1.0
+#
+# With the secrets of an Apple developer account it is signed and checked by Apple, and so are the programs in dist/anyowl-darwin-*.tar.gz:
+#   MAC_CERTIFICATE, MAC_CERTIFICATE_PASSWORD             a "Developer ID Application" certificate with its key: a .p12 file in base64
+#   MAC_NOTARY_KEY, MAC_NOTARY_KEY_ID, MAC_NOTARY_ISSUER  a team key of App Store Connect
+# Without them it says so, and signs with nobody's name. With REHEARSE=1 it signs with a certificate that it makes up, to try all of
+# this except Apple's answer.
 set -eu
 version=${1:-0.0.0-dev}
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
-app="$tmp/Install AnyOwl.app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+tmp=$(mktemp -d) chain= before=
+clean() {
+  if [ -n "$chain" ]; then
+    eval "security list-keychains -d user -s $before"
+    security delete-keychain "$chain" || true
+  fi
+  rm -rf "$tmp"
+}
+trap clean EXIT
+
+# Who signs.
+given=0
+for v in "${MAC_CERTIFICATE:-}" "${MAC_CERTIFICATE_PASSWORD:-}" "${MAC_NOTARY_KEY:-}" "${MAC_NOTARY_KEY_ID:-}" "${MAC_NOTARY_ISSUER:-}"; do
+  [ -z "$v" ] || given=$((given + 1))
+done
+case $given in
+  0) apple= ;;
+  5) apple=yes ;;
+  *)
+    for n in MAC_CERTIFICATE MAC_CERTIFICATE_PASSWORD MAC_NOTARY_KEY MAC_NOTARY_KEY_ID MAC_NOTARY_ISSUER; do
+      eval "[ -n \"\${$n:-}\" ]" || echo "Missing: the secret $n" >&2
+    done
+    exit 1 ;;
+esac
+by=- stamp=--timestamp=none
+if [ -n "$apple" ] || [ -n "${REHEARSE:-}" ]; then
+  if [ -n "$apple" ]; then
+    printf %s "$MAC_CERTIFICATE" | base64 -D > "$tmp/cert.p12" || { echo "MAC_CERTIFICATE is not a file in base64" >&2; exit 1; }
+    word=$MAC_CERTIFICATE_PASSWORD stamp=--timestamp
+  else
+    word=rehearsal
+    printf '[req]\ndistinguished_name=n\nx509_extensions=e\nprompt=no\n[n]\nCN=Rehearsal, not Apple\n[e]\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=critical,codeSigning\nbasicConstraints=critical,CA:false\n' > "$tmp/req"
+    /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 2 -config "$tmp/req" -keyout "$tmp/key" -out "$tmp/cert" 2>/dev/null
+    /usr/bin/openssl pkcs12 -export -inkey "$tmp/key" -in "$tmp/cert" -out "$tmp/cert.p12" -passout "pass:$word"
+  fi
+  chain="$tmp/sign.keychain-db" lock=$(/usr/bin/openssl rand -hex 16)
+  before=$(security list-keychains -d user | tr '\n' ' ')
+  security create-keychain -p "$lock" "$chain"
+  security set-keychain-settings -t 3600 "$chain"
+  security unlock-keychain -p "$lock" "$chain"
+  security import "$tmp/cert.p12" -k "$chain" -P "$word" -T /usr/bin/codesign >/dev/null || { echo "The certificate does not open with MAC_CERTIFICATE_PASSWORD" >&2; exit 1; }
+  security set-key-partition-list -S apple-tool:,apple: -s -k "$lock" "$chain" >/dev/null
+  eval "security list-keychains -d user -s \"\$chain\" $before"
+  if [ -n "$apple" ]; then
+    by=$(security find-identity -v -p codesigning "$chain" | sed -n 's/.*) \([0-9A-F]\{40\}\) "Developer ID Application: .*/\1/p' | head -1)
+    [ -n "$by" ] || { echo "MAC_CERTIFICATE holds no valid \"Developer ID Application\" certificate with its key" >&2; security find-identity -p codesigning "$chain" | sed 's/^/  /' >&2; exit 1; }
+  else
+    by=$(security find-identity -p codesigning "$chain" | sed -n 's/.*) \([0-9A-F]\{40\}\) .*/\1/p' | head -1)
+  fi
+fi
+
+# The programs for a terminal.
 for arch in amd64 arm64; do
-  if [ -f "dist/anyowl-darwin-$arch.tar.gz" ]; then
-    mkdir "$tmp/$arch"
-    tar -xzf "dist/anyowl-darwin-$arch.tar.gz" -C "$tmp/$arch"
+  [ -f "dist/anyowl-darwin-$arch.tar.gz" ] || continue
+  mkdir "$tmp/$arch"
+  tar -xzf "dist/anyowl-darwin-$arch.tar.gz" -C "$tmp/$arch"
+  if [ "$by" != - ]; then
+    codesign --force --options runtime $stamp --identifier dev.anyowl --sign "$by" "$tmp/$arch/anyowl"
+    COPYFILE_DISABLE=1 tar -czf "dist/anyowl-darwin-$arch.tar.gz" -C "$tmp/$arch" anyowl LICENSE
   fi
 done
+
+app="$tmp/Install AnyOwl.app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers" "$app/Contents/Resources"
 lipo -create "$tmp"/*64/anyowl -output "$app/Contents/MacOS/anyowl"
+# What an application starts with is signed as a part of it, and not whole anywhere else. So what stays on the computer lies beside it.
+cp "$app/Contents/MacOS/anyowl" "$app/Contents/Helpers/anyowl"
 cp internal/boot/owl.icns "$app/Contents/Resources/owl.icns"
 cp LICENSE "$app/Contents/Resources/"
 cat > "$app/Contents/Info.plist" <<END
@@ -32,9 +94,30 @@ cat > "$app/Contents/Info.plist" <<END
 <key>LSUIElement</key><true/>
 </dict></plist>
 END
-# Signed by nobody: enough to run, not enough for the Mac to know who made it. That takes a paid Apple account.
-codesign --force --sign - "$app"
-codesign --verify --strict "$app"
+codesign --force --options runtime $stamp --identifier dev.anyowl --sign "$by" "$app/Contents/Helpers/anyowl"
+codesign --force --options runtime $stamp --sign "$by" "$app"
+codesign --verify --strict --deep "$app"
+
+if [ -n "$apple" ]; then
+  # Apple looks at everything that is downloaded. The application also takes the answer along, for a Mac that is offline.
+  mkdir "$tmp/all"
+  cp -R "$app" "$tmp"/a??64 "$tmp/all/"
+  ditto -c -k "$tmp/all" "$tmp/all.zip"
+  printf '%s\n' "$MAC_NOTARY_KEY" > "$tmp/key.p8"
+  set -- --key "$tmp/key.p8" --key-id "$MAC_NOTARY_KEY_ID" --issuer "$MAC_NOTARY_ISSUER"
+  xcrun notarytool submit "$tmp/all.zip" "$@" --wait --timeout 45m --output-format json > "$tmp/said" || { cat "$tmp/said" >&2; echo "Apple did not take it" >&2; exit 1; }
+  id=$(plutil -extract id raw -o - "$tmp/said") said=$(plutil -extract status raw -o - "$tmp/said")
+  xcrun notarytool log "$id" "$@" || true
+  [ "$said" = Accepted ] || { echo "Apple says: $said" >&2; exit 1; }
+  xcrun stapler staple "$app"
+  spctl --assess --type execute --verbose=2 "$app"
+  echo "Signed, and checked by Apple."
+elif [ "$by" != - ]; then
+  echo "A rehearsal: signed with a certificate that was made up. Apple has not seen it."
+else
+  echo "There are no secrets of an Apple account, so nobody signed this. A Mac will warn before it opens it."
+fi
+
 ditto -c -k --keepParent "$app" dist/AnyOwl-Mac.zip
-(cd dist && shasum -a 256 AnyOwl-Mac.zip >> SHA256SUMS)
-ls -l dist/AnyOwl-Mac.zip
+(cd dist && rm -f SHA256SUMS && sums=$(shasum -a 256 *) && echo "$sums" > SHA256SUMS)
+ls -l dist

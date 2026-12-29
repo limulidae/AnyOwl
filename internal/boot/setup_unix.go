@@ -28,7 +28,10 @@ func Settle() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	b, err := os.ReadFile(self)
+	b, err := os.ReadFile(filepath.Join(filepath.Dir(self), "..", "Helpers", keep.Name)) // See pack/mac/make.sh.
+	if err != nil {
+		b, err = os.ReadFile(self)
+	}
 	if err != nil {
 		return "", err
 	}
