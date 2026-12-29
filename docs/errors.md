@@ -17,7 +17,7 @@ The number is the HTTP status that programs on the same computer get. The text a
 | `daily_limit`<br>429 | This app has reached its limit for today. The limit resets at midnight. You can raise it on the AnyOwl page. |
 | `no_ai`<br>503 | No AI on your computer is ready. On the AnyOwl page, under AI, turn one on or set one up. |
 | `not_allowed`<br>403 | You have not allowed this app to do that. You can allow it on the AnyOwl page, under this app.<br>→ To ask for it, connect again with `needs`. |
-| `not_found`<br>404 | This does not exist any more. Please start again.<br>→ A question is kept for 20 minutes after the answer, a conversation for 60 days, a request to link for 15 minutes. |
+| `not_found`<br>404 | This does not exist any more. Please start again.<br>→ A question is kept for 20 minutes after the answer, a conversation for 60 days, a request to link for 15 minutes. The AI's own program may delete a conversation earlier. |
 | `not_linked`<br>401 | This app is not connected to AnyOwl. Connect it again.<br>→ The token does not work any more. Delete it and connect again. |
 | `not_signed_in`<br>503 | You are not signed in to this AI on your computer. Sign in on the AnyOwl page, under AI. |
 | `paused`<br>503 | AnyOwl is paused, for this app or for all apps. Press Resume on the AnyOwl page. |

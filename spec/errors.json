@@ -74,7 +74,7 @@
     "status": 404,
     "message": "This does not exist any more.",
     "fix": "Please start again.",
-    "dev": "A question is kept for 20 minutes after the answer, a conversation for 60 days, a request to link for 15 minutes."
+    "dev": "A question is kept for 20 minutes after the answer, a conversation for 60 days, a request to link for 15 minutes. The AI's own program may delete a conversation earlier."
   },
   {
     "code": "not_linked",
