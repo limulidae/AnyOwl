@@ -26,4 +26,4 @@ for target in ${TARGETS:-linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windo
   rm -r "$at"
 done
 rm -f looks_windows_*.syso
-cd dist && (sha256sum * 2>/dev/null || shasum -a 256 *) > SHA256SUMS && ls -l
+cd dist && sums=$(sha256sum * 2>/dev/null || shasum -a 256 *) && echo "$sums" > SHA256SUMS && ls -l

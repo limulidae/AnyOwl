@@ -22,7 +22,7 @@ const shown = buttons.map(([name, does, to, icon]) => {
 <text x="92" y="65" font-size="17">${says}</text>
 </svg>
 `)
-  return `<a href="${out ? to : 'INSTALL.md#' + name.toLowerCase()}"><img src="docs/images/${file}" width="260" alt="${name}: ${says}"></a>`
+  return `<a href="${out ? to : 'INSTALL.md#' + name.toLowerCase()}"><img src="docs/images/${file}" width="263" alt="${name}: ${says}"></a>`
 })
 const readme = new URL('README.md', root), text = readFileSync(readme, 'utf8')
 const next = text.replace(/(<!-- downloads[^>]*-->\n)[^]*?(\n<!-- end of downloads -->)/, (_, a, b) =>
