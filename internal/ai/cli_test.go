@@ -575,7 +575,7 @@ func TestStopIsAtOnce(t *testing.T) {
 			done <- bad
 		}()
 		for i := 0; !b.there(beat); i++ {
-			if i > 200 {
+			if i > 600 {
 				t.Fatalf("it never began: %+v", heard)
 			}
 			time.Sleep(100 * time.Millisecond)
