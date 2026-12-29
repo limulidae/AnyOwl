@@ -154,11 +154,13 @@ if (win || mac) {
   }
   // What a Mac asks itself about a file that a browser brought. Who signed it stays out of the log.
   if (mac && process.env.SIGNED === 'true') await step('a Mac opens the downloaded file without a warning', async () => {
-    run('sh', ['-c', `rm -rf /tmp/gate && mkdir /tmp/gate && ditto -x -k dist/AnyOwl-Mac.zip /tmp/gate && tar -xzf dist/anyowl-darwin-${arch}.tar.gz -C /tmp/gate anyowl && xattr -rw com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" /tmp/gate`])
-    const it = '/tmp/gate/Install AnyOwl.app', gate = spawnSync('spctl', ['--assess', '--type', 'execute', '--verbose=2', it], { encoding: 'utf8' })
-    if (gate.status !== 0 || !gate.stderr.includes('source=Notarized Developer ID')) throw new Error(gate.stderr.replace(/^origin=.*$/m, ''))
-    run('xcrun', ['stapler', 'validate', it])
+    run('sh', ['-c', `rm -rf /tmp/gate && mkdir /tmp/gate && ditto -x -k dist/AnyOwl-Mac.zip /tmp/gate && tar -xzf dist/anyowl-darwin-${arch}.tar.gz -C /tmp/gate anyowl`])
+    const it = '/tmp/gate/Install AnyOwl.app'
     for (const f of [it, it + '/Contents/Helpers/anyowl', '/tmp/gate/anyowl']) run('codesign', ['--verify', '--strict', '--check-notarization', '-R=notarized', f])
+    run('xcrun', ['stapler', 'validate', it])
+    run('sh', ['-c', 'xattr -rw com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" "/tmp/gate/Install AnyOwl.app"']) // As a browser marks it.
+    const gate = spawnSync('spctl', ['--assess', '--type', 'execute', '--verbose=2', it], { encoding: 'utf8' })
+    if (gate.status !== 0 || !gate.stderr.includes('source=Notarized Developer ID')) throw new Error(gate.stderr.replace(/^origin=.*$/m, ''))
     return 'accepted, source=Notarized Developer ID'
   })
   await step('is installed by opening the file', async () => {

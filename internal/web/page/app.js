@@ -78,7 +78,7 @@ async function speak(code) {
   for (const l of ['en', code]) words[l] ||= await (await fetch(`words/${l}.json`)).json()
   lang = code
 }
-const languages = () => h('label', { class: 'globe' }, icon('globe'), pick(lang, langs.map(l => [l.code, l.name]), code => speak(code).then(() => { localStorage.lang = code; draw() }), 'Language'))
+const languages = () => h('label', { class: 'globe' }, icon('globe'), pick(lang, langs.map(l => [l.code, l.name]), code => { localStorage.lang = code; speak(code).then(draw) }, 'Language'))
 
 // What was asked
 

@@ -36,7 +36,7 @@ esac
 # What was pasted on another system may carry the ends of its lines.
 bare() { printf %s "$1" | tr -d '\r\n\t '; }
 # Who a certificate belongs to stays out of the log: only its kind is said.
-kinds() { sed -n 's/.*"\([^:"]*\).*/  \1/p' | sort -u; }
+kinds() { sed -n 's/^[^"]*"\([^:"]*\).*/  \1/p' | sort -u; }
 by=- stamp=--timestamp=none
 if [ -n "$apple" ] || [ -n "${REHEARSE:-}" ]; then
   if [ -n "$apple" ]; then
