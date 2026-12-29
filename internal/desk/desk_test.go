@@ -1,6 +1,7 @@
 package desk
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"net/http/httptest"
@@ -63,6 +64,127 @@ func TestShareOfThePlan(t *testing.T) {
 		if used, known := d.Shelf.Used("ollama", model); used != want || !known {
 			t.Errorf("with %q %v is used, not %v", model, used, want)
 		}
+	}
+}
+
+// How commands are run is never more than the person allowed, nor than the app wants for this one question.
+func TestCommandsAreHeld(t *testing.T) {
+	k, err := keep.Open(filepath.Join(t.TempDir(), "keep"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer k.Close()
+	all, _ := ai.Load(adapters.Files)
+	shut, open := all["codex"][0], all["codex"][0]
+	p := *shut.Program
+	p.Box = map[string]ai.Box{ai.System(): {}}
+	shut.AI, shut.Program = "shut", &p
+	q := p
+	q.Box = map[string]ai.Box{ai.System(): {Reads: true}}
+	open.AI, open.Program = "open", &q
+	claude := all["claude"][0]
+	claude.AI = "asks"
+	bare := claude
+	bare.AI = "bare" // Asks, and has no sandbox here.
+	d := New(k, map[string][]ai.Spec{"asks": {claude}, "bare": {bare}, "shut": {shut}, "open": {open}})
+	defer d.Halt()
+	for _, id := range []string{"asks", "shut", "open"} {
+		d.Shelf.states[id] = ai.State{Box: true}
+	}
+	for _, c := range []struct{ right, wants, ai, way string }{
+		{"no", "", "asks", "no"}, {"no", "", "shut", "no"}, {"no", "", "open", "-"}, {"yes", "", "open", "-"}, {"yes", "", "asks", "no"},
+		{"yes", "true", "asks", "yes"}, {"yes", `"yes"`, "shut", "yes"}, {"ask", `"yes"`, "asks", "ask"}, {"ask", "true", "shut", "-"},
+		{"yes", `"ask"`, "asks", "ask"}, {"yes", `"ask"`, "shut", "-"}, {"yes", `"box"`, "asks", "box"}, {"yes", `"box"`, "bare", "-"}, {"yes", `"box"`, "open", "box"},
+		{"box", `"ask"`, "asks", "ask"}, {"ask", `"box"`, "asks", "ask"}, {"ask", `"box"`, "shut", "-"},
+		{"ask_or_box", "true", "asks", "ask"}, {"ask_or_box", "true", "bare", "ask"}, {"ask_or_box", "true", "shut", "box"}, {"yes", `"ask_or_box"`, "shut", "box"},
+		{"", "true", "asks", "no"}, {"nonsense", "true", "asks", "no"},
+	} {
+		var q Question
+		if err := json.Unmarshal([]byte(`{"text":"x","folder":"/x","commands":`+cmp.Or(c.wants, "false")+`}`), &q); err != nil {
+			t.Fatal(err)
+		}
+		way, why := d.way(keep.App{Rights: keep.Rights{Commands: c.right}}, q, c.ai)
+		if why != "" {
+			way = "-"
+		}
+		if way != c.way {
+			t.Errorf("%+v: %s %s", c, way, why)
+		}
+	}
+	for _, odd := range []string{`"all"`, `1`, `["yes"]`, `"Yes"`} {
+		var q Question
+		if json.Unmarshal([]byte(`{"text":"x","commands":`+odd+`}`), &q) == nil {
+			t.Errorf("%s was taken", odd)
+		}
+	}
+}
+
+// Only the AI that is named, or none: also when it has reached its limit, when the person chose another one, and in a conversation.
+func TestOnly(t *testing.T) {
+	k, err := keep.Open(filepath.Join(t.TempDir(), "keep"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer k.Close()
+	one, two := &standin.Server{}, &standin.Server{}
+	first, second := httptest.NewServer(one), httptest.NewServer(two)
+	defer first.Close()
+	defer second.Close()
+	all, _ := ai.Load(adapters.Files)
+	d := New(k, map[string][]ai.Spec{"ollama": all["ollama"], "lmstudio": all["lmstudio"]})
+	defer d.Halt()
+	_ = k.SetAI("ollama", keep.AI{Address: first.URL + "/v1"})
+	_ = k.SetAI("lmstudio", keep.AI{Address: second.URL + "/v1"})
+	_ = k.Set(keep.Settings{MoveOn: true, Order: []string{"lmstudio", "ollama"}})
+	a, _, err := k.Add(keep.App{Kind: keep.Local, Name: "Notes", Rights: keep.Rights{Most: 50}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ask := func(q Question) Event {
+		t.Helper()
+		r, bad := d.Ask(a, q)
+		if bad != nil {
+			return *bad
+		}
+		e, _ := r.Wait(context.Background())
+		return e
+	}
+	if e := ask(Question{Text: "x", Only: true}); e.Code != BadRequest {
+		t.Error("only whom?", e)
+	}
+	e := ask(Question{Text: "x", AI: "ollama", Only: true, Remember: true})
+	if e.Type != "done" || e.AI != "ollama" {
+		t.Error(e)
+	}
+	two.Forget()
+	one.Limit = true
+	if e := ask(Question{Text: "x", AI: "ollama", Only: true}); e.Code != ai.Limit {
+		t.Error("the limit was not told", e)
+	}
+	if e := ask(Question{Text: "x", AI: "ollama"}); e.Type != "done" || e.AI != "lmstudio" {
+		t.Error("a mere wish holds back the next one", e)
+	}
+	two.Forget()
+	one.Limit = false
+	if e := ask(Question{Text: "x", AI: "lmstudio", Only: true, After: e.Conversation}); e.Code != BadRequest {
+		t.Error(e)
+	}
+	if err := k.Change(a.ID, func(b *keep.App) { b.AI = "lmstudio" }); err != nil {
+		t.Fatal(err)
+	}
+	if e := ask(Question{Text: "x", AI: "ollama", Only: true}); e.Code != NotAllowed {
+		t.Error("another one that the person chose", e)
+	}
+	if len(two.Asked()) > 0 {
+		t.Error("it was sent to another AI")
+	}
+}
+
+// Waiting for a place takes nothing from the time that an app gave a question.
+func TestTheClockWaits(t *testing.T) {
+	r := &Run{At: time.Now().Add(-time.Hour), Began: time.Now().Add(-time.Minute), spent: 30 * time.Second}
+	if d := r.took(); d < 29*time.Second || d > 31*time.Second {
+		t.Error(d)
 	}
 }
 

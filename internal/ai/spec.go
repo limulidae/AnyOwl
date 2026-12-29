@@ -42,6 +42,7 @@ type Spec struct {
 	Switches *Switches         `json:"switches,omitempty"`
 	Env      map[string]string `json:"env,omitempty"` // Given to the program with every question.
 	Files    map[string]File   `json:"files,omitempty"`
+	Keys     string            `json:"keys,omitempty"` // How one name of a file that nobody may read is written for this program.
 	Args     []Part            `json:"args,omitempty"`
 	Input    *Input            `json:"input,omitempty"`
 	Read     []Rule            `json:"read,omitempty"`
@@ -306,6 +307,9 @@ func (s Spec) Valid() error {
 		}
 		if u := s.Usage; u != nil && (len(u.Args) == 0 || len(u.When) == 0 || len(u.Read) == 0) {
 			no("usage needs args, say, when and read")
+		}
+		if s.Can.Folders && !strings.Contains(s.Keys, "{{key}}") {
+			no("a program that works in folders needs keys: how it is told which files it must not read")
 		}
 		if s.Can.Folders && len(s.Can.Commands) == 0 {
 			no("a program that works in folders must list can.commands")

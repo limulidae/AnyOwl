@@ -20,7 +20,7 @@ func FuzzAdapter(f *testing.F) {
 		if s, err := Parse(b); err == nil {
 			_ = s.Valid()
 			_, _ = s.Tells()
-			_ = s.needsCommands()
+			_ = s.NeedsCommands()
 		}
 	})
 }

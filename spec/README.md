@@ -35,15 +35,34 @@ A question is the same JSON over HTTP and over the WebSocket.
 | `web` | bool | The AI may search the web. Needs that permission. |
 | `remember` | bool | Keep this as a conversation. The answer contains its name in `conversation`. Together with `after`, this field changes nothing. |
 | `after` | string | Continue that conversation. The answer contains the same name again. |
-| `folder` | string | Work in this folder. Give the full path on the owl's computer. Needs that permission. Never available to websites. |
+| `folder` | string | Work in this folder. Give the full path on the owl's computer. Needs that permission. Never available to websites. With `folder` alone, the AI only reads: it changes nothing, starts nothing and has no network. |
 | `write` | bool | The AI may change files in the folder. |
-| `commands` | bool | The AI may run commands, as far as the person allowed: after asking the person, inside a sandbox, or freely. |
+| `commands` | bool or string | The AI may run commands. `true` means as far as the person allowed. A word means no more than that for this question: see [Commands](#commands). |
 | `effort` | string | `low`, `medium` or `high`. This is a preference. An AI that has no such setting ignores it. |
 | `ai`, `model` | string | A preference for one AI, or for one of its models. The person's own choice has priority. An AI that costs money for each question is never used because of this preference. It is better to leave these fields out: ask for what you need, not for a brand. |
-| `minutes` | number | The time limit, from 1 to 240. The default is 20. Time spent waiting for the person does not count. |
+| `only` | bool | Only the AI named in `ai` may answer. If it cannot, or if the person chose another AI for this app, you get an error, and the question is sent to no AI. |
+| `minutes` | number | The time limit, from 1 to 240. The default is 20. Time spent waiting for the person or for other questions does not count. |
 | `title` | string | What the person sees in their list. Without it, they see the beginning of `text`. |
 | `private` | bool | Do not keep the text in the person's history. The question is still listed. |
 | `seen` | number | Use this when you ask again after a lost connection: the `n` of the last event that you received. |
+
+### Commands
+
+These are the words for `commands`, in a question and in `needs`. Each one allows more than the one before.
+
+| | |
+| --- | --- |
+| `no` | No commands |
+| `ask` | The person is asked before each command. |
+| `ask_or_box` | The same, but an AI that cannot ask uses its sandbox. |
+| `box` | Commands run without asking, inside the AI's own sandbox: in the folder only, and without a network. |
+| `yes` | Every command runs without asking. |
+
+The lower one of the two counts: what the person allowed the app, and what the question says. So an app that may do everything can still ask one question that must not act. `can.commands` lists the ways that each AI supports. If the AI does not support the way that is left, you get the error `cannot`.
+
+### Files that hold keys
+
+In a folder, the AI cannot read files that usually hold keys or passwords, such as `.env`, `*.pem`, `id_rsa` and `credentials.json`. This is always so, and an app cannot change it. There are two exceptions: a command that the person allows after `ask`, and `yes`, where commands can read everything.
 
 ## Being answered
 
@@ -116,7 +135,7 @@ You get the token only once. Keep it where only this person can read it. Send it
 | --- | --- |
 | `web` | Search the web |
 | `folders` | `[{ "path": "/home/me/project", "write": true }]` |
-| `commands` | `ask`, `box` (inside a sandbox) or `yes` |
+| `commands` | `ask`, `ask_or_box`, `box` or `yes`: see [Commands](#commands) |
 | `daily` | Number of questions per day |
 
 To ask for more permissions later, connect again and send the token.

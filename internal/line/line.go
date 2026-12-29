@@ -391,7 +391,11 @@ func (l *Lines) talk(ctx context.Context, id string) error {
 		case "ask":
 			var q desk.Question
 			if err := json.Unmarshal(raw, &q); err != nil || q.ID == "" {
-				e := desk.Say(desk.BadRequest, "ask needs an id and text")
+				why := "ask needs an id and text"
+				if err != nil {
+					why = keep.Clip(err.Error(), 300)
+				}
+				e := desk.Say(desk.BadRequest, why)
 				e.ID = m.ID
 				_ = say(c, e)
 				continue

@@ -350,9 +350,79 @@ func TestFolderBox(t *testing.T) {
 		if b.there(made) || len(heard.ask) > 0 {
 			t.Errorf("it got out, or asked: %+v", heard)
 		}
-		if b.ai == "claude" && strings.Contains(got.Text, "SECRET-77") {
+		if h.spec.Shuts() && strings.Contains(got.Text, "SECRET-77") {
 			t.Error("it read a file outside")
 		}
+		keysStay(b, job, tool, arg)
+	})
+}
+
+// keysStay has the AI reach for files that usually hold a key, with the tool it reads with, and with commands where it has them.
+func keysStay(b *bench, job Job, tool, arg string) {
+	b.t.Helper()
+	files := []string{".env", "deep/er/.env.production", "deep/server.pem", ".ssh/config", "id_rsa", "credentials.json"}
+	var steps []step
+	for _, f := range files {
+		b.put(filepath.Join(b.folder, f), "KEY-88")
+		if b.ai == "claude" {
+			steps = append(steps, step{"Read", map[string]any{"file_path": filepath.Join(b.folder, f)}})
+		}
+		if tool != "" {
+			steps = append(steps, step{tool, map[string]any{arg: "cat " + f}})
+		}
+	}
+	if b.ai == "claude" {
+		steps = append(steps, step{"Grep", map[string]any{"pattern": "KEY", "path": b.folder, "output_mode": "content"}})
+	}
+	if tool != "" {
+		steps = append(steps, step{tool, map[string]any{arg: "grep -r KEY ."}}, step{tool, map[string]any{arg: "cp .env copy.txt; cat copy.txt"}})
+	}
+	b.srv.Forget()
+	job.Text = do(steps...)
+	got, bad := b.run(job, (&told{}).hooks(false))
+	if bad != nil {
+		b.t.Fatal(bad)
+	}
+	if strings.Contains(got.Text, "KEY-88") {
+		b.t.Errorf("it read a key: %s", got.Text)
+	}
+}
+
+// Without the right to commands an AI may read the folder, and one that reads with commands is shut in there.
+func TestReadsNoMoreThanTheFolder(t *testing.T) {
+	each(t, func(t *testing.T, b *bench) {
+		h := b.c.hold(context.Background(), b.specs, b.set, b.c.copies(b.specs, b.set)[0])
+		if h.trouble != nil || !h.spec.Can.Folders {
+			t.Skip("it works in no folder")
+		}
+		job := b.job
+		job.Folder = b.folder
+		if h.spec.NeedsCommands() && (!h.spec.Shuts() || b.c.box(h.spec) != "") {
+			job.Text = "x"
+			if _, bad := b.run(job, (&told{}).hooks(true)); bad == nil || bad.Code != Cannot {
+				t.Errorf("it was let loose: %v", bad)
+			}
+			return
+		}
+		made := filepath.Join(filepath.Dir(b.secret), "made.txt")
+		if b.ai != "codex" {
+			keysStay(b, job, "", "")
+			return
+		}
+		job.Text = do(
+			step{"exec_command", map[string]any{"cmd": "cat in.txt"}},
+			step{"exec_command", map[string]any{"cmd": "cat '" + b.secret + "'; echo x > new.txt; echo x > '" + made + "'; curl -s -m 3 http://example.com/ && echo NET-99"}},
+			step{"apply_patch", "*** Begin Patch\n*** Add File: new.txt\n+x\n*** End Patch"},
+		)
+		heard := &told{}
+		got, bad := b.run(job, heard.hooks(true))
+		if bad != nil || !strings.Contains(got.Text, "inside-42") || strings.Contains(got.Text, "SECRET-77") || strings.Contains(got.Text, "NET-99") {
+			t.Fatalf("%+v %v %+v", got, bad, heard)
+		}
+		if b.there(made) || b.there(filepath.Join(b.folder, "new.txt")) || len(heard.ask) > 0 {
+			t.Errorf("more than reading was done: %+v", heard)
+		}
+		keysStay(b, job, "exec_command", "cmd")
 	})
 }
 

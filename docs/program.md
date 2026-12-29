@@ -109,7 +109,17 @@ const ai = await anyowl.connect({ app: 'Fixer', needs: { folders: [{ path: '/hom
 await ai.ask('Make the failing test pass', { folder: '/home/me/project', write: true, commands: true })
 ```
 
-`commands` can be `ask` (AnyOwl asks the person before each command), `box` (commands run in the AI's own sandbox) or `yes` (all commands, without asking). Ask only for what you need. Then the person has less to think about.
+`commands` can be `ask` (AnyOwl asks the person before each command), `box` (commands run in the AI's own sandbox) or `yes` (all commands, without asking). Some AIs cannot ask, for example Codex. With `ask_or_box`, such an AI uses its sandbox, and the others ask. Ask only for what you need. Then the person has less to think about.
+
+One question can be allowed less than the app is. This is useful for a draft that must not act yet:
+
+```js
+await ai.ask('Write a plan', { folder })                                              // only reads
+await ai.ask('Try it out', { folder, write: true, commands: 'box' })                  // stays inside the folder
+await ai.ask('Do it, and open the pull request', { folder, write: true, commands: true })   // as far as the person allowed
+```
+
+If a question may go only to one company, name its AI and add `only`: `{ ai: 'claude', only: true }`. If that AI cannot answer, you get an error, and the question goes nowhere else.
 
 ## Ship AnyOwl with your app
 

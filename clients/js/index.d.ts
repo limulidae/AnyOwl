@@ -7,9 +7,12 @@ export interface Question {
   web?: boolean
   folder?: string
   write?: boolean
-  commands?: boolean
+  /** true: as far as the person allowed. A word: no more than that, for this question. */
+  commands?: boolean | Commands
   effort?: 'low' | 'medium' | 'high'
   ai?: string
+  /** Only the AI named in `ai` may answer. Otherwise there is an error, and the question is sent to no AI. */
+  only?: boolean
   model?: string
   minutes?: number
   title?: string
@@ -71,7 +74,9 @@ export interface AI {
 
 export interface Can { stream?: boolean; images?: boolean; web?: boolean; continue?: boolean; folders?: boolean; commands?: string[] }
 export interface About { id: string; name: string; way: 'subscription' | 'key' | 'local'; ready: boolean; can: Can; models: { id: string; name: string }[] }
-export interface Needs { web?: boolean; folders?: { path: string; write?: boolean }[]; commands?: 'ask' | 'box' | 'yes'; daily?: number }
+/** ask: the person is asked before each command. box: inside the AI's own sandbox. ask_or_box: an AI that cannot ask uses its sandbox. yes: without asking. */
+export type Commands = 'no' | 'ask' | 'ask_or_box' | 'box' | 'yes'
+export interface Needs { web?: boolean; folders?: { path: string; write?: boolean }[]; commands?: Commands; daily?: number }
 
 export interface Owl extends AI {
   status(): Promise<{ app: string; ready: boolean; paused: boolean; left: number; rights: object; ai: About[] }>

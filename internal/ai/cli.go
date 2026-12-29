@@ -502,21 +502,32 @@ func (r *run) able() *Trouble {
 		return nil
 	case !can.Folders:
 		return &Trouble{Cannot, name + " cannot work in folders here"}
-	case job.Commands == keep.CommandsNo && !slices.Contains(can.Commands, "") && r.h.spec.needsCommands():
-		return &Trouble{Cannot, name + " needs commands to read files, and this app may not run commands"}
 	case job.Commands != keep.CommandsNo && !slices.Contains(can.Commands, job.Commands):
 		return &Trouble{Cannot, fmt.Sprintf("%s does not support the commands setting %q; it supports: %s", name, job.Commands, strings.Join(can.Commands, ", "))}
 	}
-	if job.Commands == keep.CommandsBox {
-		if why := r.c.box(r.h.spec); why != "" {
-			return &Trouble{Cannot, name + " has no working sandbox on this computer: " + why}
+	if bare := job.Commands == keep.CommandsNo && r.h.spec.NeedsCommands(); bare || job.Commands == keep.CommandsBox {
+		why := r.c.box(r.h.spec)
+		if why == "" && bare && !r.h.spec.Shuts() {
+			why = "it can read more than the folder"
+		}
+		if why != "" {
+			return &Trouble{Cannot, name + " has no sandbox that is enough on this computer: " + why}
 		}
 	}
 	return nil
 }
 
-// needsCommands tells whether a program has no file tools of its own.
-func (s Spec) needsCommands() bool { return !slices.Contains(mapValues(s.Kinds), KindRead) }
+// NeedsCommands tells whether a program has no file tools of its own: it reads with commands.
+func (s Spec) NeedsCommands() bool { return !slices.Contains(mapValues(s.Kinds), KindRead) }
+
+// Shuts tells whether what runs in the program's sandbox on this system can read no more than the folder.
+func (s Spec) Shuts() bool {
+	if s.Program == nil {
+		return false
+	}
+	b, ok := s.Program.Box[System()]
+	return ok && !b.Reads
+}
 
 func mapValues(m map[string]string) (out []string) {
 	for _, v := range m {
@@ -555,6 +566,16 @@ func (r *run) prepare(ctx context.Context, env []string, set Set) ([]string, map
 		"closing": closing, "effort": job.Effort, "folder": job.Folder, "images": images, "instruction": told, "instructionToml": toml(told),
 		"model": job.Model, "name": keep.Name, "random": keep.Random(24), "session": job.Resume, "shut": shut, "text": r.c.uncalled(plain(job.Text), spec, set),
 	}
+	real := r.h.command[len(r.h.command)-1]
+	if p, err := filepath.EvalSymlinks(real); err == nil {
+		real = p
+	}
+	values["programToml"] = toml(home(real))
+	keys := []any{}
+	for _, k := range keyFiles {
+		keys = append(keys, strings.ReplaceAll(spec.Keys, "{{key}}", k))
+	}
+	values["keys"], values["keysTogether"] = keys, strings.Join(flat(keys), ",")
 	for n, l := range spec.Lists {
 		list := gather(l, r.on)
 		values[n] = strings.Join(list, ",")
@@ -595,6 +616,34 @@ func (r *run) prepare(ctx context.Context, env []string, set Set) ([]string, map
 		}
 	}
 	return args, values, nil
+}
+
+func flat(l []any) (out []string) {
+	for _, e := range l {
+		out = append(out, words(e))
+	}
+	return
+}
+
+// home is the folder a program lives in; for one that npm brought, the folder of its maker's packages.
+func home(program string) string {
+	sep := string(filepath.Separator)
+	if i := strings.LastIndex(program, sep+"node_modules"+sep); i >= 0 {
+		first, _, _ := strings.Cut(program[i+len(sep+"node_modules"+sep):], sep)
+		return program[:i] + sep + "node_modules" + sep + first
+	}
+	return filepath.Dir(program)
+}
+
+// keyFiles are what usually holds a key or a password. No AI reads them in a folder, unless the person lets the app run every command
+// unasked. A new one is written as a file's name, with * for a part of it.
+var keyFiles = []string{
+	".env", ".env.local", ".env.*.local", ".env.dev", ".env.development", ".env.prod", ".env.production", ".env.staging", ".env.test", ".envrc",
+	"*.jks", "*.kdbx", "*.key", "*.keystore", "*.p12", "*.p8", "*.pem", "*.pfx", "*.ppk", "*.tfstate", "*.tfvars",
+	"id_dsa*", "id_ecdsa*", "id_ed25519*", "id_rsa*",
+	".git-credentials", ".htpasswd", ".netrc", ".npmrc", ".pgpass", ".pypirc", ".vault-token", "_netrc",
+	"client_secret*.json", "credentials.json", "secrets.json", "secrets.toml", "secrets.yaml", "secrets.yml", "service-account*.json", "serviceAccount*.json",
+	".aws/**", ".gnupg/**", ".kube/**", ".ssh/**",
 }
 
 // switches asks the program for its own list of features and turns off those the adapter names. One that must be there to be

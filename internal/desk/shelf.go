@@ -388,6 +388,8 @@ func (s *Shelf) For(a keep.App) []About {
 		can.Folders = can.Folders && len(a.Rights.Folders) > 0
 		if !can.Folders {
 			can.Commands = nil
+		} else if !st.Box {
+			can.Commands = slices.DeleteFunc(slices.Clone(can.Commands), func(c string) bool { return c == keep.CommandsBox })
 		}
 		out = append(out, About{Can: can, ID: id, Models: st.Models, Name: s.told(id), Ready: s.Ready(id), Way: spec.Way})
 	}

@@ -453,7 +453,7 @@ func (s *Server) arrive(ctx context.Context, site, code string, own bool) (id, w
 
 // rightsFrom holds what the page sends to what there is.
 func (s *Server) rightsFrom(in keep.Rights, kind string) (keep.Rights, string) {
-	if !slices.Contains([]string{keep.CommandsNo, keep.CommandsAsk, keep.CommandsBox, keep.CommandsYes}, in.Commands) {
+	if !slices.Contains(keep.Commands, in.Commands) {
 		in.Commands = keep.CommandsNo
 	}
 	in.Most, in.Share, in.Tokens = max(1, min(mostDaily, in.Most)), max(0, min(100, in.Share)), max(0, in.Tokens)
@@ -642,8 +642,7 @@ func (s *Server) changeApp(w http.ResponseWriter, r *http.Request) {
 
 // less tells whether the new rights take anything away.
 func less(now, was keep.Rights) bool {
-	step := []string{keep.CommandsNo, "", keep.CommandsAsk, keep.CommandsBox, keep.CommandsYes}
-	if was.Web && !now.Web || slices.Index(step, now.Commands) < slices.Index(step, was.Commands) && was.Commands != "" {
+	if was.Web && !now.Web || slices.Index(keep.Commands, now.Commands) < slices.Index(keep.Commands, was.Commands) {
 		return true
 	}
 	for _, f := range was.Folders {

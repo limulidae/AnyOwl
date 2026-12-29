@@ -23,7 +23,7 @@
       { "run": ["exec", "--help"], "has": ["--json", "--ignore-user-config", "--ignore-rules", "--no-subagents", "--web-search", "--ephemeral", "--sandbox", "--skip-git-repo-check", "resume"] },
       { "run": ["features", "list"], "has": ["shell_tool", "unified_exec"] }
     ],
-    "box": { "mac": { "reads": true }, "linux": { "reads": true }, "windows": { "reads": true } }
+    "box": { "mac": {}, "linux": {}, "windows": { "reads": true } }
   },
   "own": { "env": "CODEX_HOME", "usual": ".codex", "adds": ["AGENTS.md", "AGENTS.override.md"], "skills": ["{{own}}/skills", "~/.agents/skills"], "sign": "$" },
   "plan": "ChatGPT",
@@ -45,6 +45,7 @@
       { "if": "!folder", "add": ["code_mode", "code_mode_host", "goals", "image_generation", "js_repl", "model_catalog_in_context", "model_catalog_lookup", "shell_snapshot", "shell_tool", "sleep_tool", "unified_exec", "view_image", "workspace_dependencies"] }
     ]
   },
+  "keys": "\"**/{{key}}\"=\"deny\"",
   "files": {
     "instruction.txt": { "if": "long", "text": "{{instruction}}" }
   },
@@ -56,8 +57,15 @@
     { "if": "continue", "add": ["-c", "agents.enabled=false"] },
     { "if": "web", "add": ["--web-search", "live"] },
     { "if": "!web", "add": ["--web-search", "disabled"] },
-    { "if": "!write", "add": ["--sandbox", "read-only"] },
-    { "if": "folder write", "add": ["--sandbox", "workspace-write", "-c", "sandbox_workspace_write.exclude_slash_tmp=true", "-c", "sandbox_workspace_write.exclude_tmpdir_env_var=true"] },
+    { "if": "!folder", "add": ["--sandbox", "read-only"] },
+    { "if": "folder !yes !windows", "add": ["-c", "default_permissions=\"anyowl\""] },
+    { "if": "folder !yes !windows !write", "add": ["-c", "permissions.anyowl={filesystem={\":minimal\"=\"read\",{{programToml}}=\"read\",\":workspace_roots\"={\".\"=\"read\",{{keysTogether}}}},network={enabled=false}}"] },
+    { "if": "folder !yes !windows write", "add": ["-c", "permissions.anyowl={filesystem={\":minimal\"=\"read\",{{programToml}}=\"read\",\":workspace_roots\"={\".\"=\"write\",\".git\"=\"read\",\".codex\"=\"read\",\".agents\"=\"read\",{{keysTogether}}}},network={enabled=false}}"] },
+    { "if": "folder !write yes", "add": ["--sandbox", "read-only"] },
+    { "if": "folder !write !yes windows", "add": ["--sandbox", "read-only"] },
+    { "if": "folder write yes", "add": ["--sandbox", "workspace-write"] },
+    { "if": "folder write !yes windows", "add": ["--sandbox", "workspace-write"] },
+    { "if": "folder write", "add": ["-c", "sandbox_workspace_write.exclude_slash_tmp=true", "-c", "sandbox_workspace_write.exclude_tmpdir_env_var=true"] },
     { "if": "folder windows", "add": ["-c", "windows.sandbox=\"unelevated\""] },
     { "if": "folder write yes", "add": ["-c", "sandbox_workspace_write.network_access=true"] },
     { "if": "!keep", "add": ["--ephemeral"] },

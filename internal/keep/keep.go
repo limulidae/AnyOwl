@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -47,11 +48,20 @@ type Folder struct {
 
 // What an app may do beyond reading and writing in its folders: run commands and use the tools the person connected to their AI.
 const (
-	CommandsNo  = "no"
-	CommandsAsk = "ask" // Every command waits for the person.
-	CommandsBox = "box" // Commands run unasked, shut in the folder by the system's own sandbox.
-	CommandsYes = "yes" // As when the person uses the AI themself: nothing is asked.
+	CommandsNo     = "no"
+	CommandsAsk    = "ask"        // Every command waits for the person.
+	CommandsEither = "ask_or_box" // As ask; an AI that cannot ask runs them in its sandbox.
+	CommandsBox    = "box"        // Commands run unasked, shut in the folder by the system's own sandbox.
+	CommandsYes    = "yes"        // As when the person uses the AI themself: nothing is asked.
 )
+
+// Commands are the ways, the least first.
+var Commands = []string{CommandsNo, CommandsAsk, CommandsEither, CommandsBox, CommandsYes}
+
+// Less gives the one of two ways that allows less. A way that is not known allows nothing.
+func Less(a, b string) string {
+	return Commands[max(0, min(slices.Index(Commands, a), slices.Index(Commands, b)))]
+}
 
 // Rights is all an app may do. The zero value is questions and answers in words, and nothing else.
 type Rights struct {

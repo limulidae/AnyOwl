@@ -16,7 +16,7 @@ function rightsOf(key, from) {
 }
 const set = (r, k, v) => { r[k] = v; r.changed = true; draw() }
 
-const strength = ['no', 'ask', 'box', 'yes']
+const strength = ['no', 'ask', 'ask_or_box', 'box', 'yes']
 const usual = 300
 
 // wanted is what the person is asked to allow. Nothing an app asks for loosens a limit: those are the person's.
@@ -40,8 +40,19 @@ function wanted(l) {
 const plain = r => ({ commands: r.commands, folders: r.folders, most: Number(r.most) || 1, share: Number(r.share) || 0, tokens: Number(r.tokens) || 0, web: r.web })
 
 const path = p => h('code', { title: p, class: 'path' }, p)
-// apart are the AIs whose sandbox keeps commands from changing things, but not from reading them.
-const apart = r => S.ai.filter(a => a.can.folders && a.reads && (r.ai ? a.id === r.ai : yours(a))).map(a => a.name)
+// workers are the AIs that may work in a folder for an app.
+const workers = r => S.ai.filter(a => a.can.folders && (r.ai ? a.id === r.ai : yours(a)))
+// mute are those that cannot ask before a command.
+const mute = r => workers(r).filter(a => !a.can.commands.includes('ask'))
+// runs says how commands are run, and whether that is a risk.
+function runs(r) {
+  if (r.commands === 'yes') return [t('gives.commands_yes'), 'risk']
+  const box = r.commands === 'box', of = box ? workers(r) : r.commands === 'ask_or_box' ? mute(r) : []
+  const open = of.filter(a => a.reads).map(a => a.name)
+  if (box) return open.length ? [t('gives.commands_box_reads', { ais: list(open) }), 'risk'] : [t('gives.commands_box')]
+  if (!of.length) return [t('gives.commands_ask')]
+  return open.length ? [t('gives.commands_ask_or_box_reads', { ais: list(of.map(a => a.name)), open: list(open) }), 'risk'] : [t('gives.commands_ask_or_box', { ais: list(of.map(a => a.name)) })]
+}
 
 // gives says what an app may do: a line for each thing, and what it costs. What is marked as new it did not have before.
 function gives(r, before) {
@@ -52,7 +63,7 @@ function gives(r, before) {
     line('chat', t('gives.ask')),
     r.web && line('site', t('gives.web'), has && !has.web),
     r.folders.map(f => line('folder', parts(f.write ? 'gives.write' : 'gives.read', { folder: path(f.path) }), !held(f))),
-    run !== 'no' && line('run', run === 'ask' ? t('gives.commands_ask') : run === 'yes' ? t('gives.commands_yes') : apart(r).length ? t('gives.commands_box_reads', { ais: list(apart(r)) }) : t('gives.commands_box'), has && has.commands !== run, run === 'yes' || run === 'box' && apart(r).length ? 'risk' : ''),
+    run !== 'no' && line('run', runs(r)[0], has && has.commands !== run, runs(r)[1]),
     run === 'no' && line('shield', r.folders.length ? t('gives.no_others') : t('gives.no_files')))
 }
 
@@ -85,7 +96,7 @@ function rightsForm(key, r, kind) {
       S.screen && pressing('folder', [icon('plus'), t('folder.add')], async () => { const v = await call('POST', '/ui/folder'); if (v.path) addFolder(r, v.path) }, 'small'),
       !S.screen && h('form', { class: 'add', onsubmit: e => { e.preventDefault(); const i = e.target.elements[0]; addFolder(r, i.value.trim()); i.value = '' } },
         h('input', { type: 'text', spellcheck: 'false', autocapitalize: 'off', placeholder: '/home/…/project', 'aria-label': t('folder.path') }), h('button', { class: 'small' }, t('folder.add'))),
-      r.folders.length > 0 && h('label', { class: 'commands' }, h('span', {}, t('commands')), pick(r.commands, strength.map(c => [c, t('commands.' + c)]), v => set(r, 'commands', v)))),
+      r.folders.length > 0 && h('label', { class: 'commands' }, h('span', {}, t('commands')), pick(r.commands, strength.filter(c => c !== 'ask_or_box' || c === r.commands || mute(r).length).map(c => [c, t('commands.' + c)]), v => set(r, 'commands', v)))),
     h('div', { class: 'limits' },
       h('label', {}, h('span', {}, t('limit.answers')),
         pick(r.ai || '', [['', first ? t('limit.answers_first', { ai: first.name }) : t('limit.answers_none')], ...S.ai.filter(a => yours(a) || a.id === r.ai).map(a => [a.id, a.name])], v => { r.ai = v; r.model = ''; r.changed = true; draw() })),

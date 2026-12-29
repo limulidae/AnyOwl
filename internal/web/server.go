@@ -266,8 +266,8 @@ func (s *Server) connect(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, desk.BadRequest, "app is empty")
 		return
 	}
-	if !slices.Contains([]string{"", keep.CommandsNo, keep.CommandsAsk, keep.CommandsBox, keep.CommandsYes}, in.Needs.Commands) || in.Needs.Daily < 0 || len(in.Needs.Folders) > 50 {
-		refuse(w, r, desk.BadRequest, "needs: commands must be no, ask, box or yes; daily must be a number; at most 50 folders")
+	if in.Needs.Commands != "" && !slices.Contains(keep.Commands, in.Needs.Commands) || in.Needs.Daily < 0 || len(in.Needs.Folders) > 50 {
+		refuse(w, r, desk.BadRequest, "needs: commands must be no, ask, ask_or_box, box or yes; daily must be a number; at most 50 folders")
 		return
 	}
 	k := &Link{About: in.About, App: in.App, Check: keep.Code(4), Kind: keep.Local, Needs: in.Needs}

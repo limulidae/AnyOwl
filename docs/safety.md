@@ -6,6 +6,7 @@ AnyOwl makes one promise: an app gets only the answers, and nothing else.
 
 - **If an app may only get text, the AI cannot do anything on your computer.** AnyOwl starts the company's program without any tool that reads, writes or runs something. We test this with the real programs. The test answers try everything that a text from a stranger could make an AI try. If an AI still tries to use a tool, AnyOwl ends the question and deletes the answer.
 - **Websites never get folders or commands.** They cannot even ask for them.
+- **Keys in a folder stay unread.** In a folder that you give to an app, the AI cannot read files that usually hold keys or passwords, such as `.env` or `id_rsa`. It can do so only with a command that you allow, or if you let the app run every command without asking.
 - **All questions go through the same check.** Every question meets the same permissions and the same limits, no matter how it reaches AnyOwl.
 - **Your sign-in stays where it is.** AnyOwl runs the company's program and never reads its tokens. API keys are in a file that only you can read. AnyOwl sends a key only to the company it belongs to.
 - **Your personal notes stay private.** Codex adds your personal `AGENTS.md` to every question. If you have this file, AnyOwl asks you to sign in to Codex once more, in a separate folder.
@@ -16,7 +17,7 @@ AnyOwl makes one promise: an app gets only the answers, and nothing else.
 
 - **A website sees the answers.** The website gets everything that your AI answers to its questions. It also sees which of your AIs are ready, their models, and how many questions it has left today.
 - **A question can try to trick your AI.** If the app may only get text, the AI has no tool to do what such a question says. If you give an app a folder or commands, such a question can do more. Give these permissions only to programs that you trust.
-- **The Codex sandbox blocks writing, not reading.** Commands that Codex runs can read everything that you can read.
+- **On Windows, the Codex sandbox blocks writing, not reading.** Commands that Codex runs there can read everything that you can read, also files with keys. So on Windows, Codex works in a folder only if you allow the app to run commands. On Mac and Linux, it can read only the folder and the system's own files.
 - **On Linux and Mac, a command that hides very carefully can continue after a stop.** It would need a new session with an empty environment.
 - **Programs that run as you** can do everything that you can do. AnyOwl does not protect you from a program that you installed yourself.
 - **A key for a service in your own network can travel without encryption.** This happens only if you enter an address that starts with `http://`. For all other addresses, AnyOwl sends a key only over `https`.

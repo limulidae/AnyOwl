@@ -26,9 +26,10 @@
         "after": { "type": "string", "description": "Continue that conversation." },
         "folder": { "type": "string", "description": "Work in this folder. Give the full path. Never available to websites." },
         "write": { "type": "boolean" },
-        "commands": { "type": "boolean" },
+        "commands": { "enum": [true, false, "no", "ask", "ask_or_box", "box", "yes"], "description": "The AI may run commands: true for as far as the person allowed, or a word for no more than that." },
         "effort": { "enum": ["low", "medium", "high"] },
         "ai": { "type": "string", "description": "A preference for one AI. The person's own choice has priority." },
+        "only": { "type": "boolean", "description": "Only the AI named in `ai` may answer. Otherwise there is an error, and the question is sent to no AI." },
         "model": { "type": "string" },
         "minutes": { "type": "integer", "minimum": 1, "maximum": 240 },
         "title": { "type": "string", "description": "What the person sees in their list." },
@@ -89,7 +90,7 @@
         "web": { "type": "boolean" },
         "daily": { "type": "integer", "minimum": 1 },
         "folders": { "type": "array", "items": { "type": "object", "required": ["path"], "properties": { "path": { "type": "string" }, "write": { "type": "boolean" } } } },
-        "commands": { "enum": ["no", "ask", "box", "yes"] }
+        "commands": { "enum": ["no", "ask", "ask_or_box", "box", "yes"] }
       }
     },
     "owl says": {

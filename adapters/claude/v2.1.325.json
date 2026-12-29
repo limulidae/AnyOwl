@@ -50,11 +50,14 @@
       { "if": "folder web", "add": ["WebFetch"] }
     ]
   },
+  "keys": "Read(**/{{key}})",
   "files": {
     "instruction.txt": { "if": "instruction", "text": "{{instruction}}" },
+    "settings.json": { "if": "folder !yes !box", "json": { "permissions": { "deny": ["{{keys}}"] } } },
     "sandbox.json": {
       "if": "folder box",
       "json": {
+        "permissions": { "deny": ["{{keys}}"] },
         "sandbox": {
           "enabled": true,
           "failIfUnavailable": true,
@@ -80,6 +83,7 @@
     { "if": "folder write", "add": ["--permission-mode", "acceptEdits"] },
     { "if": "folder yes", "add": ["--setting-sources", "user"] },
     { "if": "folder !yes", "add": ["--restricted", "--strict-mcp-config"] },
+    { "if": "folder !yes !box", "add": ["--settings", "{{file_settings}}"] },
     { "if": "folder box", "add": ["--settings", "{{file_sandbox}}"] },
     { "add": ["{{extra}}"] }
   ],

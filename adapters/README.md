@@ -107,7 +107,7 @@ If the last point is not possible, there can be no adapter for this program yet.
 
 AnyOwl replaces `{{name}}` in `args`, `files`, `input` and `reply`. If a text is only `{{name}}`, it becomes the value itself. So an app's text can never add anything to the JSON around it.
 
-`{{text}}`, `{{instruction}}`, `{{instructionToml}}`, `{{model}}`, `{{effort}}`, `{{session}}`, `{{folder}}`, `{{random}}` (new for each question, and the same everywhere in it), `{{images}}`, `{{shut}}` (folders that the sandbox must never show), `{{closing}}` (a last line that says that the text above is a person's message), `{{file_<name>}}` (the path of a file from `files`), `{{<list>}}` (a list from `lists`, with commas), `{{extra}}` (arguments that the person set), `{{switches}}`.
+`{{text}}`, `{{instruction}}`, `{{instructionToml}}`, `{{model}}`, `{{effort}}`, `{{session}}`, `{{folder}}`, `{{random}}` (new for each question, and the same everywhere in it), `{{images}}`, `{{shut}}` (folders that the sandbox must never show), `{{closing}}` (a last line that says that the text above is a person's message), `{{file_<name>}}` (the path of a file from `files`), `{{<list>}}` (a list from `lists`, with commas), `{{keys}}` (the rules made with `keys`, as a list; `{{keysTogether}}` is the same with commas), `{{programToml}}` (the folder of the program itself, as a TOML string), `{{extra}}` (arguments that the person set), `{{switches}}`.
 
 ### The parts
 
@@ -115,13 +115,14 @@ AnyOwl replaces `{{name}}` in `args`, `files`, `input` and `reply`. If a text is
 | --- | --- |
 | `can` | What the program can do: `stream`, `images`, `web`, `continue`, `folders`, `commands` (which of `ask`, `box`, `yes` AnyOwl can enforce). A request for anything that is not listed here is refused, never silently ignored. `{}` is an adapter for text answers only. |
 | `program.names` | The names of the program. `scripts`: where npm puts it on Windows. |
-| `program.box` | What the program's sandbox needs on each system: `needs` (programs), `try` (a command that works only if the system lets the sandbox work). `reads`: commands in the sandbox can still read everything that the person can read, and the person is told so. A system that is not named has no sandbox. |
+| `program.box` | What the program's sandbox needs on each system: `needs` (programs), `try` (a command that works only if the system lets the sandbox work). `reads`: commands in the sandbox can still read everything that the person can read. The person is told so, and a program that reads files only with commands is then refused where commands are not allowed. A system that is not named has no sandbox. |
 | `signIn` | What a person types to sign in |
 | `signedIn` | How the program says whether somebody is signed in: `run`, and `has` (words) or `json` (values). It must not contact the company. If a program cannot say this without contacting its company, it cannot have an adapter yet. |
 | `install` | The owner's own install command for each system, from the owner's own https address. If the owner has none for a system, leave that system out. |
 | `own` | For a program that adds the person's own files to every question even when it is told not to: `env` (the variable that names its folder), `usual` (the normal location of that folder, in the person's home folder), `adds` (those files). If one of those files exists, the program gets its own folder inside AnyOwl's folder, and the person signs in there once more. `skills` and `sign`: where the program keeps texts that a question can call by name (`$name`), so that no app can call them. |
 | `lists` | Lists with conditions. `tools` is special: if a program names its tools at the start, AnyOwl ends it when it has a tool that is not in this list. |
 | `files` | Files that are written for one question. Nobody else can read them. |
+| `keys` | How this program is told not to read a file: a rule with `{{key}}` in it. AnyOwl makes one rule for each file name that usually holds a key or a password. A program that works in folders needs this. |
 | `args` | The arguments |
 | `input` | `text`, or `lines` of JSON. `image`: the format of one image, used in place of `{{images}}`. `open`: the input stays open, for a program that asks for permission. |
 | `forget` | For a program that has no argument to keep a conversation out of its own list: the command that deletes it. AnyOwl runs it after every question that is not kept, also after one that was stopped. Give the conversation a name with `{{random}}` in `args`, so that the command knows it. |

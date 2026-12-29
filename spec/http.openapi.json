@@ -234,6 +234,7 @@
                           "enum": [
                             "no",
                             "ask",
+                            "ask_or_box",
                             "box",
                             "yes"
                           ]

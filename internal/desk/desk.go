@@ -23,13 +23,14 @@ import (
 type Question struct {
 	After    string          `json:"after,omitempty"`    // The conversation to go on with, from an earlier answer.
 	AI       string          `json:"ai,omitempty"`       // A wish. The person's own choice comes first.
-	Commands bool            `json:"commands,omitempty"` // Whether the work needs commands.
+	Commands Commands        `json:"commands,omitempty"` // Whether the work needs commands, and the most it may do with them.
 	Effort   string          `json:"effort,omitempty"`
 	Folder   string          `json:"folder,omitempty"`
 	ID       string          `json:"id,omitempty"`
 	Images   []ai.Image      `json:"images,omitempty"`
 	Minutes  int             `json:"minutes,omitempty"`
 	Model    string          `json:"model,omitempty"`
+	Only     bool            `json:"only,omitempty"`    // No other AI than the one named, whatever comes.
 	Private  bool            `json:"private,omitempty"` // Keeps the words out of the log.
 	Remember bool            `json:"remember,omitempty"`
 	Schema   json.RawMessage `json:"schema,omitempty"`
@@ -39,6 +40,32 @@ type Question struct {
 	Title    string          `json:"title,omitempty"`
 	Web      bool            `json:"web,omitempty"`
 	Write    bool            `json:"write,omitempty"`
+}
+
+// Commands is true for all that the person allowed the app, or one of keep.Commands for no more than that.
+type Commands string
+
+func (c *Commands) UnmarshalJSON(b []byte) error {
+	var v any
+	_ = json.Unmarshal(b, &v)
+	switch x := v.(type) {
+	case nil:
+		*c = ""
+		return nil
+	case bool:
+		if *c = ""; x {
+			*c = keep.CommandsYes
+		}
+		return nil
+	case string:
+		if slices.Contains(keep.Commands, x) {
+			if *c = Commands(x); x == keep.CommandsNo {
+				*c = ""
+			}
+			return nil
+		}
+	}
+	return errors.New("commands must be true, false or one of: " + strings.Join(keep.Commands, ", "))
 }
 
 // Event is one thing that happened on the way to an answer. The last is "done" or "error".
@@ -100,6 +127,7 @@ type Wish struct {
 type Run struct {
 	App      keep.App
 	At       time.Time
+	Began    time.Time // When there was a place for it. Its time limit counts from then.
 	Q        Question
 	allowAll bool // The person said yes to everything in this one question.
 	ai       string
@@ -181,7 +209,9 @@ func (q *Question) check() string {
 		return "model is not a valid model name"
 	case len(q.Images) > 20:
 		return "images: at most 20"
-	case (q.Write || q.Commands) && q.Folder == "":
+	case q.Only && q.AI == "":
+		return "only needs ai"
+	case (q.Write || q.Commands != "") && q.Folder == "":
 		return "write and commands need a folder"
 	}
 	for _, i := range q.Images {
@@ -513,7 +543,7 @@ func (r *Run) hold(n int) {
 func (r *Run) took() time.Duration {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	t := time.Since(r.At) - r.spent
+	t := time.Since(r.Began) - r.spent
 	if !r.pausedAt.IsZero() {
 		t -= time.Since(r.pausedAt)
 	}
@@ -541,7 +571,7 @@ func (d *Desk) allowed(a keep.App, q Question) (folder string, code, said string
 		if err != nil || base != f.Path || !keep.Inside(real, base) || q.Write && !f.Write {
 			continue
 		}
-		if q.Commands && (a.Rights.Commands == keep.CommandsNo || a.Rights.Commands == "") {
+		if q.Commands != "" && keep.Less(a.Rights.Commands, keep.CommandsYes) == keep.CommandsNo {
 			return "", NotAllowed, "commands"
 		}
 		return real, "", ""
@@ -579,6 +609,12 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 			return nil, NotAllowed, name(one) + " costs money for each question, so the person must choose it for this app"
 		}
 	}
+	if q.Only && one != q.AI {
+		if talk != nil {
+			return nil, BadRequest, "this conversation is with " + name(one)
+		}
+		return nil, NotAllowed, "only " + name(q.AI) + " may answer this, but " + name(one) + " is chosen for this app"
+	}
 	able := func(id string) string {
 		can := d.Shelf.spec(id).Can
 		switch {
@@ -588,6 +624,9 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 			return name(id) + " cannot take images here"
 		case q.Folder != "" && !can.Folders:
 			return name(id) + " cannot work in folders here"
+		case q.Folder != "":
+			_, why := d.way(a, q, id)
+			return why
 		}
 		return ""
 	}
@@ -612,7 +651,7 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 			}
 		}
 		out = append(out, one)
-		if !set.MoveOn || talk != nil {
+		if !set.MoveOn || talk != nil || q.Only {
 			return out, "", ""
 		}
 	}
@@ -654,6 +693,29 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 		}
 	}
 	return nil, ai.NoAI, ""
+}
+
+// way is how an AI may run commands for a question: never more than the person allowed the app, nor than the app wants for this question.
+func (d *Desk) way(a keep.App, q Question, id string) (way, why string) {
+	name, can := d.Shelf.told(id), d.Shelf.spec(id).Can.Commands
+	way = keep.Less(string(q.Commands), a.Rights.Commands)
+	box := slices.Contains(can, keep.CommandsBox) && d.Shelf.State(id).Box
+	if way == keep.CommandsEither {
+		if way = keep.CommandsAsk; !slices.Contains(can, way) {
+			way = keep.CommandsBox
+		}
+	}
+	switch {
+	case way == keep.CommandsNo:
+		if d.Shelf.spec(id).NeedsCommands() && !(box && d.Shelf.spec(id).Shuts()) {
+			return way, name + " can read files only with commands, and here it cannot be kept from more than that"
+		}
+	case way == keep.CommandsBox && !box:
+		return way, name + " has no sandbox for commands on this computer"
+	case !slices.Contains(can, way):
+		return way, name + " cannot ask before each command"
+	}
+	return way, ""
 }
 
 // signedOut is the AI that a choice found nobody signed in to.
@@ -758,6 +820,9 @@ func (d *Desk) run(r *Run) Event {
 		return Say(ai.Stopped, "")
 	}
 	defer d.leave(r)
+	r.mu.Lock()
+	r.Began = time.Now()
+	r.mu.Unlock()
 	// The person may have changed their mind while it waited.
 	now, ok := d.k.App(r.App.ID)
 	switch {
@@ -949,8 +1014,8 @@ func (d *Desk) ask(r *Run, a keep.App, id, folder string, talk *keep.Talk) (ai.R
 		job.Room = filepath.Join(d.k.Dir, "room")
 		_ = os.MkdirAll(job.Room, 0o700)
 	}
-	if q.Commands {
-		job.Commands = a.Rights.Commands
+	if q.Folder != "" {
+		job.Commands, _ = d.way(a, q, id)
 	}
 	if home, err := os.UserHomeDir(); err == nil {
 		job.Shut = []string{home, d.k.Dir}
