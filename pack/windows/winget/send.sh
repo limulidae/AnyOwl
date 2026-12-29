@@ -11,10 +11,12 @@ was=$(gh api "repos/$list/pulls?state=all&head=${copy%%/*}:$branch" --jq '.[0].h
 if [ -n "$was" ]; then echo "It is there already: $was"; exit 0; fi
 
 base=$(gh api "repos/$copy" --jq .default_branch)
-from=$(gh api "repos/$copy/commits/$base" --jq .sha)
+read -r from all <<END
+$(gh api "repos/$copy/commits/$base" --jq '.sha + " " + .commit.tree.sha')
+END
 tree=$(for f in "$id.yaml" "$id.installer.yaml" "$id.locale.en-US.yaml"; do
   jq -Rs --arg path "$at/$version/$f" '{path: $path, mode: "100644", type: "blob", content: .}' "dist/winget/$f"
-done | jq -s --arg base "$from" '{base_tree: $base, tree: .}' | gh api "repos/$copy/git/trees" --input - --jq .sha)
+done | jq -s --arg base "$all" '{base_tree: $base, tree: .}' | gh api "repos/$copy/git/trees" --input - --jq .sha)
 
 new="New version"
 if gh api "repos/$list/contents/$at" > /dev/null 2>&1; then :; else new="New package"; fi
