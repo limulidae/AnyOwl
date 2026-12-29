@@ -10,7 +10,7 @@ const buttons = [
   // A window, a laptop, a terminal: our own drawings, not the companies' signs.
   ['Windows', 'Download', files + 'AnyOwl-Setup.exe', '<rect x="4" y="7" width="40" height="34" rx="5"/><path d="M4 17h40M11 12h.1M17 12h.1"/>'],
   ['Mac', 'Download', files + 'AnyOwl-Mac.zip', '<rect x="9" y="8" width="30" height="22" rx="4"/><path d="M3 38h42M20 38h8"/>'],
-  ['Linux', 'One line to paste', 'INSTALL.md#linux', '<rect x="4" y="7" width="40" height="34" rx="5"/><path d="M13 18l7 6-7 6M25 31h9"/>'],
+  ['Linux', 'How to install', 'INSTALL.md#linux', '<rect x="4" y="7" width="40" height="34" rx="5"/><path d="M13 18l7 6-7 6M25 31h9"/>'],
 ]
 const shown = buttons.map(([name, does, to, icon]) => {
   const says = out ? does : 'Coming soon', file = name.toLowerCase() + '.svg'
