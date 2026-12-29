@@ -396,7 +396,7 @@ try {
   // An AI that can only work with every command allowed gets that for itself alone. It is a copy of another one with other abilities.
   await page.route('**/ui/state*', async route => {
     const got = await route.fetch({ timeout: 0 }), state = await got.json(), like = state.ai.find(a => a.id === 'claude')
-    state.ai = [...state.ai.filter(a => a.id !== 'opencode'), { ...like, id: 'opencode', name: 'OpenCode', can: { ...like.can, folders: true, commands: ['yes'] } }]
+    state.ai = [...state.ai.filter(a => a.id !== 'opencode'), { ...like, id: 'opencode', name: 'OpenCode', can: { ...like.can, folders: true, commands: ['yes'] }, state: { ...like.state, found: true, signedIn: true } }]
     await route.fulfill({ response: got, json: state })
   })
   await page.reload()
