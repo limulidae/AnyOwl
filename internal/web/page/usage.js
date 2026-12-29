@@ -34,7 +34,7 @@ const within = (n, until = counted.day) => { const from = dayBefore(until, n - 1
 const speaks_ = x => x.tokens > 0 && x.untold * 2 <= x.count
 
 // amount is a number of tokens that can be taken in at a glance.
-const amount = n => n < 10000 ? number(n) : new Intl.NumberFormat(lang, { notation: 'compact', maximumSignificantDigits: 3 }).format(n).replace(/(\d)(?=\p{Script=Han})/u, '$1 ')
+const amount = n => n < 10000 ? number(n) : new Intl.NumberFormat(lang, { notation: 'compact', maximumSignificantDigits: 3, useGrouping: 'always' }).format(n).replace(/(\d)(?=\p{Script=Han})/u, '$1 ')
 const tokensOf = x => speaks_(x) ? t('usage.tokens', { n: amount(x.tokens) }) : t('usage.untold')
 const questionsOf = n => many('usage.questions', n)
 const share = (n, of) => { const p = of ? 100 * n / of : 0; return p > 0 && p < 1 ? '<1%' : Math.round(p) + '%' }
