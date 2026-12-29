@@ -6,7 +6,7 @@ $env:ANYOWL_NO_BROWSER = '1'
 $failed = $false
 $log = "$env:TEMP\msi.log"
 function Step($name, $do) {
-  try { $note = & $do; "ok   $name"; if ($note) { "     $($note -join "`n     ")" } } catch { $script:failed = $true; "NOT  ${name}: $_"; if (Test-Path $log) { Select-String -Path $log -Pattern 'return value 3|error|Note: 1: 2' -Context 3, 1 | Select-Object -First 12 | Out-String -Width 220 } }
+  try { $note = & $do; "ok   $name"; if ($note) { "     $($note -join "`n     ")" } } catch { $script:failed = $true; "NOT  ${name}: $_"; if (Test-Path $log) { Select-String -Path $log -Pattern 'return value 3|^Error|CustomAction' -Context 4, 0 | Select-Object -Last 4 | Out-String -Width 220 } }
 }
 function Until($what, $do, $seconds = 30) {
   for ($i = 0; $i -lt $seconds * 2; $i++) { if (& $do) { return }; Start-Sleep -Milliseconds 500 }
@@ -31,11 +31,11 @@ Step 'is installed in silence for the whole computer' {
 }
 Step 'is opened from the Start menu, and runs' {
   Start-Process "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\AnyOwl.lnk"
-  Until 'it runs' { "$(cmd /c "`"$here\anyowl.exe`" status 2>&1")" -match ' runs at ' }
+  Until 'it runs' { "$(& "$here\anyowl.exe" status 2>&1)" -match ' runs at ' }
   if (-not (Running)) { throw 'another copy runs' }
 }
 Step 'writes nothing of its own beside what the installer wrote' {
-  if ((Get-Item HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).GetValue('anyowl')) { throw 'it starts twice' }
+  if (Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run -Name anyowl -ErrorAction SilentlyContinue) { throw 'it starts twice' }
   if (Test-Path "$env:LOCALAPPDATA\Programs\anyowl") { throw 'it made a copy of itself' }
 }
 Step 'a website opens it' {
@@ -46,7 +46,7 @@ Step 'a website opens it' {
 Step 'comes up to date while it runs, and goes on' {
   Msi /i "`"$PWD\dist\newer\AnyOwl-$as.msi`"" /qb
   if ("$(& "$here\anyowl.exe" version)" -notmatch '0\.1\.1') { throw "another version: $(& "$here\anyowl.exe" version)" }
-  Until 'it runs' { "$(cmd /c "`"$here\anyowl.exe`" status 2>&1")" -match ' runs at ' }
+  Until 'it runs' { "$(& "$here\anyowl.exe" status 2>&1)" -match ' runs at ' }
   $seen = @(Get-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq 'AnyOwl' })
   if ($seen.Count -ne 1) { throw "Windows lists it $($seen.Count) times" }
 }
