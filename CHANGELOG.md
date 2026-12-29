@@ -1,5 +1,9 @@
 # What is new
 
+## 0.1.1
+
+- AnyOwl is navy blue now, instead of green. The owl stays yellow.
+
 ## 0.1.0
 
 This is the first version of AnyOwl. Any app can use the AI that you already have, and you decide what each app may do.

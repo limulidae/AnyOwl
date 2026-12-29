@@ -1,9 +1,9 @@
 :root {
-  --ground: #fbfcfa; --paper: #fff; --sunk: #f0f3ef; --line: #dfe5e0; --ink: #14211d; --soft: #586760; --main: #0d5c49; --main-soft: #e2efe9; --tag: #ffc83d; --text: #8a4b00;
+  --ground: #fbfcfe; --paper: #fff; --sunk: #eff2f8; --line: #dde3ed; --ink: #141b2b; --soft: #566079; --main: #1b3a7a; --main-soft: #e2e9f7; --tag: #ffc83d; --text: #8a4b00;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace; color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --ground: #0e1513; --paper: #151e1b; --sunk: #17211d; --line: #2a3632; --ink: #e8efeb; --soft: #9dada6; --main: #6fd3b1; --main-soft: #1c3a32; --text: #e9b96a }
+  :root { --ground: #0c111e; --paper: #141b2a; --sunk: #161d2d; --line: #29334a; --ink: #e8edf7; --soft: #9ca8c0; --main: #8fb4ff; --main-soft: #1d2f57; --text: #e9b96a }
 }
 * { box-sizing: border-box }
 html { background: var(--ground); color: var(--ink); font: 16px/1.65 system-ui, -apple-system, "Segoe UI", "PingFang TC", "Microsoft JhengHei UI", "Noto Sans TC", "Noto Sans CJK TC", sans-serif; -webkit-text-size-adjust: 100%; scroll-padding-top: 76px }
