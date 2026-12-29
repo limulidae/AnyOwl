@@ -33,22 +33,27 @@ jobs:
           PACKAGE: ${{ inputs.package }}
       - shell: pwsh
         run: |
-          go test -c -o $env:TEMP\t.exe ./internal/ai
-          Push-Location internal/ai
-          $began = Get-Date
-          $p = Start-Process $env:TEMP\t.exe -PassThru -NoNewWindow -ArgumentList '-test.v', '-test.run', $env:TEST -RedirectStandardOutput $env:TEMP\out.txt
-          $null = $p.Handle
-          $was = ''
-          while (-not $p.HasExited) {
-            $all = Get-CimInstance Win32_Process
-            $mine = [Collections.Generic.List[int]]@($p.Id)
-            foreach ($i in 1..6) { foreach ($q in $all) { if ($mine.Contains([int]$q.ParentProcessId) -and -not $mine.Contains([int]$q.ProcessId)) { $mine.Add([int]$q.ProcessId) } } }
-            $now = ($all | Where-Object { $mine.Contains([int]$_.ProcessId) -and $_.ProcessId -ne $p.Id } | ForEach-Object { "$($_.Name) cpu=$([math]::Round(($_.KernelModeTime + $_.UserModeTime) / 1e7, 1)) mb=$([math]::Round($_.WorkingSetSize / 1MB)) read=$([math]::Round($_.ReadTransferCount / 1MB)) wrote=$([math]::Round($_.WriteTransferCount / 1MB)) :: $("$($_.CommandLine)".Substring(0, [math]::Min(160, "$($_.CommandLine)".Length)))" }) -join "`n      "
-            $net = (Get-NetTCPConnection -ErrorAction SilentlyContinue | Where-Object { $mine.Contains([int]$_.OwningProcess) -and $_.State -ne 'Listen' } | ForEach-Object { "$($_.RemoteAddress):$($_.RemotePort) $($_.State)" }) -join ', '
-            "{0,5:n1} {1}`n      net {2}" -f ((Get-Date) - $began).TotalSeconds, $now, $net
-            Start-Sleep -Milliseconds 300
+          Get-ChildItem $HOME\.grok -Recurse -Depth 2 -ErrorAction SilentlyContinue | Select-Object FullName, Length | Format-Table -AutoSize | Out-String -Width 200
+          function Ask($what, $dir) {
+            $env:GROK_HOME = $dir; $env:XAI_API_KEY = 'xai-none'; $env:GROK_DISABLE_AUTOUPDATER = '1'
+            $t = Get-Date
+            $p = Start-Process $exe -PassThru -NoNewWindow -ArgumentList '-p', 'hi', '--output-format', 'streaming-json' -RedirectStandardOutput $env:TEMP\o.txt -RedirectStandardError $env:TEMP\e.txt
+            $null = $p.Handle; $ps = 0
+            while (-not $p.HasExited -and ((Get-Date) - $t).TotalSeconds -lt 90) { if (Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id) and Name='powershell.exe'") { $ps++ }; Start-Sleep -Milliseconds 200 }
+            if (-not $p.HasExited) { $p.Kill() }
+            "$what : $([math]::Round(((Get-Date) - $t).TotalSeconds, 1)) s, powershell seen $ps times"
+            Get-Content $env:TEMP\o.txt, $env:TEMP\e.txt | Select-Object -First 3
           }
-          Get-Content $env:TEMP\out.txt
-          exit $p.ExitCode
-        env:
-          TEST: ${{ inputs.test }}
+          $exe = "$HOME\.grok\bin\grok.exe"
+          if (-not (Test-Path $exe)) { grok --version; }
+          Test-Path $exe
+          mkdir $env:TEMP\a, $env:TEMP\b, $env:TEMP\c | Out-Null
+          Ask 'fresh' "$env:TEMP\a"
+          Get-ChildItem $env:TEMP\a -Recurse -File | Where-Object FullName -notmatch 'docs' | ForEach-Object { "$($_.FullName) $($_.Length)" }
+          Ask 'the same again' "$env:TEMP\a"
+          Copy-Item $env:TEMP\a\agent_id $env:TEMP\b\ -ErrorAction SilentlyContinue
+          Ask 'fresh with agent_id' "$env:TEMP\b"
+          Ask 'fresh again' "$env:TEMP\c"
+          $t = Get-Date; powershell -NoProfile -command "Get-WmiObject Win32_BIOS | Out-Null"; "powershell alone, no profile: $(((Get-Date) - $t).TotalSeconds)"
+          $t = Get-Date; powershell -command "Get-WmiObject Win32_BIOS | Out-Null"; "powershell alone: $(((Get-Date) - $t).TotalSeconds)"
+          $t = Get-Date; powershell -command "Get-WmiObject Win32_BIOS | Out-Null"; "powershell alone, again: $(((Get-Date) - $t).TotalSeconds)"
