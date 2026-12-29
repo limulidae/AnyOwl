@@ -7,11 +7,17 @@
 | `mac/homebrew/` | `brew install limulidae/anyowl/anyowl`, after the first release | `pack/mac/homebrew/make.sh` |
 | `AnyOwl-<version>.msixbundle` | the Microsoft Store | `pack/windows/store/make.ps1`, on Windows |
 | `windows/winget/` | `winget install limulidae.AnyOwl` | `pack/windows/winget/make.sh` |
+| `AnyOwl-x64.msi`, `AnyOwl-arm64.msi` | companies: for everyone on a Windows computer | `pack/windows/msi/make.ps1`, on Windows |
+| `anyowl-linux-*.deb`, `Packages`, `InRelease` | Ubuntu and Debian: open the package once; updates come with the system's own | `pack/linux/apt/make.sh`, on Linux |
 | `anyowl-*.tar.gz`, `anyowl-*.zip` | `install.sh`, `install.ps1` | `build.sh` |
 
 Nothing here is sent anywhere by itself: see [Releases](../.github/CONTRIBUTING.md#releases).
 
 **Windows without the Store.** The file for a double click is AnyOwl itself. Outside of its folder it copies itself to `%LOCALAPPDATA%\Programs\anyowl`, starts, and opens the page. It needs no administrator. No company has signed it, so Windows may show "Windows protected your PC"; then it takes **More info** and **Run anyway**. The package in the Store is signed by Microsoft and has no such question.
+
+**The .msi.** It installs AnyOwl into `Program Files`, starts it for everyone who signs in, and needs an administrator. `msiexec /i AnyOwl-x64.msi /qn` installs it in silence; after an update in silence it starts again at the next sign-in. It is made with WiX 5: from version 6 on, WiX asks everyone who uses its programs to agree to a further contract.
+
+**APT.** The lists that APT reads lie beside the packages in the release on GitHub. The package brings the key and the address with it, so installing it once is enough. What belongs to one person (starting with their desktop, the button of websites) is put into place when they open AnyOwl for the first time.
 
 **Mac.** The application puts one file into `~/.local/bin` and an application AnyOwl to the others. To remove AnyOwl, put that one into the Bin. A release is signed with the owner's Apple developer account and checked by Apple when the secrets for this are there (`pack/mac/make.sh` names them). Without them nobody has signed it, and a Mac refuses it the first time; then it takes **System Settings**, **Privacy & Security**, **Open Anyway**.
 

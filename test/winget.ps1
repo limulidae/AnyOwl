@@ -8,7 +8,7 @@ $failed = $false
 function Step($name, $do) {
   try { $note = & $do; "ok   $name"; if ($note) { "     $($note -join "`n     ")" } } catch { $script:failed = $true; "NOT  ${name}: $_" }
 }
-function Winget { $out = & winget @args --disable-interactivity 2>&1; if ($LASTEXITCODE) { throw "winget $($args[0]) ended with $LASTEXITCODE`n$($out | Out-String)" }; $out | Where-Object { "$_" -match '\w{3}' -and "$_" -notmatch '[█▒]' } }
+function Ask { $out = & winget.exe @args --disable-interactivity 2>&1; if ($LASTEXITCODE) { throw "winget $($args[0]) ended with $LASTEXITCODE`n$($out | Out-String)" }; $out | Where-Object { "$_" -match '\w{3}' -and "$_" -notmatch '[█▒]' } }
 $owl = "$env:LOCALAPPDATA\Programs\anyowl\anyowl.exe"
 
 # WinGet downloads the files. So they are given out here as GitHub would.
@@ -16,16 +16,16 @@ $give = Start-Process node -PassThru -NoNewWindow -ArgumentList '-e', '"require(
 try {
   & "$env:ProgramFiles\Git\bin\bash.exe" pack/windows/winget/make.sh $version http://127.0.0.1:8123
   if ($LASTEXITCODE) { throw 'the texts for WinGet were not written' }
-  Step 'WinGet finds nothing wrong with the text' { Winget validate --manifest dist\winget }
-  winget settings --enable LocalManifestFiles | Out-Null
+  Step 'WinGet finds nothing wrong with the text' { Ask validate --manifest dist\winget }
+  winget.exe settings --enable LocalManifestFiles | Out-Null
   Step 'is installed, and runs' {
-    Winget install --manifest dist\winget --silent --accept-package-agreements --accept-source-agreements
+    Ask install --manifest dist\winget --silent --accept-package-agreements --accept-source-agreements
     if ("$(& $owl status)" -notmatch ' runs at ') { throw 'it does not run' }
     if ("$(& $owl version)" -notmatch [regex]::Escape($version)) { throw "another version: $(& $owl version)" }
   }
-  Step 'WinGet knows that it is there' { if (-not ((winget list --name AnyOwl --disable-interactivity | Out-String) -match 'AnyOwl')) { throw 'it is not in the list' } }
+  Step 'WinGet knows that it is there' { if (-not ((winget.exe list --name AnyOwl --disable-interactivity | Out-String) -match 'AnyOwl')) { throw 'it is not in the list' } }
   Step 'is taken out by WinGet' {
-    Winget uninstall --name AnyOwl --exact --silent
+    Ask uninstall --name AnyOwl --exact --silent
     for ($i = 0; (Test-Path $owl) -and $i -lt 60; $i++) { Start-Sleep -Milliseconds 500 }
     if (Test-Path $owl) { throw 'it is still there' }
     if (Get-Process anyowl*) { throw 'it still runs' }

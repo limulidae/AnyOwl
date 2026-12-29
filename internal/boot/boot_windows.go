@@ -112,7 +112,7 @@ func quiet(self string) string {
 // Install has the daemon start when the person signs in, and starts it.
 func Install(self string) (string, error) {
 	if Packaged() {
-		return "is running, and Windows starts it when you sign in", Detach(self, "run")
+		return "is running, and Windows starts it when you sign in", Detach(quiet(self), "run")
 	}
 	self = quiet(self)
 	if err := write(runKey, keep.Name, `"`+self+`" run`); err != nil {

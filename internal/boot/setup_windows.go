@@ -29,8 +29,18 @@ const (
 	notInOne = 15700 // What Windows says to a program that did not come from a package.
 )
 
-// Packaged tells whether AnyOwl came from the Microsoft Store: then Windows itself starts it, knows its addresses and removes it.
-func Packaged() bool {
+// Packaged tells whether AnyOwl came from the Microsoft Store or was installed for the whole computer: then Windows itself starts it,
+// knows its addresses and removes it.
+func Packaged() bool { return forAll() || fromStore() }
+
+// forAll is the folder where pack/windows/msi puts AnyOwl for everyone on this computer.
+func forAll() bool {
+	self, err := Self()
+	all := os.Getenv("ProgramW6432")
+	return err == nil && all != "" && strings.EqualFold(filepath.Dir(self), filepath.Join(all, keep.Title))
+}
+
+func fromStore() bool {
 	if packageName.Find() != nil {
 		return false
 	}

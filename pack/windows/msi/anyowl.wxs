@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AnyOwl for everyone on a computer, as companies give out programs. pack/windows/msi/make.ps1 builds it.
+     Windows itself starts AnyOwl when a person signs in, and removes it. So the program writes none of that for the person: see
+     forAll in internal/boot/setup_windows.go. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <!-- The UpgradeCode never changes: by it, Windows knows that a newer version takes the place of an older one. -->
+  <Package Name="AnyOwl" Manufacturer="AnyOwl" Version="$(Version)" UpgradeCode="6F0B3C5E-2B0D-4C39-9B0A-7E1C5D8A4F21" Scope="perMachine">
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of AnyOwl is already installed." Schedule="afterInstallInitialize" />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="owl.ico" SourceFile="$(Files)\owl.ico" />
+    <Property Id="ARPPRODUCTICON" Value="owl.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/limulidae/AnyOwl" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+    <!-- AnyOwl has no window to close. It is ended below. -->
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
+
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="Here" Name="AnyOwl">
+        <Component>
+          <File Id="quiet" Source="$(Files)\anyowlw.exe" KeyPath="yes">
+            <Shortcut Id="menu" Directory="ProgramMenuFolder" Name="AnyOwl" Arguments="open" Icon="owl.ico" Description="Lets your apps use your own AI, as far as you allow" />
+          </File>
+          <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="anyowl" Type="string" Value="&quot;[#quiet]&quot; run" />
+          <RegistryKey Root="HKLM" Key="Software\Classes\anyowl">
+            <RegistryValue Type="string" Value="URL:anyowl" />
+            <RegistryValue Name="URL Protocol" Type="string" Value="" />
+            <RegistryValue Key="DefaultIcon" Type="string" Value="&quot;[#quiet]&quot;,0" />
+            <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[#quiet]&quot; link &quot;%1&quot;" />
+          </RegistryKey>
+        </Component>
+        <Component>
+          <File Id="command" Source="$(Files)\anyowl.exe" KeyPath="yes" />
+          <Environment Id="path" Name="PATH" Value="[Here]" Action="set" Part="last" System="yes" Permanent="no" />
+        </Component>
+        <Component>
+          <File Source="$(Files)\LICENSE" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <!-- Only the copies in this folder, for everyone who is signed in. -->
+    <CustomAction Id="End" Directory="System64Folder" Execute="deferred" Impersonate="no" Return="ignore"
+      ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;Get-Process anyowl, anyowlw -ErrorAction SilentlyContinue | Where-Object Path -like '[Here]*' | Stop-Process -Force&quot;" />
+    <!-- Somebody sits in front of it: open the page, or go on after an update. Given out in silence, it starts at the next sign-in. -->
+    <CustomAction Id="Open" FileRef="quiet" ExeCommand="open" Impersonate="yes" Return="asyncNoWait" />
+    <CustomAction Id="GoOn" FileRef="quiet" ExeCommand="run" Impersonate="yes" Return="asyncNoWait" />
+    <InstallExecuteSequence>
+      <Custom Action="End" Before="RemoveExistingProducts" />
+      <Custom Action="Open" After="InstallFinalize" Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED AND UILevel &gt;= 3" />
+      <Custom Action="GoOn" After="InstallFinalize" Condition="NOT Installed AND WIX_UPGRADE_DETECTED AND UILevel &gt;= 3" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>
