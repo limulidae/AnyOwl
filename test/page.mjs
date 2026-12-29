@@ -75,7 +75,8 @@ try {
       await p.emulateMedia({ colorScheme: scheme })
       await wait(120)
       const all = await p.evaluate(() => document.querySelector('dialog[open]') ? 0 : (document.querySelector('.whole') ?? document.documentElement).scrollHeight)
-      if (all > size.height) { await p.setViewportSize({ width: size.width, height: all }); await wait(120) }
+      // A Mac with an Apple chip draws nothing that is higher than 16384.
+      if (all > size.height) { await p.setViewportSize({ width: size.width, height: Math.min(all, 16_000) }); await wait(120) }
       const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)
       if (wide > 0) wrong.push(`${name} is ${wide} px too wide on ${kind}`)
       await p.screenshot({ path: join(pictures, `${name}-${l}${kind}.jpg`), type: 'jpeg', quality: 62 })
