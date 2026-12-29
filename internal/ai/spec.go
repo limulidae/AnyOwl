@@ -26,9 +26,7 @@ type Spec struct {
 	Speaks   string `json:"speaks"`
 	Official string `json:"official"`
 	Terms    Terms  `json:"terms"`
-	// Tried says how far it was tried: "real", "stand-in" or "".
-	Tried string `json:"tried"`
-	Can   Can    `json:"can"`
+	Can      Can    `json:"can"`
 
 	Program   *Program          `json:"program,omitempty"`
 	SignIn    string            `json:"signIn,omitempty"` // What the person types to sign in.

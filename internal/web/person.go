@@ -317,7 +317,6 @@ type AIView struct {
 	UpdateBy string    `json:"updateBy,omitempty"`
 	State    ai.State  `json:"state"`
 	Terms    ai.Terms  `json:"terms"`
-	Tried    string    `json:"tried"`
 	Way      string    `json:"way"`
 }
 
@@ -360,7 +359,7 @@ func (s *Server) everything() map[string]any {
 				spec = one
 			}
 		}
-		v := AIView{Address: set.Address, Can: spec.Can, Company: spec.Company, HasKey: s.k.Key(id) != "", ID: id, Install: spec.Install[ai.System()], KeyPage: spec.KeyPage, Model: set.Model, Place: spec.Place, Looked: s.d.Shelf.Looked(id), Name: s.d.Shelf.Name(id), Program: spec.Name, Off: set.Off, Official: spec.Official, Ready: s.d.Shelf.Ready(id), State: st, Terms: spec.Terms, Tried: spec.Tried, Way: spec.Way}
+		v := AIView{Address: set.Address, Can: spec.Can, Company: spec.Company, HasKey: s.k.Key(id) != "", ID: id, Install: spec.Install[ai.System()], KeyPage: spec.KeyPage, Model: set.Model, Place: spec.Place, Looked: s.d.Shelf.Looked(id), Name: s.d.Shelf.Name(id), Program: spec.Name, Off: set.Off, Official: spec.Official, Ready: s.d.Shelf.Ready(id), State: st, Terms: spec.Terms, Way: spec.Way}
 		if v.Address == "" {
 			v.Address = spec.Address
 		}

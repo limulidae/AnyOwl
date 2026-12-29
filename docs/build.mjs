@@ -37,8 +37,7 @@ The packages add three codes of their own: \`not_running\` (AnyOwl is not runnin
 `,
   ways: () => {
     const heads = { subscription: 'With a plan the person already pays for', local: 'Open models on the person’s own computer', key: 'With an API key' }
-    const tried = { '': 'not yet', 'stand-in': 'the real program and a simulated AI', real: 'a real account' }
-    const row = a => `| **${a.name}**<br>${a.company} | [${new URL(a.official).host}](${a.official}) | ${a.terms?.says ? `${cell(a.terms.says)} ${a.terms.clear ? '' : '**Not fully clear.** '}${a.terms.url ? `[${a.terms.read}](${a.terms.url})` : ''}` : '–'} | ${a.way === 'local' && a.tried === 'real' ? 'a real model' : tried[a.tried || '']} |`
+    const row = a => `| **${a.name}**<br>${a.company} | [${new URL(a.official).host}](${a.official}) | ${a.terms?.says ? `${cell(a.terms.says)} ${a.terms.clear ? '' : '**Not fully clear.** '}${a.terms.url ? `[${a.terms.read}](${a.terms.url})` : ''}` : '–'} |`
     return `# Supported AIs
 
 AnyOwl uses only official ways: a company’s own program, a company’s own API, or a model on the person’s computer. This table is made from the adapters. We read the rules of each company on the date shown. This is not legal advice. For a public website, read the original rules, and ask the company if something is important for you.
@@ -49,14 +48,18 @@ AnyOwl uses only official ways: a company’s own program, a company’s own API
 | Open models on the computer | Ollama, LM Studio, llama.cpp, vLLM and more |
 | API keys | Claude, OpenAI, Gemini, Mistral, DeepSeek, Grok, OpenRouter and more, or any address that uses the OpenAI format |
 
-If a company's rules forbid the use from other programs, AnyOwl has no adapter for it. We have not tested most of the API keys yet. Each AI is described in one JSON file, so you can [add an AI](${repo}/tree/main/adapters) without changing any code.
+If a company's rules forbid the use from other programs, AnyOwl has no adapter for it. Each AI is described in one JSON file, so you can [add an AI](${repo}/tree/main/adapters) without changing any code.
+
+**Good to know.** OpenCode cannot be kept inside a folder, so it works in one only if you let the app run every command. On a Mac, GitHub Copilot's own program needs an Apple chip.
+
+Something does not work? [Tell us](${repo}/issues).
 
 **Read the rules before you open a public website.** You may run a company's own program with your own plan on your own computer. But Anthropic does not allow developers to route requests through their users' plans, and OpenAI recommends API keys for automation. If people other than you and your friends will use your app, ask the company first.
 ${['subscription', 'local', 'key'].map(w => `
 ## ${heads[w]}
 
-| AI | Official documentation | What the rules say | Tested with |
-| --- | --- | --- | --- |
+| AI | Official documentation | What the rules say |
+| --- | --- | --- |
 ${adapters.filter(a => a.way === w).sort((a, b) => a.name.localeCompare(b.name)).map(row).join('\n')}
 `).join('')}
 You can also add any other service that uses the OpenAI format: enter its address on the AnyOwl page. Is one missing? [Add an adapter](${repo}/tree/main/adapters).

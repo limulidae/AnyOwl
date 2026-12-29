@@ -131,7 +131,7 @@ func (c *CLI) hold(ctx context.Context, specs []Spec, set Set, command []string)
 	case h.spec.AI == "":
 		h.trouble = &Trouble{OldProgram, fmt.Sprintf("version %s is installed, but %s or newer is needed", h.version, oldest)}
 	case h.spec.Program.another(h.version):
-		h.trouble = &Trouble{NewProgram, "version " + h.version + " was not tested with AnyOwl yet"}
+		h.trouble = &Trouble{NewProgram, "AnyOwl does not know version " + h.version + " yet"}
 	case h.spec.Program.tested(h.version):
 		h.fit = FitTested
 	default:

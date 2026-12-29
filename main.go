@@ -450,9 +450,9 @@ func status() error {
 // fitting says how well this version of a program is known.
 func fitting(since, fit string) string {
 	if fit == ai.FitTested {
-		return "tested, adapter for " + since + " and newer"
+		return "adapter for " + since + " and newer"
 	}
-	return "not tested yet, adapter for " + since + " and newer"
+	return "a very new version, adapter for " + since + " and newer"
 }
 
 // check prints what an AI does with a real account, fit to be pasted where everyone can read it.

@@ -11,7 +11,6 @@
     "clear": false,
     "read": "2026-12-28"
   },
-  "tried": "real",
   "can": { "web": true, "images": true, "stream": true, "continue": true, "folders": true, "commands": ["no", "ask", "box", "yes"], "connected": true },
   "program": {
     "names": ["claude"],

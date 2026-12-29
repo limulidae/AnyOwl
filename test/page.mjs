@@ -122,7 +122,7 @@ try {
   await shot('03-ready')
   const first = win ? 'Ollama' : 'Claude'
   await card(first).getByRole('button', { name: say('ai.try') }).click()
-  await card(first).getByText(say('ai.trying')).waitFor()
+  await card(first).getByText(say('ai.trying')).or(card(first).getByText(/^Answered in \d/)).first().waitFor() // A quick one has answered already.
   await card(first).getByText(/^Answered in \d/).waitFor()
   await shot('04-tested')
 

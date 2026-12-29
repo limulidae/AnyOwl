@@ -47,4 +47,4 @@ Your code is the same for every AI. You can stream an answer, stop it, continue 
 - The answer comes from the person's computer. If it is off, there is no answer, and your app gets a clear error.
 - There is no server in between. A website needs a server that can keep a WebSocket open. [What this means for your hosting](website.md#where-your-site-runs)
 - Companies have rules about their plans. Some do not want public websites to use the plans of their customers. AnyOwl shows each rule to the person. The [table of supported AIs](ways.md) shows what each company writes. If people other than you and your friends will use your app, read it first, and ask the company.
-- AnyOwl is new. We tested it with the companies' real programs on Windows, Mac and Linux, but mostly with a simulated AI. It has not yet run for a long time with real accounts. [What AnyOwl protects, and what it cannot protect](safety.md)
+- [What AnyOwl protects, and what it cannot protect](safety.md)

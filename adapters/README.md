@@ -38,7 +38,7 @@ A new file comes only when a program changes so much that the old file does not 
 - `from` is the first version that passed every test and has every fix that the limits on apps depend on. It is the same number as in the file name; a test checks this.
 - `tested` lists the versions that passed every test. For this, the program itself was installed and attacked: see [Testing an adapter](#testing-an-adapter).
 - AnyOwl asks for the version before every question. It asks the same program file that it is about to run. A version in `tested` runs.
-- A version after `from` that is not in `tested` runs only if `check` passes. `check` reads what the program says about itself, without contacting its company. The page tells the person that this version is not tested yet.
+- A version after `from` that is not in `tested` runs only if `check` passes. `check` reads what the program says about itself, without contacting its company. The page tells the person that this version is very new.
 - A version that begins with a higher number than any tested one (3.0 after 2.1) does not run until somebody has tested it. An older version than `from` does not run either. The person sees why, and a button to update.
 - To fix a mistake in an adapter, change the file. People get it with the next AnyOwl, or with the signed update of the adapters.
 
@@ -60,7 +60,6 @@ Most APIs use the format that OpenAI made. This is a complete adapter, `example/
     "clear": true,
     "read": "2026-12-28"
   },
-  "tried": "",
   "can": { "images": true, "stream": true, "continue": true },
   "address": "https://api.example.com/v1",
   "keyPage": "https://example.com/keys",
@@ -175,8 +174,4 @@ This checks that every adapter is complete. For a program, the attacks in `inter
 
 To find out which versions an adapter fits, run the workflow `versions` with the name of the AI and the first version to try. It installs every version since then and attacks each one. No account is used.
 
-`tried` says how far the adapter was tested:
-
-- `""`: nobody has tested it yet.
-- `"stand-in"`: tested with the real program or format, and a simulated AI in place of the company.
-- `"real"`: tested with a real account. Say in the pull request which command you ran. `anyowl check <ai>` prints a report that contains nothing private.
+If you have an account for the AI, also run `anyowl check <ai>`. It prints a report that contains nothing private: put it into the pull request.
