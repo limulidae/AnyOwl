@@ -23,7 +23,7 @@ foreach ($arch in 'amd64', 'arm64') {
   if ($LASTEXITCODE) { throw "wix msi validate: $LASTEXITCODE" }
 }
 # What install.ps1 downloads, it compares with these.
-$others = Get-Content dist\SHA256SUMS | Where-Object { $_ -notmatch '\.msi$' }
+$others = @(Get-Content dist\SHA256SUMS | Where-Object { $_ -notmatch '\.msi$' })
 $these = Get-ChildItem dist\*.msi | ForEach-Object { "$((Get-FileHash $_).Hash.ToLower())  $($_.Name)" }
 [IO.File]::WriteAllText("$PWD\dist\SHA256SUMS", (($others + $these) -join "`n") + "`n")
 Get-ChildItem dist\*.msi

@@ -143,7 +143,7 @@ if ($p.ExitCode) { exit }
 $owl = "$env:LOCALAPPDATA\Programs\AnyOwl\anyowl.exe"
 for ($i = 0; $i -lt 60 -and "$(& $owl status 2>&1)" -notmatch ' runs at '; $i++) { Start-Sleep -Milliseconds 500 }
 "runs: $("$(& $owl status 2>&1)" -match ' runs at ')"
-"listed: $(@('HKCU', 'HKLM' | ForEach-Object { Get-ItemProperty "${_}:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" | Where-Object DisplayName -eq 'AnyOwl' }).Count)"
+"listed: $(@('HKCU', 'HKLM' | ForEach-Object { Get-ItemProperty "${_}:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" -ErrorAction SilentlyContinue | Where-Object DisplayName -eq 'AnyOwl' }).Count)"
 $p = Start-Process msiexec -PassThru -ArgumentList '/x C:\shared\a.msi /qn'; $null = $p.Handle; $p.WaitForExit(); "removed: $($p.ExitCode) $(-not (Test-Path $owl))"
 '@ | Set-Content C:\shared\do.ps1
   $as = New-Object Management.Automation.PSCredential $who, (ConvertTo-SecureString $word -AsPlainText -Force)
