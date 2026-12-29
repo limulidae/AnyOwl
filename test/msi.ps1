@@ -6,7 +6,7 @@ $env:ANYOWL_NO_BROWSER = '1'
 $failed = $false
 $log = "$env:TEMP\msi.log"
 function Step($name, $do) {
-  try { $note = & $do; "ok   $name"; if ($note) { "     $($note -join "`n     ")" } } catch { $script:failed = $true; "NOT  ${name}: $_"; if (Test-Path $log) { Get-Content $log -Tail 30 } }
+  try { $note = & $do; "ok   $name"; if ($note) { "     $($note -join "`n     ")" } } catch { $script:failed = $true; "NOT  ${name}: $_"; if (Test-Path $log) { Select-String -Path $log -Pattern 'return value 3|error|Note: 1: 2' -Context 3, 1 | Select-Object -First 12 | Out-String -Width 220 } }
 }
 function Until($what, $do, $seconds = 30) {
   for ($i = 0; $i -lt $seconds * 2; $i++) { if (& $do) { return }; Start-Sleep -Milliseconds 500 }

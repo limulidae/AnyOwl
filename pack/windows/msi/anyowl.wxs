@@ -51,7 +51,7 @@
     <CustomAction Id="Open" FileRef="quiet" ExeCommand="open" Impersonate="yes" Return="asyncNoWait" />
     <CustomAction Id="GoOn" FileRef="quiet" ExeCommand="run" Impersonate="yes" Return="asyncNoWait" />
     <InstallExecuteSequence>
-      <Custom Action="End" Before="RemoveExistingProducts" />
+      <Custom Action="End" After="InstallInitialize" />
       <Custom Action="Open" After="InstallFinalize" Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED AND UILevel &gt;= 3" />
       <Custom Action="GoOn" After="InstallFinalize" Condition="NOT Installed AND WIX_UPGRADE_DETECTED AND UILevel &gt;= 3" />
     </InstallExecuteSequence>
