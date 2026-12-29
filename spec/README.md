@@ -59,7 +59,7 @@ These are the words for `commands`, in a question and in `needs`. Each one allow
 | `box` | Commands run without asking, inside the AI's own sandbox: in the folder only, and without a network. |
 | `yes` | Every command runs without asking. |
 
-The lower one of the two counts: what the person allowed the app, and what the question says. So an app that may do everything can still ask one question that must not act. `can.commands` lists the ways that each AI supports. An AI without `no` in this list cannot be kept from running commands, so it works in a folder only if commands are allowed. If the AI does not support the way that is left, you get the error `cannot`.
+The lower one of the two counts: what the person allowed the app, and what the question says. The person can allow an app something else with one AI. This is in `commandsFor`, and then it counts for this AI. So an app that may do everything can still ask one question that must not act. `can.commands` lists the ways that each AI supports. An AI without `no` in this list cannot be kept from running commands, so it works in a folder only if commands are allowed. If the AI does not support the way that is left, you get the error `cannot`.
 
 ### Files that hold keys
 
@@ -137,6 +137,7 @@ You get the token only once. Keep it where only this person can read it. Send it
 | `web` | Search the web |
 | `folders` | `[{ "path": "/home/me/project", "write": true }]` |
 | `commands` | `ask`, `ask_or_box`, `box` or `yes`: see [Commands](#commands) |
+| `commandsFor` | Another permission for single AIs, by `id`: `{ "opencode": "yes" }`. It is used instead of `commands` when this AI answers. |
 | `daily` | Number of questions per day |
 
 To ask for more permissions later, connect again and send the token.

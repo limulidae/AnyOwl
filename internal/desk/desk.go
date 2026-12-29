@@ -578,7 +578,7 @@ func (d *Desk) allowed(a keep.App, q Question) (folder string, code, said string
 		if err != nil || base != f.Path || !keep.Inside(real, base) || q.Write && !f.Write {
 			continue
 		}
-		if q.Commands != "" && keep.Less(a.Rights.Commands, keep.CommandsYes) == keep.CommandsNo {
+		if q.Commands != "" && !a.Rights.Acts() {
 			return "", NotAllowed, "commands"
 		}
 		return real, "", ""
@@ -625,26 +625,27 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 	if m := d.model(a, q, one); q.Only && q.Model != "" && m != q.Model {
 		return nil, NotAllowed, "only " + q.Model + " may answer this, but " + cmp.Or(m, "another model") + " is chosen for this app"
 	}
-	able := func(id string) string {
+	able := func(id string) (code, why string) {
 		can := d.Shelf.spec(id).Can
 		switch {
+		case q.Folder != "" && q.Commands != "" && a.Rights.For(id) == keep.CommandsNo:
+			return NotAllowed, "commands"
 		case q.Web && !can.Web:
-			return name(id) + " cannot search the web here"
+			why = name(id) + " cannot search the web here"
 		case len(q.Images) > 0 && !can.Images:
-			return name(id) + " cannot take images here"
+			why = name(id) + " cannot take images here"
 		case q.Folder != "" && !can.Folders:
-			return name(id) + " cannot work in folders here"
+			why = name(id) + " cannot work in folders here"
 		case q.Folder != "":
-			_, why := d.way(a, q, id)
-			return why
+			_, why = d.way(a, q, id)
 		}
-		return ""
+		return ai.Cannot, why
 	}
 	var out []string
-	refused := ""
+	refused, reason := "", ""
 	if one != "" {
-		if why := able(one); why != "" {
-			return nil, ai.Cannot, why
+		if code, why := able(one); why != "" {
+			return nil, code, why
 		}
 		if st := d.Shelf.State(one); !d.Shelf.Ready(one) {
 			// It may have been set up since. One look, before the person is told.
@@ -669,9 +670,10 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 		if id == one || !d.Shelf.Ready(id) {
 			continue
 		}
-		if why := able(id); why != "" {
-			if refused == "" {
-				refused = why
+		if code, why := able(id); why != "" {
+			// What an AI cannot do says more than that the person did not allow it to another.
+			if reason == "" || reason == NotAllowed {
+				reason, refused = code, why
 			}
 			continue
 		}
@@ -684,7 +686,7 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 		return out, "", ""
 	}
 	if refused != "" {
-		return nil, ai.Cannot, refused
+		return nil, reason, refused
 	}
 	// Nothing is ready. Say the nearest reason there is: turning one on is less than signing in, and that is less than installing.
 	for _, id := range ids {
@@ -705,10 +707,10 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 	return nil, ai.NoAI, ""
 }
 
-// way is how an AI may run commands for a question: never more than the person allowed the app, nor than the app wants for this question.
+// way is how an AI may run commands for a question: never more than the person allowed the app with this AI, nor than the app wants for this question.
 func (d *Desk) way(a keep.App, q Question, id string) (way, why string) {
 	name, can := d.Shelf.told(id), d.Shelf.spec(id).Can.Commands
-	way = keep.Less(string(q.Commands), a.Rights.Commands)
+	way = keep.Less(string(q.Commands), a.Rights.For(id))
 	box := slices.Contains(can, keep.CommandsBox) && d.Shelf.State(id).Box
 	if way == keep.CommandsEither {
 		if way = keep.CommandsAsk; !slices.Contains(can, way) {

@@ -266,8 +266,12 @@ func (s *Server) connect(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, desk.BadRequest, "app is empty")
 		return
 	}
-	if in.Needs.Commands != "" && !slices.Contains(keep.Commands, in.Needs.Commands) || in.Needs.Daily < 0 || len(in.Needs.Folders) > 50 {
-		refuse(w, r, desk.BadRequest, "needs: commands must be no, ask, ask_or_box, box or yes; daily must be a number; at most 50 folders")
+	odd := in.Needs.Commands != "" && !slices.Contains(keep.Commands, in.Needs.Commands) || len(in.Needs.CommandsFor) > 50
+	for _, way := range in.Needs.CommandsFor {
+		odd = odd || !slices.Contains(keep.Commands, way)
+	}
+	if odd || in.Needs.Daily < 0 || len(in.Needs.Folders) > 50 {
+		refuse(w, r, desk.BadRequest, "needs: commands, and each one in commandsFor, must be no, ask, ask_or_box, box or yes; daily must be a number; at most 50 folders")
 		return
 	}
 	k := &Link{About: in.About, App: in.App, Check: keep.Code(4), Kind: keep.Local, Needs: in.Needs}
@@ -403,6 +407,9 @@ func rights(r keep.Rights) map[string]any {
 		c = keep.CommandsNo
 	}
 	out := map[string]any{"commands": c, "daily": r.Most, "folders": r.Folders, "web": r.Web}
+	if len(r.CommandsFor) > 0 {
+		out["commandsFor"] = r.CommandsFor
+	}
 	if r.Share > 0 {
 		out["share"] = r.Share
 	}

@@ -239,6 +239,19 @@
                             "yes"
                           ]
                         },
+                        "commandsFor": {
+                          "type": "object",
+                          "description": "For single AIs, by their id: this counts instead of `commands`.",
+                          "additionalProperties": {
+                            "enum": [
+                              "no",
+                              "ask",
+                              "ask_or_box",
+                              "box",
+                              "yes"
+                            ]
+                          }
+                        },
                         "daily": {
                           "type": "integer"
                         },

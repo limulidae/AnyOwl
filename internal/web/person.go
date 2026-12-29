@@ -469,8 +469,13 @@ func (s *Server) rightsFrom(in keep.Rights, kind string) (keep.Rights, string) {
 		folders = append(folders, keep.Folder{Path: real, Write: f.Write})
 	}
 	in.Folders = folders
+	for id, way := range in.CommandsFor {
+		if len(s.d.Shelf.Specs(id)) == 0 || !slices.Contains(keep.Commands, way) || way == in.Commands {
+			delete(in.CommandsFor, id)
+		}
+	}
 	if kind == keep.Site || len(folders) == 0 {
-		in.Commands = keep.CommandsNo
+		in.Commands, in.CommandsFor = keep.CommandsNo, nil
 	}
 	if kind == keep.Site {
 		in.Folders = nil

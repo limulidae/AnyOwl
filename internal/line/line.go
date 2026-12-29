@@ -45,10 +45,11 @@ type Message struct {
 
 // Needs is what an app would like to be allowed. The person decides.
 type Needs struct {
-	Commands string        `json:"commands,omitempty"`
-	Daily    int           `json:"daily,omitempty"`
-	Folders  []keep.Folder `json:"folders,omitempty"`
-	Web      bool          `json:"web,omitempty"`
+	Commands    string            `json:"commands,omitempty"`
+	CommandsFor map[string]string `json:"commandsFor,omitempty"`
+	Daily       int               `json:"daily,omitempty"`
+	Folders     []keep.Folder     `json:"folders,omitempty"`
+	Web         bool              `json:"web,omitempty"`
 }
 
 // State is how a line is, for the page.
@@ -219,7 +220,7 @@ func (l *Lines) Yes(w *Waiting, rights keep.Rights) (keep.App, error) {
 	if err != nil || m.Type != "linked" || len(m.Token) < 16 || len(m.Token) > 500 {
 		return keep.App{}, errors.New("site_odd")
 	}
-	rights.Folders, rights.Commands = nil, keep.CommandsNo
+	rights.Folders, rights.Commands, rights.CommandsFor = nil, keep.CommandsNo, nil
 	a, _, err := l.k.Add(keep.App{About: w.About, Account: w.Account, Kind: keep.Site, Name: w.App, Rights: rights, Secret: m.Token, Site: w.Site})
 	if err != nil {
 		return keep.App{}, err

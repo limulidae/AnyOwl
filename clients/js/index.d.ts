@@ -78,7 +78,7 @@ export interface Can { stream?: boolean; images?: boolean; web?: boolean; contin
 export interface About { id: string; name: string; way: 'subscription' | 'key' | 'local'; ready: boolean; can: Can; models: { id: string; name: string }[] }
 /** ask: the person is asked before each command. box: inside the AI's own sandbox. ask_or_box: an AI that cannot ask uses its sandbox. yes: without asking. */
 export type Commands = 'no' | 'ask' | 'ask_or_box' | 'box' | 'yes'
-export interface Needs { web?: boolean; folders?: { path: string; write?: boolean }[]; commands?: Commands; daily?: number }
+export interface Needs { web?: boolean; folders?: { path: string; write?: boolean }[]; commands?: Commands; /** Instead of commands, for single AIs by their id. */ commandsFor?: Record<string, Commands>; daily?: number }
 
 export interface Owl extends AI {
   status(): Promise<{ app: string; ready: boolean; paused: boolean; left: number; rights: object; ai: About[] }>

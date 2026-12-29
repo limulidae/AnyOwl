@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -109,6 +110,32 @@ func TestCommandsAreHeld(t *testing.T) {
 		}
 		if way != c.way {
 			t.Errorf("%+v: %s %s", c, way, why)
+		}
+	}
+	// One AI may be allowed more than the app, or less, and none gets the right of another.
+	own := keep.App{Rights: keep.Rights{Commands: "ask", CommandsFor: map[string]string{"shut": "yes", "asks": "no", "open": "nonsense"}}}
+	for id, want := range map[string]string{"shut": "yes", "asks": "no", "bare": "ask", "open": "-"} {
+		way, why := d.way(own, Question{Folder: "/x", Commands: keep.CommandsYes}, id)
+		if why != "" {
+			way = "-"
+		}
+		if way != want {
+			t.Errorf("%s with rights of its own: %s %s", id, way, why)
+		}
+	}
+	if way, why := d.way(own, Question{Folder: "/x", Commands: keep.CommandsBox}, "shut"); way != "box" || why != "" {
+		t.Errorf("a question wants less than the AI may: %s %s", way, why)
+	}
+	for _, id := range []string{"asks", "bare", "shut"} {
+		d.Shelf.states[id] = ai.State{Found: true, SignedIn: true, Box: id != "bare"}
+	}
+	for _, c := range []struct {
+		app, own, ai, code string
+	}{{"no", "shut", "asks", NotAllowed}, {"no", "shut", "shut", ""}, {"ask", "shut", "shut", ""}, {"ask", "shut", "bare", ""}, {"ask", "", "shut", ai.Cannot}, {"no", "", "shut", NotAllowed}, {"no", "shut", "", ""}} {
+		a := keep.App{Kind: keep.Local, Rights: keep.Rights{Commands: c.app, CommandsFor: map[string]string{c.own: "yes"}}}
+		ids, code, said := d.choose(context.Background(), a, Question{AI: c.ai, Folder: "/x", Commands: keep.CommandsYes}, nil)
+		if code != c.code || code == "" && c.ai != "" && ids[0] != c.ai || c.ai == "" && !slices.Equal(ids, []string{"shut"}) {
+			t.Errorf("%+v: %v %s %s", c, ids, code, said)
 		}
 	}
 	for _, odd := range []string{`"all"`, `1`, `["yes"]`, `"Yes"`} {

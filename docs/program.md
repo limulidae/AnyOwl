@@ -111,6 +111,12 @@ await ai.ask('Make the failing test pass', { folder: '/home/me/project', write: 
 
 `commands` can be `ask` (AnyOwl asks the person before each command), `box` (commands run in the AI's own sandbox) or `yes` (all commands, without asking). Some AIs cannot ask, for example Codex. With `ask_or_box`, such an AI uses its sandbox, and the others ask. Ask only for what you need. Then the person has less to think about.
 
+Some AIs work in a folder only if every command may run without asking, for example OpenCode. Ask for this only for that AI. Then the person is still asked when another AI answers:
+
+```js
+needs: { folders, commands: 'ask', commandsFor: { opencode: 'yes' } }
+```
+
 One question can be allowed less than the app is. This is useful for a draft that must not act yet:
 
 ```js

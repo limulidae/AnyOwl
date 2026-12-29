@@ -65,18 +65,37 @@ func Less(a, b string) string {
 
 // Rights is all an app may do. The zero value is questions and answers in words, and nothing else.
 type Rights struct {
-	Commands string   `json:"commands"`
-	Folders  []Folder `json:"folders"`
-	Most     int      `json:"most"`
-	Share    int      `json:"share,omitempty"`  // Percent of the plan after which this app is not answered; 0 for all of it.
-	Tokens   int64    `json:"tokens,omitempty"` // Tokens a day; 0 for no limit.
-	Web      bool     `json:"web"`
+	Commands    string            `json:"commands"`
+	CommandsFor map[string]string `json:"commandsFor,omitempty"` // For the AIs named here, instead of Commands.
+	Folders     []Folder          `json:"folders"`
+	Most        int               `json:"most"`
+	Share       int               `json:"share,omitempty"`  // Percent of the plan after which this app is not answered; 0 for all of it.
+	Tokens      int64             `json:"tokens,omitempty"` // Tokens a day; 0 for no limit.
+	Web         bool              `json:"web"`
+}
+
+// For is how the app may have one AI run commands.
+func (r Rights) For(ai string) string {
+	if way, ok := r.CommandsFor[ai]; ok {
+		return Less(way, CommandsYes)
+	}
+	return Less(r.Commands, CommandsYes)
 }
 
 const (
 	Local = "local"
 	Site  = "site"
 )
+
+// Acts tells whether the app may run commands with any AI.
+func (r Rights) Acts() bool {
+	for id := range r.CommandsFor {
+		if r.For(id) != CommandsNo {
+			return true
+		}
+	}
+	return Less(r.Commands, CommandsYes) != CommandsNo
+}
 
 // App is something the person linked: a program on this computer, or a site.
 type App struct {

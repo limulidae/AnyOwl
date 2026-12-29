@@ -17,8 +17,8 @@
     "names": ["copilot"],
     "scripts": ["@github/copilot/npm-loader.js"],
     "version": ["--version"],
-    "from": "1.0.129",
-    "tested": ["1.0.129"],
+    "from": "1.0.125",
+    "tested": ["1.0.125", "1.0.126", "1.0.127", "1.0.128", "1.0.129"],
     "check": [
       { "run": ["--help"], "has": ["--acp", "--available-tools", "--deny-tool", "--allow-tool", "--disable-builtin-mcps", "--disallow-temp-dir", "--no-ask-user", "--no-custom-instructions", "--output-format", "--resume", "--session-id", "--sync-session", "--usage-output-file"] },
       { "run": ["help", "environment"], "has": ["COPILOT_ALLOW_PROCESS_SPAWN", "COPILOT_PLUGIN_DIR_ONLY"] }

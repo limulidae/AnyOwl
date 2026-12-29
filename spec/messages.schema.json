@@ -92,7 +92,8 @@
         "web": { "type": "boolean" },
         "daily": { "type": "integer", "minimum": 1 },
         "folders": { "type": "array", "items": { "type": "object", "required": ["path"], "properties": { "path": { "type": "string" }, "write": { "type": "boolean" } } } },
-        "commands": { "enum": ["no", "ask", "ask_or_box", "box", "yes"] }
+        "commands": { "enum": ["no", "ask", "ask_or_box", "box", "yes"] },
+        "commandsFor": { "type": "object", "additionalProperties": { "enum": ["no", "ask", "ask_or_box", "box", "yes"] }, "description": "The same for single AIs, by their id: they get this instead of `commands`." }
       }
     },
     "owl says": {
