@@ -1,4 +1,4 @@
-// See watch.yml and versions.yml. `look` prints new=[{ai, package, version}]; `tell` opens a pull request or an issue. `all <ai> <from>`
+// See watch.yml and versions.yml. `look` prints new=[{ai, package, version}]; `tell` writes the new number into the adapter, or opens an issue. `all <ai> <from>`
 // prints parts=["1.0.1 1.0.2", …], and `try <ai> <versions>` runs everything that attacks the adapters with each of them.
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -49,18 +49,13 @@ if (process.argv[2] === 'look') {
       const at = file(n.ai), text = readFileSync(at, 'utf8')
       writeFileSync(at, text.replace(/"tested": \[(.*?)\]/, (_, l) => `"tested": [${l ? l + ', ' : ''}"${n.version}"]`))
     }
-    const branch = 'tested-' + found.map(n => `${n.ai}-${n.version}`).join('-')
-    if (run('git', 'ls-remote', '--heads', 'origin', branch)) process.exit(0)
     run('git', 'config', 'user.name', 'github-actions[bot]')
     run('git', 'config', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com')
-    run('git', 'switch', '-c', branch)
-    run('git', 'commit', '-am', `Tested with ${what}`)
-    run('git', 'push', 'origin', branch)
-    const words = `Everything that attacks the adapters passed with it on Linux, Windows and a Mac: ${process.env.RUN}`
-    try { run('gh', 'pr', 'create', '--title', `Tested with ${what}`, '--body', words) } catch {
-      // A repository can forbid its workflows to open pull requests.
-      run('gh', 'issue', 'create', '--title', `Tested with ${what}`, '--body', `${words}\n\nMerge the branch \`${branch}\`.`)
-    }
+    run('git', 'commit', '-qam', `Tested with ${what}\n\nEverything that attacks the adapters passed with it on Linux, Windows and a Mac: ${process.env.RUN}`)
+    run('git', 'pull', '-q', '--rebase', 'origin', 'main')
+    run('git', 'push', '-q', 'origin', 'HEAD:main')
+    // What a workflow pushes begins no other workflow, and a release asks whether these have passed (pack/ready.sh).
+    for (const w of ['test', 'store', 'apple', 'keys']) run('gh', 'workflow', 'run', `${w}.yml`, '--ref', 'main')
   } else {
     const title = `An adapter does not hold ${what}`
     const open = JSON.parse(run('gh', 'issue', 'list', '--state', 'open', '--json', 'title', '--limit', '100'))

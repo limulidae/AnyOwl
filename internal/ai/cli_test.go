@@ -563,7 +563,7 @@ func TestStopIsAtOnce(t *testing.T) {
 		if runtime.GOOS == "windows" && (b.ai == "codex" || b.ai == "copilot") {
 			loop = "while ($true) { Get-Date >> beat.txt; Start-Sleep -Milliseconds 100 }"
 		}
-		if b.ai == "grok-build" {
+		if b.ai == "grok-build" || b.ai == "opencode" {
 			loop = `node -e "setInterval(() => require('fs').appendFileSync('beat.txt', 'x'), 100)"` // In whichever shell it finds.
 		}
 		job.Text = do(step{tool, map[string]any{arg: loop, "description": "x"}})

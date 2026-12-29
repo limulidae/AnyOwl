@@ -1,5 +1,5 @@
 # Every day: is there a new version of a program that an adapter is for? If so, everything that attacks the adapters runs with it. When all
-# passes, its number goes into `tested` in a pull request; when not, an issue says what broke.
+# passes, its number goes into `tested`; when not, an issue says what broke.
 name: watch
 
 on:
@@ -70,9 +70,11 @@ jobs:
     permissions:
       contents: write
       issues: write
-      pull-requests: write
+      actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - run: node .github/watch.mjs tell
         env:
           GH_TOKEN: ${{ github.token }}

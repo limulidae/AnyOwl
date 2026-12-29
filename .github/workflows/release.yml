@@ -331,8 +331,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
 
   # One job for each other way to install AnyOwl. They begin together with the signing, so that one press approves everything, and then wait
-  # for "out". Each stands alone and can be run again. Without its secret it says so and does nothing. When something is only tried out, they
-  # have no secrets, and find that nothing is out.
+  # for "out". Each stands alone and can be run again. Without its secret it says so and does nothing. When something is only tried out, only
+  # this one runs, without secrets, and has to find that nothing is out.
   homebrew:
     needs: version
     environment: ${{ needs.version.outputs.real && vars.PUBLISH == 'on' && 'release' || '' }}
@@ -373,7 +373,8 @@ jobs:
   # A pull request to Microsoft's list. Microsoft looks at it, which may take days.
   winget:
     needs: version
-    environment: ${{ needs.version.outputs.real && vars.PUBLISH == 'on' && 'release' || '' }}
+    if: needs.version.outputs.real && vars.PUBLISH == 'on'
+    environment: release
     runs-on: ubuntu-latest
     timeout-minutes: 350 # Most of it is waiting.
     permissions:
@@ -406,7 +407,8 @@ jobs:
   # An update in the Microsoft Store. Microsoft looks at it too.
   store:
     needs: version
-    environment: ${{ needs.version.outputs.real && vars.PUBLISH == 'on' && 'release' || '' }}
+    if: needs.version.outputs.real && vars.PUBLISH == 'on'
+    environment: release
     runs-on: windows-latest
     timeout-minutes: 350 # Most of it is waiting.
     permissions:
