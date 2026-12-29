@@ -54,7 +54,8 @@ jobs:
           npm install --global --no-fund --no-audit "@anthropic-ai/claude-code@$(newest claude)" "@openai/codex@$(newest codex)" "@github/copilot@$(newest copilot)" "@xai-official/grok@$(newest grok-build)"
           claude --version
           codex --version
-          copilot --version
+          # Copilot itself does not start on a Mac with an Intel processor (1.0.129). There it is not tested, and nowhere else is that let pass.
+          copilot --version || { [ "$RUNNER_OS $RUNNER_ARCH" = "macOS X64" ] && npm uninstall --global @github/copilot; }
           grok --version
       - run: go vet ./...
       - name: Everything but the real programs
