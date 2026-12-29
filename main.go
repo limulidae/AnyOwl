@@ -572,7 +572,8 @@ func stop() error {
 		return nil
 	}
 	if call("POST", "/command/stop", nil, nil) != nil {
-		if err := boot.End(h.PID); err != nil {
+		// It may have ended by itself just now: then there is nothing left to stop.
+		if err := boot.End(h.PID); err != nil && alive() {
 			return err
 		}
 	}
