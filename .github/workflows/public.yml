@@ -1,0 +1,94 @@
+# Once a week: do the ways to install that INSTALL.md names still work, with the files that are out? Homebrew, WinGet, APT and the systems
+# change, and nobody would notice otherwise.
+name: public
+
+on:
+  schedule:
+    - cron: "41 6 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+env:
+  ANYOWL_NO_BROWSER: "1"
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.is.outputs.version }}
+    steps:
+      - id: is
+        run: echo "version=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name | ltrimstr("v")')" | tee -a "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  line:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - if: runner.os != 'Windows'
+        run: curl -fsSL https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.sh | sh && ~/.local/bin/anyowl version | grep -F "$VERSION"
+      - if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          irm https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.ps1 | iex
+          if (-not ((anyowl version) -match [regex]::Escape($env:VERSION))) { throw 'another version' }
+
+  # The package, and that Ubuntu then looks for updates where the releases are.
+  deb:
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          curl -fsSLO https://github.com/limulidae/AnyOwl/releases/latest/download/anyowl-linux-amd64.deb
+          sudo apt-get install -y ./anyowl-linux-amd64.deb
+          anyowl version | grep -F "$VERSION"
+          sudo apt-get update 2>&1 | tee /tmp/said
+          if grep -iE '^(E|W|Err).*anyowl' /tmp/said; then exit 1; fi
+          apt-cache policy anyowl | tee /tmp/said
+          grep -F "https://github.com/limulidae/AnyOwl" /tmp/said
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+
+  brew:
+    needs: version
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - run: |
+          brew install limulidae/anyowl/anyowl
+          ~/.local/bin/anyowl version | grep -F "$VERSION"
+          ~/.local/bin/anyowl status | grep " runs at "
+          test -d /Applications/AnyOwl.app
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+
+  # Microsoft takes a new version up some days after the release, so an older one is no mistake.
+  winget:
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - shell: pwsh
+        run: |
+          $said = winget show --id limulidae.AnyOwl --exact --accept-source-agreements --disable-interactivity | Out-String
+          if ($LASTEXITCODE) { "::notice::WinGet does not know AnyOwl yet."; exit 0 }
+          $has = [regex]::Match($said, '(?m)^\D*:\s*(\d+\.\d+\.\d+)\s*$').Groups[1].Value
+          "WinGet has $has. The newest is $env:VERSION."
+          winget install --id limulidae.AnyOwl --exact --silent --accept-package-agreements --accept-source-agreements --disable-interactivity > said.txt 2>&1
+          if ($LASTEXITCODE) { Get-Content said.txt; exit 1 }
+          if (-not ((& "$env:LOCALAPPDATA\Programs\AnyOwl\anyowl.exe" version) -match [regex]::Escape($has))) { throw 'another version' }
+        env:
+          VERSION: ${{ needs.version.outputs.version }}

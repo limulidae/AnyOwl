@@ -4,9 +4,9 @@
 | --- | --- | --- |
 | `AnyOwl-x64.msi`, `AnyOwl-arm64.msi` | Windows: download and open it. `install.ps1` and WinGet use the same file | `pack/windows/msi/make.ps1`, on Windows |
 | `AnyOwl-Mac.zip` | Mac: download it and open the application in it | `pack/mac/make.sh`, on a Mac |
-| `mac/homebrew/` | `brew install limulidae/anyowl/anyowl`, after the first release | `pack/mac/homebrew/make.sh` |
+| `mac/homebrew/` | `brew install limulidae/anyowl/anyowl` | `pack/mac/homebrew/make.sh` |
 | `AnyOwl-<version>.msixbundle` | the Microsoft Store | `pack/windows/store/make.ps1`, on Windows |
-| `windows/winget/` | `winget install limulidae.AnyOwl` | `pack/windows/winget/make.sh` |
+| `windows/winget/` | `winget install limulidae.AnyOwl` | `pack/windows/winget/make.sh`; `send.sh` hands it in at Microsoft's list |
 | `anyowl-linux-*.deb`, `Packages`, `InRelease` | Ubuntu and Debian: open the package once; updates come with the system's own | `pack/linux/apt/make.sh`, on Linux |
 | `anyowl-*.tar.gz` | `install.sh` | `build.sh` |
 
