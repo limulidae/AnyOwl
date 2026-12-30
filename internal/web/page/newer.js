@@ -25,9 +25,9 @@ function newerCard(quiet) {
     r.way !== 'apt' && pressing('newer', t(r.way === 'store' ? 'newer.store' : 'newer.do'), press(), 'main'))
 }
 
-// updating shows the three steps.
+// updating shows the three steps. While Windows or Homebrew installs, no AnyOwl runs.
 function updating(r) {
-  const at = away ? 2 : r.step === 'put' ? 1 : 0
+  const at = away && r.way === 'file' ? 2 : r.step === 'put' ? 1 : 0
   const step = (n, words, more) => h('li', { class: at > n ? 'done' : at === n ? 'now' : '' }, h('span', { class: 'mark' }, at > n ? icon('check') : at === n ? h('span', { class: 'spin' }) : null), h('span', { class: 'words' }, words), at === n && more)
   return h('section', { class: 'card newer now', key: 'newer', role: 'status' }, h('span', { class: 'nest busy' }, owl('busy')),
     h('h1', {}, t('newer.now', { version: r.version })), h('p', { class: 'lead' }, t(r.step === 'waits' ? 'newer.waits' : 'newer.keeps')),
