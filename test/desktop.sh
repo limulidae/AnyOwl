@@ -59,12 +59,17 @@ cloud-localds "$at/seed.img" "$at/user"
 boot() {
   sudo -u "$USER" qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m 6G -display none -vga none -device virtio-vga,xres=1280,yres=800 \
     -drive "file=$at/disk.qcow2,if=virtio" -drive "file=$at/seed.img,format=raw,if=virtio" -device virtio-tablet-pci -device virtio-keyboard-pci \
-    -nic user,model=virtio,hostfwd=tcp:127.0.0.1:2222-:22 -monitor "unix:$at/monitor,server,nowait" -serial "file:$at/serial" "$@" &
+    -nic user,model=virtio,hostfwd=tcp:127.0.0.1:2222-:22 -monitor "unix:$at/monitor,server,nowait" -qmp "unix:$at/qmp,server,nowait" -serial "file:$at/serial" "$@" &
   qemu=$!
 }
 say() { echo "$*" | socat - "unix-connect:$at/monitor" >/dev/null; }
 picture() { say "screendump $at/p.ppm"; sleep 1; convert "$at/p.ppm" -quality 80 "$out/$system-$1.jpg"; }
-click() { say "mouse_move $(($1 * 32767 / 1280)) $(($2 * 32767 / 800))"; sleep 0.3; say "mouse_button 1"; sleep 0.1; say "mouse_button 0"; }
+click() {
+  { echo '{"execute":"qmp_capabilities"}'; sleep 0.3
+    echo '{"execute":"input-send-event","arguments":{"events":[{"type":"abs","data":{"axis":"x","value":'$(($1 * 32767 / 1280))'}},{"type":"abs","data":{"axis":"y","value":'$(($2 * 32767 / 800))'}}]}}'; sleep 0.3
+    for down in true false; do echo '{"execute":"input-send-event","arguments":{"events":[{"type":"btn","data":{"down":'$down',"button":"left"}}]}}'; sleep 0.2; done
+  } | socat - "unix-connect:$at/qmp" | grep error
+}
 type_() { for k in $(echo "$1" | grep -o .); do say "sendkey $k"; done; }
 in_() { timeout 200 ssh -q -i "$at/key" -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 sam@127.0.0.1 "$@"; }
 # As the desktop would start it, with what a program there is given.
