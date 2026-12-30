@@ -45,7 +45,7 @@ AnyOwl uses only official ways: a company’s own program, a company’s own API
 
 | You use | Supported |
 | --- | --- |
-| Plans, through the company's own program | Claude Code, Codex, GitHub Copilot, Grok Build, OpenCode |
+| Plans, through the company's own program | Claude Code, Codex, GitHub Copilot, Grok Build, OpenCode, Antigravity |
 | Open models on the computer | Ollama, LM Studio, llama.cpp, vLLM and more |
 | API keys | Claude, OpenAI, Gemini, Mistral, DeepSeek, Grok, OpenRouter and more, or any address that uses the OpenAI format |
 

@@ -29,6 +29,9 @@ type Tell struct {
 	// Framed is for a program that puts the length before each message, and goes on until it is ended.
 	Framed bool   `json:"framed,omitempty"`
 	From   string `json:"from,omitempty"` // The first version that can. An older one could take it for a question.
+	// Line is for a program that answers in words for people: a pattern, with a name for each part that says something. Every line that fits is
+	// then one member of a list, with those parts in it.
+	Line string `json:"line,omitempty"`
 	// Get is what a company is asked with the person's key: a path at the host of its address, or an https address of the same company.
 	Get  string `json:"get,omitempty"`
 	Post bool   `json:"post,omitempty"`
@@ -55,6 +58,7 @@ type Meter struct {
 	Names  map[string]string `json:"names,omitempty"`
 	Used   string            `json:"used,omitempty"` // In percent. Or else:
 	Left   string            `json:"left,omitempty"` // What is left, in percent. Or else both of these:
+	All    float64           `json:"all,omitempty"`  // The number that Used or Left has when it is all of it, where that is not 100.
 	Part   string            `json:"part,omitempty"`
 	Rest   string            `json:"rest,omitempty"` // In place of Part: what is left of Whole.
 	Whole  string            `json:"whole,omitempty"`
@@ -174,7 +178,11 @@ func (c *CLI) Tell(ctx context.Context, specs []Spec, set Set, asks func(Spec) [
 		default:
 			said, _ := short(ctx, h.command, env, a.Run...)
 			var v any
-			if json.Unmarshal([]byte(said), &v) == nil {
+			if a.Line != "" {
+				if l := lined(said, a.Line); len(l) > 0 {
+					hear(l[0])
+				}
+			} else if json.Unmarshal([]byte(said), &v) == nil {
 				hear(v)
 			}
 		}
@@ -333,18 +341,22 @@ func (m Meter) read(e any) (Plan, bool) {
 	} else if m.Used == "" && m.Left == "" {
 		return p, false
 	}
+	all := m.All
+	if all == 0 {
+		all = 100
+	}
 	if m.Used != "" {
 		n, ok := amount(pick(e, m.Used))
 		if !ok {
 			return p, false
 		}
-		p.Used = n / 100
+		p.Used = n / all
 	} else if m.Left != "" {
 		n, ok := amount(pick(e, m.Left))
 		if !ok {
 			return p, false
 		}
-		p.Used = 1 - n/100
+		p.Used = 1 - n/all
 	}
 	p.Used = max(0, min(1, math.Round(p.Used*1e6)/1e6))
 	return p, true
@@ -389,7 +401,33 @@ func pick(v any, paths string) any {
 	return nil
 }
 
-// members gives those of a list, or of an object, where each then has its own name at "@".
+// lineLike tells whether a pattern for lines can be used. None can.
+func lineLike(pattern string) bool {
+	p, err := regexp.Compile(pattern)
+	return pattern == "" || err == nil && slices.ContainsFunc(p.SubexpNames(), func(n string) bool { return n != "" })
+}
+
+// lined gives the lines of an answer in words that a pattern fits, each as an object with the named parts of the pattern.
+func lined(said, pattern string) (out []any) {
+	p, err := regexp.Compile(pattern)
+	if err != nil {
+		return nil
+	}
+	for _, l := range strings.Split(said, "\n") {
+		if m := p.FindStringSubmatch(strings.TrimRight(l, "\r")); m != nil {
+			one := map[string]any{}
+			for i, n := range p.SubexpNames() {
+				if n != "" && m[i] != "" {
+					one[n] = m[i]
+				}
+			}
+			out = append(out, one)
+		}
+	}
+	return out
+}
+
+// members gives those of a list, or of an object, where each then has its own name at "@". What a member of a member lies in stands at "^".
 func members(v any, paths string) []any {
 	if paths == "" {
 		return []any{v}
@@ -403,12 +441,19 @@ func members(v any, paths string) []any {
 		}
 		out := []any{v}
 		there := true
-		for _, step := range strings.Split(p, " > ") {
+		for i, step := range strings.Split(p, " > ") {
 			var next []any
 			for _, e := range out {
 				switch x := at(e, step).(type) {
 				case []any:
-					next = append(next, x...)
+					for _, one := range x {
+						if m, ok := one.(map[string]any); ok && i > 0 {
+							m = maps.Clone(m)
+							m["^"] = e
+							one = m
+						}
+						next = append(next, one)
+					}
 				case map[string]any:
 					for _, k := range slices.Sorted(maps.Keys(x)) {
 						if one, ok := x[k].(map[string]any); ok {

@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **AnyOwl tells you when there is a newer version.** Its page says what is new, and you press **Update**. Your apps and settings stay. Nothing is installed without your press, and you can switch the daily look off.
+- **AnyOwl supports Antigravity,** through Google's own program `agy`. Its page shows every limit of your plan, for each kind of model. It also says what Google's terms allow and what they leave open. Apps that use OpenAI's format cannot use it, and it never answers in place of another AI.
 - **There is a package for Fedora, Red Hat and openSUSE.** AnyOwl then gets its updates together with your system.
 - **An owl by the clock shows that AnyOwl runs,** on Windows, in the menu bar of a Mac, and on most Linux desktops. You see whether an app is asking, whether everything is paused, and whether something needs you. Press it to open the page, or pause everything in its menu.
 - **Install an app from its address on GitHub.** Press **Add an app**, then **Install an app**, and enter the address that its maker gave you. AnyOwl says whose it is, downloads it when you press **Install**, and compares it with what GitHub knows. Your system checks it as every download. It is on the page then, where you open and remove it. For makers: [how a repository offers its apps](spec/apps.md).

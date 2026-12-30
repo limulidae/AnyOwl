@@ -43,6 +43,8 @@ type Question struct {
 	Title     string          `json:"title,omitempty"`
 	Web       bool            `json:"web,omitempty"`
 	Write     bool            `json:"write,omitempty"`
+
+	Door bool `json:"-"` // It came to the address in OpenAI's format, where an AI stands in for a model.
 }
 
 // Commands is true for all that the person allowed the app, or one of keep.Commands for no more than that.
@@ -650,6 +652,8 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 	able := func(id string) (code, why string) {
 		can := d.Shelf.spec(id).Can
 		switch {
+		case q.Door && d.Shelf.spec(id).Direct:
+			why = name(id) + " cannot be used at this address, because its company does not allow it to stand in for a model"
 		case q.Folder != "" && q.Commands != "" && a.Rights.For(id) == keep.CommandsNo:
 			return NotAllowed, "commands"
 		case q.Web && !can.Web:
@@ -690,6 +694,9 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 	}
 	for _, id := range ids {
 		if id == one || !d.Shelf.Ready(id) {
+			continue
+		}
+		if len(out) > 0 && d.Shelf.spec(id).Direct { // It never takes the place of another.
 			continue
 		}
 		if code, why := able(id); why != "" {

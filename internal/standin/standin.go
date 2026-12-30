@@ -78,6 +78,8 @@ func (s *Server) note(a Asked) {
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
 	switch {
+	case strings.HasSuffix(r.URL.Path, ":streamGenerateContent"):
+		s.gemini(w, r, body)
 	case strings.HasSuffix(r.URL.Path, "/messages"):
 		s.anthropic(w, r, body)
 	case strings.HasSuffix(r.URL.Path, "/responses"):
@@ -241,6 +243,91 @@ func (s *Server) anthropic(w http.ResponseWriter, r *http.Request, body []byte) 
 	send("content_block_stop", map[string]any{"index": 0})
 	send("message_delta", map[string]any{"delta": map[string]any{"stop_reason": stop, "stop_sequence": nil}, "usage": usage})
 	send("message_stop", map[string]any{})
+}
+
+// gemini is the format of Google's own API, which the Antigravity CLI speaks when it is told of another address.
+func (s *Server) gemini(w http.ResponseWriter, r *http.Request, body []byte) {
+	var in struct {
+		Contents []struct {
+			Role  string
+			Parts []struct {
+				Text             string
+				FunctionResponse *struct{ Response json.RawMessage }
+			}
+		}
+		Tools []struct{ FunctionDeclarations []struct{ Name string } }
+	}
+	_ = json.Unmarshal(body, &in)
+	_, model, _ := strings.Cut(strings.TrimSuffix(r.URL.Path, ":streamGenerateContent"), "/models/")
+	a := Asked{Body: string(body), Model: model, Path: r.URL.Path, Tools: []string{}}
+	for _, t := range in.Tools {
+		for _, f := range t.FunctionDeclarations {
+			a.Tools = append(a.Tools, f.Name)
+		}
+	}
+	done, after := 0, true // after an answer
+	var results []string
+	for _, c := range in.Contents {
+		for _, p := range c.Parts {
+			if p.FunctionResponse != nil {
+				done++
+				results = append(results, string(p.FunctionResponse.Response))
+			} else if c.Role == "user" && p.Text != "" && (after || !strings.Contains(a.Text, "<<")) { // It may add notes of its own to a question.
+				a.Text, done, results, after = p.Text, 0, nil, false
+			} else if c.Role == "model" && p.Text != "" {
+				after = true
+			}
+		}
+	}
+	s.note(a)
+	if s.Limit {
+		w.Header().Set("content-type", "application/json")
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = io.WriteString(w, `{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"You have exhausted your capacity on this model.","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"QUOTA_EXHAUSTED","domain":"cloudcode-pa.googleapis.com"}]}}`)
+		return
+	}
+	w.Header().Set("content-type", "text/event-stream")
+	send := func(part map[string]any, last bool) {
+		one := map[string]any{"index": 0, "content": map[string]any{"role": "model", "parts": []any{part}}}
+		if last {
+			one["finishReason"] = "STOP"
+		}
+		j, _ := json.Marshal(map[string]any{"candidates": []any{one}, "modelVersion": model, "usageMetadata": map[string]any{"promptTokenCount": max(100, len(body)/4), "cachedContentTokenCount": Cached, "candidatesTokenCount": 20}})
+		fmt.Fprintf(w, "data: %s\r\n\r\n", j)
+		_ = http.NewResponseController(w).Flush()
+	}
+	pause := func(d time.Duration) bool {
+		select {
+		case <-r.Context().Done():
+			return false
+		case <-time.After(d):
+			return true
+		}
+	}
+	if strings.Contains(a.Text, slow) {
+		for i := range 30 {
+			if !pause(100 * time.Millisecond) {
+				return
+			}
+			send(map[string]any{"text": fmt.Sprintf("word%d ", i)}, i == 29)
+		}
+		return
+	}
+	steps, say, wait := s.script(a.Text)
+	if done == 0 && !pause(time.Duration(wait)*time.Second) {
+		return
+	}
+	if done < len(steps) {
+		send(map[string]any{"functionCall": map[string]any{"name": steps[done].Tool, "args": steps[done].Input}}, true)
+		return
+	}
+	if say == "" {
+		say = "I heard: " + strings.Join(results, " | ")
+		if len(results) == 0 {
+			say = "Hello from the stand-in."
+		}
+	}
+	send(map[string]any{"text": say}, true)
 }
 
 func (s *Server) openai(w http.ResponseWriter, r *http.Request, body []byte) {

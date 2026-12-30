@@ -29,6 +29,9 @@ type Spec struct {
 	Official string `json:"official"`
 	Terms    Terms  `json:"terms"`
 	Can      Can    `json:"can"`
+	// Direct is for an owner whose rules allow questions and forbid passing a program on as a model for others. Then it is asked only where a
+	// question comes to it as a question: never through the door in OpenAI's format, and never in the place of another AI.
+	Direct bool `json:"direct,omitempty"`
 
 	Program   *Program          `json:"program,omitempty"`
 	SignIn    string            `json:"signIn,omitempty"` // What the person types to sign in.
@@ -197,6 +200,9 @@ type File struct {
 	If   string          `json:"if,omitempty"`
 	JSON json.RawMessage `json:"json,omitempty"`
 	Text string          `json:"text,omitempty"`
+	// Place is where in the folder that the program works in a file must be, for a program that looks for it there and nowhere else. It is never
+	// the folder that a person gave to an app.
+	Place string `json:"place,omitempty"`
 }
 
 // Input is how the question is given: as plain text, or as lines of JSON.
@@ -280,6 +286,7 @@ type Models struct {
 	Args  []string          `json:"args"`
 	Say   []json.RawMessage `json:"say,omitempty"`
 	When  map[string]any    `json:"when,omitempty"`
+	Line  string            `json:"line,omitempty"` // For a program that writes its list for people: see Tell.
 	Each  string            `json:"each"`
 	ID    string            `json:"id"`
 	Title string            `json:"title"`
@@ -436,6 +443,9 @@ func (s Spec) Valid() error {
 		}
 		for n, f := range s.Files {
 			check("files."+n, f.If)
+			if f.Place != "" && (!filepath.IsLocal(filepath.FromSlash(f.Place)) || !slices.Contains(strings.Fields(f.If), "!folder")) {
+				no("files.%s: place is inside the folder that the program works in, and only where the person gave none", n)
+			}
 		}
 		if g := s.Gone; s.Can.Continue && g == nil {
 			no("a program that continues conversations needs gone: how it says that it no longer has one")
@@ -469,7 +479,13 @@ func (s Spec) Valid() error {
 	default:
 		no("speaks %q must be cli, openai or anthropic", s.Speaks)
 	}
+	if s.Models != nil && !lineLike(s.Models.Line) {
+		no("models: line is not a pattern with names in it")
+	}
 	for _, t := range slices.Concat(s.Usage, s.Account) {
+		if !lineLike(t.Line) || t.Line != "" && (len(t.Say) > 0 || t.Get != "") {
+			no("usage and account: line is a pattern with names in it, for what a program writes when it is run")
+		}
 		switch {
 		case s.Speaks == "cli" && (len(t.Run) == 0 || t.Get != ""):
 			no("usage and account need run")

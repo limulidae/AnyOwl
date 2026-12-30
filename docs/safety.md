@@ -21,6 +21,7 @@ AnyOwl makes one promise: an app gets only the answers, and nothing else.
 - **Whoever has your unlocked phone can ask your AI,** until you remove the app on the AnyOwl page. They get answers, and nothing from your computer.
 - **A question can try to trick your AI.** If the app may only get text, the AI has no tool to do what such a question says. If you give an app a folder or commands, such a question can do more. Give these permissions only to programs that you trust.
 - **GitHub Copilot writes down each question on your computer.** AnyOwl deletes the question from Copilot's list after the answer. Copilot's own database file can still contain parts of the text for some time.
+- **Antigravity keeps a record of each question too.** AnyOwl deletes the conversation after the answer. Antigravity's own folder can still contain the text. Antigravity also starts the MCP servers that you gave it, but an app's question cannot use them.
 - **On Windows, the Codex sandbox blocks writing, not reading.** Commands that Codex runs there can read everything that you can read, also files with keys. So on Windows, Codex works in a folder only if you allow the app to run commands. On Mac and Linux, it can read only the folder and the system's own files.
 - **On Linux and Mac, a command that hides very carefully can continue after a stop.** It would need a new session with an empty environment.
 - **Programs that run as you** can do everything that you can do. AnyOwl does not protect you from a program that you installed yourself.

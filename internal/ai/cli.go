@@ -431,6 +431,15 @@ func (m *Models) called(id string) string {
 
 func (c *CLI) models(command, env []string, m *Models) (out []Model, usual string) {
 	out = []Model{}
+	if m.Line != "" {
+		said, _ := short(context.Background(), command, env, m.Args...)
+		for _, e := range lined(said, m.Line) {
+			if id := words(at(e, m.ID)); id != "" {
+				out = append(out, Model{ID: id, Name: words(at(e, m.Title))})
+			}
+		}
+		return out, ""
+	}
 	listen(command, env, Probe{Run: m.Args, Say: m.Say, When: m.When}, nil, func(v any) {
 		list, _ := at(v, m.Each).([]any)
 		var real []string
@@ -702,6 +711,9 @@ func (r *run) open(ctx context.Context, set Set) (bad *Trouble) {
 		r.failed = p.wait()
 		r.count(words(values["report"]))
 		r.tell()
+		if r.got.Session != "" {
+			r.values["session"] = r.got.Session // By now it has said it.
+		}
 		kept := job.Keep && h.spec.Can.Continue
 		switch {
 		case !r.given && job.Resume != "": // Nothing was added to it.
@@ -891,12 +903,18 @@ func (r *run) listen(out io.Reader) {
 	}
 }
 
+// sessionLike is what a program may call a conversation: nothing that it could read as something else.
+var sessionLike = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{7,}$`)
+
 // aside has a program do something with the conversation once the question is over, however it ended: take it out again where it can only
 // answer by writing it down, or put it away.
 func (r *run) aside(ask Probe, env []string) {
 	all := ask.Run
 	ask.Run = nil
 	for _, a := range all {
+		if a == "{{session}}" && !sessionLike.MatchString(words(r.values["session"])) {
+			return // It never began one. Without a name some would take all of them.
+		}
 		ask.Run = append(ask.Run, words(filled(a, r.values)))
 	}
 	if len(ask.Say) > 0 {
@@ -1112,6 +1130,12 @@ func (r *run) prepare(ctx context.Context, env []string, set Set) ([]string, map
 			}
 		}
 		at := filepath.Join(job.Scratch, filepath.Base(n))
+		if f.Place != "" && job.Folder == "" {
+			at = filepath.Join(job.Room, filepath.FromSlash(f.Place))
+			if err := os.MkdirAll(filepath.Dir(at), 0o700); err != nil {
+				return nil, nil, &Trouble{Down, err.Error()}
+			}
+		}
 		if err := os.WriteFile(at, b, 0o600); err != nil {
 			return nil, nil, &Trouble{Down, err.Error()}
 		}

@@ -1,4 +1,18 @@
 {
+  "antigravity": {
+    "pages": [
+      "https://antigravity.google/docs/getting-started",
+      "https://antigravity.google/docs/cli/install"
+    ],
+    "commands": [
+      "curl -fsSL https://antigravity.google/cli/install.cmd -o install.cmd && install.cmd && del install.cmd",
+      "curl -fsSL https://antigravity.google/cli/install.cmd -o install.cmd && install.cmd --skip-path && del install.cmd",
+      "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+      "irm https://antigravity.google/cli/install.ps1 -OutFile install.ps1; powershell -ExecutionPolicy Bypass -File .\\install.ps1 --skip-path; del install.ps1",
+      "irm https://antigravity.google/cli/install.ps1 | iex",
+      "pip install google-antigravity"
+    ]
+  },
   "claude": {
     "pages": [
       "https://code.claude.com/docs/en/setup.md"

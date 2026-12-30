@@ -54,7 +54,7 @@ func openaiError(w http.ResponseWriter, e desk.Event) {
 func (s *Server) models(w http.ResponseWriter, _ *http.Request, a keep.App) {
 	list := []any{map[string]any{"id": "default", "object": "model", "created": 0, "owned_by": keep.Name}}
 	for _, one := range s.d.Shelf.For(a) {
-		if !one.Ready {
+		if !one.Ready || one.Direct {
 			continue
 		}
 		list = append(list, map[string]any{"id": one.ID, "object": "model", "created": 0, "owned_by": one.Name})
@@ -80,7 +80,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request, a keep.App) {
 		give(w, desk.Mean(ai.Cannot).Status, openaiSays(ai.Cannot, "This address gives one answer to a request. Ask without `n`."))
 		return
 	}
-	q := desk.Question{}
+	q := desk.Question{Door: true}
 	if e := in.ReasoningEffort; e == "low" || e == "medium" || e == "high" {
 		q.Effort = e
 	}

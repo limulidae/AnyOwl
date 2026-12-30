@@ -58,6 +58,9 @@ func TestSchemaNamesWhatIsSent(t *testing.T) {
 		r := reflect.TypeOf(v)
 		for i := range r.NumField() {
 			n, _, _ := strings.Cut(r.Field(i).Tag.Get("json"), ",")
+			if n == "-" {
+				continue // It is not sent.
+			}
 			if written[n] == nil {
 				t.Errorf("%s.%s is sent and not written down", name, n)
 			}

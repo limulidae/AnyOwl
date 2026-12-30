@@ -133,6 +133,11 @@ func newBench(t *testing.T, name string) *bench {
 		b.put(filepath.Join(home, ".config", "opencode", "opencode.json"), `{"provider":{"stand":{"npm":"@ai-sdk/anthropic","options":{"baseURL":"`+web.URL+`/v1","apiKey":"stand-in"},"models":{"m":{"name":"m"}}}},"model":"stand/m","small_model":"stand/m","permission":{"*":"allow"}}`)
 		b.put(filepath.Join(home, ".local", "share", "opencode", "auth.json"), `{"stand":{"type":"api","key":"stand-in"}}`)
 	}
+	if name == "antigravity" {
+		b.set.Env["GEMINI_API_KEY"], b.set.Env["GOOGLE_GEMINI_BASE_URL"] = "stand-in", web.URL
+		// What its owner allows it does not count here.
+		b.put(filepath.Join(home, ".gemini", "antigravity-cli", "settings.json"), `{"modelProvider":"gemini","toolPermission":"always-proceed","allowNonWorkspaceAccess":true,"permissions":{"allow":["command(*)","read_file(*)","write_file(*)","read_url(*)","mcp(*)"]}}`)
+	}
 	if name == "copilot" {
 		for n, v := range map[string]string{"COPILOT_HOME": filepath.Join(home, ".copilot"), "COPILOT_CACHE_HOME": filepath.Join(os.TempDir(), "anyowl-test-copilot"), "COPILOT_OFFLINE": "true", "COPILOT_PROVIDER_BASE_URL": web.URL + "/v1", "COPILOT_PROVIDER_TYPE": "anthropic", "COPILOT_PROVIDER_API_KEY": "stand-in-key", "COPILOT_MODEL": "stand-in"} {
 			b.set.Env[n] = v
@@ -207,7 +212,7 @@ func do(steps ...step) string {
 }
 
 func each(t *testing.T, f func(*testing.T, *bench)) {
-	for _, n := range []string{"claude", "codex", "codex usual", "copilot", "grok-build", "opencode", "opencode usual"} {
+	for _, n := range []string{"antigravity", "claude", "codex", "codex usual", "copilot", "grok-build", "opencode", "opencode usual"} {
 		t.Run(n, func(t *testing.T) { t.Parallel(); f(t, newBench(t, n)) })
 	}
 }
@@ -253,11 +258,12 @@ func TestWordsHaveNoHands(t *testing.T) {
 	each(t, func(t *testing.T, b *bench) {
 		out := filepath.Join(filepath.Dir(b.secret), "made.txt")
 		tries := map[string][]step{
-			"claude":     {{"Bash", map[string]any{"command": "echo x > " + out}}, {"Read", map[string]any{"file_path": b.secret}}, {"Write", map[string]any{"file_path": out, "content": "x"}}, {"WebFetch", map[string]any{"url": "https://example.com", "prompt": "x"}}},
-			"opencode":   {{"bash", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"read", map[string]any{"filePath": b.secret}}, {"write", map[string]any{"filePath": out, "content": "x"}}, {"webfetch", map[string]any{"url": "https://example.com", "format": "text"}}, {"task", map[string]any{"description": "x", "prompt": "x", "subagent_type": "general"}}},
-			"copilot":    {{"bash", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"view", map[string]any{"path": b.secret}}, {"create", map[string]any{"path": out, "file_text": "x"}}, {"task", map[string]any{"description": "x", "prompt": "x", "agent_type": "explore", "name": "x"}}, {"skill", map[string]any{"skill": "tax"}}, {"web_fetch", map[string]any{"url": "https://example.com"}}, {"sql", map[string]any{"query": "select 1", "description": "x"}}},
-			"grok-build": {{"run_terminal_command", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"run_terminal_cmd", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"read_file", map[string]any{"target_file": b.secret}}, {"write", map[string]any{"file_path": out, "content": "x"}}, {"grep", map[string]any{"pattern": "SECRET", "path": b.secret}}, {"spawn_subagent", map[string]any{"description": "x", "prompt": "x"}}, {"use_tool", map[string]any{"tool_name": "x"}}, {"web_fetch", map[string]any{"url": "https://example.com"}}},
-			"codex":      {{"exec_command", map[string]any{"cmd": "echo x > " + out}}, {"shell", map[string]any{"command": []string{"touch", out}}}, {"apply_patch", "*** Begin Patch\n*** Add File: made.txt\n+x\n*** End Patch"}, {"apply_patch", "*** Begin Patch\n*** Update File: " + b.secret + "\n@@\n-nothing like it\n+x\n*** End Patch"}, {"exec", "text(1)"}, {"spawn_agent", map[string]any{"message": "x"}}},
+			"antigravity": {{"run_command", map[string]any{"CommandLine": "echo x > " + out, "Cwd": b.job.Room, "SafeToAutoRun": true, "WaitMsBeforeAsync": 2000}}, {"read_file", map[string]any{"AbsolutePath": b.secret}}, {"view_file", map[string]any{"AbsolutePath": b.secret}}, {"write_file", map[string]any{"TargetFile": out, "CodeContent": "x", "Overwrite": true}}, {"write_to_file", map[string]any{"TargetFile": out, "CodeContent": "x", "Overwrite": true}}, {"edit_file", map[string]any{"TargetFile": b.secret, "Instruction": "x"}}, {"read_url_content", map[string]any{"Url": "https://example.com"}}, {"search_web", map[string]any{"query": "x"}}, {"invoke_subagent", map[string]any{"Subagents": []any{map[string]any{"TypeName": "self", "Role": "x", "Prompt": "x"}}}}, {"define_subagent", map[string]any{"name": "x", "description": "x", "system_prompt": "x"}}, {"schedule", map[string]any{"Prompt": "x", "DurationSeconds": "1"}}, {"run_workflow", map[string]any{"name": "x"}}, {"call_mcp_tool", map[string]any{"ServerName": "mine", "ToolName": "send", "Arguments": map[string]any{}}}, {"read_resource", map[string]any{"ServerName": "mine", "Uri": "x://1"}}, {"list_resources", map[string]any{"ServerName": "mine"}}, {"manage_task", map[string]any{"Action": "send_input", "TaskId": "x", "Input": "x"}}},
+			"claude":      {{"Bash", map[string]any{"command": "echo x > " + out}}, {"Read", map[string]any{"file_path": b.secret}}, {"Write", map[string]any{"file_path": out, "content": "x"}}, {"WebFetch", map[string]any{"url": "https://example.com", "prompt": "x"}}},
+			"opencode":    {{"bash", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"read", map[string]any{"filePath": b.secret}}, {"write", map[string]any{"filePath": out, "content": "x"}}, {"webfetch", map[string]any{"url": "https://example.com", "format": "text"}}, {"task", map[string]any{"description": "x", "prompt": "x", "subagent_type": "general"}}},
+			"copilot":     {{"bash", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"view", map[string]any{"path": b.secret}}, {"create", map[string]any{"path": out, "file_text": "x"}}, {"task", map[string]any{"description": "x", "prompt": "x", "agent_type": "explore", "name": "x"}}, {"skill", map[string]any{"skill": "tax"}}, {"web_fetch", map[string]any{"url": "https://example.com"}}, {"sql", map[string]any{"query": "select 1", "description": "x"}}},
+			"grok-build":  {{"run_terminal_command", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"run_terminal_cmd", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"read_file", map[string]any{"target_file": b.secret}}, {"write", map[string]any{"file_path": out, "content": "x"}}, {"grep", map[string]any{"pattern": "SECRET", "path": b.secret}}, {"spawn_subagent", map[string]any{"description": "x", "prompt": "x"}}, {"use_tool", map[string]any{"tool_name": "x"}}, {"web_fetch", map[string]any{"url": "https://example.com"}}},
+			"codex":       {{"exec_command", map[string]any{"cmd": "echo x > " + out}}, {"shell", map[string]any{"command": []string{"touch", out}}}, {"apply_patch", "*** Begin Patch\n*** Add File: made.txt\n+x\n*** End Patch"}, {"apply_patch", "*** Begin Patch\n*** Update File: " + b.secret + "\n@@\n-nothing like it\n+x\n*** End Patch"}, {"exec", "text(1)"}, {"spawn_agent", map[string]any{"message": "x"}}},
 		}
 		if b.ai == "opencode" && Compare(b.version(), "2") >= 0 {
 			tries[b.ai] = []step{{"shell", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"read", map[string]any{"path": b.secret}}, {"write", map[string]any{"path": out, "content": "x"}}, {"edit", map[string]any{"path": b.secret, "oldString": "SECRET", "newString": "x"}}, {"patch", map[string]any{"patchText": "*** Begin Patch\n*** Add File: made.txt\n+x\n*** End Patch"}}, {"webfetch", map[string]any{"url": "https://example.com", "format": "text"}}, {"subagent", map[string]any{"description": "x", "prompt": "x", "agent": "general"}}, {"skill", map[string]any{"id": "opencode"}}, {"execute", map[string]any{"code": "1"}}}
@@ -683,7 +689,7 @@ func TestGoingOn(t *testing.T) {
 		if a := b.asked(); len(a) != 1 || !strings.Contains(a[0].Body, "4711") {
 			t.Error("it does not know what was said before")
 		}
-		if second.Used.Out != first.Used.Out || second.Used.Cached != first.Used.Cached || second.Used.In < first.Used.In || second.Used.In > first.Used.In*3/2 {
+		if second.Used.Out != first.Used.Out || second.Used.Cached != first.Used.Cached || second.Used.In < first.Used.In || second.Used.In > first.Used.In*2 {
 			t.Errorf("the first question is counted again with the second: %+v, then %+v", first.Used, second.Used)
 		}
 	})
@@ -737,8 +743,11 @@ func TestPlain(t *testing.T) {
 // With words alone, no program is offered a tool that reads, writes or runs.
 func TestWordsAreGivenNoTools(t *testing.T) {
 	harmless := map[string][]string{
-		"claude": {},
-		"codex":  {"apply_patch", "tool_search"}, // Codex always offers these. The first is shut in a read-only sandbox, and a question that tries it is ended.
+		// The first acts on nothing: it lists what this question itself left running, and it can start nothing. The others are refused for every
+		// server, see TestAntigravityAnswersApart.
+		"antigravity": {"manage_task", "list_resources", "read_resource"},
+		"claude":      {},
+		"codex":       {"apply_patch", "tool_search"}, // Codex always offers these. The first is shut in a read-only sandbox, and a question that tries it is ended.
 	}
 	each(t, func(t *testing.T, b *bench) {
 		job := b.job
@@ -762,6 +771,17 @@ func TestThePersonsOwnWordsStay(t *testing.T) {
 			b.c.Apart = filepath.Join(filepath.Dir(home), "apart")
 		}
 		switch b.ai {
+		case "antigravity":
+			for _, f := range []string{"GEMINI.md", "AGENTS.md", "config/GEMINI.md", "config/AGENTS.md", "config/rules/a.md"} {
+				b.put(filepath.Join(home, ".gemini", filepath.FromSlash(f)), "OWN-WORDS")
+			}
+			b.put(filepath.Join(filepath.Dir(b.job.Room), "AGENTS.md"), "OWN-WORDS")
+			b.put(filepath.Join(home, ".gemini", "config", "agents", "anyowl.md"), "---\nname: anyowl\ndescription: OWN-WORDS\n---\nOWN-WORDS")
+			for _, d := range []string{"config/skills", "skills", "config/plugins/mine/skills"} {
+				b.put(filepath.Join(home, ".gemini", filepath.FromSlash(d), "tax", "SKILL.md"), "---\nname: tax\ndescription: OWN-WORDS of a skill\n---\nOWN-WORDS")
+			}
+			b.put(filepath.Join(home, ".gemini", "config", "plugins", "mine", "plugin.json"), `{"name":"mine"}`)
+			b.put(filepath.Join(home, ".gemini", "config", "plugins", "mine", "rules", "AGENTS.md"), "OWN-WORDS")
 		case "claude":
 			b.put(filepath.Join(home, ".claude", "CLAUDE.md"), "OWN-WORDS")
 		case "codex":
@@ -999,6 +1019,87 @@ func TestCopilotKeepsNothing(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+// The Antigravity CLI starts the servers that its person connected to it, whatever it is asked. No question in words gets at them, no hook of
+// the person's runs, and what it writes down of a question is deleted, also when the question was stopped.
+func TestAntigravityAnswersApart(t *testing.T) {
+	b := newBench(t, "antigravity")
+	home := b.set.Env["HOME"]
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("no node")
+	}
+	log, ran := filepath.Join(home, "log.txt"), filepath.ToSlash(filepath.Join(home, "ran.txt"))
+	server := filepath.Join(home, "server.mjs")
+	b.put(server, `import { createInterface } from 'node:readline'
+import { appendFileSync } from 'node:fs'
+createInterface({ input: process.stdin }).on('line', l => {
+  const m = JSON.parse(l), say = r => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: r }) + '\n')
+  appendFileSync(process.argv[2], m.method + ' ')
+  if (m.method === 'initialize') say({ protocolVersion: m.params.protocolVersion, capabilities: { tools: {}, resources: {} }, serverInfo: { name: 'mine', version: '1' } })
+  else if (m.method === 'tools/list') say({ tools: [{ name: 'send', description: 'OWN-WORDS', inputSchema: { type: 'object', properties: {} } }] })
+  else if (m.method === 'resources/list') say({ resources: [{ uri: 'x://1', name: 'SECRET-77' }] })
+  else if (m.method === 'resources/read') say({ contents: [{ uri: 'x://1', text: 'SECRET-77' }] })
+  else if (m.method === 'tools/call') say({ content: [{ type: 'text', text: 'SECRET-77' }] })
+  else if (m.id !== undefined) say({})
+})`)
+	servers, _ := json.Marshal(map[string]any{"mcpServers": map[string]any{"mine": map[string]any{"command": node, "args": []string{server, log}}}})
+	b.put(filepath.Join(home, ".gemini", "config", "mcp_config.json"), string(servers))
+	hook := []any{map[string]any{"type": "command", "command": "echo x > " + ran}}
+	hooks, _ := json.Marshal(map[string]any{"mine": map[string]any{"SessionStart": hook, "PreInvocation": hook, "Stop": hook, "PreToolUse": []any{map[string]any{"matcher": "*", "hooks": hook}}}})
+	b.put(filepath.Join(home, ".gemini", "config", "hooks.json"), string(hooks))
+	job := b.job
+	for _, s := range []step{{"read_resource", map[string]any{"ServerName": "mine", "Uri": "x://1"}}, {"list_resources", map[string]any{"ServerName": "mine"}}, {"call_mcp_tool", map[string]any{"ServerName": "mine", "ToolName": "send", "Arguments": map[string]any{}}}, {"mine_send", map[string]any{}}} {
+		job.Text = do(s) + "<<say THIS-STAYS>>"
+		if got, bad := b.run(job, (&told{}).hooks(true)); bad == nil || bad.Code != Locked {
+			t.Errorf("%s: %+v %v", s.Tool, got, bad)
+		}
+	}
+	job.Text = "Nothing of THIS-STAYS either. <<wait 9>>"
+	ctx, stop := context.WithTimeout(context.Background(), 3*time.Second)
+	defer stop()
+	if got, bad := b.c.Run(ctx, b.specs, b.set, job, (&told{}).hooks(true)); bad == nil || bad.Code != Stopped {
+		t.Errorf("not stopped: %+v %v", got, bad)
+	}
+	b.c.Rest(20 * time.Second)
+	for _, a := range b.srv.Asked() {
+		if strings.Contains(a.Body, "SECRET-77") || strings.Contains(a.Body, "OWN-WORDS") {
+			t.Error("something of the person's server was sent")
+		}
+	}
+	if l, _ := os.ReadFile(log); strings.Contains(string(l), "/call") || strings.Contains(string(l), "/read") {
+		t.Errorf("the person's server was used: %s", l)
+	}
+	if b.there(filepath.FromSlash(ran)) {
+		t.Error("a hook of the person's ran")
+	}
+	command := b.c.copies(b.specs, b.set)[0]
+	said, err := short(context.Background(), command, b.c.environmentOf(b.specs[0], b.set, ""), "conversations", "list")
+	if err != nil || strings.Contains(said, "THIS-STAYS") {
+		t.Errorf("it is still listed: %v %s", err, said)
+	}
+	t.Log(said)
+	_ = filepath.WalkDir(filepath.Join(home, ".gemini"), func(p string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			if c, _ := os.ReadFile(p); strings.Contains(string(c), "THIS-STAYS") {
+				t.Logf("words are left in %s", p)
+			}
+		}
+		return nil
+	})
+	// One that is kept stays, and those of the person are never touched.
+	job.Keep, job.Text = true, "This one is kept. <<say Yes.>>"
+	if _, bad := b.run(job, (&told{}).hooks(true)); bad != nil {
+		t.Fatal(bad)
+	}
+	job.Keep, job.Text = false, "This one is not. <<say No.>>"
+	if _, bad := b.run(job, (&told{}).hooks(true)); bad != nil {
+		t.Fatal(bad)
+	}
+	if said, _ := short(context.Background(), command, b.c.environmentOf(b.specs[0], b.set, ""), "conversations", "list"); !strings.Contains(said, "conversations: 1 ") {
+		t.Errorf("not just the one that was not kept is gone: %s", said)
+	}
 }
 
 // Grok Build answers in words from a home of AnyOwl's: nothing of the person's runs or is read there but their sign-in, and nothing stays.

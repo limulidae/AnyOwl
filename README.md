@@ -17,7 +17,7 @@
 
 ## Supports the AI you have
 
-Claude, ChatGPT, GitHub Copilot, Grok, Ollama and many more. [See them all](docs/ways.md)
+Claude, ChatGPT, GitHub Copilot, Grok, Antigravity, Ollama and many more. [See them all](docs/ways.md)
 
 ## Do you make an app?
 

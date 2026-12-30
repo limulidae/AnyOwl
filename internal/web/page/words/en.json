@@ -415,6 +415,7 @@
     "plan.used": "{n}% used",
     "remove": "Remove",
     "right.web": "Search the web",
+    "rules.antigravity": "Google allows other programs to ask Antigravity. It forbids passing it on as a bare model, and does not say where that begins. So apps that use OpenAI's format cannot use it here, and it never answers in place of another AI. If Google finds that its terms were broken, it can suspend your Antigravity. You can appeal, and your Google Account is not affected.",
     "save": "Save",
     "saved": "Saved",
     "settings": "Settings",

@@ -115,11 +115,12 @@ func playing() bool {
 
 // lines are what the real programs answer when they are asked for their version, word for word.
 var lines = map[string]string{
-	"claude":     "%s (Claude Code)",
-	"codex":      "codex-cli %s",
-	"copilot":    "GitHub Copilot CLI %s.\nRun 'copilot update' to check for updates.",
-	"grok-build": "grok %s (6601fc1d2a9d)",
-	"opencode":   "opencode v%s",
+	"antigravity": "%s",
+	"claude":      "%s (Claude Code)",
+	"codex":       "codex-cli %s",
+	"copilot":     "GitHub Copilot CLI %s.\nRun 'copilot update' to check for updates.",
+	"grok-build":  "grok %s (6601fc1d2a9d)",
+	"opencode":    "opencode v%s",
 }
 
 // real is what the program itself says, as far as its adapter asks.

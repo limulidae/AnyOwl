@@ -6,13 +6,16 @@
 //   tell                 the versions that passed go into the adapters; for one that did not there is an issue
 //   pages                what the companies' own pages say now about installing, beside pages.json; `pages write` writes that down
 import { execFileSync, spawnSync } from 'node:child_process'
-import { appendFileSync, cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, cpSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 // Where the programs come from whose attacks run in internal/ai/cli_test.go. A program that began anew has more than one place: `from` is
 // the first version there. `feed` is a company's own place, with its newest version in `latest`, and an installer that takes a version.
+// `github` is a company's own repository, with a file of each version for each system.
 const sources = {
+  antigravity: [{ github: 'google-antigravity/antigravity-cli', newest: 'https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json',
+    asset: () => `agy_cli_${{ win32: 'windows', darwin: 'mac' }[process.platform] ?? 'linux'}_${process.arch}.${win ? 'zip' : 'tar.gz'}`, program: 'agy' }],
   claude: [{ npm: '@anthropic-ai/claude-code' }],
   codex: [{ npm: '@openai/codex' }],
   copilot: [{ npm: '@github/copilot' }],
@@ -37,14 +40,15 @@ const get = async (url, how = 'text') => {
 }
 
 const newest = async s => {
-  const v = s.npm ? (await get(`https://registry.npmjs.org/${s.npm}/latest`, 'json')).version : (await get(`${s.feed}/latest`)).trim()
-  if (!number.test(v)) throw new Error(`${s.npm ?? s.feed}: ${v}`)
+  const v = s.npm ? (await get(`https://registry.npmjs.org/${s.npm}/latest`, 'json')).version : s.newest ? (await get(s.newest, 'json')).version : (await get(`${s.feed}/latest`)).trim()
+  if (!number.test(v)) throw new Error(`${s.npm ?? s.github ?? s.feed}: ${v}`)
   return v
 }
 
 const every = async (ai, from) => {
   const s = source(ai, from)
   if (s.npm) return Object.keys((await get(`https://registry.npmjs.org/${s.npm}`, 'json')).versions).filter(v => number.test(v) && compare(v, from) >= 0)
+  if (s.github) return [...execFileSync('git', ['ls-remote', '--tags', '--refs', `https://github.com/${s.github}`], { encoding: 'utf8' }).matchAll(/refs\/tags\/v?(\S+)/g)].map(m => m[1]).filter(v => number.test(v) && compare(v, from) >= 0).sort(compare)
   const last = await newest(s), [a, b, c] = from.split('.').map(Number), out = []
   if (!last.startsWith(`${a}.${b}.`)) throw new Error(`${ai} is at ${last}: try from ${last.replace(/\d+$/, '0')}`)
   for (let n = c; n <= Number(last.split('.')[2]); n++) if ((await fetch(`${s.feed}/${s.file(`${a}.${b}.${n}`)}`, { method: 'HEAD' })).ok) out.push(`${a}.${b}.${n}`)
@@ -53,7 +57,20 @@ const every = async (ai, from) => {
 
 // install puts one version into a folder of its own, and gives the place of the program.
 const install = (ai, v, to) => {
-  const s = source(ai, v), how = { encoding: 'utf8', env: { ...process.env, HOME: to, GROK_HOME: to, GROK_VERSION: v } }
+  const s = source(ai, v)
+  if (s.github) {
+    const file = s.asset(), got = spawnSync('curl', ['-fsSL', '--retry', '3', '-o', join(to, file), `https://github.com/${s.github}/releases/download/${v}/${file}`], { encoding: 'utf8' })
+    if (got.status) throw new Error('cannot be downloaded: ' + got.stderr.trim())
+    // On Windows this is the system's own tar, which reads a zip too. The one of Git does not.
+    execFileSync(win ? join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar', ['-xf', join(to, file), '-C', to])
+    const at = readdirSync(to, { recursive: true, withFileTypes: true }).find(f => f.isFile() && /^(agy|antigravity|cli)[\w.-]*$/i.test(f.name) && !/\.(gz|zip|md|txt)$/.test(f.name))
+    if (!at) throw new Error(`no program in ${file}: ${readdirSync(to, { recursive: true }).join(' ')}`)
+    renameSync(join(at.parentPath, at.name), join(to, s.program + (win ? '.exe' : '')))
+    if (!win) chmodSync(join(to, s.program), 0o755)
+    rmSync(join(to, file))
+    return to
+  }
+  const how = { encoding: 'utf8', env: { ...process.env, HOME: to, GROK_HOME: to, GROK_VERSION: v } }
   const got = s.npm ? spawnSync('npm', ['install', '--global', '--prefix', to, '--no-fund', '--no-audit', `${s.npm}@${v}`], { encoding: 'utf8', shell: win })
     : win ? spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', `irm ${s.feed}/install.ps1 | iex`], how)
       : spawnSync('bash', ['-c', `curl -fsSL ${s.feed}/install.sh | bash -s -- ${v}`], how)
@@ -63,7 +80,7 @@ const install = (ai, v, to) => {
 
 // The words of a page, as a person sees them, and the commands among them that install or update something. Numbers count for nothing.
 const plain = t => (/<html/i.test(t) ? t.replace(/<(script|style)[\s\S]*?<\/\1>/gi, '\n').replace(/<\/?(p|div|li|pre|h\d|tr|td|br|button|section|figure)\b[^>]*>/gi, '\n').replace(/<[^>]+>/g, '') : t)
-  .replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/gi, "'").replace(/&#x3c;|&lt;/gi, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
+  .replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/gi, "'").replace(/&#x3c;|&lt;/gi, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;|&#x26;|&#38;/gi, '&')
 const commands = t => [...new Set([...plain(t).matchAll(/(?:^|[\s>`"|])((?:irm|iwr|curl|wget|winget|brew|npm|scoop|choco|pip3?|powershell)[ \t][^\n`<]*)/gm)]
   .map(m => m[1].replace(/\. .*/, '').trim().replace(/\d+(\.\d+)+/g, 'N'))
   .filter(c => /^(irm|iwr|curl|wget|powershell)\s.*https:.*(install|\| *(iex|sh|bash)\b)/.test(c) || /^\w+ (install|upgrade|update|add)( -[\w-]+)*( [@\w][\w@./-]*)+$/.test(c) && c.split(' ').filter(w => !w.startsWith('-')).length < 4))].sort()

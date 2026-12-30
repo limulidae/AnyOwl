@@ -1,0 +1,82 @@
+{
+  "ai": "antigravity",
+  "name": "Antigravity",
+  "company": "Google",
+  "way": "subscription",
+  "speaks": "cli",
+  "official": "https://antigravity.google/docs/cli/headless",
+  "terms": {
+    "says": "Google allows other programs to ask the unchanged Antigravity CLI. It forbids using it as a bare model behind another AI agent. Where one ends and the other begins, Google does not say. If Google finds that its terms were broken, it can suspend your use of Antigravity. You can appeal, and your Google Account is not affected.",
+    "url": "https://antigravity.google/terms",
+    "clear": false,
+    "read": "2026-12-30"
+  },
+  "direct": true,
+  "can": { "stream": true, "continue": true },
+  "program": {
+    "names": ["agy"],
+    "folders": ["~/.local/bin", "~/AppData/Local/agy/bin"],
+    "version": ["--version"],
+    "is": "^\\d+\\.\\d+\\.\\d+\\s*$",
+    "from": "1.6.6",
+    "tested": ["1.6.6"],
+    "check": [
+      { "run": ["--help"], "has": ["--agent", "--conversation", "--disable-slash-commands", "--no-server", "--output-format", "--settings"] },
+      { "run": ["conversations", "clean", "--help"], "has": ["--yes"] }
+    ]
+  },
+  "plan": "Antigravity",
+  "update": { "run": ["update"], "newest": { "from": "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json", "at": "version" } },
+  "manage": "https://one.google.com/about/google-ai-plans/",
+  "account": [{ "run": ["login", "--status"], "line": "(?i)(?:logged|signed) in as (?P<who>\\S+@\\S+[^\\s.)])", "who": "who" }],
+  "usage": [{
+    "run": ["usage", "--json"],
+    "limits": [{ "each": "command.data.groups > buckets", "kind": "window", "kinds": { "5h": "five_hour", "weekly": "seven_day" }, "model": "^.name", "left": "remaining_fraction", "all": 1, "resets": "reset_time" }]
+  }],
+  "signIn": "agy login",
+  "signedIn": { "run": ["login", "--status"], "not": ["not signed in"] },
+  "install": {
+    "windows": "powershell -ExecutionPolicy ByPass -c \"irm https://antigravity.google/cli/install.ps1 | iex\"",
+    "mac": "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+    "linux": "curl -fsSL https://antigravity.google/cli/install.sh | bash"
+  },
+  "mentions": true,
+  "models": { "args": ["models"], "line": "^(?P<id>[a-z0-9][\\w.:-]*)\\t+(?P<name>.*\\S)", "each": "", "id": "id", "title": "name" },
+  "files": {
+    "agent.md": {
+      "if": "!folder",
+      "place": ".agents/agents/anyowl/agent.md",
+      "text": "---\nname: anyowl\ndescription: Answers one message for a program\ntools: []\nexcludeDefaultComponents: true\ninheritMcp: false\ninheritCustomizations: false\nmainAgent: true\nsubagent: false\ncommandExecutionPolicy: off\n---\n\nYou answer one message for a program. It begins with what you are told to do; after the line THE MESSAGE comes what a person wrote.\n"
+    },
+    "settings.json": {
+      "json": {
+        "permissions": { "allow": [], "ask": [], "deny": ["command(*)", "read_file(*)", "write_file(*)", "read_url(*)", "execute_url(*)", "mcp(*)", "unsandboxed(*)"] },
+        "toolPermission": "strict",
+        "agentMode": "",
+        "allowNonWorkspaceAccess": false,
+        "enableTerminalSandbox": true,
+        "disableSlashCommands": true,
+        "useG1Credits": false
+      }
+    }
+  },
+  "args": [
+    { "add": ["--no-server", "--output-format", "stream-json", "--agent", "anyowl", "--settings", "{{file_settings}}", "--disable-slash-commands"] },
+    { "if": "continue", "add": ["--conversation", "{{session}}"] },
+    { "if": "model", "add": ["--model", "{{model}}"] },
+    { "add": ["{{extra}}"] }
+  ],
+  "forget": { "run": ["conversations", "clean", "--yes", "{{session}}"] },
+  "gone": { "says": "conversation \"[^\"]*\" not found" },
+  "input": { "text": "{{instruction}}\n\nTHE MESSAGE\n\n{{text}}\n\n{{closing}}" },
+  "read": [
+    { "when": { "event": "init" }, "is": "session", "get": { "id": "conversation_id" } },
+    { "when": { "event": "init" }, "is": "model", "get": { "id": "init.model" } },
+    { "when": { "event": "step_update", "step_update.step_type": "agent_response", "step_update.text_delta": "*" }, "is": "delta", "get": { "text": "step_update.text_delta" } },
+    { "when": { "event": "step_update", "step_update.tool_name": "*" }, "is": "tool", "get": { "id": "step_update.step_index", "name": "step_update.tool_name" }, "what": ["step_update.tool_info.parameters"] },
+    { "when": { "event": "step_update", "step_update.step_type": ["tool", "unknown"], "step_update.tool_name": null }, "is": "tool", "name": "a tool", "get": { "id": "step_update.step_index" } },
+    { "when": { "event": "step_update", "step_update.subagent_info": "*" }, "is": "tool", "name": "another agent", "get": { "id": "step_update.step_index" } },
+    { "when": { "event": "result", "result.status": "SUCCESS" }, "is": "done", "get": { "text": "result.response", "in": "result.usage.input_tokens+result.usage.cache_read_tokens", "cached": "result.usage.cache_read_tokens", "out": "result.usage.output_tokens+result.usage.thinking_tokens", "since": "conversation" } },
+    { "when": { "event": "result", "result.status": { "not": ["SUCCESS"] } }, "is": "fail", "get": { "words": "result.error" } }
+  ]
+}

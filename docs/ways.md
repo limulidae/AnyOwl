@@ -4,7 +4,7 @@ AnyOwl uses only official ways: a company’s own program, a company’s own API
 
 | You use | Supported |
 | --- | --- |
-| Plans, through the company's own program | Claude Code, Codex, GitHub Copilot, Grok Build, OpenCode |
+| Plans, through the company's own program | Claude Code, Codex, GitHub Copilot, Grok Build, OpenCode, Antigravity |
 | Open models on the computer | Ollama, LM Studio, llama.cpp, vLLM and more |
 | API keys | Claude, OpenAI, Gemini, Mistral, DeepSeek, Grok, OpenRouter and more, or any address that uses the OpenAI format |
 
@@ -20,6 +20,7 @@ Something does not work? [Tell us](https://github.com/limulidae/AnyOwl/issues).
 
 | AI | Official documentation | What the rules say |
 | --- | --- | --- |
+| **Antigravity**<br>Google | [antigravity.google](https://antigravity.google/docs/cli/headless) | Google allows other programs to ask the unchanged Antigravity CLI. It forbids using it as a bare model behind another AI agent. Where one ends and the other begins, Google does not say. If Google finds that its terms were broken, it can suspend your use of Antigravity. You can appeal, and your Google Account is not affected. **Not fully clear.** [2026-12-30](https://antigravity.google/terms) |
 | **Claude Code**<br>Anthropic | [code.claude.com](https://code.claude.com/docs/en/headless) | You may sign in to the unmodified Claude Code with your own plan. Anthropic does not let developers route requests through their users' plans, so a public website should ask Anthropic first. **Not fully clear.** [2026-12-28](https://code.claude.com/docs/en/legal-and-compliance) |
 | **Codex**<br>OpenAI | [learn.chatgpt.com](https://learn.chatgpt.com/docs/non-interactive-mode.md) | codex exec uses the sign-in you already have. OpenAI recommends API keys for automation. It asks apps that run on a remote server to apply for Sign in with ChatGPT. **Not fully clear.** [2026-12-28](https://learn.chatgpt.com/docs/auth.md) |
 | **GitHub Copilot**<br>GitHub | [docs.github.com](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-programmatic-reference) | GitHub documents how other programs run Copilot CLI, and lets desktop apps use the sign-in that you already have. [2026-12-29](https://docs.github.com/en/copilot/how-tos/copilot-sdk/auth/authenticate) |

@@ -10,7 +10,8 @@ const yours = a => a.way === 'key' ? a.hasKey : a.state.found || !!a.setup
 // uses says what pays for the answers.
 const uses = a => a.way === 'subscription' ? a.account.plan ? t('uses.plan_named', { plan: a.account.plan }) : a.plan ? t('uses.plan') : t('uses.own', { name: a.name }) : t('uses.' + a.way)
 
-const planOf = p => [p.name && text('plan.name.' + p.name) || p.name || p.model, kindOf(p.kind)].filter(Boolean).join(' · ')
+const limitOf = p => p.name && text('plan.name.' + p.name) || p.name || p.model || ''
+const planOf = p => [limitOf(p), kindOf(p.kind)].filter(Boolean).join(' · ')
 function kindOf(k) {
   const [n, unit] = String(k).split(' ')
   return text('plan.' + k) || Number(n) && text('plan.' + unit) && t('plan.' + unit, { n }) || String(k).replaceAll('_', ' ')
@@ -51,7 +52,7 @@ function planSheet(a) {
   return h('section', { class: 'plan', key: 'plan' },
     (a.account.who || a.account.of) && h('p', { class: 'whose' }, h('span', {}, a.account.who || a.account.of), (a.account.who && a.account.of || a.way !== 'subscription' && a.account.plan) && h('small', {}, [a.account.who && a.account.of, a.way !== 'subscription' && a.account.plan && t('uses.plan_named', { plan: a.account.plan })].filter(Boolean).join(' · '))),
     a.account.ends && h('p', { class: 'whose' }, h('small', {}, t(a.way === 'key' && !a.account.plan ? 'key.ends' : 'plan.ends', { when: when(a.account.ends) }))),
-    ready(a) && a.plans.length > 0 && h('div', { class: 'meters' }, a.plans.map(p => meter(p, true))),
+    ready(a) && a.plans.length > 0 && h('div', { class: 'meters' }, meters(a.plans, true)),
     ready(a) && a.money.length > 0 && h('dl', { class: 'purse' }, purse(a)),
     paid && (a.manage || words) && h('p', { class: 'own' }, words && h('small', {}, words), a.manage && away_(t(a.way === 'subscription' ? 'plan.manage' : 'plan.bills'), a.manage)))
 }
@@ -131,12 +132,17 @@ function aiCard(a) {
       h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, a.way === 'local' ? t('uses.free') : uses(a), ready(a) && a.way === 'key' && balance(a) && h('span', { class: 'whole-word' }, '\u00a0· ' + t('money.left', { n: amountOf(balance(a).amount, balance(a).in) })), ready(a) && modelName(a, a.model) && h('span', { class: 'whole-word' }, '\u00a0· ' + modelName(a, a.model)))),
       light(kind, words)),
     now.length > 0 && h('ul', { class: 'with' }, now.map(g => h('li', { key: g.id, class: shadeOf(S.apps.find(x => x.id === g.app)) }, face(appName(g.app)), h('span', {}, t(g.writing ? 'ai.answers' : 'ai.asked', { app: appName(g.app) }))))),
-    ready(a) && a.plans.length > 0 && h('div', { class: 'meters' }, a.plans.map(p => meter(p))),
+    ready(a) && a.plans.length > 0 && h('div', { class: 'meters' }, meters(a.plans)),
     usedUp(a) && h('small', { class: 'again', key: 'again' }, t('ai.used_up_until', { when: when(usedUp(a).resets) })),
     next(a))
 }
 
-const meter = (p, whole) => h('span', { class: 'meter' + (whole ? ' whole' : '') }, h('small', {}, planOf(p)), h('span', { class: 'bar' + (p.used >= .9 ? ' full' : ''), fill: Math.min(100, p.used * 100) + '%' }), h('small', {}, t('plan.used', { n: Math.round(p.used * 100) })),
+// A long name that several limits share stands once above them, so that the bars keep their room.
+function meters(plans, whole) {
+  const above = p => limitOf(p).length > 10 && plans.filter(q => limitOf(q) === limitOf(p)).length > 1
+  return plans.flatMap((p, i) => [above(p) && limitOf(p) !== limitOf(plans[i - 1] || {}) && h('small', { class: 'of' }, limitOf(p)), meter(p, whole, above(p) ? kindOf(p.kind) : planOf(p))].filter(Boolean))
+}
+const meter = (p, whole, name) => h('span', { class: 'meter' + (whole ? ' whole' : '') }, h('small', {}, name), h('span', { class: 'bar' + (p.used >= .9 ? ' full' : ''), fill: Math.min(100, p.used * 100) + '%' }), h('small', {}, t('plan.used', { n: Math.round(p.used * 100) })),
   whole && (p.whole || new Date(p.resets) > new Date()) && h('small', { class: 'resets' }, [p.whole && partOf(p.part || 0, p.whole, p.in), new Date(p.resets) > new Date() && t('plan.anew', { when: when(p.resets) })].filter(Boolean).join(' · ')))
 
 const testButton = a => button(began[a.id] ? [h('span', { class: 'spin', 'aria-hidden': 'true' }), h('span', { class: 'clock' }, seconds(Date.now() - began[a.id]))] : t('ai.try'), () => test(a), 'small', { disabled: !!began[a.id] || S.settings.paused })
@@ -164,6 +170,7 @@ function aiSheet(id) {
   return h('div', { class: 'about' }, h('h2', {}, a.name), h('p', { class: 'from' }, light(kind, words), h('span', {}, uses(a))),
     next(a), newer(a),
     planSheet(a),
+    !a.terms.clear && text('rules.' + a.id) && s.found && h('p', { class: 'own', key: 'rules' }, h('small', {}, t('rules.' + a.id)), away_(t('ai.terms'), a.terms.url)),
     ready(a) && s.models.length > 0 && h('label', {}, h('span', {}, t('model')), modelPick(a, '', a.model, v => change('model', { model: v }))),
     ready(a) && h('div', { class: 'does' }, testButton(a), testSaid(a)),
     last && last.text && h('p', { class: 'quote' }, last.text),

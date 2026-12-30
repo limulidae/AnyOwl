@@ -34,7 +34,7 @@ const step = async (name, f) => {
 }
 const said = a => `${a.state.version} by ${a.updateBy || a.company}, ${a.setup.code || 'done'}${a.setup.said ? `: ${a.setup.said}` : ''}`
 
-for (const id of ['claude', 'codex', 'copilot', 'grok-build', 'opencode']) {
+for (const id of ['antigravity', 'claude', 'codex', 'copilot', 'grok-build', 'opencode']) {
   await until(id, a => a.looked)
   await step(`${id}: Install`, async () => {
     const a = await press(id, 'install')
@@ -47,7 +47,7 @@ for (const id of ['claude', 'codex', 'copilot', 'grok-build', 'opencode']) {
     return said(a)
   })
 }
-for (const id of ['claude', 'codex']) await step(`${id}: Sign in, and Cancel`, async () => {
+for (const id of ['antigravity', 'claude', 'codex']) await step(`${id}: Sign in, and Cancel`, async () => {
   await ask('POST', `/ui/ai/${id}/setup`, { what: 'signin' })
   const a = await until(id, a => a.setup?.open || a.setup?.over, 60)
   if (!a.setup.open) throw new Error(JSON.stringify(a.setup))

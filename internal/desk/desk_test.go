@@ -263,6 +263,70 @@ func TestOnly(t *testing.T) {
 	}
 }
 
+// An AI whose company forbids passing it on as a model answers what is asked of it, and stands in for nothing else.
+func TestDirect(t *testing.T) {
+	k, err := keep.Open(filepath.Join(t.TempDir(), "keep"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer k.Close()
+	one, two := &standin.Server{}, &standin.Server{}
+	first, second := httptest.NewServer(one), httptest.NewServer(two)
+	defer first.Close()
+	defer second.Close()
+	all, _ := ai.Load(adapters.Files)
+	direct := all["lmstudio"][0]
+	direct.Direct = true
+	d := New(k, map[string][]ai.Spec{"ollama": all["ollama"], "lmstudio": {direct}})
+	defer d.Halt()
+	_ = k.SetAI("ollama", keep.AI{Address: first.URL + "/v1"})
+	_ = k.SetAI("lmstudio", keep.AI{Address: second.URL + "/v1"})
+	_ = k.Set(keep.Settings{MoveOn: true})
+	a, _, err := k.Add(keep.App{Kind: keep.Local, Name: "Notes", Rights: keep.Rights{Most: 50}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ask := func(q Question) Event {
+		t.Helper()
+		q.Text = "x"
+		r, bad := d.Ask(a, q)
+		if bad != nil {
+			return *bad
+		}
+		e, _ := r.Wait(context.Background())
+		return e
+	}
+	if ids := d.Shelf.IDs(); ids[0] != "ollama" { // By their names it would be the other way round.
+		t.Error("it comes before those that may answer everywhere", ids)
+	}
+	if e := ask(Question{AI: "lmstudio"}); e.Type != "done" || e.AI != "lmstudio" {
+		t.Error("asked for by name", e)
+	}
+	if e := ask(Question{AI: "lmstudio", Door: true}); e.Code != ai.Cannot {
+		t.Error("asked for by name at the address in OpenAI's format", e)
+	}
+	two.Forget()
+	one.Limit = true
+	if e := ask(Question{}); e.Code != ai.Limit {
+		t.Error("it took the place of another at a limit", e)
+	}
+	one.Limit = false
+	_ = k.Set(keep.Settings{MoveOn: true, Order: []string{"lmstudio", "ollama"}})
+	if e := ask(Question{Door: true}); e.Type != "done" || e.AI != "ollama" {
+		t.Error("the next one that may did not answer there", e)
+	}
+	if len(two.Asked()) > 0 {
+		t.Error("it was asked all the same")
+	}
+	if e := ask(Question{}); e.Type != "done" || e.AI != "lmstudio" {
+		t.Error("the person put it first", e)
+	}
+	two.Limit = true
+	if e := ask(Question{}); e.Type != "done" || e.AI != "ollama" {
+		t.Error("another one may take its place", e)
+	}
+}
+
 // Waiting for a place takes nothing from the time that an app gave a question.
 func TestTheClockWaits(t *testing.T) {
 	r := &Run{At: time.Now().Add(-time.Hour), Began: time.Now().Add(-time.Minute), spent: 30 * time.Second}

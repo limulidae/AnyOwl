@@ -61,6 +61,13 @@ func TestTell(t *testing.T) {
 		{"claude", "", "a key", usage, claude(`"message":{"content":[]}`), Told{}},
 		{"claude", "", "no report", usage, claude(`"usage_report":{"session":{},"rate_limits":null}`), Told{}},
 
+		{"antigravity", "", "who", account, says("login --status", "\u2713 Logged in as kim@example.com\n"), Told{Account: Account{Who: "kim@example.com"}}},
+		{"antigravity", "", "who, at the end of a sentence", account, says("login --status", "Signed in as kim@example.com."), Told{Account: Account{Who: "kim@example.com"}}},
+		{"antigravity", "", "somebody without an address", account, says("login --status", "You are signed in."), Told{}},
+		{"antigravity", "", "two limits for each kind of model, and one that does not count now", usage, says("usage --json", fmt.Sprintf(`{"status":"SUCCESS","response":"Gemini Models\tWeekly Limit Remaining\t56%%","usage":{"input_tokens":0},"command":{"name":"usage","data":{"description":"Within each group","groups":[{"name":"Gemini Models","description":"x","buckets":[{"id":"gemini-weekly","name":"Weekly Limit Remaining","window":"weekly","remaining_fraction":0.56,"reset_time":%q},{"id":"gemini-5h","name":"Five Hour Limit Remaining","window":"5h","remaining_fraction":1,"reset_time":%q}]},{"name":"Claude and GPT models","buckets":[{"id":"3p-weekly","window":"weekly","remaining_fraction":0,"reset_time":%q},{"id":"3p-5h","window":"5h","disabled":true,"remaining_fraction":1},{"id":"new","window":"5h"}]}]}}}`, day(3).Format(time.RFC3339), day(1).Format(time.RFC3339), day(6).Format(time.RFC3339))),
+			Told{Plans: []Plan{{Kind: "seven_day", Model: "Gemini Models", Used: .44, Resets: day(3)}, {Kind: "five_hour", Model: "Gemini Models", Resets: day(1)}, {Kind: "seven_day", Model: "Claude and GPT models", Used: 1, Resets: day(6)}, {Kind: "five_hour", Model: "Claude and GPT models"}}}},
+		{"antigravity", "", "not signed in", usage, says("usage --json", "Error: Please sign in to view account usage."), Told{}},
+
 		{"codex", "", "Plus", account, by("account/read", `{"account":{"type":"chatgpt","email":"kim@example.com","planType":"plus","workspaceName":null}}`), Told{Account: Account{Who: "kim@example.com", Plan: "Plus"}}},
 		{"codex", "", "a plan without a name of its own", account, by("account/read", `{"account":{"type":"chatgpt","email":"kim@example.com","planType":"hc_consumption","workspaceName":"Garden"}}`), Told{Account: Account{Who: "kim@example.com", Of: "Garden"}}},
 		{"codex", "", "tokens", account, by("account/usage/read", `{"summary":{"lifetimeTokens":1200000,"peakDailyTokens":null},"dailyUsageBuckets":null}`), Told{Money: []Money{{Kind: "tokens", Amount: 1200000}}}},

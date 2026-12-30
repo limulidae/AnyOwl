@@ -415,6 +415,7 @@
     "plan.used": "用了 {n}%",
     "remove": "移除",
     "right.web": "搜尋網路",
+    "rules.antigravity": "Google 允許別的程式來問 Antigravity，但不准把它當成單純的模型轉接出去，界線在哪裡沒有說清楚。所以用 OpenAI 格式的 App 在這裡不能用它，它也不會替別的 AI 回答。如果 Google 認為違反條款，可以停用你的 Antigravity。你可以申訴，Google 帳號不受影響。",
     "save": "儲存",
     "saved": "已儲存",
     "settings": "設定",

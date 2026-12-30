@@ -20,6 +20,7 @@ const bar = (kind, used, more) => ({ kind, used, resets: '0001-01-01T00:00:00Z',
 const kim = { who: 'kim@example.com' }, usd = 'USD'
 // By the AI and what is special about the answer: what AnyOwl was told, and the words that have to stand on the page.
 const told = [
+  ['antigravity', '', { account: kim, plans: [bar('seven_day', .44, { model: 'Gemini Models', resets: days(3) }), bar('five_hour', 0, { model: 'Gemini Models', resets: hours(4) }), bar('seven_day', .5, { model: 'Claude and GPT models', resets: days(6) }), bar('five_hour', 0, { model: 'Claude and GPT models' })] }, [kim.who, 'Gemini Models', 'Claude and GPT models', '1 week', '5 hours', '44%', '50%', say('plan.manage')]],
   ['claude', '', { account: { ...kim, of: 'Garden Ltd', plan: 'Max' }, plans: [bar('five_hour', .18, { resets: hours(3) }), bar('seven_day', .42, { resets: hours(60) }), bar('seven_day', .93, { model: 'Opus', resets: hours(60) })], money: [money('beyond', 12.34, 'EUR', { last: 'month', whole: 50 })] }, ['Garden Ltd', '1 week', 'Opus · 1 week', '93%', '€12.34 of €50.00', say('plan.rest', { name: 'Claude' })]],
   ['claude', '-full', { account: kim, plans: [bar('five_hour', 1, { resets: hours(3) }), bar('seven_day', .42, { resets: hours(60) })] }, ['100%'], [say('ai.used_up'), 'It can answer again']],
   ['codex', '', { account: { ...kim, plan: 'Pro' }, plans: [bar('five_hour', .07, { resets: hours(2) }), bar('seven_day', .31, { resets: days(5) }), bar('month', .25, { part: 50, whole: 200, in: 'credits', resets: days(20) })], money: [money('balance', 12.5, 'credits'), money('resets', 2), money('tokens', 1_240_000_000)] }, ['50 of 200 credits', '12.5 credits', '1.24B', say('money.resets')]],
@@ -102,6 +103,7 @@ try {
     const said = await page.locator('dialog .plan').innerText()
     for (const w of words) if (!said.includes(w)) wrong.push(`${id}${of} does not say ${w}: ${said.replaceAll('\n', ' | ')}`)
     if (/undefined|null|NaN|\{|plan\.|money\.|0001/.test(said)) wrong.push(`${id}${of}: ${said}`)
+    if (id === 'antigravity') await page.locator('dialog').getByText(say('rules.antigravity')).waitFor()
     if (id !== 'own') assert.match(await page.locator('dialog .plan .own a').getAttribute('href'), /^https:\/\//)
     await shot(`41-plan-${id}${of}`)
   }

@@ -100,7 +100,11 @@ func (s *Shelf) IDs() []string {
 		if i := slices.Index(order, id); i >= 0 {
 			return i
 		}
-		return len(order) + ways[s.specs[id][0].Way]
+		n := len(order) + 2*ways[s.specs[id][0].Way]
+		if s.specs[id][0].Direct { // After those of its kind that may answer everywhere.
+			n++
+		}
+		return n
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if a, b := place(out[i]), place(out[j]); a != b {
@@ -567,6 +571,7 @@ type About struct {
 	Name   string     `json:"name"`
 	Ready  bool       `json:"ready"`
 	Way    string     `json:"way"`
+	Direct bool       `json:"-"` // Not at the address in OpenAI's format.
 }
 
 // For lists the AIs an app may be answered by, the one it would get first. A program on this computer is told of those that are here and
@@ -597,7 +602,7 @@ func (s *Shelf) For(a keep.App) []About {
 		for _, m := range st.Models {
 			models = append(models, ai.Model{ID: m.ID, Name: m.Name}) // What else is known of it is for the person.
 		}
-		out = append(out, About{Can: can, ID: id, Models: models, Name: s.told(id), Ready: s.Ready(id), Way: spec.Way})
+		out = append(out, About{Can: can, ID: id, Models: models, Name: s.told(id), Ready: s.Ready(id), Way: spec.Way, Direct: spec.Direct})
 	}
 	return out
 }

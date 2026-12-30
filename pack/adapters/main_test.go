@@ -90,7 +90,12 @@ func TestAnyOwl011KnowsEveryWord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// These were made after it, with a word that it may not do without. It does not have them at all.
+	later := []string{"antigravity"}
 	for p, o := range now {
+		if slices.Contains(later, o.spec.AI) {
+			continue
+		}
 		var all map[string]json.RawMessage
 		_ = json.Unmarshal(older(o).raw, &all)
 		if u := string(all["usage"]); strings.HasPrefix(u, "[") || u == "" && (o.spec.AI == "claude" || o.spec.AI == "codex") {
