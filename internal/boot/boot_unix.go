@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/limulidae/AnyOwl/internal/keep"
+	"github.com/limulidae/AnyOwl/internal/tray"
 )
 
 // Lock lets one copy run in a folder. The system lets go of it when the program ends, however it ends.
@@ -162,7 +163,7 @@ func ChooseFolder() (string, error) {
 			return strings.TrimRight(string(out), "\n"), err
 		}
 	}
-	return "", errors.New("no program for it was found")
+	return tray.Folder(keep.Title)
 }
 
 func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }

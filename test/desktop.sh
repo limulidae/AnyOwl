@@ -147,6 +147,7 @@ END
 in_ 'cat > ask.sh' < "$at/ask.sh"
 if in_ "sh ask.sh GET '/ui/state?rev=-1'" | grep -qE '"screen": *true'; then ok "knows the desktop, though it started before it"; else no "does not know the desktop"; fi
 (in_ "sh ask.sh POST /ui/folder '{}' 12" >"$at/folder" 2>&1 || true) & sleep 7; picture 5-folder; wait $!; say "sendkey esc"
+if grep -q 'timed out' "$at/folder"; then ok "opens a window for choosing a folder"; else no "opens no window for choosing a folder: $(cat "$at/folder")"; fi # It waits for the person.
 in_ "sh ask.sh POST /ui/ai/claude/terminal '{\"what\":\"install\"}'"; sleep 10; picture 6-terminal
 
 if [ "$system" = line ]; then

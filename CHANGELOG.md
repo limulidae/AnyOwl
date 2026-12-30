@@ -9,6 +9,7 @@
 - On Linux you can change from the one line to the package. The package goes on with your apps and settings, and no second AnyOwl stays.
 - On a Linux desktop, the buttons that open a window also work after the computer was started again, and in the newer terminal programs.
 - AnyOwl also starts when you sign in to a Linux desktop without systemd.
+- **Choose a folder** works on more Linux desktops. Where there is no window for it, you can type the folder's path.
 - On Windows there is never more than one AnyOwl. Install it another way, or for everyone, and the older copy goes. Your apps and settings stay.
 - On Windows, an update closes the running AnyOwl first, and opens the page when it is done. If something goes wrong, the old one goes on.
 - On Windows, the line for PowerShell says each step. If another program is in the way, it names it.

@@ -105,6 +105,7 @@ const addFolder = (r, p) => { if (p && !r.folders.some(f => f.path === p)) { r.f
 const typed = (r, k, more) => h('input', { type: 'number', value: r[k] || '', oninput: e => { r[k] = e.target.value; r.changed = true; draw() }, ...more })
 const shareOf = r => pick(String(r.share || 0), [['0', t('limit.none')], ...[90, 75, 50, 25, 10].map(n => [String(n), n + '%'])], v => set(r, 'share', Number(v)))
 
+let noWindow = false // The desktop has none for choosing a folder. Then its path can be typed.
 function rightsForm(key, r, kind) {
   const tells = (r.ai ? S.ai.filter(a => a.id === r.ai) : S.ai.filter(ready)).some(a => a.tells.plan)
   const first = S.ai.find(ready), who = r.ai ? S.ai.find(a => a.id === r.ai) : first
@@ -115,8 +116,8 @@ function rightsForm(key, r, kind) {
       r.folders.map((f, i) => h('div', { class: 'folder', key: f.path }, h('code', { title: f.path }, '\u200e' + f.path),
         pick(f.write ? 'w' : 'r', [['r', t('folder.read')], ['w', t('folder.write')]], v => { f.write = v === 'w'; r.changed = true; draw() }, t('folder.may')),
         button(icon('x'), () => { r.folders.splice(i, 1); if (!r.folders.length) { r.commands = 'no'; r.commandsFor = {} } r.changed = true; draw() }, 'icon-button', { 'aria-label': t('folder.remove') }))),
-      S.screen && pressing('folder', [icon('plus'), t('folder.add')], async () => { const v = await call('POST', '/ui/folder'); if (v.path) addFolder(r, v.path) }, 'small'),
-      !S.screen && h('form', { class: 'add', onsubmit: e => { e.preventDefault(); const i = e.target.elements[0]; addFolder(r, i.value.trim()); i.value = '' } },
+      S.screen && pressing('folder', [icon('plus'), t('folder.add')], async () => { try { const v = await call('POST', '/ui/folder'); if (v.path) addFolder(r, v.path) } catch (e) { noWindow = e.code === 'folder'; throw e } }, 'small'),
+      (!S.screen || noWindow) && h('form', { class: 'add', onsubmit: e => { e.preventDefault(); const i = e.target.elements[0]; addFolder(r, i.value.trim()); i.value = '' } },
         h('input', { type: 'text', spellcheck: 'false', autocapitalize: 'off', placeholder: '/home/…/project', 'aria-label': t('folder.path') }), h('button', { class: 'small' }, t('folder.add'))),
       r.folders.length > 0 && h('label', { class: 'commands' }, h('span', {}, t('commands')), pick(r.commands, strength.filter(c => c !== 'ask_or_box' || c === r.commands || mute(r).length).map(c => [c, t('commands.' + c)]), v => set(r, 'commands', v))),
       r.folders.length > 0 && single(r).map(a => h('label', { class: 'commands', key: 'for ' + a.id }, h('span', {}, t('commands.for', { ai: a.name })),
