@@ -135,6 +135,23 @@ func Install(self string) (string, error) {
 
 // onPath puts a folder on the person's PATH, or takes it off. What else stands there stays to the letter: %NAMES% too.
 func onPath(dir string, want bool) (bool, error) {
+	return path(func(all []string) []string {
+		rest := slices.DeleteFunc(slices.Clone(all), func(p string) bool { return strings.EqualFold(strings.TrimRight(p, `\`), dir) })
+		if len(rest) < len(all) == want {
+			return all
+		}
+		if !want {
+			return rest
+		}
+		for len(rest) > 0 && rest[len(rest)-1] == "" {
+			rest = rest[:len(rest)-1]
+		}
+		return append(rest, dir)
+	})
+}
+
+// path changes the folders on the person's PATH, and tells whether anything was to change.
+func path(change func([]string) []string) (bool, error) {
 	var h syscall.Handle
 	env, _ := syscall.UTF16PtrFromString("Environment")
 	if err := syscall.RegOpenKeyEx(syscall.HKEY_CURRENT_USER, env, 0, syscall.KEY_READ, &h); err != nil {
@@ -156,21 +173,9 @@ func onPath(dir string, want bool) (bool, error) {
 	if kind != syscall.REG_SZ && kind != syscall.REG_EXPAND_SZ {
 		return false, errors.New("the PATH in the registry has a type that AnyOwl does not know")
 	}
-	is := false
-	var rest []string
-	for _, p := range strings.Split(was, ";") {
-		if strings.EqualFold(strings.TrimRight(p, `\`), dir) {
-			is = true
-			continue
-		}
-		rest = append(rest, p)
-	}
-	if is == want {
+	now := strings.Join(change(strings.Split(was, ";")), ";")
+	if now == was {
 		return false, nil
-	}
-	now := strings.Join(rest, ";")
-	if want {
-		now = strings.TrimPrefix(strings.TrimRight(was, ";")+";"+dir, ";")
 	}
 	if err := writeAs("Environment", "Path", now, kind); err != nil {
 		return false, err
@@ -203,7 +208,6 @@ func Register(self string) error {
 	}
 	self = quiet(self)
 	return errors.Join(
-		list(self),
 		write(linkKey, "", "URL:"+keep.Name),
 		write(linkKey, "URL Protocol", ""),
 		write(linkKey+`\DefaultIcon`, "", `"`+self+`",0`),

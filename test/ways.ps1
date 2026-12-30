@@ -38,12 +38,12 @@ function State($title) {
   if (Test-Path "$env:USERPROFILE\.anyowl") { "   .anyowl: $((Get-ChildItem "$env:USERPROFILE\.anyowl" -Force | ForEach-Object Name) -join ' ')" }
 }
 function Clean {
-  foreach ($l in Listed) { Msi /x $l.PSChildName /qn }
+  foreach ($l in Listed) { if ($l.PSChildName -like '{*') { Msi /x $l.PSChildName /qn } else { Remove-Item $l.PSPath } }
   Get-AppxPackage *AnyOwl* | ForEach-Object { Remove-AppxPackage $_.PackageFullName }
   Start-Sleep 3
   Get-Process anyowl* -ErrorAction SilentlyContinue | Stop-Process -Force
   Start-Sleep 1
-  Remove-Item -Recurse -Force "$env:USERPROFILE\.anyowl" -ErrorAction SilentlyContinue
+  Remove-Item -Recurse -Force "$env:USERPROFILE\.anyowl", $mine -ErrorAction SilentlyContinue
 }
 function One-Line($from) { $env:ANYOWL_FROM = $from; $said = powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-Content -Raw install.ps1 | iex" 2>&1; "install.ps1 from ${from}: $LASTEXITCODE $($said | Out-String)".Trim() }
 function Store { Add-AppxPackage "$PWD\dist\store\it.msixbundle"; 'the package of the Store is in' }
@@ -250,5 +250,33 @@ if ($what -eq 'log') { # The newest code over the version that is out, with what
   Get-Content "$env:TEMP\msi.log" | Select-String -Pattern 'ALLUSERS|EVERYONES|MSIINSTALLPERUSER|FindRelated|WIX_UPGRADE|-- |1925|Privileged' | Select-Object -First 50 | Out-String -Width 240
   State 'then'
   Clean
+}
+if ($what -eq 'former') { # The setup that AnyOwl had before the .msi, and only its owner ever ran: then what is out, and then the newest code.
+  $env:ANYOWL_NO_BROWSER = '1'
+  $sh = "$env:ProgramFiles\Git\bin\bash.exe"; $env:TARGETS = 'windows/' + @{ x64 = 'amd64'; arm64 = 'arm64' }[$as]
+  Copy-Item $new "$env:TEMP\was.msi"; $new = "$env:TEMP\was.msi"
+  git worktree add -q "$env:TEMP\former" 64e415b35e7b4537de6f5f8306e98076799303a7
+  Push-Location "$env:TEMP\former"; & $sh pack/build.sh 0.1.0-test | Select-Object -Last 2; Pop-Location
+  $setup = "$env:TEMP\former\dist\AnyOwl-Setup$(if ($as -eq 'arm64') { '-arm64' }).exe"
+  & $sh pack/build.sh 9.9.9 | Select-Object -Last 2; pwsh pack/windows/msi/make.ps1 9.9.9 | Select-Object -Last 1
+  $next = "$PWD\dist\AnyOwl-$as.msi"
+  function Setup { $p = Start-Process $setup -PassThru; $null = $p.WaitForExit(60000) }
+  function Lines { "   lines: $(Listed | ForEach-Object { "$($_.DisplayVersion) [$($_.UninstallString)]" })"; "   Start menu: $(Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\AnyOwl*" | ForEach-Object Name)"; "   PATH: $([Environment]::GetEnvironmentVariable('PATH', 'User') -split ';' | Where-Object { $_ -match 'owl' })" }
+  '#### 1 the former setup, then 0.1.1, then the newest'
+  Setup; State 'the former setup'; Lines
+  Msi /i "`"$new`"" /qn; State 'and 0.1.1'; Lines
+  Msi /i "`"$next`"" /qn; State 'and the newest'; Lines
+  Clean
+  '#### 2 0.1.1, then the former setup, then the newest'
+  Msi /i "`"$new`"" /qn; Setup; State 'both'; Lines
+  Msi /i "`"$next`"" /qn; State 'and the newest'; Lines
+  Clean
+  '#### 3 the former setup, then the newest for everyone'
+  Setup
+  Msi /i "`"$next`"" ALLUSERS=1 /qn; Start-Process "$all\anyowlw.exe" run; Start-Sleep 15; State 'and the newest for everyone'; Lines
+  Clean
+  '#### 4 the former setup, then 0.1.1, and then "Uninstall" on the old line'
+  Setup; Msi /i "`"$new`"" /qn; Start-Sleep 3
+  cmd /c (Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\AnyOwl).QuietUninstallString; Start-Sleep 10; State 'the old line is pressed'; Lines
 }
 exit 0

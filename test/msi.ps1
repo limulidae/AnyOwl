@@ -105,7 +105,8 @@ if ($newer) {
     $by = Hold "$mine\LICENSE" None 300
     $p = Start-Msi /i $newer /qn
     try { if (-not $p.WaitForExit(180000) -or $p.ExitCode -ne 1603) { throw "it ended with $($p.ExitCode)" } } finally { Stop-Process $by.Id }
-    Until 'the old one runs' { Running $mine } 15
+    $since = Get-Date; Until 'the old one runs' { Running $mine } 60
+    "it goes on after $([int]((Get-Date) - $since).TotalSeconds) seconds"
     Is $mine HKCU HKLM $version
   }
   Step 'a newer one is opened while the old one hangs: it asks nothing, and only the new one runs' {

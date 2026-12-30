@@ -173,7 +173,11 @@ func command(args []string) error {
 		return renew(args[0], args[1], args[2], args[3], args[4:])
 	case "uninstall":
 		all := len(args) == 1 && args[0] == "--all"
-		if len(args) == 1 && args[0] == "--ask" { // From the list of apps in Windows.
+		if len(args) == 1 && args[0] == "--ask" { // From the list of apps in Windows, by the setup that AnyOwl had before the .msi.
+			if boot.Packaged() { // That setup's AnyOwl is gone, and this one has its own place in the list.
+				boot.Alone()
+				return nil
+			}
 			yes, known := boot.Ask("Also delete your connections, API keys and history?\n\nIf you press No, they are here again when you install AnyOwl again.")
 			if !known {
 				return nil

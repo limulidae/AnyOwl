@@ -119,23 +119,44 @@ func Yields(pid int) bool {
 	return r != 0 && strings.EqualFold(filepath.Dir(syscall.UTF16ToString(b)), own())
 }
 
-// Alone takes that copy out before this AnyOwl starts. Windows does not do it: to Windows they are different programs. Both would start at
-// sign-in, and websites would open the one that is not brought up to date any more. What the person chose stays.
+// Alone takes out, before this AnyOwl starts, what another way to install left behind for this person. What the person chose stays.
 func Alone() {
-	if !above() {
+	if !Packaged() || own() == "" {
 		return
 	}
+	former := forget()
+	if !above() {
+		// This AnyOwl lies where the former setup had put its own. Only the way to it stood on the PATH twice, once without the last stroke.
+		if former {
+			_, _ = path(func(all []string) []string {
+				if !slices.ContainsFunc(all, func(p string) bool { return strings.EqualFold(p, own()+`\`) }) {
+					return all
+				}
+				return slices.DeleteFunc(all, func(p string) bool { return strings.EqualFold(p, own()) })
+			})
+		}
+		return
+	}
+	// A copy of the person's own gives way to one that is for everyone, or from the Microsoft Store. Windows does not do it: to Windows they
+	// are different programs. Both would start at sign-in, and websites would open the one that is not brought up to date any more.
 	product := read(syscall.HKEY_CURRENT_USER, `Software\`+keep.Title, "Product")
-	if product == "" {
+	if product == "" && !former {
 		return
 	}
 	ctx, end := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer end()
-	c := exec.CommandContext(ctx, filepath.Join(os.Getenv("SYSTEMROOT"), "System32", "msiexec.exe"), "/x", product, "/qn", "/norestart")
-	c.Dir = os.TempDir()
-	err := c.Run()
-	if e := (*exec.ExitError)(nil); err != nil && !(errors.As(err, &e) && (e.ExitCode() == 3010 || e.ExitCode() == 1605)) { // It is gone after a restart, or was gone before.
-		return
+	if product != "" {
+		c := exec.CommandContext(ctx, filepath.Join(os.Getenv("SYSTEMROOT"), "System32", "msiexec.exe"), "/x", product, "/qn", "/norestart")
+		c.Dir = os.TempDir()
+		err := c.Run()
+		if e := (*exec.ExitError)(nil); err != nil && !(errors.As(err, &e) && (e.ExitCode() == 3010 || e.ExitCode() == 1605)) { // It is gone after a restart, or was gone before.
+			return
+		}
+	} else if program := filepath.Join(own(), keep.Name+"w.exe"); !Free(program) {
+		_ = exec.CommandContext(ctx, program, "stop").Run()
+		for i := 0; i < 40 && !Free(program); i++ {
+			time.Sleep(250 * time.Millisecond)
+		}
 	}
 	// Windows leaves what it takes for a part of both.
 	mine := strings.ToLower(own())
@@ -156,6 +177,20 @@ func Alone() {
 		_ = os.Remove(filepath.Join(own(), f)) // The folder goes only when nothing else is in it.
 	}
 	_, _, _ = regDelValue.Call(uintptr(syscall.HKEY_CURRENT_USER), wide(`Software\`+keep.Title), wide("Product"))
+}
+
+// forget takes AnyOwl's former setup off Windows' list of apps and out of the Start menu, and tells whether it was there. Before the .msi,
+// AnyOwl put itself into the folder where the .msi puts it now, and wrote these itself. Left there, Windows shows two of them.
+func forget() bool {
+	at := read(syscall.HKEY_CURRENT_USER, entryKey, "InstallLocation")
+	if at == "" {
+		return false
+	}
+	if _, err := os.Stat(filepath.Join(at, keep.Name+"w.exe")); err == nil && !strings.EqualFold(filepath.Clean(at), own()) {
+		return false // Somebody built that one, and it is still there.
+	}
+	unlist()
+	return true
 }
 
 // Way is how a newer version comes here. It is empty for what somebody built here.
@@ -296,30 +331,9 @@ func Ask(words string) (yes, known bool) {
 	return r == 6, r == 6 || r == 7
 }
 
+// menu is where the former setup put AnyOwl into the Start menu.
 func menu() string {
 	return filepath.Join(os.Getenv("APPDATA"), `Microsoft\Windows\Start Menu\Programs`, keep.Title+".url")
-}
-
-// list has Windows show AnyOwl among the person's apps, to open it and to remove it.
-func list(self string) error {
-	number := func(name string, n uint32) error {
-		if r, _, _ := regSetValue.Call(uintptr(syscall.HKEY_CURRENT_USER), wide(entryKey), wide(name), syscall.REG_DWORD, uintptr(unsafe.Pointer(&n)), 4); r != 0 {
-			return syscall.Errno(r)
-		}
-		return nil
-	}
-	size := uint32(26 << 10)
-	return errors.Join(
-		write(entryKey, "DisplayName", keep.Title),
-		write(entryKey, "DisplayVersion", keep.Version),
-		write(entryKey, "Publisher", keep.Title),
-		write(entryKey, "DisplayIcon", `"`+self+`",0`),
-		write(entryKey, "InstallLocation", filepath.Dir(self)),
-		write(entryKey, "UninstallString", `"`+self+`" uninstall --ask`),
-		write(entryKey, "QuietUninstallString", `"`+self+`" uninstall`),
-		number("NoModify", 1), number("NoRepair", 1), number("EstimatedSize", size),
-		os.WriteFile(menu(), []byte("[InternetShortcut]\r\nURL="+keep.Name+"://open\r\nIconFile="+self+"\r\nIconIndex=0\r\n"), 0o600),
-	)
 }
 
 func unlist() {
