@@ -184,7 +184,7 @@ if (!win) { // A Mac tells of a newer version however AnyOwl came there. On Wind
 }
 
 // The owl speaks the language of the computer. A press on it opens the page, in a browser that is let in.
-if (win) ps("New-ItemProperty 'HKCU:\\Control Panel\\Desktop' PreferredUILanguages -PropertyType MultiString -Value 'zh-TW','en-US' -Force | Out-Null"), console.log(bar('languages')), ps("Set-WinUserLanguageList zh-TW, en-US -Force"), console.log(bar('languages'))
+if (win) run('go', ['build', '-ldflags', `${FLAGS} -H windowsgui -X ${own}boot.speaks=zh-TW`, '-o', exe, '.'])
 else run('defaults', ['write', '-g', 'AppleLanguages', '-array', 'zh-Hant-TW', 'en-US'])
 say = words('zh-TW')
 delete env.ANYOWL_NO_BROWSER

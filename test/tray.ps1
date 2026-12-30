@@ -1,5 +1,5 @@
 # The owl beside the clock, as a person finds it: in the taskbar, or behind the small arrow. For test/tray.mjs, with Windows PowerShell.
-# powershell -File test/tray.ps1 count | press | menu | move | shut | names | languages | screen '1920 1080 2' (its size, and steps from 100%), and for what is in the open menu: choose 'Pause all'
+# powershell -File test/tray.ps1 count | press | menu | move | shut | names | screen '1920 1080 2' (its size, and steps from 100%), and for what is in the open menu: choose 'Pause all'
 param([string]$do = 'count', [string]$name = 'AnyOwl')
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
@@ -41,8 +41,6 @@ namespace Win {
       s.Type = -4; s.Size = 24; s.Least += steps; // From the smallest, which is 100%.
       return "size " + size + ", scale " + was + ", " + read + " " + DisplayConfigSetDeviceInfo(ref s);
     }
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool GetUserPreferredUILanguages(uint how, out uint many, char[] text, ref uint room);
-    public static string Languages() { uint n, room = 500; var t = new char[500]; GetUserPreferredUILanguages(8, out n, t, ref room); return n + " " + new string(t, 0, (int)room).Replace('\0', ' '); }
     // What is in the menu that is open: the words, whether it can be pressed, and where.
     public static List<object[]> Menu() {
       var all = new List<object[]>(); var w = FindWindowW("#32768", IntPtr.Zero); if (w == IntPtr.Zero) return all;
@@ -57,7 +55,6 @@ namespace Win {
 }
 '@
 [Win.Mouse]::SetProcessDpiAwarenessContext([IntPtr](-4)) | Out-Null
-if ($do -eq 'languages') { "$([Win.Mouse]::Languages())"; exit }
 if ($do -eq 'screen') { $n = $name -split ' '; [Win.Mouse]::Screen($n[0], $n[1], $n[2]); exit }
 $root = [Windows.Automation.AutomationElement]::RootElement
 $under = [Windows.Automation.TreeScope]::Descendants
@@ -73,10 +70,14 @@ function Arrow { All (Window 'Shell_TrayWnd') | Where-Object { $_.Current.Name -
 $arrow = Arrow
 if ($do -ne 'choose' -and $do -ne 'names' -and $arrow -and -not (Hidden)) { Click $arrow 2 4; Start-Sleep -Milliseconds 1500 }
 $owl = if ($do -eq 'choose') { 'AnyOwl' } else { $name }
-$owls = @(@(All (Window 'Shell_TrayWnd')) + @(All (Hidden)) | Where-Object { $_ -and $_.Current.Name -like "$owl*" -and $_.Current.ControlType.ProgrammaticName -match 'Button|ListItem' })
+function Owls { @(@(All (Window 'Shell_TrayWnd')) + @(All (Hidden)) | Where-Object { $_ -and $_.Current.Name -like "$owl*" -and $_.Current.ControlType.ProgrammaticName -match 'Button|ListItem' }) }
+$owls = @(Owls)
+function Placed { $owls | Where-Object { -not [double]::IsInfinity($_.Current.BoundingRectangle.X) } }
+# What is behind the arrow may just have been closed.
+if ($owls -and -not (Placed) -and $arrow) { Click $arrow 2 4; Start-Sleep -Milliseconds 1500; $owls = @(Owls) }
 # An older taskbar does not say what is in it, only where.
 $place = if (-not $owls -and $do -ne 'choose' -and (Test-Path "$env:ANYOWL_HOME\owl")) { [Win.Mouse]::Owl([long](Get-Content "$env:ANYOWL_HOME\owl")) }
-$it = if ($owls) { $owls[0] } elseif ($place) { , @(($place[0] + $place[2] / 2), ($place[1] + $place[3] / 2)) }
+$it = if ($owls) { Placed | Select-Object -First 1 } elseif ($place) { , @(($place[0] + $place[2] / 2), ($place[1] + $place[3] / 2)) }
 switch ($do) {
   'count' { if ($place) { "1"; "(older taskbar) at $place" } else { "$($owls.Count)"; $owls | ForEach-Object { "$($_.Current.Name) at $($_.Current.BoundingRectangle)" } } }
   'press' { Click $it 2 4 }

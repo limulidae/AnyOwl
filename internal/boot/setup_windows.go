@@ -73,8 +73,14 @@ func read(root syscall.Handle, key, name string) string {
 // Icon is for a Mac. On Windows it is a part of the program.
 func Icon() []byte { return nil }
 
+// speaks is for a test, since Windows changes its language only when somebody signs in.
+var speaks string
+
 // Languages are those in which this person has Windows, the first one first.
 func Languages() []string {
+	if speaks != "" {
+		return []string{speaks}
+	}
 	ask := kernel.NewProc("GetUserPreferredUILanguages")
 	b := make([]uint16, 1000)
 	n, all := uint32(len(b)), uint32(0)
