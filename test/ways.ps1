@@ -176,7 +176,7 @@ if ($what -eq 'warnings') {
   $got = "$env:USERPROFILE\Downloads\AnyOwl-$as.msi"; New-Item -Force -ItemType Directory (Split-Path $got) | Out-Null; Copy-Item $new $got
   Set-Content -Path $got -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3`r`nReferrerUrl=https://github.com/limulidae/AnyOwl`r`nHostUrl=https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-$as.msi"
   New-Item -Force HKLM:\Software\Policies\Microsoft\Windows\OOBE | New-ItemProperty -Name DisablePrivacyExperience -Value 1 | Out-Null
-  Get-Process WWAHost, UserOOBEBroker, CloudExperienceHost* -ErrorAction SilentlyContinue | ForEach-Object { "ends $($_.Name)"; $_ } | Stop-Process -Force
+  Get-Process WWAHost, UserOOBEBroker, CloudExperienceHost* -ErrorAction SilentlyContinue | Stop-Process -Force
   Start-Sleep 3
   Picture 'before'
   Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
@@ -206,13 +206,14 @@ if ($what -eq 'smart') { # Smart App Control: a new Windows 11 may refuse every 
   Start-Sleep 5
   Get-MpComputerStatus -ErrorAction SilentlyContinue | Select-Object SmartAppControlState | Format-List | Out-String
   Msi /i "`"$new`"" /qn; State 'with Smart App Control'
+  Clean; '#### install.ps1'; powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-Content -Raw install.ps1 | iex" 2>&1 | Out-String
   Picture 'smart'
-  Get-WinEvent -LogName Microsoft-Windows-CodeIntegrity/Operational -MaxEvents 15 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id) $("$($_.Message)" -replace '\s+', ' ')".Substring(0, 250) }
+  Get-WinEvent -LogName Microsoft-Windows-CodeIntegrity/Operational -MaxEvents 15 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id) $("$($_.Message)" -replace '\s+', ' ')".PadRight(250).Substring(0, 250) }
 }
 if ($what -eq 'held') {
   function Line($script, $shell) { $env:ANYOWL_FROM = "$PWD\dist\new"; "--- $script in $shell"; & $shell -NoProfile -ExecutionPolicy Bypass -Command "Get-Content -Raw $script | iex" 2>&1 | Out-String; "ended with $LASTEXITCODE"; State 'then' }
   # Holds a file as a virus scanner or a backup does: nobody may write, move or delete it.
-  function Hold($file, $share, $seconds) { Start-Process pwsh -WindowStyle Hidden -ArgumentList "-NoProfile -Command `"`$f = [IO.File]::Open('$file', 'Open', 'Read', '$share'); Start-Sleep $seconds`"" }
+  function Hold($file, $share, $seconds) { $script:holder = Start-Process pwsh -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile -Command `"`$f = [IO.File]::Open('$file', 'Open', 'Read', '$share'); Start-Sleep $seconds`"" }
   foreach ($script in 'install.ps1') {
     foreach ($case in @('None', 12), @('None', 90)) {
       $share = $case[0]; "#### $script, held by another program that shares $share, for $($case[1]) s"
@@ -222,7 +223,7 @@ if ($what -eq 'held') {
       Hold "$mine\anyowlw.exe" $share $case[1]; Start-Sleep 2
       $began = Get-Date; Line $script pwsh; "   $([int]((Get-Date) - $began).TotalSeconds) s"
       if (Test-Path "$env:TEMP\AnyOwl-install.log") { Select-String -Path "$env:TEMP\AnyOwl-install.log" -Pattern '1310|1306|in use|being held|^AnyOwl:' | Select-Object -First 6 | ForEach-Object { "   log: $($_.Line)" }; Remove-Item "$env:TEMP\AnyOwl-install.log" }
-      Get-Process pwsh | Where-Object Id -ne $PID | Stop-Process -Force; Start-Sleep 1; Clean
+      Stop-Process $holder -Force -ErrorAction SilentlyContinue; Start-Sleep 1; Clean
     }
   }
 }
@@ -247,7 +248,7 @@ if ($what -eq 'log') { # The newest code over the version that is out, with what
   Copy-Item "$env:TEMP\msi.log" "$env:TEMP\first.log"; State 'then'
   Msi /x @(Listed)[0].PSChildName /qn; Msi /i "`"$new`"" /qn; Start-Sleep 3
   Start-Process pwsh -WindowStyle Hidden -ArgumentList "-NoProfile -Command `"`$f = [IO.File]::Open('$mine\LICENSE', 'Open', 'Read', 'None'); Start-Sleep 20`""; Start-Sleep 2
-  Msi /i "`"$next`"" /qn; foreach ($i in 1..6) { Start-Sleep 1; Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | ForEach-Object { "   $i s: $($_.CommandLine)".Substring(0, 120) } }; State 'it could not be installed, and the old one goes on'; Start-Sleep 12
+  Msi /i "`"$next`"" /qn; foreach ($i in 1..6) { Start-Sleep 1; Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | ForEach-Object { "   $i s: $($_.CommandLine)".PadRight(200).Substring(0, 200) } }; State 'it could not be installed, and the old one goes on'; Start-Sleep 12
   Get-Content "$env:TEMP\msi.log" | Select-String -Pattern 'Again|InProgress|Rollback:|Action ended .*INSTALL|1721|1722|-- Error|Fatal' -Context 0, 1 | Select-Object -Last 40 | Out-String -Width 260
   State 'then'
   Clean
