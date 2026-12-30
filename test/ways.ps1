@@ -286,6 +286,11 @@ if ($what -eq 'bar') { # The owl beside the clock, with the newest code, and wha
   Get-Content -Raw build.ps1 | Invoke-Expression
   Seen 'first'
   Get-Process WWAHost, UserOOBEBroker, CloudExperienceHost* -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 15; Seen 'questions-away'
-  Get-Process explorer -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 5; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer }; Start-Sleep 25; Seen 'explorer-again'
+Add-Type -Namespace W -Name M -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint what, int x, int y, uint data, IntPtr more);'
+  [Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 2; Picture 'start-away'
+  # The arrow beside the clock, from the keyboard: to the taskbar's corner, and open.
+  [Windows.Forms.SendKeys]::SendWait('^{ESC}'); Start-Sleep 1; [Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
+  $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+  [W.M]::SetCursorPos($b.Width - 194, $b.Height - 24) | Out-Null; Start-Sleep 1; [W.M]::mouse_event(2, 0, 0, 0, 0); [W.M]::mouse_event(4, 0, 0, 0, 0); Start-Sleep 3; Seen 'arrow'
 }
 exit 0
