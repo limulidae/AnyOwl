@@ -81,8 +81,9 @@ type Server struct {
 	tickets  map[string]ticket
 	setups   setups
 	installs installs
-	choosing sync.Mutex     // One window for choosing a folder is enough.
-	Leave    func(all bool) // Removes AnyOwl from this computer, with all it remembers or without.
+	heard    map[string]time.Time // When each program on this computer last asked for something. Under mu.
+	choosing sync.Mutex           // One window for choosing a folder is enough.
+	Leave    func(all bool)       // Removes AnyOwl from this computer, with all it remembers or without.
 	Newer    update.Adapters
 	Program  update.Program
 	new      map[string][]string // What this version brought, in each language.
@@ -99,7 +100,7 @@ type ticket struct {
 }
 
 func New(k *keep.Keeper, d *desk.Desk, l *line.Lines, port int, end func()) *Server {
-	return &Server{quit: end, d: d, k: k, l: l, links: map[string]*Link{}, port: port, tickets: map[string]ticket{}}
+	return &Server{quit: end, d: d, k: k, l: l, links: map[string]*Link{}, heard: map[string]time.Time{}, port: port, tickets: map[string]ticket{}}
 }
 
 // New takes what this version brought: pack/new.json.
@@ -258,6 +259,9 @@ func (s *Server) app(f func(http.ResponseWriter, *http.Request, keep.App)) http.
 			}
 			return
 		}
+		s.mu.Lock()
+		s.heard[a.ID] = time.Now()
+		s.mu.Unlock()
 		f(w, r, a)
 	}
 }

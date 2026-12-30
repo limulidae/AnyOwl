@@ -51,7 +51,7 @@ function needed(mine, good) {
   for (const a of mine) {
     const broken = a.state.trouble && a.state.trouble.code === 'ai_failed' // It worked here before, or it would not be shown.
     if (!broken && good.length && S.ai.indexOf(a) > S.ai.indexOf(good[0]) && !S.apps.some(x => x.ai === a.id)) continue
-    if (ready(a) || a.off || doing(a) || !a.looked || !a.state.found) continue
+    if (ready(a) || a.off || doing(a) || !a.looked || !a.state.found || a.state.slow) continue
     const code = a.state.trouble && a.state.trouble.code, stuck = a.setup && a.setup.code === 'same'
     const what = stuck || code === 'ai_too_new' ? 'wait' : code === 'ai_too_old' ? 'update' : code === 'not_signed_in' && a.way === 'key' ? 'key' : code ? 'look' : a.way === 'local' ? 'model' : 'signin'
     return [t('need.' + what, { name: a.name }), good.length ? t('home.others', { ai: good[0].name }) : t(S.apps.length ? 'home.not_now' : 'home.almost_how')]
@@ -120,7 +120,7 @@ function aiWire(a) {
   return wire(id, kind + (isFresh(id) ? ' fresh' : ''))
 }
 function appWire(a) {
-  const id = 'app ' + a.id, kind = a.paused ? 'none' : !linked(a) ? 'down' : S.going.some(g => g.app === a.id && g.ai) || arriving('app', a.id) ? 'on used' : 'on'
+  const id = 'app ' + a.id, kind = a.paused ? 'none' : !linked(a) ? 'down' : a.open === 'closed' ? 'rest' : S.going.some(g => g.app === a.id && g.ai) || arriving('app', a.id) ? 'on used' : 'on'
   return wire(id, kind + (isFresh(id) ? ' fresh' : ''))
 }
 
@@ -160,7 +160,9 @@ function appState(a) {
   const run = S.going.filter(g => g.app === a.id)
   if (run.length) return ['busy', t(run.every(g => g.writing) ? 'state.answered' : 'state.asking')]
   if (a.kind === 'phone') return phoneState(a)
-  if (a.kind !== 'site' || l.on) return ['good', t('state.connected')]
+  // Of a program here AnyOwl says that it is open or closed only where it can see that.
+  if (a.kind !== 'site') return a.open === 'open' ? ['good', t('state.open')] : a.open ? ['off', t('state.closed')] : ['can', t('state.allowed')]
+  if (l.on) return ['good', t('state.connected')]
   return l.trouble === 'site_cut' ? ['bad', t('state.cut')] : ['wait', t('state.connecting')]
 }
 const whereOf = a => a.kind === 'phone' ? onPhone(a) : a.kind !== 'site' ? t('app.local') : [host(a.site), h('span', { class: 'account' }, a.account)]
@@ -169,8 +171,8 @@ function appCard(a, i) {
   const id = 'app ' + a.id, now = S.going.filter(g => g.app === a.id), l = a.line || {}
   const down = a.kind === 'site' && !l.on && l.trouble && !a.paused && !S.settings.paused, cut = l.trouble === 'site_cut'
   // Where there is little room, those of which there is nothing to say get one line each.
-  const still = i > 2 && linked(a) && !a.paused && !now.length && !isFresh(id)
-  return h('article', { class: 'thing app' + (still ? ' still' : '') + (isFresh(id) ? ' fresh' : '') + (linked(a) && !a.paused ? '' : ' none') + (now.length || arriving('app', a.id) ? ' talk ' + shadeOf(a) : ''), key: a.id, 'data-at': id },
+  const has = installedOf(a), still = i > 2 && linked(a) && !a.paused && !now.length && !isFresh(id) && !has
+  return h('article', { class: 'thing app' + (still ? ' still' : '') + (isFresh(id) ? ' fresh' : '') + (linked(a) && !a.paused && a.open !== 'closed' ? '' : ' none') + (now.length || arriving('app', a.id) ? ' talk ' + shadeOf(a) : ''), key: a.id, 'data-at': id },
     h('button', { class: 'open', onclick: () => sheet(() => appSheet(a.id)) },
       face(a.name),
       h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, whereOf(a))),
@@ -178,10 +180,13 @@ function appCard(a, i) {
     now.map(g => h('div', { class: 'asking', key: g.id }, h('span', { class: 'title' }, g.ai && h('b', {}, nameOf(g.ai) + ' '), g.title || t('log.private')), button(t('stop'), () => act(g.id, () => call('POST', '/ui/stop', { app: a.id, id: g.id })), 'small'))),
     down && h('div', { class: 'next' }, h('p', {}, cut ? t('app.cut') : wrong(l.trouble)), h('div', {}, cut ? button(t('remove'), () => removeApp(a), 'small') : button(t('state.again'), () => act('again ' + a.id, () => call('POST', `/ui/apps/${a.id}/again`)), 'small'))),
     phoneNext(a),
-    a.paused && h('div', { class: 'next' }, h('div', {}, button(t('go_on'), () => pauseApp(a), 'main small'))),
+    a.paused && h('div', { class: 'next' }, h('div', {}, button(t('go_on'), () => pauseApp(a), 'main small'), has && opens(has))),
     !down && !a.paused && !now.length && h('div', { class: 'does' },
-      h('small', {}, new Date(a.last).getFullYear() > 2000 ? t('app.last', { ago: ago(a.last) }) : t('app.never'))))
+      h('small', {}, new Date(a.last).getFullYear() > 2000 ? t('app.last', { ago: ago(a.last) }) : t('app.never')), has ? opens(has) : a.kind === 'site' && toSite(a)))
 }
+
+// toSite opens the website that an app is.
+const toSite = a => h('a', { class: 'button small plain', href: a.site.replace(/^ws/, 'http').replace(/^(\w+:\/\/[^/]+).*/, '$1/'), target: '_blank', rel: 'noreferrer' }, t('install.open'))
 
 const pauseApp = a => act('pause ' + a.id, () => call('PATCH', '/ui/apps/' + a.id, { paused: !a.paused }))
 const removeApp = a => ask(() => ({ title: t('app.remove_title', { name: a.name }), words: t('app.remove_words'), yes: t('remove'), kind: 'danger', act: () => call('DELETE', '/ui/apps/' + a.id) }))
@@ -195,15 +200,16 @@ const appRights = a => rightsOf(a.id, { ...a.rights, folders: a.rights.folders |
 function appSheet(id) {
   const a = S.apps.find(x => x.id === id)
   if (!a) { setTimeout(shut); return h('div', {}) }
-  const r = appRights(a)
+  const r = appRights(a), has = installedOf(a)
   if (r.changed && !r.timer) r.timer = setTimeout(keepRights, 800, id, r)
   return h('div', { class: 'about' }, h('h2', {}, a.name), h('p', { class: 'from' }, light(...appState(a)), h('span', {}, whereOf(a))),
+    h('div', { class: 'does' }, has ? opens(has, 'main small') : a.kind === 'site' ? toSite(a) : h('small', {}, t('app.elsewhere'))),
     h('h3', {}, t('gives.title')),
     allowed(id, r, a.kind),
-    installedOf(a) && installedRow(installedOf(a)),
+    has && installedRow(has),
     a.kind === 'phone' && a.came && h('p', { class: 'note' }, t('phone.came', { ago: ago(a.came) })),
     h('p', { class: 'note' }, t('app.today', { n: a.today }), ' ', button(t('usage.see'), async () => { view = 'usage'; chosenDay = ''; await loadUsage(); sheet(() => useSheet(a.id)) }, 'link')),
-    h('div', { class: 'actions' }, button(a.paused ? t('go_on') : t('pause'), () => pauseApp(a), a.paused ? 'main' : 'plain'), button(t('remove'), () => removeApp(a), 'danger')))
+    h('div', { class: 'actions' }, button(a.paused ? t('go_on') : t('pause'), () => pauseApp(a), a.paused ? 'main' : 'plain'), has ? uninstall(has) : button(t('remove'), () => removeApp(a), 'danger')))
 }
 
 // keepRights saves what was changed, as soon as it was: what the page shows is what holds.

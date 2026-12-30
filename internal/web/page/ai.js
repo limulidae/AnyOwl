@@ -31,10 +31,14 @@ const partOf = (n, whole, unit) => t('plan.part', { n: /^[A-Z]{3}$/.test(unit ||
 
 // purse is what an AI says of balances and of what was spent, a line for each. What is left comes first.
 const purse = a => [...a.money].sort((x, y) => (y.kind === 'balance') - (x.kind === 'balance')).map(m => {
+  const several = m.kind === 'balance' && balances(a).length > 1
+  if (m.kind === 'balance' && !balances(a).includes(m)) return null
   const n = m.kind === 'tokens' ? amount(m.amount) : amountOf(m.amount, m.in), key = 'money.' + m.kind + (m.last ? '_' + m.last.replace(' ', '_') : '')
-  return h('div', { key: key + (m.in || '') }, h('dt', {}, t(text(key) ? key : 'money.' + m.kind)), h('dd', {}, m.whole ? partOf(m.amount, m.whole, m.in) : n, new Date(m.resets) > new Date() && h('small', {}, ' · ' + t('plan.anew', { when: when(m.resets) }))))
+  return h('div', { key: key + (m.in || '') }, h('dt', {}, several ? t('money.balance_in', { unit: m.in }) : t(text(key) ? key : 'money.' + m.kind)), h('dd', {}, m.whole ? partOf(m.amount, m.whole, m.in) : n, new Date(m.resets) > new Date() && h('small', {}, ' · ' + t('plan.anew', { when: when(m.resets) }))))
 })
-const balance = a => a.money.find(m => m.kind === 'balance')
+// balances are those with something in them, and an empty one only where there is no other.
+const balances = a => { const all = a.money.filter(m => m.kind === 'balance'), some = all.filter(m => m.amount !== 0); return some.length ? some : all.slice(0, 1) }
+const balance = a => balances(a)[0]
 
 // planSheet is what the company's own page on the plan or the key shows, as far as the AI tells it. What it does not tell is said, with
 // the way to that page.
@@ -68,6 +72,7 @@ function aiState(a) {
   if (code === 'ai_too_old') return ['wait', t('ai.old')]
   if (code === 'ai_too_new') return ['wait', t('ai.new')]
   if (code === 'not_signed_in' && a.way === 'key') return ['bad', t('ai.key_refused')]
+  if (s.slow && !ready(a)) return ['look', t('ai.slow')]
   if (code) return ['bad', t('ai.broken')]
   if (!s.found) return ['off', a.way === 'local' ? t('ai.not_running') : t('ai.not_here')]
   if (!s.signedIn) return ['wait', a.way === 'local' ? t('ai.no_model') : t('ai.signed_out')]
@@ -101,7 +106,10 @@ function next(a) {
   }
   if (!a.looked || a.off || ready(a)) return null
   if (code === 'ai_too_old') return a.newer.state === 'latest' ? row(t('setup.same', { name })) : row(t('ai.old_words'), a.update && setButton(a, 'update', a.newer.version && t('ai.update_to', { version: a.newer.version })))
-  if (code === 'ai_too_new') return row(t('ai.new_words'), pressing('newer', t('ai.look'), () => call('POST', '/ui/adapters', {}), 'small'))
+  if (s.slow) return row(t('ai.slow_words', { name }))
+  // One button: a newer AnyOwl where there is one, and otherwise another look, for what AnyOwl can learn and at the program itself.
+  if (code === 'ai_too_new') return row(t('ai.new_words', { name, version: s.version, known: s.known }), S.renew && !S.renew.step ? pressing('newer', t('ai.new_owl', { version: S.renew.version }), press(), 'main small')
+    : pressing('look ' + a.id, t('ai.look'), async () => { if (S.adapters.can) await call('POST', '/ui/adapters', {}).catch(() => {}); await call('POST', `/ui/ai/${a.id}/look`) }, 'small'))
   if (code === 'not_signed_in' && a.way === 'key') return row('', button(t('ai.other_key'), () => keyFor(a.id), 'main small'))
   if (code) return row(a.way === 'subscription' ? t('ai.broken_words', { name }) : s.trouble.words, pressing('look ' + a.id, t('setup.again'), () => call('POST', `/ui/ai/${a.id}/look`), 'small'), a.install && a.way === 'subscription' && !s.version && setButton(a, 'install', t('setup.anew'), 'small plain'))
   if (!s.found) return a.install && a.way === 'subscription' ? row('', setButton(a, 'install')) : null

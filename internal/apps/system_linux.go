@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+
+	"github.com/limulidae/AnyOwl/internal/keep"
 )
 
 // foreign has nothing to do here: no Linux keeps such a mark.
@@ -78,6 +80,55 @@ func unpack(file, to, _ string) (string, error) {
 	}
 	return program, nil
 }
+
+func (a Installed) program(folder string) string { return filepath.Join(folder, a.Open) }
+
+// is tells whether what runs is this app.
+func (a Installed) is(folder, at string) bool { return at == filepath.Join(folder, a.Open) }
+
+// programs are the files that run, as the person's own: the program, and where a script runs, the script.
+func programs([]Installed) []string {
+	var out []string
+	all, _ := filepath.Glob("/proc/[0-9]*")
+	for _, p := range all {
+		if at, err := os.Readlink(p + "/exe"); err == nil {
+			out = append(out, strings.TrimSuffix(at, " (deleted)"))
+			if b, err := os.ReadFile(p + "/cmdline"); err == nil {
+				if words := strings.Split(string(b), "\x00"); len(words) > 1 {
+					out = append(out, words[1])
+				}
+			}
+		}
+	}
+	return out
+}
+
+// enter writes an entry for the menu of the desktop. A picture that lies beside the program is its icon.
+func enter(a Installed, folder string) (string, error) {
+	data := os.Getenv("XDG_DATA_HOME")
+	if data == "" {
+		h, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		data = filepath.Join(h, ".local", "share")
+	}
+	at := filepath.Join(data, "applications", keep.Name+"-"+a.ID+".desktop")
+	if err := os.MkdirAll(filepath.Dir(at), 0o755); err != nil {
+		return "", err
+	}
+	icon := "application-x-executable"
+	for _, like := range []string{"*.svg", "*.png"} {
+		if found, _ := filepath.Glob(filepath.Join(filepath.Dir(a.program(folder)), like)); len(found) > 0 && icon[0] != '/' {
+			icon = found[0]
+		}
+	}
+	quoted := strings.NewReplacer(`\`, `\\\\`, `"`, `\\"`, "`", "\\\\`", `$`, `\\$`, `%`, `%%`).Replace(a.program(folder))
+	plain := strings.NewReplacer(`\`, `\\`)
+	return at, os.WriteFile(at, []byte("[Desktop Entry]\nType=Application\nName="+plain.Replace(a.Name)+"\nComment="+plain.Replace(a.About)+"\nExec=\""+quoted+"\"\nIcon="+plain.Replace(icon)+"\nCategories=Utility;\n"), 0o644)
+}
+
+func leave(a Installed, _ string) { _ = os.Remove(a.Menu) }
 
 // open starts it apart from AnyOwl: it goes on when AnyOwl ends.
 func open(at string) error {

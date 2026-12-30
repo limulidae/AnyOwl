@@ -44,6 +44,12 @@ Each file is the app itself, ready to run. It is not an installer, because AnyOw
 
 Text files, such as a licence, may lie beside the app in the `.zip` and the `.tar.gz`.
 
+If the person opens your app while it runs, bring its window or page to the front instead of starting a second one. The AnyOwl page has a button for this.
+
+## Where the person finds it
+
+AnyOwl puts the app where the system lists programs: in the Start menu on Windows, in the **Applications** folder of the person's home folder on a Mac, and in the menu of a Linux desktop. On Linux, a `.png` or `.svg` that lies beside the program is its icon. The AnyOwl page shows whether the app is open and has a button that opens it. When the person removes the app, all of this goes with it.
+
 ## What the person sees
 
 If the file names one app, there is nothing to choose. If it names more, the person ticks the ones they want. Before anything is downloaded, AnyOwl says whose repository it is and that AnyOwl has not checked the app. Then the person presses **Install**, or does not.

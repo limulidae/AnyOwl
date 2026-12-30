@@ -49,7 +49,8 @@ const (
 	Offline   = "offline"
 	Changed   = "changed" // The file is not the one that GitHub knows.
 	Disk      = "disk"
-	Open      = "open" // The app runs, so its files cannot be taken away.
+	Open      = "open"  // The app runs, so its files cannot be taken away.
+	Moved     = "moved" // The person put it somewhere else, or deleted it.
 )
 
 func fail(code string, err error) error { return &Trouble{code, err} }
@@ -80,6 +81,9 @@ type Installed struct {
 	Repo  string `json:"repo"`
 	Tag   string `json:"tag"`
 	Open  string `json:"open"` // What is opened, in the app's folder.
+	// Menu is what the system shows among the person's programs, so that they find the app without AnyOwl: an entry that opens it, or on a
+	// Mac the app itself, which has to be where the others are.
+	Menu string `json:"menu,omitempty"`
 }
 
 // Store is the folder with the installed apps: each in one of its own.
@@ -339,10 +343,10 @@ func (s Store) Install(ctx context.Context, l List, o Offer, far func(int)) (Ins
 	if a.Open, err = unpack(file, put, from); err != nil {
 		return a, err
 	}
-	b, _ := json.Marshal(a)
-	if err := os.WriteFile(filepath.Join(put, "app.json"), b, 0o600); err != nil {
+	if err := a.write(put); err != nil {
 		return a, fail(Disk, err)
 	}
+	had, _ := s.one(a.ID)
 	to, was := filepath.Join(s.Dir, a.ID), filepath.Join(room, "was")
 	if err := os.Rename(to, was); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return a, fail(Open, err)
@@ -351,7 +355,53 @@ func (s Store) Install(ctx context.Context, l List, o Offer, far func(int)) (Ins
 		_ = os.Rename(was, to)
 		return a, fail(Disk, err)
 	}
-	return a, nil
+	if had.Menu != "" {
+		_ = os.RemoveAll(had.Menu)
+	}
+	return s.enter(a), nil
+}
+
+func (a Installed) write(folder string) error {
+	b, _ := json.Marshal(a)
+	return keep.WriteFile(filepath.Join(folder, "app.json"), b)
+}
+
+// enter puts an app among the person's programs. Where that does not work, it is opened on the page as before.
+func (s Store) enter(a Installed) Installed {
+	at, err := enter(a, filepath.Join(s.Dir, a.ID))
+	if err != nil {
+		return a
+	}
+	if a.Menu = at; a.write(filepath.Join(s.Dir, a.ID)) != nil {
+		leave(a, filepath.Join(s.Dir, a.ID))
+		a.Menu = ""
+	}
+	return a
+}
+
+// file is what an app is called where files are listed.
+func (a Installed) file() string {
+	return strings.TrimRight(strings.TrimSpace(strings.Map(func(r rune) rune {
+		if strings.ContainsRune(`<>:"/\|?*`, r) {
+			return '-'
+		}
+		return r
+	}, a.Name)), ". ")
+}
+
+// free is the first of these names that nothing has yet: no other program loses its place.
+func free(folder, name, end string) string {
+	for _, more := range []string{"", " (AnyOwl)", " (AnyOwl 2)", " (AnyOwl 3)"} {
+		if at := filepath.Join(folder, name+more+end); !there(at) {
+			return at
+		}
+	}
+	return ""
+}
+
+func there(at string) bool {
+	_, err := os.Lstat(at)
+	return err == nil
 }
 
 func download(ctx context.Context, from, to string, o Offer, far func(int)) error {
@@ -409,7 +459,32 @@ func (s Store) Start(id string) error {
 	if !ok {
 		return os.ErrNotExist
 	}
-	return open(filepath.Join(s.Dir, a.ID, a.Open))
+	at := a.program(filepath.Join(s.Dir, a.ID))
+	if !there(at) {
+		return fail(Moved, os.ErrNotExist)
+	}
+	return open(at)
+}
+
+// Running are the apps whose program runs now, by their id.
+func (s Store) Running() map[string]bool {
+	all, out := s.All(), map[string]bool{}
+	if len(all) == 0 {
+		return out
+	}
+	dir, err := filepath.EvalSymlinks(s.Dir)
+	if err != nil {
+		dir = s.Dir
+	}
+	runs := programs(all)
+	for _, a := range all {
+		if slices.ContainsFunc(runs, func(at string) bool {
+			return a.is(filepath.Join(s.Dir, a.ID), at) || a.is(filepath.Join(dir, a.ID), at)
+		}) {
+			out[a.ID] = true
+		}
+	}
+	return out
 }
 
 // Remove takes an app away, with its whole folder. It gives the app that is gone.
@@ -428,8 +503,12 @@ func (s Store) Remove(id string) (Installed, error) {
 		_ = os.Remove(room)
 		return a, fail(Open, err)
 	}
+	if a.Menu != "" {
+		_ = os.RemoveAll(a.Menu)
+	}
 	if err := os.RemoveAll(room); err != nil {
 		if _, e := os.Stat(filepath.Join(room, "app", "app.json")); e == nil && os.Rename(filepath.Join(room, "app"), at) == nil {
+			s.enter(a)
 			return a, fail(Open, err)
 		}
 		go func() { // Windows may still look at a program that has just ended.
@@ -444,12 +523,26 @@ func (s Store) Remove(id string) (Installed, error) {
 	return a, nil
 }
 
-// Tidy takes away what an installation left that was cut off.
+// Clear takes everything of all apps out of the person's programs, when AnyOwl goes with all that it brought.
+func (s Store) Clear() {
+	for _, a := range s.All() {
+		if a.Menu != "" {
+			_ = os.RemoveAll(a.Menu)
+		}
+	}
+}
+
+// Tidy takes away what an installation left that was cut off, and puts an app among the person's programs that an older AnyOwl installed.
 func (s Store) Tidy() {
 	for _, like := range []string{".new-*", ".old-*"} {
 		found, _ := filepath.Glob(filepath.Join(s.Dir, like))
 		for _, f := range found {
 			_ = os.RemoveAll(f)
+		}
+	}
+	for _, a := range s.All() {
+		if a.Menu == "" {
+			s.enter(a)
 		}
 	}
 }

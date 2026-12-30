@@ -50,6 +50,10 @@ func playing() bool {
 		if line, err := bufio.NewReader(os.Stdin).ReadString('\n'); err == nil || line != "" {
 			_ = os.WriteFile(self+".installed", nil, 0o600)
 		}
+	case "but the version": // As a program that is cold, on a slow computer.
+		if _, err := os.Stat(self + ".cold"); err == nil && !strings.Contains(strings.ToLower(strings.Join(os.Args[1:], " ")), "version") {
+			time.Sleep(3 * time.Second)
+		}
 	case "forever":
 		time.Sleep(time.Hour)
 	}
@@ -198,6 +202,26 @@ func TestProgramIsWhatItsNameSays(t *testing.T) {
 					t.Errorf("version %s of the program itself: %+v, %+v", version, st, st.Trouble)
 				}
 			}
+			// One that answers late is not told as too new, and is there as soon as it answers.
+			t.Run("one that is slow", func(t *testing.T) {
+				defer func(a, b time.Duration) { most, bored = a, b }(most, bored)
+				most, bored = time.Second, time.Second
+				next := s.Program.Tested[len(s.Program.Tested)-1] + "1" // Not among the tested ones, so it is checked.
+				r := real(s, next)
+				r.Waits = "but the version"
+				one, file := plays(t, name, r)
+				_ = os.WriteFile(file+".cold", nil, 0o600)
+				c := &CLI{Finder: Finder{Apart: t.TempDir(), Paths: func() []string { return []string{one} }}}
+				st := c.Look(context.Background(), specs, Set{})
+				if !st.Found || !st.Slow || st.Trouble == nil || st.Trouble.Code != Down {
+					t.Errorf("while it is slow: %+v, %+v", st, st.Trouble)
+				}
+				_ = os.Remove(file + ".cold")
+				most, bored = time.Minute, time.Minute
+				if st := c.Look(context.Background(), specs, Set{}); !st.SignedIn || st.Slow || st.Trouble != nil {
+					t.Errorf("when it answers: %+v, %+v", st, st.Trouble)
+				}
+			})
 			for what, r := range map[string]role{
 				// As Visual Studio Code puts one on PATH, for Copilot.
 				"a stand-in that offers to install":       {Else: s.Name + " was not found. Run " + name + " in a terminal to install it.", Code: 1},

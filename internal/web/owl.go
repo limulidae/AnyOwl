@@ -58,7 +58,16 @@ func (s *Server) Owl(ctx context.Context) {
 	tray.Run(ctx, s.k.Dir, views, s.pressed)
 }
 
+// openPrefix begins what a line of the owl's menu is called that opens an app.
+const openPrefix = "app "
+
 func (s *Server) pressed(what string) {
+	if id, ok := strings.CutPrefix(what, openPrefix); ok {
+		if s.store().Start(id) != nil {
+			s.show("") // The page says what is wrong with it.
+		}
+		return
+	}
 	switch what {
 	case tray.Open:
 		s.mu.Lock()
@@ -130,6 +139,13 @@ func (s *Server) owl(say says) tray.View {
 	items := []tray.Item{{ID: tray.Open, Text: state}, {ID: tray.Open, Text: edition(say)}, {}, {ID: tray.Open, Main: true, Text: say("home.wake")}, pause}
 	if r := s.renewal(); r != nil && r.Step == "" {
 		items = append(items, tray.Item{ID: tray.Open, Text: say("tray.update", "version", r.Version)})
+	}
+	if installed, _ := s.opened(); len(installed) > 0 {
+		var each []tray.Item
+		for _, a := range installed {
+			each = append(each, tray.Item{ID: openPrefix + a.ID, Text: a.Name})
+		}
+		items = append(items, tray.Item{Text: say("tray.apps"), Sub: each})
 	}
 	quit := []tray.Item{{Text: say("tray.quit_apps")}, {Text: say("tray.quit_back_" + runtime.GOOS)}}
 	if boot.Installed() {

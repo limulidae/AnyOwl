@@ -42,6 +42,7 @@ type held struct {
 	fit      string
 	other    time.Time // When it did not answer as this AI does. It is asked again after a while.
 	said     string
+	slow     time.Duration // It did not answer within this time. That says nothing about its version.
 	spec     Spec
 	trouble  *Trouble
 	version  string
@@ -200,6 +201,10 @@ func (c *CLI) hold(ctx context.Context, specs []Spec, set Set, command []string)
 	c.mu.Lock()
 	h := c.known[name]
 	c.mu.Unlock()
+	patience := patient
+	if h != nil && h.slow > 0 {
+		patience = min(2*h.slow, 2*time.Minute) // The first start after a restart or an update takes long on a slow computer.
+	}
 	if h != nil && (h.other.IsZero() || !was && time.Since(h.other) < time.Minute) {
 		return h
 	}
@@ -216,14 +221,16 @@ func (c *CLI) hold(ctx context.Context, specs []Spec, set Set, command []string)
 	}
 	h = &held{command: command, features: &features{}, fit: FitNone}
 	env := c.environmentOf(specs[0], set, "")
-	patience := patient
 	if was {
-		patience = time.Minute
+		patience = max(patience, time.Minute)
 	}
 	said, err := within(ctx, patience, command, env, specs[0].Program.Version...)
 	if !slices.ContainsFunc(specs, func(s Spec) bool { return regexp.MustCompile(s.Program.Is).MatchString(said) }) {
 		if h.said = keep.Clip(strings.TrimSpace(said), 300); err != nil {
 			h.said = err.Error()
+		}
+		if errors.Is(err, errSlow) {
+			h.slow = patience
 		}
 		// One that did before may be in the middle of an update.
 		h.other, h.trouble = time.Now(), &Trouble{Down, "it did not report its version: " + h.said}
@@ -247,8 +254,15 @@ func (c *CLI) hold(ctx context.Context, specs []Spec, set Set, command []string)
 	case h.spec.Program.tested(h.version):
 		h.fit = FitTested
 	default:
-		if err := c.check(ctx, h, env); err != nil {
+		if err := c.check(ctx, h, env); errors.Is(err, errSlow) {
+			h.slow, h.trouble = patience, &Trouble{Down, "it takes long to answer; AnyOwl asks again by itself"}
+			return h
+		} else if err != nil && Compare(h.version, known(specs)) <= 0 {
+			h.trouble = &Trouble{Down, fmt.Sprintf("version %s did not answer as it should: %v", h.version, err)}
+			return h
+		} else if err != nil {
 			h.trouble = &Trouble{NewProgram, fmt.Sprintf("version %s did not pass the check: %v", h.version, err)}
+			return h // The person can have it checked again.
 		} else {
 			h.fit = FitChecked
 		}
@@ -259,40 +273,55 @@ func (c *CLI) hold(ctx context.Context, specs []Spec, set Set, command []string)
 
 func (c *CLI) check(ctx context.Context, h *held, env []string) error {
 	for _, p := range h.spec.Program.Check {
-		if ok, why := c.probe(ctx, h.command, env, p); !ok {
-			return errors.New(why)
+		if err := c.probe(ctx, h.command, env, p); err != nil {
+			return err
 		}
 	}
 	return nil
 }
 
-func (c *CLI) probe(ctx context.Context, command, env []string, p Probe) (bool, string) {
+// known is the newest version that the adapters are for.
+func known(specs []Spec) (v string) {
+	for _, s := range specs {
+		for _, t := range append(s.Program.Tested, s.Program.From) {
+			if v == "" || Compare(t, v) > 0 {
+				v = t
+			}
+		}
+	}
+	return v
+}
+
+func (c *CLI) probe(ctx context.Context, command, env []string, p Probe) error {
 	said, err := "", error(nil)
-	if len(p.Say) > 0 {
+	if began := time.Now(); len(p.Say) > 0 {
 		listen(command, env, p, nil, func(v any) {
 			b, _ := json.Marshal(v)
 			said = string(b)
 		})
+		if said == "" && time.Since(began) >= bored {
+			return errSlow
+		}
 	} else if said, err = short(ctx, command, env, p.Run...); err != nil {
-		return false, err.Error()
+		return err
 	}
 	for _, w := range p.Has {
 		if !strings.Contains(said, w) {
-			return false, fmt.Sprintf("%q is missing from the output of %q", w, strings.Join(p.Run, " "))
+			return fmt.Errorf("%q is missing from the output of %q", w, strings.Join(p.Run, " "))
 		}
 	}
 	for _, w := range p.Not {
 		if strings.Contains(said, w) {
-			return false, fmt.Sprintf("%q is in the output of %q", w, strings.Join(p.Run, " "))
+			return fmt.Errorf("%q is in the output of %q", w, strings.Join(p.Run, " "))
 		}
 	}
 	if p.JSON != nil {
 		var v any
 		if json.Unmarshal([]byte(said), &v) != nil || !fits(v, p.JSON) {
-			return false, "the program's answer is not the expected one"
+			return errors.New("the program's answer is not the expected one")
 		}
 	}
-	return true, ""
+	return nil
 }
 
 // box says why the program's sandbox does not work on this computer, or "".
@@ -323,7 +352,7 @@ func (c *CLI) box(s Spec) string {
 // Look asks a program what it is and whether someone is signed in. It is asked in its own words and always left to end by
 // itself: ended while it renews a sign-in, it would lose it.
 func (c *CLI) Look(ctx context.Context, specs []Spec, set Set) State {
-	s := State{Adapter: specs[0].Since(), At: time.Now(), Fit: FitNone, Models: []Model{}}
+	s := State{Adapter: specs[0].Since(), At: time.Now(), Fit: FitNone, Known: known(specs), Models: []Model{}}
 	all := c.copies(specs, set)
 	if len(all) == 0 {
 		return s
@@ -331,6 +360,7 @@ func (c *CLI) Look(ctx context.Context, specs []Spec, set Set) State {
 	var first, broken *held
 	for _, command := range all {
 		h, at := c.hold(ctx, specs, set, command), command[len(command)-1]
+		s.Slow = s.Slow || h.slow > 0
 		if !h.other.IsZero() {
 			if s.Other == nil {
 				s.Other = &Other{Path: at, Said: h.said}
@@ -352,7 +382,7 @@ func (c *CLI) Look(ctx context.Context, specs []Spec, set Set) State {
 	if first == nil {
 		return s
 	}
-	s.Found, s.Other = true, nil
+	s.Found, s.Other, s.Slow = true, nil, first.slow > 0
 	c.mu.Lock()
 	s.Whole = first.whole
 	c.mu.Unlock()
@@ -363,7 +393,11 @@ func (c *CLI) Look(ctx context.Context, specs []Spec, set Set) State {
 	s.Adapter, s.Box = first.spec.Since(), c.box(first.spec) == ""
 	env := c.environmentOf(first.spec, set, "")
 	_, s.Apart = c.SignIn(first.spec, set)
-	s.SignedIn, _ = c.probe(ctx, first.command, env, *first.spec.SignedIn)
+	err := c.probe(ctx, first.command, env, *first.spec.SignedIn)
+	if s.SignedIn = err == nil; errors.Is(err, errSlow) {
+		s.Slow, s.Trouble = true, &Trouble{Down, "it takes long to answer; AnyOwl asks again by itself"}
+		return s
+	}
 	if m := first.spec.Models; m != nil {
 		s.Models, s.Usual = c.models(first.command, env, m)
 		s.Called = m.called(s.Usual)
@@ -421,6 +455,9 @@ func (c *CLI) models(command, env []string, m *Models) (out []Model, usual strin
 	return out, usual
 }
 
+// bored is how long a program may take to say what it is listened to for.
+var bored = 45 * time.Second
+
 // listen starts a program for something it says without asking an AI: it is told what to do, and the first line that fits is heard.
 func listen(command, env []string, ask Probe, values map[string]any, hear func(any)) {
 	p, in, from, err := begin(command, ask.Run, env, os.TempDir(), "", nil)
@@ -428,8 +465,8 @@ func listen(command, env []string, ask Probe, values map[string]any, hear func(a
 		return
 	}
 	// With nothing more to come it ends by itself. One that says nothing is not waited for forever.
-	bored := time.AfterFunc(20*time.Second, func() { _ = in.Close() })
-	defer bored.Stop()
+	end := time.AfterFunc(bored, func() { _ = in.Close() })
+	defer end.Stop()
 	values = maps.Clone(values)
 	if values == nil {
 		values = map[string]any{}
@@ -1478,7 +1515,7 @@ func toml(s string) string {
 
 // short runs a program that answers at once, and gives what it said. It is never cut off: see Look.
 func short(ctx context.Context, command, env []string, args ...string) (string, error) {
-	return said(ctx, time.Minute, false, command, env, args...)
+	return said(ctx, most, false, command, env, args...)
 }
 
 // within does the same with what may be no AI at all, and ends it when it takes too long. It hears nothing, so whoever asks whether to
@@ -1521,5 +1558,10 @@ func said(ctx context.Context, patience time.Duration, end bool, command, env []
 	if end {
 		p.stop(nil)
 	}
-	return "", errors.New("it did not answer")
+	return "", errSlow
 }
+
+// most is how long the program of an AI may take for a short answer.
+var most = time.Minute
+
+var errSlow = errors.New("it did not answer")

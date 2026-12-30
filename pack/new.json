@@ -5,6 +5,7 @@
   "list": {
     "en": [
       "Install an app from its address on GitHub.",
+      "Each app has a button that opens it again, and says whether it is open.",
       "Codex and OpenCode show their words while they are written.",
       "Answers begin sooner: the AI's program opens while you still write.",
       "Each AI shows your plan, every limit, and when it starts again.",
@@ -19,6 +20,7 @@
     ],
     "zh-TW": [
       "輸入 GitHub 網址，就能安裝 App。",
+      "每個 App 都有「打開」，也看得出它是不是開著。",
       "Codex 和 OpenCode 會邊寫邊顯示，不用等整段寫完。",
       "回答更快開始：你還在打字，AI 的程式就先打開了。",
       "每個 AI 都看得到方案、每一條用量，和什麼時候重新開始。",

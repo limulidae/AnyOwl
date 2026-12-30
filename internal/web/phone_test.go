@@ -268,10 +268,10 @@ func TestPhoneMeetingPointIsNotTrusted(t *testing.T) {
 	old := letters[0]
 	p.point.Set(func(letter string) string {
 		name, sealed, _ := strings.Cut(letter, ".")
-		return name + "." + sealed[:40] + "A" + sealed[41:]
+		return name + "." + other(sealed)
 	}, nil)
 	try("a letter that was changed", home)
-	p.point.Set(nil, func(_, a string) string { return a[:40] + "A" + a[41:] })
+	p.point.Set(nil, func(_, a string) string { return other(a) })
 	try("an answer that was changed", home)
 	p.point.Set(func(string) string { return old }, nil)
 	try("the letter of a code, sent again", home)
@@ -395,4 +395,12 @@ func TestPhoneSettings(t *testing.T) {
 	if s.Meet != "https://meet.example" || s.Relay != "turn:relay.example:3478" || strings.Contains(string(b), "quiet") {
 		t.Error(s, "or the password is on the page")
 	}
+}
+
+// other is that text with one letter that is not the same.
+func other(s string) string {
+	if s[40] == 'A' {
+		return s[:40] + "B" + s[41:]
+	}
+	return s[:40] + "A" + s[41:]
 }

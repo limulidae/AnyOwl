@@ -214,6 +214,29 @@ func forget() bool {
 	return true
 }
 
+// List has Windows' list of installed apps say which version runs. The .msi wrote its own number there, and build.ps1 puts another AnyOwl in
+// its place. Windows itself removes and updates by what it wrote down elsewhere.
+func List(version string) {
+	product, everyone := msi()
+	if product == "" || everyone {
+		return
+	}
+	key := `Software\Microsoft\Windows\CurrentVersion\Uninstall\` + product
+	if p := strings.Split(version, "-"); len(p) == 6 && p[0] == "code" && len(p[4]) == 4 {
+		version = strings.Join(p[1:4], "-") + " " + p[4][:2] + ":" + p[4][2:] + " (code " + p[5] + ")"
+	}
+	data, err := syscall.UTF16FromString(version)
+	if err != nil {
+		return
+	}
+	// Windows keeps the line with the person's own things. For an administrator without the usual limits, it is with those of everyone.
+	for _, root := range []syscall.Handle{syscall.HKEY_CURRENT_USER, syscall.HKEY_LOCAL_MACHINE} {
+		if was := read(root, key, "DisplayVersion"); was != "" && was != version {
+			_, _, _ = regSetValue.Call(uintptr(root), wide(key), wide("DisplayVersion"), syscall.REG_SZ, uintptr(unsafe.Pointer(&data[0])), uintptr(len(data)*2))
+		}
+	}
+}
+
 // Way is how a newer version comes here. It is empty for what somebody built here.
 func Way() string {
 	if product, _ := msi(); product != "" {

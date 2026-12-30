@@ -91,12 +91,13 @@ try {
   const press = (name, p = page) => p.getByRole('button', { name, exact: true }).click()
 
   // Which version of Claude Code is the newest is not asked of its maker here: this says it.
-  let newest = { state: 'latest' }, models = null, own = { version: '0.1.1', newest: 'latest' }
+  let newest = { state: 'latest' }, models = null, own = { version: '0.1.1', newest: 'latest' }, opened = {}
   await page.route('**/ui/state*', async route => {
     try {
       const got = await route.fetch({ timeout: 0 }), state = await got.json()
       for (const a of state.ai) a.newer = a.id === 'claude' ? newest : { state: '' }
       Object.assign(state, own)
+      for (const a of state.apps) if (a.name in opened) a.open = opened[a.name]
       if (models) Object.assign(state.ai.find(a => a.id === 'ollama').state, { models, usual: models.find(m => m.usual).id })
       await route.fulfill({ response: got, json: state })
     } catch { /* The page went on. */ }
@@ -259,7 +260,7 @@ try {
       await shot('06-install-' + name)
       await close()
     }
-    own = { version: '0.1.1', newest: 'latest', installed: [{ id: 'tea', name: 'Tea timer', about: 'A timer for your tea', repo: 'garden/tea', tag: 'v1.2' }] }
+    own = { version: '0.1.1', newest: 'latest', installed: [{ id: 'tea', name: 'Tea timer', about: 'A timer for your tea', repo: 'garden/tea', tag: 'v1.2', menu: '/x', runs: false }] }
     await page.reload()
     await card('Tea timer').getByRole('button', { name: say('install.open') }).waitFor()
     await shot('06-installed')
@@ -520,6 +521,32 @@ try {
   await shot('25-asks-for-much')
   await page.locator('.ask', { hasText: 'Fix it' }).getByRole('button', { name: say('link.no') }).click()
   await shot('26-many')
+  // Of the apps that AnyOwl installed, the card says which one is open, and opens it again after the person closed it. Of the others it
+  // says nothing that it cannot know. A website has its address there.
+  const has = (id, name, runs) => ({ id, name, about: 'It writes', repo: 'garden/tea', tag: 'v1.2', menu: '/x', runs }), started = []
+  own = { ...own, installed: [has('night', 'Night watch', true), has('desk', 'Draft desk', false)] }
+  opened = { 'Night watch': 'open', 'Draft desk': 'closed' }
+  await page.route('**/ui/installed/*/open', route => { started.push(route.request().url().split('/').at(-2)); return route.fulfill({ status: 204 }) })
+  await page.reload()
+  await card('Night watch').locator('.light', { hasText: say('state.open') }).waitFor()
+  await card('Night watch').getByRole('button', { name: say('install.show'), exact: true }).waitFor()
+  await card('Draft desk').locator('.light', { hasText: say('state.closed') }).waitFor()
+  assert.equal(await card('Recipe box').getByRole('link', { name: say('install.open') }).getAttribute('href'), 'http://localhost:7790/')
+  await shot('26-open-closed')
+  await card('Draft desk').getByRole('button', { name: say('install.open'), exact: true }).click()
+  await page.getByText(say('install.opening')).waitFor()
+  await card('Draft desk').locator('.open').click()
+  await dialog.getByRole('button', { name: say('install.open'), exact: true }).click()
+  await shot('26-closed-app')
+  await close()
+  assert.deepEqual(started, ['desk', 'desk'])
+  delete own.installed
+  opened = {}
+  await page.reload()
+  await card('Draft desk').locator('.light', { hasText: say('state.allowed') }).waitFor()
+  await card('Draft desk').locator('.open').click()
+  await dialog.getByText(say('app.elsewhere')).waitFor()
+  await close()
 
   // An AI that can only work with every command allowed gets that for itself alone. It is a copy of another one with other abilities.
   await page.route('**/ui/state*', async route => {

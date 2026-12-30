@@ -55,7 +55,7 @@ const help = `AnyOwl lets your apps use the AI you already have. You decide what
   anyowl page               print an address that opens the AnyOwl page, for another browser or an SSH tunnel
   anyowl start | restart | stop
   anyowl install            start AnyOwl whenever you sign in, only for your user account
-  anyowl uninstall [--all]  remove AnyOwl; --all also deletes your connections, API keys and history
+  anyowl uninstall [--all]  remove AnyOwl; --all also deletes your connections, API keys, history and the apps it installed
   anyowl version | licences
 `
 
@@ -724,6 +724,7 @@ func uninstall(all bool) error {
 func takeOut(all bool) error {
 	_ = os.Remove(filepath.Join(home(), "installed"))
 	if all {
+		web.ClearApps(home())
 		if err := os.RemoveAll(home()); err != nil {
 			return err
 		}
@@ -848,6 +849,7 @@ func run() error {
 		return err
 	}
 	boot.Alone()
+	boot.List(keep.Version)
 	// Opening the folder tidies it, so only the one that runs may.
 	free, ok := boot.Lock(dir)
 	if !ok && boot.Packaged() && settle() == nil && passes() && stop() == nil {
@@ -930,6 +932,7 @@ func run() error {
 	server := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	go d.Shelf.LookAll(ctx)
 	go d.Shelf.Watch(ctx, s.Seen)
+	go s.WatchApps(ctx)
 	lines.OpenAll()
 	if p, err := phone.New(ctx, k, d, lines); err == nil {
 		s.UsePhones(p)

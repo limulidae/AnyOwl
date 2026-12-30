@@ -148,10 +148,12 @@ type State struct {
 	Copies   []Copy    `json:"copies,omitempty"`
 	Fit      string    `json:"fit"`
 	Found    bool      `json:"found"`
+	Known    string    `json:"known,omitempty"` // The newest version of its program that AnyOwl knows.
 	Models   []Model   `json:"models"`
 	Other    *Other    `json:"other,omitempty"` // What stands here under the name of this AI and is not it, where the AI itself is not here.
 	Path     string    `json:"path,omitempty"`
 	SignedIn bool      `json:"signedIn"`
+	Slow     bool      `json:"slow,omitempty"` // It did not answer in time, and is asked again. What was known before still holds.
 	Trouble  *Trouble  `json:"trouble,omitempty"`
 	Whole    *Whole    `json:"whole,omitempty"`  // Why its answers come whole for now, where they could come as they are written.
 	Usual    string    `json:"usual,omitempty"`  // The model that is taken when nobody chose one, where that is known.

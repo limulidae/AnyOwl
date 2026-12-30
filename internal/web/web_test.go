@@ -225,6 +225,41 @@ func TestUsage(t *testing.T) {
 	}
 }
 
+// The page says that a program is open or closed only where AnyOwl sees it: it was just heard from, or AnyOwl installed it.
+func TestOpened(t *testing.T) {
+	h := newHouse(t)
+	token := h.app(`{}`, `{"most":100}`)
+	open := func() any {
+		_, v := h.json("GET", "/ui/state?rev=-1", "", "")
+		return v["apps"].([]any)[0].(map[string]any)["open"]
+	}
+	h.s.mu.Lock()
+	clear(h.s.heard)
+	h.s.mu.Unlock()
+	if v := open(); v != nil {
+		t.Error("nothing is known of it, and it is told to be", v)
+	}
+	h.json("GET", "/v1/status", "", token)
+	if v := open(); v != "open" {
+		t.Error("it was just heard from:", v)
+	}
+	a := h.s.k.Apps()[0]
+	h.s.mu.Lock()
+	h.s.heard[a.ID] = time.Now().Add(-time.Minute)
+	h.s.mu.Unlock()
+	d := filepath.Join(h.s.k.Dir, "apps", "x")
+	if err := os.MkdirAll(d, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(map[string]string{"id": "x", "name": a.Name, "open": "x.exe"})
+	if err := os.WriteFile(filepath.Join(d, "app.json"), b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if v := open(); v != "closed" {
+		t.Error("AnyOwl installed it, and it does not run:", v)
+	}
+}
+
 func TestRefusals(t *testing.T) {
 	h := newHouse(t)
 	token := h.app(`{}`, `{"most":100}`)

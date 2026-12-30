@@ -73,6 +73,9 @@ func Yields(int) bool { return false }
 
 func Alone() {}
 
+// List is for Windows, whose list of apps names a version.
+func List(string) {}
+
 // Languages are those in which this person has the computer, the first one first.
 func Languages() []string {
 	if runtime.GOOS == "darwin" {

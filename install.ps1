@@ -61,6 +61,7 @@ public static string[] Held(string[] files) {
   function Get-File($name, $at) {
     if ($from -notlike 'https://*') { Copy-Item (Join-Path $from $name) $at; return }
     $r = [Net.WebRequest]::Create("$from/$name").GetResponse()
+    if ($r.LastModified -lt (Get-Date).AddMinutes(-1)) { $public.made = $r.LastModified }
     try {
       $in = $r.GetResponseStream(); $out = [IO.File]::Create($at); $b = New-Object byte[] 262144; $has = 0; $was = -1
       try {
@@ -75,6 +76,28 @@ public static string[] Held(string[] files) {
       if ($was -ge 0) { Write-Host "`r                              `r" -NoNewline }
     } finally { $r.Close() }
   }
+  $key = if ($all) { 'HKLM:\Software\AnyOwl' } else { 'HKCU:\Software\AnyOwl' }
+  $public = @{} # When the published one was made.
+  function Msi-Version([string]$file) {
+    try {
+      $w = New-Object -ComObject WindowsInstaller.Installer; $o = [Reflection.BindingFlags]
+      $db = $w.GetType().InvokeMember('OpenDatabase', $o::InvokeMethod, $null, $w, @($file, 0))
+      $v = $db.GetType().InvokeMember('OpenView', $o::InvokeMethod, $null, $db, @('SELECT `Value` FROM `Property` WHERE `Property` = ''ProductVersion'''))
+      $null = $v.GetType().InvokeMember('Execute', $o::InvokeMethod, $null, $v, $null)
+      $r = $v.GetType().InvokeMember('Fetch', $o::InvokeMethod, $null, $v, $null)
+      $r.GetType().InvokeMember('StringData', $o::GetProperty, $null, $r, @(1))
+      foreach ($x in $r, $v, $db, $w) { $null = [Runtime.InteropServices.Marshal]::ReleaseComObject($x) }
+    } catch { }
+  }
+  function Named($v) { if ($v -match '^code-(\d{4}-\d\d-\d\d)-(\d\d)(\d\d)-(.+)$') { "built from the code of $($Matches[1]) $($Matches[2]):$($Matches[3]) ($($Matches[4]))" } else { "AnyOwl $v" } }
+  function Is-Newer($here, $comes) {
+    if ($here -match '^code-(\d{4}-\d\d-\d\d-\d{4})-') { return -not $public.made -or [datetime]::ParseExact($Matches[1], 'yyyy-MM-dd-HHmm', [Globalization.CultureInfo]::InvariantCulture) -ge $public.made }
+    try { [version]($here -replace '-.*') -gt [version]$comes } catch { $false }
+  }
+  function Yes($question) {
+    if ([Console]::IsInputRedirected -or -not [Environment]::UserInteractive -or "$([Environment]::GetCommandLineArgs())" -match '-noni') { return $false }
+    try { (Read-Host "  $question [y/N]") -match '^\s*(y|yes)\s*$' } catch { $false }
+  }
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 # An older Windows does not try TLS 1.2 by itself.
 
   Write-Host ''
@@ -87,7 +110,7 @@ public static string[] Held(string[] files) {
     return
   }
   $was = Version
-  if ($was) { Say "AnyOwl $was is on this computer. The newest version comes in its place." }
+  if ($was) { Say "AnyOwl $was is on this computer. Getting the newest version..." }
   $tmp = Join-Path ([IO.Path]::GetTempPath()) ('AnyOwl-' + [Guid]::NewGuid())
   New-Item -ItemType Directory $tmp | Out-Null
   try {
@@ -99,6 +122,24 @@ public static string[] Held(string[] files) {
     $have = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes($msi))) -replace '-'
     if (-not $want -or $want -ne $have) { throw 'AnyOwl: the downloaded file does not match the published checksum. Nothing was installed.' }
     Done 'It is here, and it is the file that was published.'
+
+    # A newer AnyOwl, from the code or with a higher number, is not replaced without a word.
+    $comes = Msi-Version $msi
+    if (-not $comes -and $was -like 'code-*') { $comes = 'as it was published' }
+    if ($was -and $comes -and (Is-Newer $was $comes)) {
+      Say "The AnyOwl on this computer is newer: $(Named $was)." Yellow
+      Say "This would put AnyOwl $comes in its place." Yellow
+      if (-not (Yes 'Replace it with the older one?')) {
+        Done "Nothing was changed. AnyOwl $was stays."
+        if (-not (Running)) { try { Start-Process (Join-Path $to 'anyowlw.exe') run } catch { } }
+        return
+      }
+      # Windows puts no lower number over a higher one. Settings and connections are elsewhere, and stay.
+      if ($was -match '^\d' -and (Test-Path $key) -and ($product = (Get-ItemProperty $key).Product)) {
+        Close-It
+        (Start-Process msiexec.exe -PassThru -Wait -ArgumentList "/x $product $(if ($all) { '/qb-!' } else { '/qn' }) /norestart").ExitCode | Out-Null
+      }
+    }
 
     Close-It
     Say $(if ($all) { 'Installing it for everyone on this computer. Windows asks for an administrator...' } else { 'Installing it for you...' })
@@ -137,6 +178,12 @@ public static string[] Held(string[] files) {
       throw "AnyOwl was not installed ($code)."
     }
     $now = Version
+    # Windows' list of installed apps says what is here now.
+    if ($now -match '^\d+\.\d+\.\d+$' -and -not $all -and (Test-Path $key) -and ($product = (Get-ItemProperty $key).Product)) {
+      foreach ($entry in 'HKCU:', 'HKLM:' | ForEach-Object { "$_\Software\Microsoft\Windows\CurrentVersion\Uninstall\$product" }) {
+        if ((Test-Path $entry) -and (Get-ItemProperty $entry).DisplayVersion -ne $now) { Set-ItemProperty $entry DisplayVersion $now -ErrorAction SilentlyContinue }
+      }
+    }
     Done $(if (-not $now) { 'AnyOwl is installed.' } elseif (-not $was) { "AnyOwl $now is installed." } elseif ($was -eq $now) { "AnyOwl $now was here already. It is the newest version." } else { "AnyOwl $was is now AnyOwl $now." })
     if (($env:Path -split ';') -notcontains "$to\") { $env:Path += ";$to\" }
     # The installer starts it. Where this very version was here already, it changes nothing, and starts nothing.

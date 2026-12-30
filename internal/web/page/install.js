@@ -1,6 +1,9 @@
 'use strict'
 // An app from an address on GitHub. The page says whose it is before anything is downloaded, and nothing of it runs before the person opens it.
 
+// Where an installed app is found without AnyOwl.
+const also = { windows: 'install.also_windows', mac: 'install.also_mac', linux: 'install.also_linux' }
+
 let offered = null, picked = new Set()
 const installApp = () => { offered = null; sheet(installSheet) }
 const mib = n => n >= 1e8 ? big(n) : `${number(Math.round(n / 1e5) / 10)} MB`
@@ -43,12 +46,15 @@ function installing(now) {
   return h('div', { key: 'now' }, h('h2', { role: 'status' }, !now.over ? t('install.now') : good.length ? t('install.done') : t('install.failed')),
     h('ul', { class: 'offers' }, now.apps.map(a => h('li', { key: a.name }, h('span', { class: 'who' }, h('b', {}, a.name),
       a.code ? h('small', { class: 'mark-bad' }, wrong(a.code)) : !a.id && h('span', { class: 'bar', fill: a.done + '%' })),
-      a.id && button(t('install.open'), () => openApp(a.id), now.apps.length === 1 ? 'main' : 'small')))),
+      a.id && opens(S.installed.find(i => i.id === a.id) || a, now.apps.length === 1 ? 'main' : 'small')))),
     now.over && good.length > 0 && h('p', {}, t('install.then')),
+    now.over && good.some(a => (S.installed.find(i => i.id === a.id) || {}).menu) && h('p', { class: 'note' }, t(also[S.system])),
     now.over && good.length > 0 && S.system !== 'linux' && h('p', { class: 'note' }, S.system === 'windows' ? t('install.system_windows') : t('install.system_mac')),
     now.over && h('div', { class: 'actions' }, button(t('done'), seen)))
 }
 
+// opens is the button for an app that AnyOwl installed. One that is open already comes to the front.
+const opens = (i, kind) => button(t(i.runs ? 'install.show' : 'install.open'), () => openApp(i.id), kind || 'small')
 const openApp = id => act('open ' + id, async () => { await call('POST', `/ui/installed/${id}/open`); say(t('install.opening')) })
 const installedOf = a => a.kind !== 'local' ? null : S.installed.find(i => i.name === a.name)
 const alone_ = () => S.installed.filter(i => !S.apps.some(a => installedOf(a) === i))
@@ -56,15 +62,15 @@ const alone_ = () => S.installed.filter(i => !S.apps.some(a => installedOf(a) ==
 // A card for one that is installed and has not asked for anything yet.
 const installedCard = i => h('article', { class: 'thing app none', key: 'installed ' + i.id },
   h('button', { class: 'open', onclick: () => sheet(() => installedSheet(i.id)) },
-    face(i.name), h('span', { class: 'who' }, h('b', {}, i.name), h('small', {}, i.repo)), light('off', t('install.here'))),
-  h('div', { class: 'next' }, h('div', {}, button(t('install.open'), () => openApp(i.id), 'small'))))
+    face(i.name), h('span', { class: 'who' }, h('b', {}, i.name), h('small', {}, t('app.local'))), i.runs ? light('good', t('state.open')) : light('off', t('state.closed'))),
+  h('div', { class: 'does' }, h('small', {}, t('app.never')), opens(i)))
 
 function installedSheet(id) {
   const i = S.installed.find(x => x.id === id)
   if (!i) { setTimeout(shut); return h('div', {}) }
-  return h('div', { class: 'about' }, h('h2', {}, i.name), i.about && h('p', {}, i.about), installedRow(i), h('p', { class: 'note' }, t('install.then')))
+  return h('div', { class: 'about' }, h('h2', {}, i.name), h('p', { class: 'from' }, i.runs ? light('good', t('state.open')) : light('off', t('state.closed')), h('span', {}, t('app.local'))),
+    i.about && h('p', {}, i.about), h('div', { class: 'does' }, opens(i, 'main small')), h('p', { class: 'note' }, t('install.then')), installedRow(i), h('div', { class: 'actions' }, uninstall(i)))
 }
-// installedRow says where an app came from, and opens it or takes it away.
-const installedRow = i => h('div', { class: 'installed' }, h('small', {}, away_(i.repo, `https://github.com/${i.repo}`), ` · ${i.tag}`),
-  h('div', { class: 'actions' }, button(t('install.open'), () => openApp(i.id), 'small'),
-    button(t('install.remove'), () => ask(() => ({ title: t('install.remove_title', { name: i.name }), words: t('install.remove_words'), yes: t('remove'), kind: 'danger', act: () => call('DELETE', '/ui/installed/' + i.id) })), 'small danger')))
+// installedRow says where an app came from, and where else it is found.
+const installedRow = i => h('div', { class: 'installed' }, h('small', {}, away_(i.repo, `https://github.com/${i.repo}`), ` · ${i.tag}`), i.menu && h('small', {}, t(also[S.system])))
+const uninstall = i => button(t('install.remove'), () => ask(() => ({ title: t('install.remove_title', { name: i.name }), words: t('install.remove_words'), yes: t('remove'), kind: 'danger', act: () => call('DELETE', '/ui/installed/' + i.id) })), 'danger')

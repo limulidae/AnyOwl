@@ -43,6 +43,49 @@ func unpack(file, to, from string) (string, error) {
 	return name, nil
 }
 
+// program is the app itself. It is among the person's others: only there do Spotlight and Launchpad find it.
+func (a Installed) program(folder string) string {
+	if a.Menu != "" {
+		return a.Menu
+	}
+	return filepath.Join(folder, a.Open)
+}
+
+// is tells whether what runs is this app. Until the person has moved an app that came from the internet, a Mac runs it from another place.
+func (a Installed) is(folder, at string) bool {
+	app := a.program(folder)
+	return strings.HasPrefix(at, app+"/Contents/MacOS/") || strings.Contains(at, "/AppTranslocation/") && strings.Contains(at, "/d/"+filepath.Base(app)+"/Contents/MacOS/")
+}
+
+func programs([]Installed) []string {
+	b, _ := exec.Command("/bin/ps", "-axww", "-o", "comm=").Output()
+	return strings.Split(string(b), "\n")
+}
+
+// enter moves the app to where the person's other apps are.
+func enter(a Installed, folder string) (string, error) {
+	h, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	to := filepath.Join(h, "Applications")
+	if err := os.MkdirAll(to, 0o700); err != nil {
+		return "", err
+	}
+	at := free(to, strings.TrimSuffix(filepath.Base(a.Open), ".app"), ".app")
+	if at == "" {
+		return "", os.ErrExist
+	}
+	if err := os.Rename(filepath.Join(folder, a.Open), at); err != nil {
+		return "", err
+	}
+	_ = exec.Command("/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister", "-f", at).Run()
+	return at, nil
+}
+
+// leave puts it back.
+func leave(a Installed, folder string) { _ = os.Rename(a.Menu, filepath.Join(folder, a.Open)) }
+
 // open is a double click. It waits as long as the Mac's own question is there.
 func open(at string) error {
 	if b, err := exec.Command("/usr/bin/open", at).CombinedOutput(); err != nil {

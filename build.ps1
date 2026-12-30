@@ -128,6 +128,11 @@
     if (($env:Path -split ';' | ForEach-Object { $_.TrimEnd('\') }) -notcontains $to) { $env:Path += ";$to" }
     Done "It runs: AnyOwl from the code of $($when -replace '-(\d\d)(\d\d)$', ' $1:$2') ($commit). That took $([int]$clock.Elapsed.TotalSeconds) seconds."
     if (-not $env:ANYOWL_NO_BROWSER) { $null = Run $owl open; Done 'Its page is open in your browser.' }
+    $product = (Get-ItemProperty HKCU:\Software\AnyOwl -ErrorAction SilentlyContinue).Product
+    foreach ($entry in 'HKCU:', 'HKLM:' | ForEach-Object { "$_\Software\Microsoft\Windows\CurrentVersion\Uninstall\$product" }) {
+      $shows = if ($product -and (Test-Path $entry)) { (Get-ItemProperty $entry).DisplayVersion }
+      if ($shows -match '^\d+\.\d+\.\d+$') { Say "Windows' list of installed apps still says ${shows}: that is the installer that AnyOwl came with first. Its own page says what runs." }
+    }
     if ($new) { Say 'To remove it: open Settings on its page, then Advanced.' }
     Write-Host ''
     $global:LASTEXITCODE = 0

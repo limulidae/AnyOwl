@@ -317,6 +317,10 @@ func (s *Shelf) look(ctx context.Context, id string, quiet bool) ai.State {
 			s.k.NoteHere(id, "")
 		}
 	}
+	if st.Slow && was.SignedIn && was.Trouble == nil && (st.Path == "" || st.Path == was.Path) {
+		was.At, was.Slow = st.At, true // No answer in time is no news: it is as it was.
+		st = was
+	}
 	s.mu.Lock()
 	s.states[id] = st
 	delete(s.looking, id)
@@ -374,7 +378,7 @@ func (s *Shelf) Watch(ctx context.Context, seen func() bool) {
 				_, err := os.Stat(st.Path)
 				gone = err != nil
 			}
-			if s.Looked(id) && (gone || spec.Way == "local" || spec.Speaks == "cli" && !st.Found) {
+			if s.Looked(id) && (gone || spec.Way == "local" || spec.Speaks == "cli" && !st.Found || st.Slow && time.Since(st.At) > 20*time.Second) {
 				all.Add(1)
 				go func() { defer all.Done(); s.look(ctx, id, true) }()
 			}

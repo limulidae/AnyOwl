@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"path/filepath"
 	"slices"
@@ -39,6 +40,70 @@ type Putting struct {
 }
 
 func (s *Server) store() apps.Store { return apps.Store{Dir: filepath.Join(s.k.Dir, "apps")} }
+
+// Has is an installed app as the page shows it.
+type Has struct {
+	apps.Installed
+	Runs bool `json:"runs"`
+}
+
+// What AnyOwl knows of a program on this computer. It says so only of what it sees: an app that it installed runs or does not, and any
+// other is open when it was just heard from. Of one that is silent, nothing is known.
+const (
+	appOpen   = "open"
+	appClosed = "closed"
+	appHeard  = 5 * time.Second
+)
+
+func (s *Server) opened() (installed []Has, local map[string]string) {
+	runs, linked := s.store().Running(), s.k.Apps()
+	installed, local = []Has{}, map[string]string{}
+	for _, a := range s.store().All() {
+		installed = append(installed, Has{a, runs[a.ID]})
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, a := range linked {
+		if a.Kind != keep.Local {
+			continue
+		}
+		i := slices.IndexFunc(installed, func(h Has) bool { return h.Name == a.Name })
+		switch {
+		case time.Since(s.heard[a.ID]) < appHeard || i >= 0 && installed[i].Runs:
+			local[a.ID] = appOpen
+		case i >= 0:
+			local[a.ID] = appClosed
+		}
+		if i >= 0 && local[a.ID] == appOpen {
+			installed[i].Runs = true
+		}
+	}
+	return installed, local
+}
+
+// WatchApps tells the page when an app was opened or closed, for as long as somebody looks.
+func (s *Server) WatchApps(ctx context.Context) {
+	last := ""
+	for t := time.NewTicker(2 * time.Second); ; {
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return
+		case <-t.C:
+		}
+		if !s.Seen() {
+			continue
+		}
+		installed, local := s.opened()
+		if now := fmt.Sprint(installed, local); now != last {
+			last = now
+			s.d.Changed()
+		}
+	}
+}
+
+// ClearApps takes the installed apps out of the person's programs. Their files go with AnyOwl's folder.
+func ClearApps(home string) { apps.Store{Dir: filepath.Join(home, "apps")}.Clear() }
 
 // TidyApps takes away what was cut off.
 func (s *Server) TidyApps() { s.store().Tidy() }
@@ -156,6 +221,10 @@ func (s *Server) putApps(l apps.List, offers []apps.Offer, now *Installing) {
 func (s *Server) openApp(w http.ResponseWriter, r *http.Request) {
 	boot.HasScreen() // It finds the desktop, if AnyOwl was started before that.
 	if err := s.store().Start(r.PathValue("id")); err != nil {
+		if t := (*apps.Trouble)(nil); errors.As(err, &t) {
+			badApp(w, err)
+			return
+		}
 		give(w, 400, map[string]any{"code": "install_start", "words": err.Error()})
 		return
 	}

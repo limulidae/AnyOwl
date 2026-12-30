@@ -6,6 +6,7 @@
 - **There is a package for Fedora, Red Hat and openSUSE.** AnyOwl then gets its updates together with your system.
 - **An owl by the clock shows that AnyOwl runs,** on Windows, in the menu bar of a Mac, and on most Linux desktops. You see whether an app is asking, whether everything is paused, and whether something needs you. Press it to open the page, or pause everything in its menu.
 - **Install an app from its address on GitHub.** Press **Add an app**, then **Install an app**, and enter the address that its maker gave you. AnyOwl says whose it is, downloads it when you press **Install**, and compares it with what GitHub knows. Your system checks it as every download. It is on the page then, where you open and remove it. For makers: [how a repository offers its apps](spec/apps.md).
+- **You can open your apps again from the page.** Each app that AnyOwl installed has **Open** on its card, and the card says whether it is open or closed. You also find it in the Start menu, in the Applications folder of your home folder on a Mac, or in the menu of your Linux desktop, and in the menu of the owl by the clock. A website has **Open** too. Of a program that AnyOwl did not install, the card says no longer that it is connected, because AnyOwl cannot see that.
 - **AnyOwl holds no app of its own any more.** Small talk is gone from it, and its connection goes with the update. You find it, and more to try, among the [sample apps](https://github.com/limulidae/anyowl-sample-apps).
 - **You see which app talks to which AI, and which way it goes.** Each question is a small drop with the letter and the colour of its app. It goes from the app through the owl to the AI, open while it asks and filled when the answer comes back. A line on which nothing moves is grey, and a lost connection is dotted.
 - **An AI is on the page only when its own program answers.** Before, a file with the same name was enough: some editors put one there for Copilot that only offers to install it. An AI that worked and does not start any more stays there and says so.
@@ -17,6 +18,8 @@
 - **Codex and OpenCode show their words while they are written.** Before, their answers appeared in one piece at the end. In a folder they still do. If one of your own Codex settings is in the way, the page says which.
 - **Answers begin sooner.** AnyOwl opens the AI's program while you still write, if the app says that you do, and after each answer in a conversation. The AI is not asked before you send your question, and nothing is counted. On battery, or when memory is short, it does not do so. For makers of apps: [`soon`](docs/program.md#a-quicker-first-word).
 - If you gave Codex an API key, AnyOwl no longer says that you are not signed in.
+- The install line does not put an older AnyOwl over a newer one, such as one built from the code, without asking. Windows' list of installed apps says which one runs.
+- An AI program that answers slowly is asked again, and is not called too new. Where a version really is too new, the page says which one is here and up to which one AnyOwl knows it.
 - An answer is done at its last word. Before, it waited until the AI's program had closed.
 - A conversation with Copilot remembers everything, also after the second question.
 - If the limit of your plan is reached, the page says so, and when the AI can answer again.
