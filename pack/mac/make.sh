@@ -99,7 +99,7 @@ lipo -create "$tmp"/*64/anyowl -output "$app/Contents/MacOS/anyowl"
 cp "$app/Contents/MacOS/anyowl" "$app/Contents/Helpers/anyowl"
 # The oldest macOS that Go makes programs for rises with Go itself. INSTALL.md, install.sh and Homebrew's file name it too.
 for arch in x86_64 arm64; do
-  oldest=$(otool -arch $arch -l "$app/Contents/MacOS/anyowl" | awk '$1 == "minos" { print $2; exit }')
+  oldest=$(otool -arch $arch -l "$app/Contents/MacOS/anyowl" 2>/dev/null | awk '$1 == "minos" { print $2; exit }')
   [ "${oldest:-13.0}" = 13.0 ] || { echo "This needs macOS $oldest, and everything here says 13" >&2; exit 1; }
 done
 cp internal/boot/owl.icns "$app/Contents/Resources/owl.icns"

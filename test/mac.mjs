@@ -44,7 +44,7 @@ mkdirSync(join(cask, '..'), { recursive: true })
 spawnSync('brew', ['trust', tap])
 const offer = version => writeFileSync(cask, sh(`sh pack/mac/homebrew/make.sh ${version} ways/${version}/AnyOwl-Mac.zip`).replace(/url ".*"/, `url "file://${resolve('ways', version, 'AnyOwl-Mac.zip')}"`) + '\n')
 
-const open = version => sh(`open -W --env ANYOWL_NO_BROWSER=1 "ways/${version}/open/Install AnyOwl.app"`)
+const open = version => sh(`open -W --env ANYOWL_NO_BROWSER=1 "ways/${version}/open/Install AnyOwl.app" 2>&1 || true`) // "open" complains when it is over before it began to wait.
 const line = version => sh('cat install.sh | sh', { env: { ...env, ANYOWL_FROM: resolve('ways', version) } })
 const brew = (...a) => run('brew', a)
 const all = () => sh(`pgrep -u ${process.getuid()} -x anyowl || true`).split('\n').filter(Boolean)
@@ -110,7 +110,7 @@ await step('the application may be moved into a folder', async () => {
   await wait(80_000)
   if (!said('status').includes(' runs at ')) throw new Error('it removed itself')
   open(newer)
-  same('the version', said('version'), 'anyowl ' + newer)
+  await until('the newer one runs', () => said('status').includes(`AnyOwl ${newer} runs at `))
   same('applications', [app, '/Applications/Mine/AnyOwl.app'].filter(existsSync), ['/Applications/Mine/AnyOwl.app'])
   said('uninstall'); await none()
   same('what is left in the folder', readdirSync('/Applications/Mine'), [])
