@@ -604,7 +604,15 @@ func TestStopIsAtOnce(t *testing.T) {
 		if bad := <-done; bad == nil || bad.Code != Stopped {
 			t.Fatal(bad)
 		}
-		if d := time.Since(began); d > 4*time.Second {
+		// The command must be gone at once. The program may then be started once more, to forget the conversation.
+		most := 4 * time.Second
+		if i, err := os.Stat(beat); err != nil || i.ModTime().Sub(began) > most {
+			t.Errorf("its command went on after the stop: %v %v", i, err)
+		}
+		if b.specs[0].Forget != nil {
+			most = 15 * time.Second
+		}
+		if d := time.Since(began); d > most {
 			t.Errorf("stopping took %v", d)
 		}
 		was, _ := os.ReadFile(beat)

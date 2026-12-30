@@ -19,7 +19,7 @@
     "version": ["--version"],
     "is": "(?i)^grok( build)? v?\\d",
     "from": "2.0.5",
-    "tested": ["2.0.31"],
+    "tested": ["2.0.5", "2.0.13", "2.0.21", "2.0.30", "2.0.31"],
     "check": [
       { "run": ["--help"], "has": ["--disable-web-search", "--disallowed-tools", "--no-plan", "--no-subagents", "--output-format", "--resume", "--session-id", "--system-prompt-file", "--tools", "--verbatim"] },
       { "run": ["sessions", "--help"], "has": ["delete"] }
