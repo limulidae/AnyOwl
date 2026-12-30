@@ -201,8 +201,8 @@ func run(name string, args ...string) error {
 }
 
 func hasSystemd() bool {
-	// After "su" the way to it is not named, though it may be there.
-	if at := fmt.Sprintf("/run/user/%d", os.Getuid()); os.Getenv("XDG_RUNTIME_DIR") == "" {
+	// After "su" the way to it is not named, or it is still that of the person before.
+	if at, is := fmt.Sprintf("/run/user/%d", os.Getuid()), os.Getenv("XDG_RUNTIME_DIR"); is == "" || strings.HasPrefix(is, "/run/user/") && is != at {
 		if _, err := os.Stat(filepath.Join(at, "bus")); err == nil {
 			_ = os.Setenv("XDG_RUNTIME_DIR", at)
 		}
