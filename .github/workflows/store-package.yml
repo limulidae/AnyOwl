@@ -1,12 +1,13 @@
 # The package that the owner hands in at Partner Center: the newest version that is out, with the name that the Microsoft Store gave AnyOwl.
-# "Run workflow" makes it, and it is a download on the page of the run. Nothing is sent anywhere.
+# "Run workflow" makes it. It is a download on the page of the run, and in a draft "store-<version>" among the releases, which only the owner
+# sees and which is deleted when the Store has the file. Nothing is published or sent anywhere.
 name: store-package
 
 on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # For the draft.
 
 jobs:
   package:
@@ -37,3 +38,10 @@ jobs:
           name: AnyOwl-Store
           path: dist/*.msixbundle
           if-no-files-found: error
+      - shell: bash
+        run: |
+          file=$(ls dist/*.msixbundle) version=$(basename "$file" .msixbundle) version=${version#AnyOwl-}
+          gh release view "store-$version" > /dev/null 2>&1 && gh release delete "store-$version" --yes
+          gh release create "store-$version" "$file" --draft --latest=false --title "For the Microsoft Store: $version" --notes "Not for download. $(sha256sum "$file" | cut -d' ' -f1)"
+        env:
+          GH_TOKEN: ${{ github.token }}
