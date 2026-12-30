@@ -1,6 +1,7 @@
 // An AnyOwl that is installed learns of a newer one, and updates itself when the button on its page is pressed. Two versions are made here,
 // with a key that is made up, and what GitHub gives out comes from this computer. It changes the account it runs in, so it is for a computer
-// that may be thrown away. node test/update.mjs, or on a Mac: node test/update.mjs brew
+// that may be thrown away. node test/update.mjs, on a Mac also: node test/update.mjs brew, and on Windows: node
+// test/update.mjs everyone
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -10,11 +11,11 @@ import { join, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 
 if (!process.env.CI) throw new Error('this is for a computer that may be thrown away')
-const win = process.platform === 'win32', mac = process.platform === 'darwin', brew = process.argv[2] === 'brew'
+const win = process.platform === 'win32', mac = process.platform === 'darwin', brew = process.argv[2] === 'brew', everyone = process.argv[2] === 'everyone'
 const os = win ? 'windows' : process.platform, arch = process.arch === 'x64' ? 'amd64' : 'arm64'
 const env = { ...process.env, ANYOWL_FROM: resolve('dist'), ANYOWL_NO_BROWSER: '1', SIGNING_KEY: 'made up for this test, 0123456789 abcdefghijklmnopqrstuvwxyz' }
 const run = (c, a, more) => execFileSync(c, a, { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], timeout: 300_000, maxBuffer: 1 << 26, ...more })
-const exe = win ? join(process.env.LOCALAPPDATA, 'Programs', 'AnyOwl', 'anyowl.exe') : join(homedir(), '.local', 'bin', 'anyowl')
+const exe = everyone ? join(process.env.ProgramFiles, 'AnyOwl', 'anyowl.exe') : win ? join(process.env.LOCALAPPDATA, 'Programs', 'AnyOwl', 'anyowl.exe') : join(homedir(), '.local', 'bin', 'anyowl')
 const until = async (what, f, seconds = 60) => {
   for (let i = 0; i < seconds * 4; i++) { const v = await f(); if (v) return v; await wait(250) }
   throw new Error('not within ' + seconds + ' seconds: ' + what)
@@ -61,7 +62,8 @@ if (brew) {
   run('sh', ['-c', `brew trust ${tap} 2>/dev/null || true`])
   cask(was, resolve('dist/AnyOwl-Mac.zip'))
   run('brew', ['install', `${tap}/anyowl`])
-} else if (win) run('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', 'Get-Content -Raw install.ps1 | iex'])
+} else if (everyone) run('msiexec', ['/i', resolve('dist', file), '/qb-!', '/norestart', 'ALLUSERS=1'])
+else if (win) run('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', 'Get-Content -Raw install.ps1 | iex'])
 else run('sh', ['install.sh'])
 
 // The person's half, as the page does it.
@@ -160,7 +162,7 @@ ok('keeps the settings and the app, which gets its next answer with the key that
 await press({ seen: true })
 assert.equal((await state()).renewed, '')
 if (win) {
-  const list = run('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall', '/s', '/f', 'AnyOwl', '/d', '/e']).split(/\r?\n/).filter(l => l.startsWith('HKEY')).map(k => /DisplayVersion\s+REG_SZ\s+(\S+)/.exec(run('reg', ['query', k]))[1]).join()
+  const list = run('reg', ['query', (everyone ? 'HKLM' : 'HKCU') + '\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall', '/s', '/f', 'AnyOwl', '/d', '/e']).split(/\r?\n/).filter(l => l.startsWith('HKEY')).map(k => /DisplayVersion\s+REG_SZ\s+(\S+)/.exec(run('reg', ['query', k]))[1]).join()
   assert.equal(list, next)
   ok('is in the list of Windows once: ' + list)
 }
@@ -179,7 +181,7 @@ if (!win) {
 await ask('PATCH', '/ui/settings', { noFetch: true })
 if (brew) run('brew', ['uninstall', '--zap', 'anyowl'])
 else run(exe, ['uninstall', '--all'])
-await until('it is gone', () => !existsSync(exe))
+await until('it is gone', () => !existsSync(exe), 90)
 rmSync(out, { recursive: true, force: true })
 ok('and is taken out')
 process.exit(0)
