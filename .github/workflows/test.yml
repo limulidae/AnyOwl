@@ -51,12 +51,13 @@ jobs:
       - name: The newest versions that the adapters were tested with
         run: |
           newest() { node -p "require('./$(ls -v adapters/$1/*.json | tail -1)').program.tested.at(-1)"; }
-          npm install --global --no-fund --no-audit "@anthropic-ai/claude-code@$(newest claude)" "@openai/codex@$(newest codex)" "@github/copilot@$(newest copilot)" "@xai-official/grok@$(newest grok-build)"
+          npm install --global --no-fund --no-audit "@anthropic-ai/claude-code@$(newest claude)" "@openai/codex@$(newest codex)" "@github/copilot@$(newest copilot)" "@xai-official/grok@$(newest grok-build)" "@opencode/cli@$(newest opencode)"
           claude --version
           codex --version
           # Copilot itself does not start on a Mac with an Intel processor (1.0.129). There it is not tested, and nowhere else is that let pass.
           copilot --version || { [ "$RUNNER_OS $RUNNER_ARCH" = "macOS X64" ] && npm uninstall --global @github/copilot; }
           grok --version
+          opencode --version
       - run: go vet ./...
       - name: Everything but the real programs
         run: go test $(go list ./... | grep -v internal/ai$)

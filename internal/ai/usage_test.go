@@ -16,6 +16,9 @@ import (
 
 // This test plays the program: a stand-in cannot make the real one say how much of a plan is used, because nobody has a plan there.
 func TestMain(m *testing.M) {
+	if playing() {
+		return
+	}
 	says := os.Getenv("LANG")
 	if !strings.HasPrefix(says, "plays ") {
 		os.Exit(m.Run())
