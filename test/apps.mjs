@@ -1,62 +1,117 @@
-// Installs an app from a real repository on GitHub, as the person does it on the page, opens it, and takes it away again.
-//   node test/apps.mjs [address], on a computer that may be thrown away
-import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+// Installs the apps of a real repository on GitHub, as the person does it on the page: installs one, opens it, lets it ask, and takes it away.
+// It uses the AnyOwl folder of whoever runs it, so only on a computer that is thrown away: CI=1 node test/apps.mjs [address]
+import { execFileSync, spawn } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 
-const address = process.argv[2] ?? 'https://github.com/limulidae/anyowl-sample-apps', temp = mkdtempSync(join(tmpdir(), 'apps-')), home = join(temp, 'home'), exe = join(temp, 'anyowl.exe')
-Object.assign(process.env, { ANYOWL_HOME: home, ANYOWL_NO_BROWSER: '1' })
+assert.ok(process.env.CI, 'only on a computer that is thrown away')
+const address = process.argv[2] ?? 'https://github.com/limulidae/anyowl-sample-apps', system = { win32: 'windows', darwin: 'mac' }[process.platform] ?? 'linux'
+const temp = mkdtempSync(join(tmpdir(), 'apps-')), home = join(homedir(), '.anyowl'), exe = join(temp, 'anyowl.exe'), standin = join(temp, 'standin.exe')
+const settings = { windows: process.env.APPDATA, mac: join(homedir(), 'Library', 'Application Support'), linux: process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config') }[system]
+process.env.ANYOWL_NO_BROWSER = '1'
 execFileSync('go', ['build', '-o', exe, '.'], { stdio: 'inherit' })
+execFileSync('go', ['build', '-o', standin, './test/standin'], { stdio: 'inherit' })
+const ai = spawn(standin, ['127.0.0.1:9321'], { stdio: 'ignore', env: { ...process.env, MODELS: 'gemma' } })
+mkdirSync(home, { recursive: true })
+writeFileSync(join(home, 'state.json'), JSON.stringify({ ais: { ollama: { address: 'http://127.0.0.1:9321/v1' } }, apps: [], paths: [] }))
 execFileSync(exe, ['start'], { stdio: 'inherit' })
 const ok = words => console.log('ok   ' + words)
+const ps = line => execFileSync('pwsh', ['-NoProfile', '-Command', line], { encoding: 'utf8', maxBuffer: 1e8 }).trim()
+// picture writes what is on the screen into the log.
+function picture(name) {
+  try {
+    const file = join(temp, name + '.png')
+    if (system === 'windows') ps(`Add-Type -AssemblyName System.Drawing, System.Windows.Forms; $b = [Windows.Forms.SystemInformation]::VirtualScreen; $i = New-Object Drawing.Bitmap $b.Width, $b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size); $i.Save('${file}', 'png')`)
+    else if (system === 'mac') execFileSync('screencapture', ['-x', file])
+    else return
+    for (const part of readFileSync(file).toString('base64').match(/.{1,60000}/g)) console.log(`PICTURE ${name}-${system}.png ${part}`)
+  } catch (e) { console.log('     no picture: ' + e.message.slice(0, 200)) }
+}
+let failed = false
 try {
   const at = 'http://127.0.0.1:' + JSON.parse(readFileSync(join(home, 'daemon.json'))).port
   const ticket = /ticket=([^&\s]+)/.exec(execFileSync(exe, ['page'], { encoding: 'utf8' }))[1]
   const { key } = await (await fetch(at + '/ui/enter', { method: 'POST', body: JSON.stringify({ ticket }) })).json()
   const page = async (method, path, body) => {
-    const r = await fetch(at + path, { method, headers: { 'X-Page-Key': key }, body: body && JSON.stringify(body) })
-    const v = r.status === 204 ? {} : await r.json()
+    const r = await fetch(at + path, { method, headers: { 'X-Page-Key': key }, body: body && JSON.stringify(body) }), v = r.status === 204 ? {} : await r.json()
     if (!r.ok) throw new Error(`${path}: ${JSON.stringify(v)}`)
     return v
   }
-  const until = async (what, f, seconds = 120) => {
-    for (const end = Date.now() + seconds * 1000; Date.now() < end; await wait(300)) { const v = await f(await page('GET', '/ui/state?rev=-1')); if (v) return v }
+  const state = () => page('GET', '/ui/state?rev=-1')
+  const until = async (what, f, seconds = 60) => {
+    for (const end = Date.now() + seconds * 1000; Date.now() < end; await wait(300)) { const v = await f(); if (v) return v }
     throw new Error('it took too long: ' + what)
   }
   await assert.rejects(page('POST', '/ui/install/look', { address: 'https://github.com/limulidae/AnyOwl' }), /install_list/)
-  const list = await page('POST', '/ui/install/look', { address }), app = list.apps.find(a => a.file)
-  console.log(JSON.stringify(list))
-  ok(`${list.repo} ${list.tag} offers ${list.apps.map(a => a.name).join(', ')}`)
-  await page('POST', '/ui/install', { repo: list.repo, tag: list.tag, names: [app.name] })
-  const over = await until('it is installed', s => s.installing?.over && s.installing)
-  assert.equal(over.apps[0].code, undefined, JSON.stringify(over))
-  const [here] = (await page('GET', '/ui/state?rev=-1')).installed, folder = join(home, 'apps', here.id)
-  assert.deepEqual([here.name, here.repo, here.tag], [app.name, list.repo, list.tag])
-  ok(`${here.name} is installed: ${readdirSync(folder).join(', ')}`)
-  if (process.platform === 'win32') {
-    assert.match(readFileSync(join(folder, here.open) + ':Zone.Identifier', 'utf8'), /ZoneId=3/)
-    ok('Windows knows that it came from the internet, and looks at it before it runs')
-  }
-  if (process.platform === 'darwin') {
-    execFileSync('/usr/bin/xattr', ['-p', 'com.apple.quarantine', join(folder, here.open)], { stdio: 'inherit' })
-    ok('the Mac knows that it came from the internet, and looks at it before it runs')
-  }
-  if (process.platform === 'linux') {
-    await page('POST', `/ui/installed/${here.id}/open`)
-    const link = await until('it asks for permission', s => s.links[0], 30)
+  const list = await page('POST', '/ui/install/look', { address })
+  ok(`${list.repo} ${list.tag} offers ${list.apps.map(a => `${a.name} (${a.file})`).join(', ')}`)
+  const names = list.apps.filter(a => a.file).map(a => a.name)
+  await page('POST', '/ui/install', { repo: list.repo, tag: list.tag, names })
+  const over = await until('they are installed', async () => { const s = await state(); return s.installing?.over && s.installing }, 120)
+  assert.deepEqual(over.apps.filter(a => a.code), [], JSON.stringify(over))
+  for (const here of (await state()).installed) {
+    const folder = join(home, 'apps', here.id), file = join(folder, here.open)
+    assert.deepEqual([names.includes(here.name), here.repo, here.tag], [true, list.repo, list.tag])
+    ok(`${here.name} is installed: ${readdirSync(folder).join(', ')}`)
+    const running = join(settings, here.name, 'running.json'), runs = () => existsSync(running), open = () => page('POST', `/ui/installed/${here.id}/open`)
+    if (system !== 'linux') {
+      if (system === 'windows') assert.match(readFileSync(file + ':Zone.Identifier', 'utf8'), /ZoneId=3/)
+      else execFileSync('/usr/bin/xattr', ['-p', 'com.apple.quarantine', file], { stdio: 'inherit' })
+      const opening = open().catch(e => console.log('     ' + e.message))
+      await wait(8000)
+      picture(here.id + '-1-opened')
+      ok(`the system knows that ${here.name} came from the internet, and ${runs() ? 'opens it' : 'asks the person first'}`)
+      if (!runs()) {
+        // Nobody can press on the system's own window here. This is what it does when the person allows the app.
+        if (system === 'windows') ps(`Get-Process smartscreen -ErrorAction SilentlyContinue | Stop-Process -Force; Unblock-File '${file}'`)
+        else execFileSync('/usr/bin/xattr', ['-dr', 'com.apple.quarantine', file])
+        await opening
+      }
+    }
+    if (!runs()) await open()
+    // From here on the app's own page is played: it asks for permission, gets it, and asks its question.
+    const app = await until(here.name + ' runs', () => { try { return JSON.parse(readFileSync(running)) } catch { return null } }, 40)
+    const its = await (await fetch(app.At + '/ticket', { method: 'POST', headers: { Authorization: app.Key } })).text()
+    const Cookie = (await fetch(`${app.At}/?ticket=${its}`)).headers.get('set-cookie').split(';')[0], leave = new AbortController()
+    fetch(app.At + '/state', { headers: { Cookie }, signal: leave.signal }).catch(() => {})
+    await wait(3000)
+    picture(here.id + '-2-runs')
+    await fetch(app.At + '/connect', { method: 'POST', headers: { Cookie } })
+    const link = await until('it asks for permission', async () => (await state()).links[0], 30)
     assert.equal(link.app, here.name)
-    ok('it opens, and asks for permission as every app does')
-    execFileSync('pkill', ['-f', folder])
-    await wait(500)
+    await page('POST', '/ui/links/' + link.id, { yes: true, rights: {} })
+    const one = await until('it is connected', async () => (await state()).apps.find(a => a.name === here.name), 30)
+    await wait(1500)
+    const said = await (await fetch(app.At + '/ask', { method: 'POST', headers: { Cookie }, body: JSON.stringify({ text: 'Which bird? <<say An owl.>>' }) })).text()
+    assert.match(said, /owl/i, said)
+    ok(`${here.name} opens, asks for permission as every app does, and gets an answer`)
+    // The first is taken away while it runs. Windows does not allow that, and the page says to close it.
+    let gone = false
+    if (here.name === names[0]) {
+      const no = await page('DELETE', '/ui/installed/' + here.id).then(() => { gone = true }, e => e.message)
+      if (!gone) { assert.match(no, /install_open/); assert.ok(existsSync(file)); ok(`${here.name} is open, so it cannot be taken away yet`) }
+    }
+    leave.abort()
+    if (system === 'windows') ps('Get-Process msedge, chrome, firefox -ErrorAction SilentlyContinue | Stop-Process -Force')
+    else if (system === 'mac') execFileSync('sh', ['-c', 'pkill -x Safari || true'])
+    await until(here.name + ' ends with its page', () => !runs(), 90)
+    if (!gone) await page('DELETE', '/ui/installed/' + here.id)
+    assert.ok(!existsSync(folder), 'its folder is still there')
+    assert.ok(!(await state()).apps.some(a => a.id === one.id), 'it is still connected')
+    ok(`${here.name} is taken away: its folder and its connection are gone`)
   }
-  await page('DELETE', '/ui/installed/' + here.id)
-  assert.ok(!existsSync(folder))
   assert.deepEqual(readdirSync(join(home, 'apps')), [])
-  ok('it is taken away, and nothing of it is left')
+  assert.deepEqual((await state()).installed, [])
+  ok('nothing is left')
+} catch (e) {
+  failed = true
+  console.log('NOT  ' + e.stack)
+  picture('failed')
 } finally {
   execFileSync(exe, ['stop'], { stdio: 'inherit' })
+  ai.kill()
 }
-process.exit(0)
+process.exit(failed ? 1 : 0)

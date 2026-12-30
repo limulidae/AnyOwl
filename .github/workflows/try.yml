@@ -1,0 +1,60 @@
+# Tries a change before it is in the repository: it is put over the newest code on computers that are thrown away, and a command runs there.
+# What it prints is in the log. It holds no secret and writes nothing anywhere.
+#   git diff HEAD | gzip | base64 -w0        after git add -N of new files
+name: try
+
+on:
+  workflow_dispatch:
+    inputs:
+      change:
+        description: The change, as gzip in base64. Without one, the newest code is tried as it is
+      command:
+        description: What runs
+        required: true
+      os:
+        description: On which computers
+        default: '["ubuntu-latest"]'
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.os) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: inputs.change
+        env:
+          CHANGE: ${{ inputs.change }}
+        run: |
+          printf %s "$CHANGE" | base64 --decode | gunzip | git apply --whitespace=nowarn
+          git status --short
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - if: runner.os == 'Linux'
+        run: |
+          for _ in 1 2 3; do timeout 100 sudo apt-get install -y -q fonts-noto-cjk ffmpeg && break; done
+          sudo install -d -o "$USER" /home/sam/garden
+      - run: |
+          npm install --no-save --no-fund --no-audit playwright-core@1.63.0
+          npx playwright-core install ffmpeg
+      - env:
+          COMMAND: ${{ inputs.command }}
+          GARDEN: ${{ runner.os == 'Linux' && '/home/sam/garden' || '' }}
+          PRINT_PICTURES: 1
+        run: bash -ec "$COMMAND"
