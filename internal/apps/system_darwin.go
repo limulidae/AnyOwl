@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -42,4 +43,10 @@ func unpack(file, to, from string) (string, error) {
 	return name, nil
 }
 
-func open(at string) error { return exec.Command("/usr/bin/open", at).Run() }
+// open is a double click. It waits as long as the Mac's own question is there.
+func open(at string) error {
+	if b, err := exec.Command("/usr/bin/open", at).CombinedOutput(); err != nil {
+		return errors.New(strings.TrimSpace(string(b)))
+	}
+	return nil
+}

@@ -48,6 +48,6 @@ Text files, such as a licence, may lie beside the app in the `.zip` and the `.ta
 
 If the file names one app, there is nothing to choose. If it names more, the person ticks the ones they want. Before anything is downloaded, AnyOwl says whose repository it is and that AnyOwl has not checked the app. Then the person presses **Install**, or does not.
 
-Nothing runs until the person opens it. AnyOwl compares each file with the checksum that GitHub gives for it. Windows and macOS check the app as they check every download, and AnyOwl does not switch that off or go round it. Sign your app if you can.
+Nothing runs until the person opens it. AnyOwl compares each file with the checksum that GitHub gives for it. Windows and macOS check the app as they check every download, and AnyOwl does not switch that off or go round it. A Mac opens an app only if Apple has notarized it. Windows warns the person about an app that it does not know, and less so if you sign it.
 
 An installed app has no more rights than any other. It [asks for permission](../spec/README.md#1-connect-once) the first time it wants an answer.

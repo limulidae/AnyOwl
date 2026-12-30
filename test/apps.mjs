@@ -69,11 +69,17 @@ try {
       if (!runs()) {
         // Nobody can press on the system's own window here. This is what it does when the person allows the app.
         if (system === 'windows') ps(`Get-Process smartscreen -ErrorAction SilentlyContinue | Stop-Process -Force; Unblock-File '${file}'`)
-        else execFileSync('/usr/bin/xattr', ['-dr', 'com.apple.quarantine', file])
+        else {
+          execFileSync('/usr/bin/xattr', ['-dr', 'com.apple.quarantine', file])
+          execFileSync('sh', ['-c', 'killall CoreServicesUIAgent || true'])
+        }
         await Promise.race([opening, wait(15_000).then(() => console.log('     the first opening does not come to an end'))])
       }
     }
-    if (!runs()) await open()
+    if (!runs()) await open().catch(e => {
+      if (system === 'mac') try { console.log(execFileSync('sh', ['-c', `ls -la '${file}'/Contents '${file}'/Contents/MacOS; codesign -dvv '${file}' 2>&1; spctl -a -vv '${file}' 2>&1; xattr -lr '${file}'; ps ax | grep -i 'small-talk\\|Small talk' | head`], { encoding: 'utf8' })) } catch (e) { console.log(e.message) }
+      throw e
+    })
     // From here on the app's own page is played: it asks for permission, gets it, and asks its question.
     const app = await until(here.name + ' runs', () => { try { return JSON.parse(readFileSync(running)) } catch { return null } }, 40)
     const its = await (await fetch(app.At + '/ticket', { method: 'POST', headers: { Authorization: app.Key } })).text()
