@@ -1,0 +1,77 @@
+# The owl beside the clock on real computers: on Windows, in the menu bar of a Mac, and on an Ubuntu desktop. By hand and once a week, with
+# pictures of what a person sees.
+name: tray
+
+on:
+  workflow_dispatch:
+    inputs:
+      os:
+        description: On which computers
+        default: '["windows-latest", "windows-2022", "macos-26", "macos-15-intel"]'
+      desktops:
+        description: On which Linux desktops
+        default: '["ubuntu"]'
+      change:
+        description: A change to try before it is in main, as the base64 of a patch in gzip
+        default: ""
+  schedule:
+    - cron: "40 3 * * 3"
+
+permissions:
+  contents: read
+
+jobs:
+  tray:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.os || '["windows-latest", "windows-2022", "macos-26", "macos-15-intel"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    env:
+      CHANGE: ${{ inputs.change }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - if: inputs.change
+        run: printf %s "$CHANGE" | base64 -d | gzip -d | git apply --whitespace=nowarn
+      - run: node test/tray.mjs
+        env:
+          PRINT_PICTURES: "1"
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ${{ fromJSON(inputs.desktops || '["ubuntu"]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      CHANGE: ${{ inputs.change }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - if: inputs.change
+        run: printf %s "$CHANGE" | base64 -d | gzip -d | git apply --whitespace=nowarn
+      - run: bash test/desktop.sh "$SYSTEM"
+        env:
+          SYSTEM: ${{ matrix.system }}
+          OWL: "1"
+      - if: always()
+        run: |
+          for f in /tmp/pictures/*.jpg; do base64 -w 60000 "$f" | sed "s#^#PICTURE $(basename "$f") #"; done
