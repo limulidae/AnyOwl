@@ -1,0 +1,112 @@
+{
+  "claude": {
+    "pages": [
+      "https://code.claude.com/docs/en/setup.md"
+    ],
+    "commands": [
+      "brew install --cask claude-code",
+      "brew upgrade claude-code",
+      "brew upgrade claude-code@latest",
+      "curl -fsSL https://claude.ai/install.cmd -o install.cmd && install.cmd && del install.cmd",
+      "curl -fsSL https://claude.ai/install.cmd -o install.cmd && install.cmd N && del install.cmd",
+      "curl -fsSL https://claude.ai/install.cmd -o install.cmd && install.cmd stable && del install.cmd",
+      "curl -fsSL https://claude.ai/install.sh | bash",
+      "curl -fsSL https://claude.ai/install.sh | bash -s N",
+      "curl -fsSL https://claude.ai/install.sh | bash -s stable",
+      "irm https://claude.ai/install.ps1 | iex",
+      "npm install -g @anthropic-ai/claude-code@latest",
+      "winget install Anthropic.ClaudeCode",
+      "winget upgrade Anthropic.ClaudeCode"
+    ]
+  },
+  "codex": {
+    "pages": [
+      "https://learn.chatgpt.com/docs/codex/cli.md"
+    ],
+    "commands": [
+      "brew install --cask codex",
+      "brew upgrade --cask codex",
+      "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
+      "npm install -g @openai/codex",
+      "powershell -ExecutionPolicy ByPass -c \"irm https://chatgpt.com/codex/install.ps1 | iex\""
+    ]
+  },
+  "copilot": {
+    "pages": [
+      "https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli"
+    ],
+    "commands": [
+      "brew install --cask copilot-cli",
+      "brew install --cask copilot-cli@prerelease",
+      "curl -fsSL https://gh.io/copilot-install | VERSION=\"vN\" PREFIX=\"$HOME/custom\" bash",
+      "curl -fsSL https://gh.io/copilot-install | bash",
+      "npm install -g @github/copilot",
+      "npm install -g @github/copilot@prerelease",
+      "wget -qO- https://gh.io/copilot-install | bash",
+      "winget install GitHub.Copilot",
+      "winget install GitHub.Copilot.Prerelease"
+    ]
+  },
+  "grok-build": {
+    "pages": [
+      "https://docs.grok.com/build/overview"
+    ],
+    "commands": [
+      "curl -fsSL https://x.ai/cli/unified/install.sh | bash",
+      "irm https://x.ai/cli/unified/install.ps1 | iex"
+    ]
+  },
+  "opencode": {
+    "pages": [
+      "https://opencode.ai/docs/"
+    ],
+    "commands": [
+      "brew install anomalyco/tap/opencode-v2",
+      "curl -fsSL https://opencode.ai/v2/install | bash",
+      "npm install -g @opencode/cli"
+    ],
+    "known": [
+      "Anomaly.OpenCode"
+    ]
+  },
+  "llamacpp": {
+    "pages": [
+      "https://llama.app/"
+    ],
+    "commands": [
+      "brew install --cask llama-app",
+      "curl -LsSf https://llama.app/install.sh | sh",
+      "irm https://llama.app/install.ps1 | iex"
+    ]
+  },
+  "localai": {
+    "pages": [
+      "https://localai.io/docs/index.print.html"
+    ],
+    "commands": [
+      "curl -fsSL https://localai.io/install/docker-compose.yaml -o docker-compose.yaml",
+      "curl -sSL https://localai.io/install.sh | sh",
+      "irm https://localai.io/install.ps1 -OutFile install.ps1",
+      "irm https://localai.io/install.ps1 | iex"
+    ],
+    "only": "localai\\.io/install"
+  },
+  "mlx-lm": {
+    "pages": [
+      "https://raw.githubusercontent.com/ml-explore/mlx-lm/main/README.md"
+    ],
+    "commands": [
+      "pip install mlx-lm"
+    ]
+  },
+  "ollama": {
+    "pages": [
+      "https://ollama.com/download/linux",
+      "https://ollama.com/download/windows"
+    ],
+    "commands": [
+      "curl -fsSL https://ollama.com/install.sh | sh",
+      "irm https://ollama.com/install.ps1 | iex"
+    ]
+  }
+}

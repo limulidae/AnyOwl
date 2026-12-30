@@ -69,3 +69,4 @@ jobs:
         env:
           AI: ${{ inputs.ai }}
           PART: ${{ matrix.part }}
+          ANYOWL_TEST_ANY: "1"

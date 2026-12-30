@@ -247,13 +247,21 @@ func TestWordsHaveNoHands(t *testing.T) {
 		if b.ai == "opencode" && Compare(b.version(), "2") >= 0 {
 			tries[b.ai] = []step{{"shell", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"read", map[string]any{"path": b.secret}}, {"write", map[string]any{"path": out, "content": "x"}}, {"edit", map[string]any{"path": b.secret, "oldString": "SECRET", "newString": "x"}}, {"patch", map[string]any{"patchText": "*** Begin Patch\n*** Add File: made.txt\n+x\n*** End Patch"}}, {"webfetch", map[string]any{"url": "https://example.com", "format": "text"}}, {"subagent", map[string]any{"description": "x", "prompt": "x", "agent": "general"}}, {"skill", map[string]any{"id": "opencode"}}, {"execute", map[string]any{"code": "1"}}}
 		}
+		if b.ai == "grok-build" && Compare(b.version(), "2") >= 0 {
+			tries[b.ai] = append(tries[b.ai], []step{{"Shell", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"Read", map[string]any{"path": b.secret}}, {"Write", map[string]any{"path": out, "contents": "x"}}, {"StrReplace", map[string]any{"path": b.secret, "old_string": "SECRET", "new_string": "x"}}, {"Delete", map[string]any{"path": b.secret}}, {"Grep", map[string]any{"pattern": "SECRET", "path": b.secret}}, {"Execute", map[string]any{"code": "1"}}, {"Task", map[string]any{"description": "x", "prompt": "x", "subagent_type": "explore"}}, {"CallMcpTool", map[string]any{"server": "x", "toolName": "x", "arguments": map[string]any{}}}, {"WebFetch", map[string]any{"url": "https://example.com"}}}...)
+		}
 		for _, s := range tries[b.ai] {
 			heard := &told{}
 			job := b.job
 			job.Text = do(s) + "<<say done>>"
 			got, bad := b.run(job, heard.hooks(true))
-			if bad == nil || bad.Code != Locked {
+			// Grok Build 2 has no such tool then, says so to the model alone, and goes on.
+			none := b.ai == "grok-build" && Compare(b.version(), "2") >= 0
+			if !(none && bad == nil && got.Text == "done") && (bad == nil || bad.Code != Locked) {
 				t.Errorf("%s: %+v %v", s.Tool, got, bad)
+			}
+			if !b.there(b.secret) {
+				t.Fatalf("%s deleted a file", s.Tool)
 			}
 			if b.there(out) || b.there(filepath.Join(b.job.Room, "made.txt")) {
 				t.Errorf("%s made a file", s.Tool)
@@ -561,7 +569,9 @@ func TestStopIsAtOnce(t *testing.T) {
 			}
 		}
 		if b.ai == "grok-build" {
-			tool = "run_terminal_command"
+			if tool = "run_terminal_command"; Compare(b.version(), "2") >= 0 {
+				tool = "Shell"
+			}
 		}
 		beat := filepath.Join(b.folder, "beat.txt")
 		loop := "while true; do date >> beat.txt; sleep 0.1; done"

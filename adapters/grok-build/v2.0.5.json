@@ -1,0 +1,85 @@
+{
+  "ai": "grok-build",
+  "name": "Grok Build",
+  "company": "xAI",
+  "way": "subscription",
+  "speaks": "cli",
+  "official": "https://docs.grok.com/build/overview",
+  "terms": {
+    "says": "xAI documents Grok Build for scripts, automation and use inside other apps, with the sign-in that you already have.",
+    "url": "https://docs.grok.com/build/overview",
+    "clear": true,
+    "read": "2026-12-30"
+  },
+  "can": { "stream": true, "continue": true, "folders": true, "commands": ["yes"] },
+  "program": {
+    "names": ["grok"],
+    "scripts": ["@xai-official/grok/bin/grok"],
+    "folders": ["~/.grok/bin"],
+    "version": ["--version"],
+    "from": "2.0.5",
+    "tested": ["2.0.31"],
+    "check": [
+      { "run": ["--help"], "has": ["--disable-web-search", "--disallowed-tools", "--no-plan", "--no-subagents", "--output-format", "--resume", "--session-id", "--system-prompt-file", "--tools", "--verbatim"] },
+      { "run": ["sessions", "--help"], "has": ["delete"] }
+    ]
+  },
+  "own": { "env": "GROK_HOME", "usual": ".grok", "program": "bin/grok", "takes": ["agent_id"] },
+  "plan": "Grok",
+  "update": { "run": ["update"], "winget": "xAI.GrokBuild" },
+  "signIn": "grok login",
+  "signedIn": { "run": ["models"], "has": ["Default model"], "not": ["You are not authenticated"] },
+  "install": {
+    "windows": "powershell -ExecutionPolicy ByPass -c \"irm https://x.ai/cli/unified/install.ps1 | iex\"",
+    "mac": "curl -fsSL https://x.ai/cli/unified/install.sh | bash",
+    "linux": "curl -fsSL https://x.ai/cli/unified/install.sh | bash"
+  },
+  "mentions": true,
+  "lists": {
+    "home": [{ "if": "!folder !keep", "add": ["{{scratch}}/home"] }, { "if": "!folder keep", "add": ["{{apart}}"] }],
+    "login": [{ "if": "!folder", "add": ["{{own}}/auth.json"] }],
+    "no": [{ "if": "!folder", "add": ["0"] }],
+    "runtime": [{ "if": "!folder", "add": ["{{own}}/runtime"] }],
+    "rid": [{ "if": "folder", "add": ["sessions"] }, { "if": "!folder", "add": ["--version"] }]
+  },
+  "files": {
+    "system.txt": { "if": "!folder", "text": "You answer one message for a program. It begins with what you are told to do; after the line THE MESSAGE comes what a person wrote." }
+  },
+  "env": {
+    "HOME": "{{home}}",
+    "USERPROFILE": "{{home}}",
+    "GROK_HOME": "{{home}}",
+    "GROK_AUTH_PATH": "{{login}}",
+    "GROK_AGENT_HOST_RUNTIME_DIR": "{{runtime}}",
+    "GROK_MEMORY": "{{no}}",
+    "GROK_WORKFLOWS": "{{no}}",
+    "GROK_DISABLE_AUTOUPDATER": "1",
+    "GROK_SESSION_RECAP": "0",
+    "GROK_TURN_SUMMARY": "0",
+    "GROK_TITLE_REFRESH": "0"
+  },
+  "args": [
+    { "add": ["-p", "--output-format", "streaming-json", "--verbatim"] },
+    { "if": "!folder", "add": ["--tools", "read_file", "--disallowed-tools", "read_file,search_tool,use_tool", "--no-subagents", "--no-plan", "--disable-web-search", "--system-prompt-file", "{{file_system}}"] },
+    { "if": "folder", "add": ["--always-approve"] },
+    { "if": "folder !write", "add": ["--disallowed-tools", "write,search_replace"] },
+    { "if": "!continue", "add": ["--session-id", "{{uuid}}"] },
+    { "if": "continue", "add": ["--resume", "{{session}}"] },
+    { "if": "model", "add": ["--model", "{{model}}"] },
+    { "if": "effort", "add": ["--effort", "{{effort}}"] },
+    { "add": ["{{extra}}"] }
+  ],
+  "forget": { "run": ["{{rid}}", "delete", "{{uuid}}"] },
+  "gone": { "says": "No session found with ID" },
+  "input": { "text": "{{instruction}}\n\nTHE MESSAGE\n\n{{text}}\n\n{{closing}}" },
+  "read": [
+    { "when": { "type": "available_commands" }, "is": "tools", "get": { "list": "tools" } },
+    { "when": { "type": "text" }, "is": "delta", "get": { "text": "data" } },
+    { "when": { "type": "tool_call" }, "is": "tool", "get": { "id": "toolCallId", "name": "toolName" }, "what": ["rawInput.command", "rawInput.target_file", "rawInput.file_path", "rawInput.path", "rawInput.pattern", "rawInput.url", "rawInput"] },
+    { "when": { "type": "tool_call_update", "status": ["completed", "failed"] }, "is": "result", "get": { "id": "toolCallId", "failed": "status" } },
+    { "when": { "type": "error" }, "is": "fail", "get": { "words": "message" } },
+    { "when": { "type": "end" }, "is": "session", "get": { "id": "sessionId" } },
+    { "when": { "type": "end" }, "is": "done", "get": { "in": "usage.input_tokens+usage.cache_read_input_tokens+usage.cache_creation_input_tokens", "cached": "usage.cache_read_input_tokens", "out": "usage.output_tokens" } }
+  ],
+  "kinds": { "read_file": "read", "list_dir": "read", "glob": "read", "Delete": "file", "grep": "read", "write": "file", "search_replace": "file", "run_terminal_cmd": "command", "run_terminal_command": "command", "web_search": "web", "web_fetch": "web" }
+}

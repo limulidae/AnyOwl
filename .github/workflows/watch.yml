@@ -1,5 +1,6 @@
 # Every day: is there a new version of a program that an adapter is for? If so, everything that attacks the adapters runs with it. When all
-# passes, its number goes into `tested`; when not, an issue says what broke.
+# passes, its number goes into `tested`; when not, an issue says what broke. And do the companies' pages still say what the adapters say
+# about installing?
 name: watch
 
 on:
@@ -24,23 +25,36 @@ jobs:
       - id: look
         run: node .github/watch.mjs look >> "$GITHUB_OUTPUT"
 
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node .github/watch.mjs pages tell
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   test:
     needs: look
     if: needs.look.outputs.new != '[]'
+    name: ${{ matrix.one.ai }} ${{ matrix.one.version }} (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         one: ${{ fromJSON(needs.look.outputs.new) }}
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
     defaults:
       run:
         shell: bash
-    env:
-      PROGRAM: ${{ matrix.one.package }}@${{ matrix.one.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,8 +73,10 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           if [ -e /etc/apparmor.d/bwrap-userns-restrict ]; then sudo apparmor_parser -R /etc/apparmor.d/bwrap-userns-restrict; fi
           echo ANYOWL_TEST_BOX=must >> "$GITHUB_ENV"
-      - run: npm install --global --no-fund --no-audit "$PROGRAM"
-      - run: go test -v ./internal/ai
+      - run: node .github/watch.mjs try "$AI" "$VERSION"
+        env:
+          AI: ${{ matrix.one.ai }}
+          VERSION: ${{ matrix.one.version }}
 
   tell:
     needs: [look, test]
@@ -79,5 +95,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NEW: ${{ needs.look.outputs.new }}
-          PASSED: ${{ needs.test.result == 'success' }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
