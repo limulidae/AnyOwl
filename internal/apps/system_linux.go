@@ -81,6 +81,18 @@ func unpack(file, to, _ string) (string, error) {
 
 // open starts it apart from AnyOwl: it goes on when AnyOwl ends.
 func open(at string) error {
+	// What a service starts is ended with it. Where AnyOwl is one, systemd starts the app by itself, in the person's session.
+	if os.Getenv("INVOCATION_ID") != "" {
+		how := []string{"--user", "--collect", "--quiet"}
+		for _, k := range []string{"ANYOWL_HOME", "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY"} {
+			if v := os.Getenv(k); v != "" {
+				how = append(how, "--setenv="+k+"="+v)
+			}
+		}
+		if exec.Command("systemd-run", append(how, "--", at)...).Run() == nil {
+			return nil
+		}
+	}
 	c := exec.Command(at)
 	c.Dir, _ = os.UserHomeDir()
 	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}

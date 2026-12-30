@@ -154,6 +154,7 @@ func (s *Server) putApps(l apps.List, offers []apps.Offer, now *Installing) {
 }
 
 func (s *Server) openApp(w http.ResponseWriter, r *http.Request) {
+	boot.HasScreen() // It finds the desktop, if AnyOwl was started before that.
 	if s.store().Start(r.PathValue("id")) != nil {
 		bad(w, "install_start")
 		return

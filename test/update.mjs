@@ -89,13 +89,16 @@ const owl = what => run('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass
 async function saidNo() {
   ps(`Set-ItemProperty ${uac} ConsentPromptBehaviorAdmin 2 -Type DWord; Set-ItemProperty ${uac} PromptOnSecureDesktop 0 -Type DWord`)
   run(exe, ['stop'])
-  ps(`$a = New-ScheduledTaskAction -Execute '${exe.replace('.exe', 'w.exe')}' -Argument run; $p = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited; Register-ScheduledTask owl -Action $a -Principal $p -Force | Out-Null; Start-ScheduledTask owl`)
+  // The account of these computers has every right at all times, so Windows would ask nothing. Another one has AnyOwl here, as most people have
+  // theirs: it may change the computer, and is asked first.
+  const kept = join(homedir(), '.anyowl')
+  ps(`$p = ConvertTo-SecureString ('a1-' + [guid]::NewGuid()) -AsPlainText -Force; New-LocalUser owl -Password $p | Out-Null; Add-LocalGroupMember Administrators owl; icacls '${kept}' /grant 'owl:(OI)(CI)F' /T | Out-Null; Start-Process cmd -Credential ([pscredential]::new('owl', $p)) -WorkingDirectory C:\\ -ArgumentList '/c set "ANYOWL_HOME=${kept}"&& set "ANYOWL_NO_BROWSER=1"&& "${exe.replace('.exe', 'w.exe')}" run'`)
   await until('it runs as a person has it', state)
   serve.set(there, readFileSync(join(out, file)))
   await press()
   await until('Windows asks', async () => { await state(); return ps("@(Get-Process consent -ErrorAction SilentlyContinue).Count") !== '0' }, 90).catch(e => {
     shot('asks-not')
-    console.log(ps(`Get-ItemProperty ${uac} | Format-List EnableLUA, ConsentPromptBehaviorAdmin, PromptOnSecureDesktop, FilterAdministratorToken; $env:USERNAME; Get-Process msiexec, consent, anyowl* -ErrorAction SilentlyContinue | Format-Table Id, SessionId, Name, Path`))
+    console.log(ps(`Get-ItemProperty ${uac} | Format-List EnableLUA, ConsentPromptBehaviorAdmin, PromptOnSecureDesktop, FilterAdministratorToken; $env:USERNAME; Get-Process msiexec, consent, anyowl* -ErrorAction SilentlyContinue | Format-Table Id, SessionId, Name, Path; exit 0`))
     try { console.log(readFileSync(join(homedir(), '.anyowl', 'update.log'), 'utf8').slice(0, 3000)) } catch {}
     throw e
   })
@@ -107,7 +110,6 @@ async function saidNo() {
   console.log('     ' + JSON.stringify(s.renew) + '\n' + readFileSync(join(homedir(), '.anyowl', 'update.log'), 'utf8').split(/\r?\n/).filter((l, i) => i < 5 || /elevat|consent|-- Error|1602|1625|1925|return value 3/i.test(l)).slice(0, 40).join('\n'))
   assert.deepEqual([s.renew.code, s.version], ['admin', was])
   ok('says that Windows got no Yes, and goes on as before')
-  ps(`Set-ItemProperty ${uac} ConsentPromptBehaviorAdmin 0 -Type DWord`) // Now it is a Yes.
 }
 
 await until('it runs', () => { try { return run(exe, ['status'], { stdio: ['ignore', 'pipe', 'ignore'] }).includes(' runs at ') } catch { return false } })
@@ -186,7 +188,10 @@ if (!brew) {
     assert.deepEqual([s.renew.code, s.version, /PowerShell|pwsh/i.test(s.renew.by)], ['held', was, true])
     ok('names the program that uses a file of AnyOwl, and goes on: ' + s.renew.by)
   }
-  if (no) await saidNo()
+  if (no) {
+    await saidNo()
+    process.exit(0) // With a Yes it goes on as in "everyone".
+  }
   serve.set(there, right)
   assert.equal((await ask('POST', '/ui/adapters', {})).owl, true)
 } else {
