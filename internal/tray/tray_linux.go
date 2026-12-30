@@ -284,7 +284,7 @@ func described(i Item) []any {
 	case i.Sub != nil:
 		return []any{[2]any{"label", variant{"s", strings.ReplaceAll(i.Text, "_", "__")}}, [2]any{"children-display", variant{"s", "submenu"}}}
 	}
-	return []any{[2]any{"label", variant{"s", strings.ReplaceAll(i.Text, "_", "__")}}, [2]any{"enabled", variant{"b", i.ID != ""}}}
+	return []any{[2]any{"label", variant{"s", strings.ReplaceAll(i.Text, "_", "__")}}} // Words that do nothing are not gray: they are there to be read.
 }
 
 // layout is the menu, or the part of it under one of its items.
