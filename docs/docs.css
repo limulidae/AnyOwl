@@ -31,8 +31,8 @@ h2 { font-size: 22px; line-height: 1.3; letter-spacing: -.012em; margin: 48px 0 
 h3 { font-size: 17px; margin: 34px 0 8px }
 .here { opacity: 0; margin-left: 8px; font-weight: 400; text-decoration: none; color: var(--soft) }
 h2:hover .here, h3:hover .here, .here:focus-visible { opacity: 1 }
-p, ul { margin: 14px 0 }
-ul { padding-left: 20px }
+p, ul, ol { margin: 14px 0 }
+ul, ol { padding-left: 20px }
 li { margin: 7px 0 }
 li::marker { color: var(--soft) }
 code { font: .86em/1.6 var(--mono); background: var(--sunk); padding: .12em .36em; border-radius: 5px; overflow-wrap: anywhere }

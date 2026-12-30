@@ -1,70 +1,110 @@
 # Install AnyOwl
 
-| | Ways to install it | Coming later |
-| --- | --- | --- |
-| **Windows** 10 and 11 | open a file, or one line in PowerShell | Microsoft Store, WinGet |
-| **Mac** with macOS 12 or newer | open a file, one line in a terminal, or Homebrew | |
-| **Ubuntu, Debian** | open a file; updates come with your system | |
-| **Any Linux** | one line in a terminal | |
-
-Each way works on Intel, AMD and ARM processors, and on Macs with an Apple chip. Only on Ubuntu and Debian, and for everyone on a Windows computer, do you need an administrator. Nothing else has to be installed. AnyOwl goes into your own folder, starts when you sign in, and opens its page in your browser.
+[Windows](#windows) · [Mac](#mac) · [Linux](#linux)
 
 ## Windows
 
-**Open a file**
+For Windows 10 and 11. Choose one way:
 
-1. Download [AnyOwl-x64.msi](https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-x64.msi). For an ARM processor, take [AnyOwl-arm64.msi](https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-arm64.msi).
-2. Open it. No company has signed this file yet, so Windows may say "Windows protected your PC". Press **More info**, then **Run anyway**.
-3. Press **Only for me**. The other button installs AnyOwl for everyone on this computer, and needs an administrator.
+[![Download: The easiest way](docs/images/download.svg)](https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-x64.msi) [![PowerShell: One line to copy](docs/images/powershell.svg)](#powershell)
 
-**One line in PowerShell**
+### Download for Windows
+
+1. Press **Download** above. If your browser warns you about the file, choose to keep it.
+2. Open the file. No company has signed it yet, so Windows may say "Windows protected your PC". Press **More info**, then **Run anyway**.
+3. A small window opens. Press **Only for me**.
+4. The [AnyOwl page](#what-you-see-next) opens in your browser. Later you find it in the Start menu.
+
+Does your computer have an ARM processor? Then [download this file](https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-arm64.msi) instead.
+
+### PowerShell
+
+1. Open the Start menu, type **PowerShell**, and press Enter. A window for text opens.
+2. Copy this line, paste it there, and press Enter:
 
 ```powershell
 irm https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.ps1 | iex
 ```
 
-It installs the same file, only for you.
+After a short time, the [AnyOwl page](#what-you-see-next) opens in your browser.
 
-**For a whole company**
+### For a whole company
 
-`msiexec /i AnyOwl-x64.msi ALLUSERS=1 /qn` installs AnyOwl for everyone on a computer and shows no window. AnyOwl then starts for each person when they sign in.
+`msiexec /i AnyOwl-x64.msi ALLUSERS=1 /qn` installs AnyOwl for everyone on a computer and shows no window. It needs an administrator. AnyOwl then starts for each person when they sign in.
 
 ## Mac
 
-**Open a file**
+For macOS 12 or newer, with an Apple chip or an Intel processor. Choose one way:
 
-1. Download [AnyOwl-Mac.zip](https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-Mac.zip) and open **Install AnyOwl** in it.
-2. The Mac says that the app comes from the internet, and that Apple checked it. Press **Open**.
+[![Download: The easiest way](docs/images/download.svg)](https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-Mac.zip) [![Homebrew: If you have it](docs/images/homebrew.svg)](#homebrew) [![Terminal: One line to copy](docs/images/terminal.svg)](#terminal-on-a-mac)
 
-**One line in a terminal**
+### Download for Mac
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.sh | sh
-```
+1. Press **Download** above, and open the file.
+2. Open **Install AnyOwl**, which was in it.
+3. The Mac says that the app comes from the internet, and that Apple checked it. Press **Open**.
+4. The [AnyOwl page](#what-you-see-next) opens in your browser. Later you find AnyOwl in your applications.
 
-**With Homebrew**
+### Homebrew
+
+1. Open **Terminal**: press Command and the space bar, type **Terminal**, and press Enter.
+2. Copy this line, paste it there, and press Enter:
 
 ```sh
 brew install limulidae/anyowl/anyowl
 ```
 
-## Linux
+Then open AnyOwl from your applications. The [AnyOwl page](#what-you-see-next) opens in your browser.
 
-**Open a file** (Ubuntu 22.04 and Debian 12, or newer)
+### Terminal on a Mac
 
-1. Download [anyowl-linux-amd64.deb](https://github.com/limulidae/AnyOwl/releases/latest/download/anyowl-linux-amd64.deb). For an ARM processor, take [anyowl-linux-arm64.deb](https://github.com/limulidae/AnyOwl/releases/latest/download/anyowl-linux-arm64.deb).
-2. Open it with your software centre, or run `sudo apt install ./anyowl-linux-amd64.deb` in the folder where it is.
-3. Open **AnyOwl** from your apps, or run `anyowl`.
-
-From then on, AnyOwl gets its updates together with your system.
-
-**One line in a terminal** (any Linux)
+1. Open **Terminal**: press Command and the space bar, type **Terminal**, and press Enter.
+2. Copy this line, paste it there, and press Enter:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.sh | sh
 ```
 
+After a short time, the [AnyOwl page](#what-you-see-next) opens in your browser.
+
+## Linux
+
+Choose one way:
+
+[![Download: Ubuntu and Debian](docs/images/linux-download.svg)](https://github.com/limulidae/AnyOwl/releases/latest/download/anyowl-linux-amd64.deb) [![Terminal: Any Linux](docs/images/linux-terminal.svg)](#terminal-on-linux)
+
+### Download for Ubuntu and Debian
+
+For Ubuntu 22.04 and Debian 12, or newer.
+
+1. Press **Download** above, and open the file. The software centre shows AnyOwl.
+2. Press **Install**, and enter your password.
+3. Open **AnyOwl** from your apps. The [AnyOwl page](#what-you-see-next) opens in your browser.
+
+If no software centre opens, run `sudo apt install ./anyowl-linux-amd64.deb` in the folder where the file is. From then on, AnyOwl gets its updates together with your system.
+
+Does your computer have an ARM processor? Then [download this file](https://github.com/limulidae/AnyOwl/releases/latest/download/anyowl-linux-arm64.deb) instead.
+
+### Terminal on Linux
+
+1. Open a terminal. On many systems, Ctrl, Alt and T together open one.
+2. Copy this line, paste it there, and press Enter:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.sh | sh
+```
+
+After a short time, the [AnyOwl page](#what-you-see-next) opens in your browser.
+
 AnyOwl stops when you sign out. To prevent this, for example on a server, run `loginctl enable-linger` once.
+
+## What you see next
+
+The AnyOwl page opens in your browser. It shows the AI that it found on your computer. If it found none, it helps you to add one.
+
+![The AnyOwl page: your AI on the left, your apps on the right, and AnyOwl on your computer between them](docs/images/page.jpg)
+
+AnyOwl starts when you sign in to your computer. [How to use it](docs/use.md)
 
 ## Build it yourself
 

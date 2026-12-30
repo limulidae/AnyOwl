@@ -76,7 +76,7 @@ let page, ids, wanted = []
 function link(to) {
   if (/^(https?:|#|mailto:)/.test(to)) { if (to[0] === '#') wanted.push([page, page.name, to.slice(1)]); return to }
   const [file, id] = to.split('#')
-  const name = file === '../spec/README.md' ? 'reference' : file === '../INSTALL.md' ? 'install' : file.replace(/\.md$/, '')
+  const name = file === '../spec/README.md' ? 'reference' : file === '../INSTALL.md' ? 'install' : file.replace(/^docs\/|\.md$/g, '')
   if (!nav.some(([, l]) => l.some(([n]) => n === name))) throw new Error(`${page.name}: ${to} leads nowhere`)
   if (id) wanted.push([page, name, id])
   return (name === 'index' ? './' : name + '.html') + (id ? '#' + id : '')
@@ -85,7 +85,7 @@ const line = s => {
   const kept = []
   const keep = h => `\u0000${kept.push(h) - 1}\u0000`
   s = s.replace(/`([^`]+)`/g, (_, c) => keep(`<code>${esc(c)}</code>`)).replaceAll('<br>', () => keep('<br>'))
-  s = esc(s).replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, src) => keep(`<img src="${src}" alt="${alt}">`)).replace(/\[((?:[^\][]|\u0000)+)\]\(([^)]+)\)/g, (_, t, to) => keep(`<a href="${esc(link(to.replaceAll('&amp;', '&')))}">${t}</a>`)).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+  s = esc(s).replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, src) => keep(`<img src="${src.replace(/^docs\//, '')}" alt="${alt}">`)).replace(/\[((?:[^\][]|\u0000)+)\]\(([^)]+)\)/g, (_, t, to) => keep(`<a href="${esc(link(to.replaceAll('&amp;', '&')))}">${t}</a>`)).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
   while (/\u0000\d+\u0000/.test(s)) s = s.replace(/\u0000(\d+)\u0000/g, (_, i) => kept[i])
   return s
 }
@@ -157,6 +157,12 @@ function markdown(text) {
       const items = []
       while (lines[i]?.startsWith('- ')) items.push(lines[i++].slice(2))
       html.push(`<ul>${items.map(t => `<li>${line(t)}</li>`).join('')}</ul>`)
+      continue
+    }
+    if (/^\d+\. /.test(l)) {
+      const items = []
+      while (/^\d+\. /.test(lines[i] ?? '')) items.push(lines[i++].replace(/^\d+\. /, ''))
+      html.push(`<ol>${items.map(t => `<li>${line(t)}</li>`).join('')}</ol>`)
       continue
     }
     if (l.startsWith('> ')) {
