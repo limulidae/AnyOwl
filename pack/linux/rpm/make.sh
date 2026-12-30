@@ -58,7 +58,7 @@ END
   mv "$tmp/made.rpm" "dist/anyowl-linux-$cpu.rpm"
   if [ -f "$tmp/key" ]; then
     # The program gpg would keep the key in a folder of its own.
-    rpmsign --define '_gpg_name AnyOwl' --define "__gpg_sign_cmd $tmp/sign sign file %{__plaintext_filename} %{__signature_filename}" --addsign "dist/anyowl-linux-$cpu.rpm" >/dev/null
+    rpmsign --define '_gpg_name AnyOwl' --define "__gpg_sign_cmd $tmp/sign sign file %{__signature_filename} %{?__plaintext_filename}" --addsign "dist/anyowl-linux-$cpu.rpm" >/dev/null
   fi
 done
 
@@ -66,7 +66,7 @@ if [ -f "$tmp/key" ]; then
   rm -rf lists && mkdir -p "$tmp/all" lists && cp dist/*.rpm "$tmp/all/"
   # From the folder of the lists to the release. openSUSE knows no other way to say that a package lies elsewhere.
   createrepo_c --quiet --no-database --compatibility --location-prefix "../../../../../releases/download/v$version/" --outputdir lists "$tmp/all"
-  "$tmp/sign" file lists/repodata/repomd.xml lists/repodata/repomd.xml.asc
+  "$tmp/sign" file lists/repodata/repomd.xml.asc lists/repodata/repomd.xml
   cp "$tmp/key" lists/repodata/repomd.xml.key
 fi
 cd dist && rm -f SHA256SUMS && sums=$(sha256sum *) && echo "$sums" > SHA256SUMS
