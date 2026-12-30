@@ -63,6 +63,9 @@ func refusal(s Spec, r *http.Response) *Trouble {
 			}
 		}
 	}
+	if strings.HasPrefix(said, "<") {
+		said = "it sent a web page and no answer"
+	}
 	t := why(fmt.Sprintf("%s (%d)", said, r.StatusCode))
 	switch {
 	case r.StatusCode == 401 || r.StatusCode == 403:
@@ -161,13 +164,18 @@ func (c remote) Look(ctx context.Context, specs []Spec, set Set) State {
 		slices.SortStableFunc(v.Data, func(a, b listed) int {
 			return cmp.Compare(made(b.Created), made(a.Created))
 		})
-		for _, m := range v.Data {
-			if m.DisplayName == "" {
-				m.DisplayName = m.ID
+		if s.Models = c.catalog(ctx, spec, at0, set.Key); s.Models == nil {
+			s.Models = []Model{}
+			for _, m := range v.Data {
+				if m.DisplayName == "" {
+					m.DisplayName = m.ID
+				}
+				if !notForWords.MatchString(m.ID) && !slices.ContainsFunc(m.Labels, notForWords.MatchString) {
+					s.Models = append(s.Models, Model{ID: m.ID, Name: m.DisplayName})
+				}
 			}
-			s.Models = append(s.Models, Model{ID: m.ID, Name: m.DisplayName})
 		}
-		s.SignedIn = spec.Way == "key" || usual(spec, s.Models) != "" || slices.ContainsFunc(s.Models, func(m Model) bool { return m.ID == set.Model })
+		s.SignedIn = spec.Way == "key" || len(s.Models) > 0
 	}
 	if len(s.Models) == 0 {
 		for _, m := range spec.Offers {
@@ -175,6 +183,9 @@ func (c remote) Look(ctx context.Context, specs []Spec, set Set) State {
 		}
 	}
 	s.Usual = usual(spec, s.Models)
+	for i, m := range s.Models {
+		s.Models[i].Usual = m.ID == s.Usual
+	}
 	return s
 }
 
@@ -200,27 +211,127 @@ type listed struct {
 	ID          string
 	Created     json.RawMessage
 	DisplayName string `json:"display_name"`
+	Labels      []string
+}
+
+// catalog reads the program's own list of its models, and gives those that answer in words. Nil where it has none.
+func (c remote) catalog(ctx context.Context, spec Spec, address, key string) []Model {
+	u, err := url.Parse(address)
+	if err != nil {
+		return nil
+	}
+	read := func(l Catalog) []any {
+		req, err := http.NewRequestWithContext(ctx, "GET", u.Scheme+"://"+u.Host+l.At, nil)
+		if err != nil {
+			return nil
+		}
+		c.head(req.Header, key)
+		r, err := client.Do(req)
+		if err != nil {
+			return nil
+		}
+		defer r.Body.Close()
+		var v any
+		if r.StatusCode != 200 || json.NewDecoder(io.LimitReader(r.Body, 8<<20)).Decode(&v) != nil {
+			return nil
+		}
+		list, _ := at(v, l.Each).([]any)
+		return list
+	}
+	for _, l := range spec.Catalogs {
+		list := read(l)
+		if list == nil {
+			continue
+		}
+		used := map[string]bool{}
+		if l.Used != nil {
+			for _, m := range read(*l.Used) {
+				used[words(at(m, l.Used.ID))] = true
+			}
+		}
+		out := []Model{}
+		for _, m := range list {
+			one := Model{ID: words(at(m, l.ID)), Name: words(at(m, l.Name))}
+			if one.ID == "" || !l.Kind.answers(m, one.ID) {
+				continue
+			}
+			if l.Name == "" || one.Name == "" {
+				one.Name = one.ID
+			}
+			if n, ok := at(m, l.Size).(float64); ok && l.Size != "" {
+				one.Size = int64(n)
+			}
+			if l.AtRest != nil {
+				one.Use = InUse
+				if fits(m, l.AtRest) {
+					one.Use = AtRest
+				}
+			}
+			if l.InUse != nil || l.Used != nil {
+				one.Use = AtRest
+				if used[one.ID] || l.InUse != nil && fits(m, l.InUse) {
+					one.Use = InUse
+				}
+			}
+			out = append(out, one)
+		}
+		named := map[string]int{}
+		for _, m := range out {
+			named[m.Name]++
+		}
+		for i, m := range out {
+			if named[m.Name] > 1 {
+				out[i].Name = m.ID // Only that tells them apart.
+			}
+		}
+		return out
+	}
+	return nil
+}
+
+// answers tells whether a model answers in words, by what the list says of it, or else by its name.
+func (k *Kind) answers(m any, id string) bool {
+	if k != nil {
+		var said []string
+		switch v := at(m, k.At).(type) {
+		case string:
+			said = []string{v}
+		case []any:
+			for _, one := range v {
+				said = append(said, words(one))
+			}
+		}
+		if len(said) > 0 {
+			has := func(l []string) bool {
+				return slices.ContainsFunc(said, func(s string) bool { return slices.Contains(l, s) })
+			}
+			return (len(k.Is) == 0 || has(k.Is)) && !has(k.Not)
+		}
+	}
+	return !notForWords.MatchString(id)
 }
 
 // notForWords are models that do something else than answer.
-var notForWords = regexp.MustCompile(`(?i)embed|rerank|moderation|whisper|transcri|speech|audio|realtime|tts|voice|image|dall-e|flux|diffusion|imagen|veo|sora|video|ocr|guard`)
+var notForWords = regexp.MustCompile(`(?i)embed|rerank|moderation|whisper|transcri|speech|audio|realtime|tts|voice|image|dall-e|flux|diffusion|imagen|veo|sora|video|ocr|guard|gliner|detector|clip|retriev|^babbage|^davinci`)
 
-// usual is the model that is taken when nobody chose one: what the adapter offers, or else the first that answers in words.
+// usual is the model that is taken when nobody chose one.
 func usual(spec Spec, models []Model) string {
 	for _, o := range spec.Offers {
 		if len(models) == 0 || slices.ContainsFunc(models, func(m Model) bool { return m.ID == o }) {
 			return o
 		}
 	}
-	for _, m := range models {
-		if !notForWords.MatchString(m.ID) {
-			return m.ID
+	// One in the memory answers at once. Of the others the smallest is there soonest, and never fills a computer that could not hold a big one.
+	best := -1
+	for i, m := range models {
+		if best < 0 || (m.Use == InUse) != (models[best].Use == InUse) && m.Use == InUse || m.Use == models[best].Use && m.Size > 0 && m.Size < models[best].Size {
+			best = i
 		}
 	}
-	if len(models) > 0 && spec.Way != "local" {
-		return models[0].ID
+	if best < 0 {
+		return ""
 	}
-	return ""
+	return models[best].ID
 }
 
 func (c remote) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks Hooks) (Result, *Trouble) {

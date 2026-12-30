@@ -472,7 +472,11 @@ func (s *Shelf) For(a keep.App) []About {
 				return c == keep.CommandsBox && !st.Box || c == keep.CommandsNo && spec.NeedsCommands() && !(st.Box && spec.Shuts())
 			})
 		}
-		out = append(out, About{Can: can, ID: id, Models: st.Models, Name: s.told(id), Ready: s.Ready(id), Way: spec.Way})
+		models := make([]ai.Model, 0, len(st.Models))
+		for _, m := range st.Models {
+			models = append(models, ai.Model{ID: m.ID, Name: m.Name}) // What else is known of it is for the person.
+		}
+		out = append(out, About{Can: can, ID: id, Models: models, Name: s.told(id), Ready: s.Ready(id), Way: spec.Way})
 	}
 	return out
 }

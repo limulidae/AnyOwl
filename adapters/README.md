@@ -78,6 +78,7 @@ Most APIs use the format that OpenAI made. This is a complete adapter, `example/
 | `most` | The longest answer to ask for, if the API requires a number (`anthropic`) |
 | `keyPage` | The page where a person creates a key |
 | `is` | Only for a program on this computer whose usual port another program also uses: a pattern for its answer at `{address}/models` |
+| `catalogs` | Only for a program on this computer: its own list of models, if that says more than `/models`. `each`, `id`, `name` and `size` say where things are in the JSON. `kind` says which models answer in words, `inUse` (or `used`, another list) which are loaded. The first list that answers is used |
 | `place` | Use this instead of `address` if each person has their own address. It shows what the address looks like, and the person types it in. |
 
 ## A program

@@ -254,6 +254,8 @@
     "mend.rights": "它能做什麼",
     "mended": "設定檔讀不出來。現在用的是上一份好的，並先全部暫停：請看過你的 App，再按「恢復」。壞掉的檔案：{file}",
     "model": "模型",
+    "model.in_use": "已載入",
+    "model.loads": "第一次回答會比較久：{ai} 要先載入這個模型。",
     "model.own": "由 {ai} 決定",
     "model.usual": "{model}（預設）",
     "need.gone": "{name} 沒有安裝",

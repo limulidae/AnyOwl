@@ -128,7 +128,7 @@ func TestNewestSources(t *testing.T) {
 				}
 				v, err := ask(context.Background(), strings.ReplaceAll(n.From, "{channel}", channel), strings.ReplaceAll(n.At, "{channel}", channel))
 				t.Log(id, s.Since(), channel, v, err)
-				if err != nil || Compare(v, s.Since()) < 0 {
+				if err != nil || Later(s.Since(), v) {
 					t.Errorf("%s %s: %q, %v", id, channel, v, err)
 				}
 			}

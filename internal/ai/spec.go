@@ -64,9 +64,31 @@ type Spec struct {
 	Place   string   `json:"place,omitempty"`  // How the address looks where each person has their own: they type it in.
 	Offers  []string `json:"offers,omitempty"` // Models to offer when the AI keeps no list.
 	Most    int      `json:"most,omitempty"`   // The longest answer asked for, where a number must be given.
-	Count   bool     `json:"count,omitempty"`  // It is asked to say how many tokens an answer took. Some refuse to be asked.
+	// Lists are where a program on this computer says more of its models than at /models. The first that answers is taken.
+	Catalogs []Catalog `json:"catalogs,omitempty"`
+	Count    bool      `json:"count,omitempty"` // It is asked to say how many tokens an answer took. Some refuse to be asked.
 
 	sum string // Of the bytes it was read from: another one for the same versions is another adapter.
+}
+
+// Catalog is a program's own list of its models.
+type Catalog struct {
+	At     string         `json:"at"` // After the host of the address.
+	Each   string         `json:"each"`
+	ID     string         `json:"id"`
+	Name   string         `json:"name,omitempty"`
+	Size   string         `json:"size,omitempty"` // In bytes.
+	Kind   *Kind          `json:"kind,omitempty"`
+	InUse  map[string]any `json:"inUse,omitempty"`  // What a model that is in the memory says.
+	AtRest map[string]any `json:"atRest,omitempty"` // Or what one says that is not. The others are.
+	Used   *Catalog       `json:"used,omitempty"`   // Or a list of those that are.
+}
+
+// Kind is where a list says what a model is for: a word, or some. One that says nothing is judged by its name.
+type Kind struct {
+	At  string   `json:"at"`
+	Is  []string `json:"is,omitempty"`
+	Not []string `json:"not,omitempty"`
 }
 
 // Terms is what the owner of the AI says about its use through another program, in one line, and where it says so.
@@ -286,6 +308,11 @@ func (s Spec) Valid() error {
 		if s.Can.Folders || len(s.Can.Commands) > 0 {
 			no("only a program can work in folders")
 		}
+		for _, c := range s.Catalogs {
+			if s.Way != "local" || !strings.HasPrefix(c.At, "/") || c.Each == "" || c.ID == "" {
+				no("catalogs are for programs on this computer, and need at, each and id")
+			}
+		}
 		if _, err := regexp.Compile(s.Is); err != nil {
 			no("is is not a pattern")
 		}
@@ -437,7 +464,10 @@ var versionShape = regexp.MustCompile(`\d+(\.\d+)+`)
 func isVersion(v string) bool { return versionShape.FindString(v) == v && v != "" }
 
 // Compare orders two versions number by number.
+// Compare tells which of two versions comes first, by their numbers. What stands after a hyphen counts only for Later.
 func Compare(a, b string) int {
+	a, _, _ = strings.Cut(a, "-")
+	b, _, _ = strings.Cut(b, "-")
 	x, y := strings.Split(a, "."), strings.Split(b, ".")
 	for i := range max(len(x), len(y)) {
 		var m, n int

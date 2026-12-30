@@ -17,5 +17,9 @@
     "continue": true
   },
   "address": "http://127.0.0.1:1234/v1",
+  "catalogs": [
+    { "at": "/api/v1/models", "each": "models", "id": "key", "name": "display_name", "size": "size_bytes", "kind": { "at": "type", "is": ["llm"] }, "inUse": { "loaded_instances.0.id": "*" } },
+    { "at": "/api/v0/models", "each": "data", "id": "id", "kind": { "at": "type", "is": ["llm", "vlm"] }, "inUse": { "state": "loaded" } }
+  ],
   "count": true
 }

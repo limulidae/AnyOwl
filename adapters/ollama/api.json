@@ -17,6 +17,12 @@
     "continue": true
   },
   "address": "http://127.0.0.1:11434/v1",
+  "catalogs": [
+    {
+      "at": "/api/tags", "each": "models", "id": "model", "name": "name", "size": "size", "kind": { "at": "capabilities", "is": ["completion"] },
+      "used": { "at": "/api/ps", "each": "models", "id": "model" }
+    }
+  ],
   "install": {
     "windows": "irm https://ollama.com/install.ps1 | iex",
     "mac": "curl -fsSL https://ollama.com/install.sh | sh",

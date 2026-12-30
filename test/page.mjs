@@ -91,11 +91,12 @@ try {
   const press = (name, p = page) => p.getByRole('button', { name, exact: true }).click()
 
   // Which version of Claude Code is the newest is not asked of its maker here: this says it.
-  let newest = { state: 'latest' }
+  let newest = { state: 'latest' }, models = null
   await page.route('**/ui/state*', async route => {
     try {
       const got = await route.fetch({ timeout: 0 }), state = await got.json()
       for (const a of state.ai) a.newer = a.id === 'claude' ? newest : { state: '' }
+      if (models) Object.assign(state.ai.find(a => a.id === 'ollama').state, { models, usual: models.find(m => m.usual).id })
       await route.fulfill({ response: got, json: state })
     } catch { /* The page went on. */ }
   })
@@ -180,6 +181,25 @@ try {
     newest = { state: 'latest' }
   }
   await close()
+
+  // Each model stands in the list once, with its size, and says whether it is loaded. The one that answers when none is chosen is marked.
+  if (!win && !record) {
+    models = [{ id: 'big', name: 'Qwen3 VL 30B', size: 17.5e9, use: 'at_rest' }, { id: 'small', name: 'Gemma 3 4B', size: 3.34e9, use: 'in_use', usual: true }]
+    await page.reload()
+    await card('Ollama').locator('.open').click()
+    const list = dialog.getByLabel(say('model'))
+    await list.locator('option', { hasText: 'Qwen3' }).waitFor({ state: 'attached' })
+    assert.deepEqual(await list.locator('option').allTextContents(), ['Qwen3 VL 30B · 17.5 GB', `${say('model.usual', { model: 'Gemma 3 4B' })} · 3.3 GB · ${say('model.in_use')}`])
+    assert.equal(await list.inputValue(), '')
+    await shot('04-models')
+    await list.selectOption('big')
+    await dialog.getByText(say('model.loads', { ai: 'Ollama' })).waitFor()
+    await shot('04-models-chosen')
+    await list.selectOption('')
+    await dialog.getByText(say('model.loads', { ai: 'Ollama' })).waitFor({ state: 'detached' })
+    models = null
+    await page.reload()
+  }
 
   // Adding an AI: what does the person have already?
   if (!record) {

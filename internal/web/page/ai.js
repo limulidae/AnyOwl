@@ -108,7 +108,7 @@ function aiSheet(id) {
   return h('div', { class: 'about' }, h('h2', {}, a.name), h('p', { class: 'from' }, light(kind, words), h('span', {}, uses(a))),
     next(a), newer(a),
     ready(a) && a.plans.length > 0 && h('div', { class: 'meters' }, a.plans.map(p => meter(p, true))),
-    ready(a) && s.models.length > 0 && h('label', {}, h('span', {}, t('model')), pick(a.model, models(a), v => change('model', { model: v }), t('model'))),
+    ready(a) && s.models.length > 0 && h('label', {}, h('span', {}, t('model')), modelPick(a, '', a.model, v => change('model', { model: v }))),
     ready(a) && h('div', { class: 'does' }, testButton(a), testSaid(a)),
     last && last.text && h('p', { class: 'quote' }, last.text),
     h('details', {}, h('summary', {}, t('details')),

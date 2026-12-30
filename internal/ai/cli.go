@@ -381,12 +381,22 @@ func (c *CLI) models(command, env []string, m *Models) (out []Model, usual strin
 	out = []Model{}
 	listen(command, env, Probe{Run: m.Args, Say: m.Say, When: m.When}, nil, func(v any) {
 		list, _ := at(v, m.Each).([]any)
+		var real []string
 		for _, e := range list {
 			id := words(at(e, m.ID))
 			if id != "" && id == m.Usual {
 				usual = words(at(e, m.Real))
 			} else if id != "" {
-				out = append(out, Model{ID: id, Name: words(at(e, m.Title))})
+				out, real = append(out, Model{ID: id, Name: words(at(e, m.Title))}), append(real, words(at(e, m.Real)))
+			}
+		}
+		// The short name of the usual one stands in the list as well.
+		if i := slices.Index(real, usual); i >= 0 && usual != "" {
+			out[i].Usual = true
+		}
+		for i, r := range real {
+			if name := m.called(r); r != "" && name != r && strings.HasPrefix(name, out[i].Name) && !slices.Contains(append(slices.Clone(real[:i]), real[i+1:]...), r) {
+				out[i].Name = name // "Opus 5.6" and not "Opus".
 			}
 		}
 	})

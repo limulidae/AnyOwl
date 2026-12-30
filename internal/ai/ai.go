@@ -108,7 +108,17 @@ type Tokens struct {
 type Model struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	Size int64  `json:"size,omitempty"` // In bytes, for one on this computer.
+	// Usual is whether it is the one that answers when none is named. Its id may be another name for it than State.Usual.
+	Usual bool   `json:"usual,omitempty"`
+	Use   string `json:"use,omitempty"` // InUse or AtRest: whether it is in the memory. Empty where that is not known.
 }
+
+// Whether a model on this computer answers at once, or is first read into the memory.
+const (
+	InUse  = "in_use"
+	AtRest = "at_rest"
+)
 
 // Copy is one place a program was found, and which version it is there.
 type Copy struct {

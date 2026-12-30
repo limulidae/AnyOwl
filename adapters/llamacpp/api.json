@@ -17,6 +17,7 @@
     "continue": true
   },
   "address": "http://127.0.0.1:9931/v1",
+  "catalogs": [{ "at": "/v1/models", "each": "data", "id": "id", "atRest": { "status.value": "unloaded" } }],
   "install": {
     "windows": "irm https://llama.app/install.ps1 | iex",
     "mac": "curl -LsSf https://llama.app/install.sh | sh",

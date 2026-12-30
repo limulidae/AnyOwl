@@ -19,9 +19,9 @@
   "address": "https://integrate.api.nvidia.com/v1",
   "keyPage": "https://build.nvidia.com/explore/discover",
   "offers": [
-    "nvidia/nemotron-3-super-120b-a12b",
-    "openai/gpt-oss-120b",
-    "z-ai/glm-5.3",
-    "mistralai/mistral-large-4-1t-a52b"
+    "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "z-ai/glm-5.3-flash",
+    "qwen/qwen4-35b-a3b",
+    "thinkingmachines/inkling-2-small"
   ]
 }

@@ -78,6 +78,7 @@ main { max-width: 1000px; margin: auto; padding: 30px 20px 60px }
 main.alone { max-width: 520px; padding-top: 12vh }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; min-height: 40px }
 .lead { color: var(--soft); max-width: 62ch }
+.loads { display: block; color: var(--soft); font-size: 13px; margin-top: 6px }
 .foot, .note { color: var(--soft); font-size: 13px }
 .foot { margin-top: 14px }
 .strip { background: var(--main-soft); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px }

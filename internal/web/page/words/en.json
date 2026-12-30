@@ -254,6 +254,8 @@
     "mend.rights": "What it may do",
     "mended": "AnyOwl could not read its settings. It uses the last good copy and has paused everything: check your apps, then press Resume. The broken file: {file}",
     "model": "Model",
+    "model.in_use": "loaded",
+    "model.loads": "The first answer takes longer: {ai} loads this model first.",
     "model.own": "{ai} chooses",
     "model.usual": "{model} (default)",
     "need.gone": "{name} is not installed",
