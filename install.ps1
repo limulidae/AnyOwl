@@ -136,7 +136,7 @@ public static string[] Held(string[] files) {
     Done $(if (-not $now) { 'AnyOwl is installed.' } elseif (-not $was) { "AnyOwl $now is installed." } elseif ($was -eq $now) { "AnyOwl $now was here already. It is the newest version." } else { "AnyOwl $was is now AnyOwl $now." })
     if (($env:Path -split ';') -notcontains "$to\") { $env:Path += ";$to\" }
     # The installer starts it. Where this very version was here already, it changes nothing, and starts nothing.
-    if ($was -eq $now) { Start-Process (Join-Path $to 'anyowlw.exe') run }
+    if ($now -and $was -eq $now) { Start-Process (Join-Path $to 'anyowlw.exe') run }
     for ($i = 0; $i -lt 60 -and (Ask-It status) -notmatch ' runs at '; $i++) { Start-Sleep -Milliseconds 500 }
     if ((Ask-It status) -notmatch ' runs at ') {
       Write-Host ''
