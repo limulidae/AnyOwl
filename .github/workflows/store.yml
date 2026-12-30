@@ -19,8 +19,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     concurrency:
-      group: store-${{ matrix.os }}-${{ github.ref }}
-      cancel-in-progress: true
+      group: store-${{ matrix.os }}-${{ github.ref }}-${{ github.event_name }}
+      cancel-in-progress: ${{ github.event_name == 'push' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -50,8 +50,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
-      group: apt-${{ github.ref }}
-      cancel-in-progress: true
+      group: apt-${{ github.ref }}-${{ github.event_name }}
+      cancel-in-progress: ${{ github.event_name == 'push' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -70,8 +70,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     concurrency:
-      group: msi-${{ matrix.os }}-${{ github.ref }}
-      cancel-in-progress: true
+      group: msi-${{ matrix.os }}-${{ github.ref }}-${{ github.event_name }}
+      cancel-in-progress: ${{ github.event_name == 'push' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

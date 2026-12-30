@@ -30,14 +30,16 @@ function State {
 function Gone-Mine {
   if (Test-Path $mine) { throw "left: $(Get-ChildItem $mine)" }
   if (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\AnyOwl.lnk") { throw 'it is still in the Start menu' }
-  if ((Get-Item HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).GetValue('anyowl')) { throw 'it still starts at sign-in' }
+  $k = Get-Item HKCU:\Software\Microsoft\Windows\CurrentVersion\Run -ErrorAction SilentlyContinue
+  if ($k -and $k.GetValue('anyowl')) { throw 'it still starts at sign-in' }
   if (Test-Path HKCU:\Software\Classes\anyowl\shell) { throw "websites still open it: $((Get-Item HKCU:\Software\Classes\anyowl\shell\open\command).GetValue(''))" }
   if ([Environment]::GetEnvironmentVariable('PATH', 'User') -match 'AnyOwl') { throw 'it is still on the PATH' }
 }
 function Button { # A website's button reaches AnyOwl.
   $l = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0); $l.Start()
+  Remove-Item Env:ANYOWL_NO_BROWSER # It is the page that calls the site.
   Start-Process "anyowl://link?site=$([uri]::EscapeDataString("http://127.0.0.1:$($l.LocalEndpoint.Port)/owl"))&code=ABCD123456"
-  try { Until 'the site was called' { $l.Pending() } } finally { $l.Stop() }
+  try { Until 'the site was called' { $l.Pending() } } finally { $l.Stop(); $env:ANYOWL_NO_BROWSER = '1' }
 }
 # What the person chose is still there: everything is paused.
 function Page($exe) {

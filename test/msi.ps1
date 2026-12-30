@@ -50,10 +50,11 @@ function Listed { @('HKCU', 'HKLM' | ForEach-Object { Get-ItemProperty "${_}:\$l
 Add-Type -Namespace Win -Name Nt -MemberDefinition '[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr h);'
 function Hang { Get-Process anyowlw | ForEach-Object { [Win.Nt]::NtSuspendProcess($_.Handle) | Out-Null } }
 # As a virus scanner or a backup does: with Read others may still read the file, with None they may not.
-function Hold($file, $share, $seconds) {
+function Hold($file, $share, $seconds) { # Gives the program that holds it.
   $held = "$env:TEMP\held"; Remove-Item $held -ErrorAction SilentlyContinue
-  Start-Process pwsh -WindowStyle Hidden -ArgumentList "-NoProfile -Command `"`$f = [IO.File]::Open('$file', 'Open', 'Read', '$share'); Set-Content '$held' 1; Start-Sleep $seconds`""
+  $by = Start-Process pwsh -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile -Command `"`$f = [IO.File]::Open('$file', 'Open', 'Read', '$share'); Set-Content '$held' 1; Start-Sleep $seconds`""
   Until 'the file is held' { Test-Path $held }
+  $by
 }
 function Running($here) { "$(& "$here\anyowl.exe" status 2>&1)" -match ' runs at ' -and (Get-Process anyowlw -ErrorAction SilentlyContinue | Where-Object Path -eq "$here\anyowlw.exe") }
 function AtSignIn($root) { $k = Get-Item "${root}:\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue; if ($k) { $k.GetValue('anyowl') } }
@@ -101,12 +102,11 @@ Step 'opened again, it says that it is there' {
 }
 if ($newer) {
   Step 'when a newer one cannot be installed, the old one is still there, and goes on' {
-    Hold "$mine\LICENSE" None 25
+    $by = Hold "$mine\LICENSE" None 300
     $p = Start-Msi /i $newer /qn
-    if (-not $p.WaitForExit(90000) -or $p.ExitCode -ne 1603) { throw "it ended with $($p.ExitCode)" }
+    try { if (-not $p.WaitForExit(180000) -or $p.ExitCode -ne 1603) { throw "it ended with $($p.ExitCode)" } } finally { Stop-Process $by.Id }
     Until 'the old one runs' { Running $mine } 15
     Is $mine HKCU HKLM $version
-    Start-Sleep 20
   }
   Step 'a newer one is opened while the old one hangs: it asks nothing, and only the new one runs' {
     $was = (Get-Process anyowlw).Id; Hang
@@ -125,7 +125,7 @@ if ($newer) {
   Step 'the line for PowerShell brings it up to date, though it does not listen and another program holds its files, and says each step' {
     Msi /x @(Listed)[0].PSChildName /qn; Msi /i $file /qn; Until 'it runs' { Running $mine }
     Set-Content dist\newer\SHA256SUMS "$((Get-FileHash "dist\newer\AnyOwl-$as.msi").Hash.ToLower())  AnyOwl-$as.msi"
-    Hang; Hold "$mine\anyowl.exe" Read 25
+    Hang; $null = Hold "$mine\anyowl.exe" Read 25
     $env:ANYOWL_FROM = "$PWD\dist\newer"
     $said = powershell -NoProfile -ExecutionPolicy Bypass -Command 'Get-Content -Raw install.ps1 | iex' 2>&1 | ForEach-Object { "$_".Trim() } | Where-Object { $_ }
     Remove-Item Env:ANYOWL_FROM
