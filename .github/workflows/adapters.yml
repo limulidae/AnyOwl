@@ -61,11 +61,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - id: changed
         run: go run ./pack/adapters changed had.json $ALL | tee -a "$GITHUB_OUTPUT"
-      - name: Which of them could an AnyOwl that is out not read?
+      # Every AnyOwl after 0.1.1 passes over what it cannot read.
+      - name: Which of them could AnyOwl 0.1.1 not read?
         run: |
+          go run ./pack/adapters older "$RUNNER_TEMP/older"
+          touch unread
           for t in $ALL; do
+            grep -q "Newer  *\[\]json" "$t/internal/update/update.go" && continue
             mkdir -p "$t/pack/adapters/reads" && cp pack/adapters/reads/main.go "$t/pack/adapters/reads/"
-            (cd "$t" && go run ./pack/adapters/reads "$GITHUB_WORKSPACE/adapters") | tee -a unread
+            (cd "$t" && go run ./pack/adapters/reads "$RUNNER_TEMP/older") | tee -a unread
           done
           go run ./pack/adapters make had.json unread $ALL > bundle.json
           node -e 'const b = JSON.parse(require("fs").readFileSync("bundle.json")); console.log("Number", b.serial, "of", b.made + ":", b.adapters.length, "adapters, and", (b.newer ?? []).length, "for a newer AnyOwl")' | tee -a "$GITHUB_STEP_SUMMARY"

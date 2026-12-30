@@ -1,19 +1,23 @@
 // Command adapters makes the bundle of adapters that every AnyOwl fetches. See .github/workflows/adapters.yml.
 //
 //	go run ./pack/adapters changed <had> <out…>          what is new since the last bundle, for GitHub
+//	go run ./pack/adapters older <folder>                puts them there without the words that only a newer AnyOwl knows
 //	go run ./pack/adapters make <had> <unread> <out…>    the bundle, which is then signed: go run ./pack/sign adapters < bundle
 //
 // <had> is the last bundle as it is given out, or a file that is not there. <out…> are the folders of the AnyOwls that are out, the newest
-// first. LAST is the highest number that was ever given out. <unread> holds a line for each adapter that one of them cannot read, as pack/adapters/reads prints it.
+// first. LAST is the highest number that was ever given out. <unread> holds a line for each
+// adapter that one of them cannot read even so, as pack/adapters/reads prints it.
 package main
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"reflect"
 	"regexp"
 	"slices"
@@ -36,18 +40,76 @@ func main() {
 	}
 }
 
-// one is an adapter as its file is.
+// Words that make AnyOwl look closer. An older AnyOwl that does not know them does what it always did when they are left out, and nothing worse.
+// Never put a word here that keeps an app from something.
+var closer = [][]string{{"is"}, {"program", "is"}}
+
+// one is an adapter as its file is. It may be made for another AnyOwl than this one.
 type one struct {
 	path string
 	raw  []byte
-	spec ai.Spec
+	spec struct {
+		AI      string
+		Program *struct {
+			From   string
+			Tested []string
+		}
+	}
+}
+
+func parse(raw []byte) (o one, err error) {
+	if o.raw = raw; json.Unmarshal(raw, &o.spec) != nil || o.spec.AI == "" {
+		return o, errors.New("this is no adapter")
+	}
+	o.path = o.spec.AI + "/api.json"
+	if p := o.spec.Program; p != nil {
+		if o.path = o.spec.AI + "/v" + p.From + ".json"; len(p.Tested) == 0 {
+			return o, errors.New(o.path + " names no version")
+		}
+	}
+	return o, nil
+}
+
+// older is the same adapter without the words in closer.
+func older(o one) one {
+	var take func(raw json.RawMessage, word []string) json.RawMessage
+	take = func(raw json.RawMessage, word []string) json.RawMessage {
+		var m map[string]json.RawMessage
+		if json.Unmarshal(raw, &m) != nil || m[word[0]] == nil {
+			return raw
+		}
+		if len(word) == 1 {
+			delete(m, word[0])
+		} else if in := take(m[word[0]], word[1:]); bytes.Equal(in, m[word[0]]) {
+			return raw
+		} else {
+			m[word[0]] = in
+		}
+		var b bytes.Buffer
+		e := json.NewEncoder(&b)
+		e.SetEscapeHTML(false)
+		_ = e.Encode(m)
+		return bytes.TrimSpace(b.Bytes())
+	}
+	for _, w := range closer {
+		o.raw = take(o.raw, w)
+	}
+	return o
 }
 
 func run(args []string) error {
-	if len(args) < 3 || args[0] != "changed" && (args[0] != "make" || len(args) < 4) {
-		return errors.New("use: adapters changed <had> <out…> | adapters make <had> <unread> <out…>")
+	if len(args) == 2 && args[0] == "older" {
+		now, err := read(adapters.Files)
+		for p, o := range now {
+			at := filepath.Join(args[1], filepath.FromSlash(p))
+			err = errors.Join(err, os.MkdirAll(filepath.Dir(at), 0o755), os.WriteFile(at, older(o).raw, 0o644))
+		}
+		return err
 	}
-	had, b, err := given(args[1])
+	if len(args) < 3 || args[0] != "changed" && (args[0] != "make" || len(args) < 4) {
+		return errors.New("use: adapters changed <had> <out…> | adapters older <folder> | adapters make <had> <unread> <out…>")
+	}
+	had, first, b, err := given(args[1])
 	if err != nil {
 		return err
 	}
@@ -88,29 +150,31 @@ func run(args []string) error {
 	if err != nil {
 		return err
 	}
-	return json.NewEncoder(os.Stdout).Encode(bundle(now, append(out, had), strings.Fields(string(unread)), b.Serial+1, time.Now()))
+	return json.NewEncoder(os.Stdout).Encode(bundle(now, append(out, first), strings.Fields(string(unread)), b.Serial+1, time.Now()))
 }
 
-func given(file string) (map[string]one, update.Bundle, error) {
-	out := map[string]one{}
-	b, err := os.ReadFile(file)
+// given opens the last bundle: its adapters as the newest AnyOwl has them, and as AnyOwl 0.1.1 has them.
+func given(file string) (all, first map[string]one, b update.Bundle, err error) {
+	all, first = map[string]one{}, map[string]one{}
+	raw, err := os.ReadFile(file)
 	if errors.Is(err, fs.ErrNotExist) {
-		return out, update.Bundle{}, nil
+		return all, first, b, nil
 	} else if err != nil {
-		return nil, update.Bundle{}, err
+		return
 	}
-	bundle, _, err := update.Open(b)
-	if err != nil {
-		return nil, bundle, err
+	if b, _, err = update.Open(raw); err != nil {
+		return
 	}
-	for _, raw := range append(slices.Clone(bundle.Adapters), bundle.Newer...) {
-		spec, err := ai.Parse(raw)
+	for i, r := range slices.Concat(b.Adapters, b.Newer) {
+		o, err := parse(r)
 		if err != nil {
-			return nil, bundle, err
+			return nil, nil, b, err
 		}
-		out[spec.Path()] = one{spec.Path(), raw, spec}
+		if all[o.path] = o; i < len(b.Adapters) {
+			first[o.path] = o
+		}
 	}
-	return out, bundle, nil
+	return
 }
 
 func read(from fs.FS) (map[string]one, error) {
@@ -121,11 +185,11 @@ func read(from fs.FS) (map[string]one, error) {
 		if err != nil {
 			return nil, err
 		}
-		spec, err := ai.Parse(raw)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", f, err)
+		o, err := parse(raw)
+		if err != nil || o.path != f {
+			return nil, fmt.Errorf("%s: %s %w", f, o.path, err)
 		}
-		out[f] = one{f, raw, spec}
+		out[f] = o
 	}
 	if len(out) == 0 {
 		return nil, errors.New("there are no adapters")
@@ -182,7 +246,7 @@ func first(o one) string {
 	return fmt.Sprintf("%9s", n)
 }
 
-// same tells whether two adapters differ in nothing but the versions they were tested with.
+// same tells whether two adapters differ in nothing but the versions they were tested with, and words that one of them does not know yet.
 func same(a, b one) bool {
 	bare := func(o one) (out map[string]any) {
 		_ = json.Unmarshal(o.raw, &out)
@@ -191,7 +255,19 @@ func same(a, b one) bool {
 		}
 		return out
 	}
-	return reflect.DeepEqual(bare(a), bare(b))
+	x, y := bare(a), bare(b)
+	for _, w := range closer {
+		m, n, last := x, y, len(w)-1
+		for _, k := range w[:last] {
+			m, _ = m[k].(map[string]any)
+			n, _ = n[k].(map[string]any)
+		}
+		if m[w[last]] == nil || n[w[last]] == nil {
+			delete(m, w[last])
+			delete(n, w[last])
+		}
+	}
+	return reflect.DeepEqual(x, y)
 }
 
 var tested = regexp.MustCompile(`"tested": *\[([^\]]*)\]`)
@@ -205,7 +281,11 @@ func bundle(now map[string]one, had []map[string]one, unread []string, serial in
 			b.Newer = append(b.Newer, n.raw)
 			continue
 		}
-		// AnyOwl 0.1 goes on with the adapter it had until it starts again, unless the new one names more versions. So the last is named
+		if o := older(n); !bytes.Equal(o.raw, n.raw) {
+			b.Newer = append(b.Newer, n.raw)
+			n = o
+		}
+		// AnyOwl 0.1.1 goes on with the adapter it had until it starts again, unless the new one names more versions. So the last is named
 		// once more when it does not.
 		if t := n.spec.Program; t != nil {
 			most := 0

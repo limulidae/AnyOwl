@@ -47,12 +47,15 @@ func main() {
 }`)
   run('go', ['build', '-o', join(made, win ? 'grok.exe' : 'grok'), join(dir, 'grok.go')])
 }
-const grok = all => all.filter(a => a.ai === 'grok-build').at(-1)
 const with99 = (serial, more = a => a) => {
-  const a = structuredClone(grok(real.adapters))
-  a.program.from = '99.0.1'
-  a.program.tested = ['99.0.1']
-  return { ...real, serial, adapters: [...real.adapters, more(a)] }
+  const add = (all = []) => {
+    const a = structuredClone(all.filter(a => a.ai === 'grok-build').at(-1))
+    if (!a) return all
+    a.program.from = '99.0.1'
+    a.program.tested = ['99.0.1']
+    return [...all, more(a)]
+  }
+  return { ...real, serial, adapters: add(real.adapters), newer: add(real.newer) }
 }
 
 const get = v => {
@@ -183,7 +186,7 @@ for (const v of process.env.GIVEN ? out : [...out, 'now']) {
   ok('a changed adapter for the same versions is used at once')
 
   // One that needs a newer AnyOwl stands apart, and does not stop the others.
-  serve = sign({ ...with99(9), adapters: real.adapters, newer: [{ ...with99(9).adapters.at(-1), wings: 2 }] })
+  serve = sign({ ...with99(9), adapters: real.adapters, newer: [...real.newer ?? [], { ...with99(9).adapters.at(-1), wings: 2 }] })
   assert.equal(await look(), true)
   assert.deepEqual([await number(), await program()], [9, 'ai_too_new'])
   ok('one that needs a newer AnyOwl is left out, and the others come')

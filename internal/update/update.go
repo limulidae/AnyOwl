@@ -3,6 +3,7 @@
 package update
 
 import (
+	"cmp"
 	"context"
 	"crypto/ed25519"
 	"encoding/base64"
@@ -33,8 +34,9 @@ type Bundle struct {
 	Serial   int               `json:"serial"`
 	Made     string            `json:"made"`
 	Adapters []json.RawMessage `json:"adapters"`
-	// Newer are those that use something an AnyOwl which is out does not know. Each AnyOwl takes the ones that it can read, and goes on with
-	// what it has for the others. The first versions do not look here, and would refuse a bundle with such a one among Adapters.
+	// Newer are those that use something an AnyOwl which is out does not know. Each AnyOwl takes the ones that it can read, before the same
+	// ones among Adapters, and goes on with what it has for the others. AnyOwl 0.1.1 does not look here, and refuses a bundle with one among
+	// Adapters that it cannot read: there they stand without what it does not know.
 	Newer []json.RawMessage `json:"newer,omitempty"`
 }
 
@@ -53,7 +55,7 @@ func Sign(b Bundle, key ed25519.PrivateKey) ([]byte, error) {
 	return json.Marshal(signed{base64.StdEncoding.EncodeToString(raw), base64.StdEncoding.EncodeToString(ed25519.Sign(key, raw))})
 }
 
-// Open checks what came, and gives its adapters. One wrong part, and none of it is taken.
+// Open checks what came, and gives those of its adapters that this AnyOwl can read. When the signature is wrong, none of it is taken.
 func Open(b []byte) (Bundle, []ai.Spec, error) {
 	var s signed
 	var out Bundle
@@ -73,17 +75,14 @@ func Open(b []byte) (Bundle, []ai.Spec, error) {
 		return out, nil, err
 	}
 	var specs []ai.Spec
-	for _, one := range out.Adapters {
-		spec, err := ai.Parse(one)
-		if err != nil {
-			return out, nil, fmt.Errorf("made for a newer AnyOwl: %w", err)
-		}
-		specs = append(specs, spec)
-	}
-	for _, one := range out.Newer {
-		if spec, err := ai.Parse(one); err == nil {
+	for _, one := range slices.Concat(out.Adapters, out.Newer) {
+		spec, bad := ai.Parse(one)
+		if err = cmp.Or(err, bad); bad == nil {
 			specs = append(specs, spec)
 		}
+	}
+	if len(specs) == 0 && err != nil {
+		return out, nil, fmt.Errorf("made for another AnyOwl: %w", err)
 	}
 	return out, specs, nil
 }

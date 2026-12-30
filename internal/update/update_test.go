@@ -44,7 +44,7 @@ func TestAdaptersComeAndGo(t *testing.T) {
 	if _, err := fetch(Bundle{Serial: 5, Adapters: []json.RawMessage{next}}, stranger); err == nil || version() != had.Since() {
 		t.Error("a stranger's was taken")
 	}
-	if _, err := fetch(Bundle{Serial: 5, Adapters: []json.RawMessage{next, json.RawMessage(`{"ai":"x","new":1}`)}}, private); err == nil || version() != had.Since() {
+	if _, err := fetch(Bundle{Serial: 5, Adapters: []json.RawMessage{json.RawMessage(`{"ai":"x","new":1}`)}}, private); err == nil || version() != had.Since() {
 		t.Error("one that it does not understand was taken")
 	}
 	if n, err := fetch(Bundle{Serial: 5, Adapters: []json.RawMessage{next}}, private); !n || err != nil || version() != "2.9.1" {
@@ -89,8 +89,8 @@ func TestAdaptersComeAndGo(t *testing.T) {
 	}
 }
 
-// Adapters that need a newer AnyOwl stand apart, so that one that is out takes the others.
-func TestAdaptersForANewerAnyOwl(t *testing.T) {
+// Each AnyOwl takes what it can read, and what is made for newer ones before what is made for all.
+func TestAdaptersForOlderAndNewer(t *testing.T) {
 	public, private, _ := ed25519.GenerateKey(nil)
 	was := PublicKey
 	defer func() { PublicKey = was }()
@@ -98,9 +98,12 @@ func TestAdaptersForANewerAnyOwl(t *testing.T) {
 	built, _ := ai.Load(adapters.Files)
 	raw, _ := adapters.Files.ReadFile(built["claude"][0].Path())
 	unknown := json.RawMessage(strings.Replace(string(raw), "{", `{"wings": 2,`, 1))
+	named := json.RawMessage(strings.Replace(string(raw), `"name": "`, `"name": "New `, 1))
 	other, _ := adapters.Files.ReadFile(built["codex"][0].Path())
-	b, _ := Sign(Bundle{Serial: 1, Adapters: []json.RawMessage{other}, Newer: []json.RawMessage{unknown, raw}}, private)
-	if _, specs, err := Open(b); err != nil || len(specs) != 2 || specs[1].AI != "claude" {
-		t.Error(len(specs), err)
+	a := Adapters{t.TempDir(), built}
+	b, _ := Sign(Bundle{Serial: 1, Adapters: []json.RawMessage{other, unknown, raw}, Newer: []json.RawMessage{unknown, named}}, private)
+	_ = os.WriteFile(a.path(), b, 0o600)
+	if now, st := a.Now(); st.Serial != 1 || len(now["claude"]) != len(built["claude"]) || !strings.HasPrefix(now["claude"][0].Name, "New ") {
+		t.Error(st, now["claude"])
 	}
 }
