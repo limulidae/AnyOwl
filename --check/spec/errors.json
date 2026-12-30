@@ -1,0 +1,139 @@
+[
+  {
+    "code": "ai_failed",
+    "status": 502,
+    "message": "The AI could not answer.",
+    "fix": "Try again in a moment.",
+    "dev": "`said` holds the AI's own words. Only programs on the same computer get them."
+  },
+  {
+    "code": "limit_used_up",
+    "status": 429,
+    "message": "You have reached this AI's usage limit for now.",
+    "fix": "Wait until the limit resets, or choose another AI for this app on the AnyOwl page."
+  },
+  {
+    "code": "ai_too_new",
+    "status": 503,
+    "message": "The AI's program is newer than the versions AnyOwl knows, so AnyOwl did not run it.",
+    "fix": "Look for new adapters on the AnyOwl page, under AI."
+  },
+  {
+    "code": "ai_too_old",
+    "status": 503,
+    "message": "The AI's program is too old for AnyOwl to limit it safely.",
+    "fix": "Update the program. The AnyOwl page shows how, under AI."
+  },
+  {
+    "code": "bad_request",
+    "status": 400,
+    "message": "AnyOwl does not understand what this app sent.",
+    "fix": "The developer of the app has to fix this.",
+    "dev": "`said` names the field."
+  },
+  {
+    "code": "blocked",
+    "status": 422,
+    "message": "Something in the text told the AI to use this computer. AnyOwl blocked it and deleted the answer.",
+    "fix": "Check where the text came from. If you ask the same again, the result will be the same."
+  },
+  {
+    "code": "busy",
+    "status": 429,
+    "message": "Too many questions are waiting.",
+    "fix": "Try again when some of them are answered."
+  },
+  {
+    "code": "cannot",
+    "status": 422,
+    "message": "The AI for this app cannot do that.",
+    "fix": "Choose another AI for this app on the AnyOwl page.",
+    "dev": "Look at `can` in the status before you ask."
+  },
+  {
+    "code": "daily_limit",
+    "status": 429,
+    "message": "This app has reached its limit for today.",
+    "fix": "The limit resets at midnight. You can raise it on the AnyOwl page."
+  },
+  {
+    "code": "no_ai",
+    "status": 503,
+    "message": "No AI on your computer is ready.",
+    "fix": "On the AnyOwl page, under AI, turn one on or set one up."
+  },
+  {
+    "code": "not_allowed",
+    "status": 403,
+    "message": "You have not allowed this app to do that.",
+    "fix": "You can allow it on the AnyOwl page, under this app.",
+    "dev": "To ask for it, connect again with `needs`."
+  },
+  {
+    "code": "not_found",
+    "status": 404,
+    "message": "This does not exist any more.",
+    "fix": "Please start again.",
+    "dev": "A question is kept for 20 minutes after the answer, a conversation for 60 days, a request to link for 15 minutes. The AI's own program may delete a conversation earlier."
+  },
+  {
+    "code": "not_linked",
+    "status": 401,
+    "message": "This app is not connected to AnyOwl.",
+    "fix": "Connect it again.",
+    "dev": "The token does not work any more. Delete it and connect again."
+  },
+  {
+    "code": "not_signed_in",
+    "status": 503,
+    "message": "You are not signed in to this AI on your computer.",
+    "fix": "Sign in on the AnyOwl page, under AI."
+  },
+  {
+    "code": "paused",
+    "status": 503,
+    "message": "AnyOwl is paused, for this app or for all apps.",
+    "fix": "Press Resume on the AnyOwl page."
+  },
+  {
+    "code": "share_unknown",
+    "status": 503,
+    "message": "AnyOwl cannot see how much of your plan is used, so it did not ask your AI.",
+    "fix": "Try again in a few minutes, or remove this limit on the AnyOwl page.",
+    "dev": "The person limited this app to a part of their plan."
+  },
+  {
+    "code": "share_used_up",
+    "status": 429,
+    "message": "This app has reached the part of your plan that you allowed.",
+    "fix": "It can go on when the plan resets. You can raise the limit on the AnyOwl page."
+  },
+  {
+    "code": "stopped",
+    "status": 409,
+    "message": "The question was stopped.",
+    "fix": "Ask again if you still want an answer.",
+    "dev": "The app or the person stopped it."
+  },
+  {
+    "code": "too_long",
+    "status": 413,
+    "message": "The question is too long.",
+    "fix": "Ask about less text at once.",
+    "dev": "`text` can have 8 MB, `system` 400 KB, and one question 32 MB in all."
+  },
+  {
+    "code": "took_too_long",
+    "status": 504,
+    "message": "The answer took too long.",
+    "fix": "Ask for less at once.",
+    "dev": "Set `minutes` to allow more time."
+  },
+  {
+    "code": "wrong_format",
+    "status": 502,
+    "message": "The answer of the AI does not have the format that this app needs.",
+    "fix": "Try again, or choose another AI for this app on the AnyOwl page.",
+    "dev": "Only questions with a `schema` get this error. `said` tells programs on the same computer what is wrong."
+  }
+]

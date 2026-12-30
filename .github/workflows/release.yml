@@ -244,6 +244,46 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
           SIGNED: ${{ needs.version.outputs.signed }}
 
+  # The signed note by which an AnyOwl that is installed learns of this version and knows its files. It begins with the signing, so that one
+  # press approves both, and then waits for the files.
+  news:
+    needs: version
+    environment: ${{ needs.version.outputs.signed && 'release' || '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150 # Most of it is waiting.
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh pack/wait.sh files
+        shell: bash
+        env:
+          REAL: "1"
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: files
+          path: dist
+      - run: |
+          if [ -z "$SIGNED" ]; then SIGNING_KEY=$(head -c 48 /dev/urandom | base64 -w0) && export SIGNING_KEY; fi
+          go run ./pack/sign news "$VERSION" dist > news.json && mv news.json dist/
+          if [ -n "$SIGNED" ]; then env -u SIGNING_KEY go run ./pack/sign news-good "$VERSION" dist && echo "ok   every AnyOwl can check this note"; fi
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          SIGNED: ${{ needs.version.outputs.signed }}
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: news
+          path: dist/news.json
+
   # Exactly these files, installed as a person would.
   tried:
     needs: [version, files]
@@ -318,9 +358,9 @@ jobs:
 
   # The owner has approved this release before the first files were signed. Whatever failed since then stops it here.
   publish:
-    needs: [version, tried, apple, apple-2, apple-3, apple-4, apple-5, apple-6, apple-7, apple-8]
+    needs: [version, news, tried, apple, apple-2, apple-3, apple-4, apple-5, apple-6, apple-7, apple-8]
     if: >-
-      !cancelled() && needs.version.outputs.real && vars.PUBLISH == 'on' && needs.tried.result == 'success' &&
+      !cancelled() && needs.version.outputs.real && vars.PUBLISH == 'on' && needs.news.result == 'success' && needs.tried.result == 'success' &&
       (needs.apple.result == 'success' || needs.apple-2.result == 'success' || needs.apple-3.result == 'success' || needs.apple-4.result == 'success' ||
       needs.apple-5.result == 'success' || needs.apple-6.result == 'success' || needs.apple-7.result == 'success' || needs.apple-8.result == 'success')
     runs-on: ubuntu-latest
@@ -337,6 +377,10 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: files
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: news
           path: dist
       - name: A proof of where the files were made
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2

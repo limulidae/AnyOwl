@@ -364,3 +364,15 @@ button.tile.here { border-color: var(--main); box-shadow: inset 0 0 0 1px var(--
   .still { padding: 2px 5px } .still .open { min-height: 40px; padding: 4px 9px } .still .face { width: 26px; height: 26px; border-radius: 7px; font-size: 13px } .still .who small, .still .does { display: none }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0s !important; transition: none !important } }
+
+/* A newer AnyOwl: a quiet line, and after the press what happens */
+.newer.line { display: flex; align-items: center; gap: 14px; margin: 16px 0; padding: 14px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper) }
+.newer .spark { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--main-soft); color: var(--main) }
+.newer.line p { color: var(--soft); font-size: 14px } .newer.line .code { margin-top: 8px }
+.newer.card { max-width: 560px; margin: 0 auto 22px; padding: 28px } .newer .nest { width: 76px; height: 76px }
+.steps { display: grid; gap: 4px } .steps li { display: flex; align-items: center; gap: 12px; min-height: 40px; color: var(--soft) }
+.steps .mark { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid var(--line) } .steps .icon { width: 14px; height: 14px }
+.steps .now { color: var(--ink); font-weight: 600 } .steps .now .mark { border-color: transparent; color: var(--main) } .steps .now .spin { width: 18px; height: 18px }
+.steps .done { color: var(--ink) } .steps .done .mark { background: var(--main); border-color: var(--main); color: var(--on-main) }
+.steps .bar { max-width: 220px; margin-left: 6px }
+@media (max-width: 560px) { .newer.line { flex-wrap: wrap } .newer.line .who { flex-basis: calc(100% - 48px); flex-grow: 0 } }

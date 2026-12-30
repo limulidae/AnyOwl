@@ -186,15 +186,21 @@ func (s *Server) page(m *http.ServeMux) {
 		} else {
 			is, err = s.Newer.Fetch(r.Context())
 		}
-		if err != nil {
+		owl := false
+		if !in.Back {
+			owl, _ = s.Program.Fetch(r.Context())
+			s.d.Changed()
+		}
+		if err != nil && !owl {
 			give(w, 502, map[string]any{"code": "adapters", "words": err.Error()})
 			return
 		}
-		if is {
+		if is && err == nil {
 			s.UseAdapters(context.Background())
 		}
-		give(w, 200, map[string]any{"new": is})
+		give(w, 200, map[string]any{"new": is, "owl": s.renewal() != nil})
 	}))
+	m.HandleFunc("POST /ui/renew", mine(s.renew))
 	m.HandleFunc("DELETE /ui/browsers", mine(func(w http.ResponseWriter, r *http.Request) {
 		// All but the one that asks.
 		if keep.WriteFile(filepath.Join(s.k.Dir, "browsers"), []byte(digest(r.Header.Get(pageKey)))) != nil {
@@ -401,7 +407,7 @@ func (s *Server) everything() map[string]any {
 	slices.SortFunc(links, func(a, b Link) int { return a.At.Compare(b.At) })
 	_, newer := s.Newer.Now()
 	return map[string]any{
-		"adapters": newer, "ai": ais, "apps": apps, "day": keep.Today(), "going": s.d.Going(), "links": links, "mended": s.k.Mended, "name": keep.Name, "port": s.port, "settings": s.k.Settings(),
+		"adapters": newer, "ai": ais, "apps": apps, "day": keep.Today(), "going": s.d.Going(), "links": links, "mended": s.k.Mended, "name": keep.Name, "port": s.port, "renew": s.renewal(), "renewed": s.renewed(), "settings": s.k.Settings(),
 		"screen": boot.HasScreen(), "system": ai.System(), "version": keep.Version, "managed": boot.Managed(), "wishes": s.d.Wishes(),
 	}
 }

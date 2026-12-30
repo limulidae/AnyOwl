@@ -84,6 +84,9 @@ type Server struct {
 	choosing sync.Mutex     // One window for choosing a folder is enough.
 	Leave    func(all bool) // Removes AnyOwl from this computer, with all it remembers or without.
 	Newer    update.Adapters
+	Program  update.Program
+	renews   renewer
+	Again    func() // Ends this AnyOwl, and goes on as the one that took its place.
 	Proof    string // By this a program knows that it is this daemon that answers, and not something else on its port.
 }
 

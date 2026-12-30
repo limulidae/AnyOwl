@@ -1,0 +1,173 @@
+// An AnyOwl that is installed learns of a newer one, and updates itself when the button on its page is pressed. Two versions are made here,
+// with a key that is made up, and what GitHub gives out comes from this computer. It changes the account it runs in, so it is for a computer
+// that may be thrown away. node test/update.mjs, or on a Mac: node test/update.mjs brew
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { homedir, tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
+
+if (!process.env.CI) throw new Error('this is for a computer that may be thrown away')
+const win = process.platform === 'win32', mac = process.platform === 'darwin', brew = process.argv[2] === 'brew'
+const os = win ? 'windows' : process.platform, arch = process.arch === 'x64' ? 'amd64' : 'arm64'
+const env = { ...process.env, ANYOWL_FROM: resolve('dist'), ANYOWL_NO_BROWSER: '1', SIGNING_KEY: 'made up for this test, 0123456789 abcdefghijklmnopqrstuvwxyz' }
+const run = (c, a, more) => execFileSync(c, a, { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], timeout: 300_000, maxBuffer: 1 << 26, ...more })
+const exe = win ? join(process.env.LOCALAPPDATA, 'Programs', 'AnyOwl', 'anyowl.exe') : join(homedir(), '.local', 'bin', 'anyowl')
+const until = async (what, f, seconds = 60) => {
+  for (let i = 0; i < seconds * 4; i++) { const v = await f(); if (v) return v; await wait(250) }
+  throw new Error('not within ' + seconds + ' seconds: ' + what)
+}
+const ok = words => console.log('ok   ' + words)
+
+// The two versions, and what stands in for GitHub.
+const was = '0.0.8', next = '0.0.9', out = mkdtempSync(join(tmpdir(), 'newer-'))
+const asked = [], serve = new Map()
+const github = createServer((q, r) => { asked.push(q); const b = serve.get(q.url); r.writeHead(b ? 200 : 404); r.end(b) })
+await new Promise(go => github.listen(0, '127.0.0.1', go))
+github.unref()
+const at = `http://127.0.0.1:${github.address().port}`, own = 'github.com/limulidae/AnyOwl/internal/update.'
+const FLAGS = `-X ${own}PublicKey=${run('go', ['run', './pack/sign', 'adapters-key']).trim()} -X ${own}NewsFrom=${at}/news.json -X ${own}FilesFrom=${at}/v -X ${own}From=${at}/adapters.json`
+const make = version => {
+  run('bash', ['pack/build.sh', version], { env: { ...env, FLAGS, TARGETS: brew ? 'darwin/amd64 darwin/arm64' : `${os}/${arch}` } })
+  if (win) run('pwsh', ['-NoProfile', '-File', 'pack/windows/msi/make.ps1', version])
+  if (brew) run('sh', ['pack/mac/make.sh', version])
+}
+make(next)
+cpSync('dist', out, { recursive: true })
+const said = readFileSync('pack/new.json', 'utf8')
+const note = dir => {
+  writeFileSync('pack/new.json', JSON.stringify({ version: next, en: 'It is better.', 'zh-TW': 'better' }))
+  try { return run('go', ['run', './pack/sign', 'news', next, dir]) } finally { writeFileSync('pack/new.json', said) }
+}
+const news = note(out), file = win ? `AnyOwl-${process.arch}.msi` : `anyowl-${os}-${arch}.tar.gz`, there = `/v${next}/${file}`
+make(was)
+
+const tap = 'anyowl/newer'
+const cask = (version, zip) => {
+  const f = join(run('brew', ['--repository', tap]).trim(), 'Casks', 'anyowl.rb')
+  writeFileSync(f, run('sh', ['pack/mac/homebrew/make.sh', version, zip]).replace(/url ".*"/, `url "file://${zip}"`))
+}
+if (brew) {
+  Object.assign(env, { HOMEBREW_NO_AUTO_UPDATE: '1', HOMEBREW_NO_ENV_HINTS: '1' })
+  run('brew', ['tap-new', '--no-git', tap])
+  mkdirSync(join(run('brew', ['--repository', tap]).trim(), 'Casks'), { recursive: true })
+  run('sh', ['-c', `brew trust ${tap} 2>/dev/null || true`])
+  cask(was, resolve('dist/AnyOwl-Mac.zip'))
+  run('brew', ['install', `${tap}/anyowl`])
+} else if (win) run('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', 'Get-Content -Raw install.ps1 | iex'])
+else run('sh', ['install.sh'])
+
+// The person's half, as the page does it.
+let base, key, seen = ''
+const ask = async (method, path, body, more = { 'X-Page-Key': key }) => {
+  const r = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', Connection: 'close', ...more }, body: body && JSON.stringify(body) })
+  if (!r.ok) throw new Error(`${path}: ${r.status} ${await r.text()}`)
+  return r.status === 204 ? null : r.json()
+}
+const state = async () => {
+  const s = await ask('GET', '/ui/state?rev=-1').catch(() => null), now = s ? `${s.version} ${JSON.stringify([s.renew && [s.renew.step, s.renew.done, s.renew.code, s.renew.said], s.renewed])}` : 'nobody answers'
+  if (now !== seen) console.log('     ' + (seen = now))
+  return s
+}
+const version = () => run(exe, ['version']).trim()
+const settled = () => until('it says what became of it', async () => { const s = await state(); return s && (s.renewed || s.renew?.code) ? s : null }, 150)
+
+await until('it runs', () => { try { return run(exe, ['status'], { stdio: ['ignore', 'pipe', 'ignore'] }).includes(' runs at ') } catch { return false } })
+const [address, ticket] = run(exe, ['page']).split('\n')[0].split('/#ticket=')
+base = address
+key = (await ask('POST', '/ui/enter', { ticket }, {})).key
+assert.equal((await state()).version, was)
+const app = await ask('POST', '/ui/apps', { name: 'Notes' })
+await ask('PATCH', '/ui/ai/claude', { model: 'sonnet' })
+await ask('PATCH', '/ui/settings', { paused: true, noWords: true })
+
+assert.equal((await ask('POST', '/ui/adapters', {})).owl, false)
+assert.equal((await state()).renew, null)
+ok('says nothing while there is no newer version')
+serve.set('/news.json', news)
+assert.equal((await ask('POST', '/ui/adapters', {})).owl, true)
+const { renew } = await state()
+assert.deepEqual([renew.version, renew.new.en, renew.way, renew.step], [next, 'It is better.', brew ? 'brew' : win ? 'msi' : 'file', undefined])
+await wait(1500)
+assert.equal(asked.filter(q => q.url !== '/news.json' && q.url !== '/adapters.json').length, 0)
+assert.equal((await state()).version, was)
+ok('says that there is a newer one, and downloads nothing by itself')
+for (const q of asked) assert.deepEqual([q.headers['user-agent'], Object.keys(q.headers).filter(h => !['host', 'user-agent', 'accept-encoding', 'connection'].includes(h))], ['anyowl/' + was, []])
+ok('tells nothing about the person: ' + JSON.stringify(asked.at(-1).headers))
+
+const press = body => ask('POST', '/ui/renew', body ?? {})
+if (!brew) {
+  await press()
+  assert.equal((await settled()).renew.code, 'offline')
+  const right = readFileSync(join(out, file)), bent = Buffer.from(right)
+  bent[bent.length >> 1] ^= 1
+  serve.set(there, bent)
+  await press()
+  assert.equal((await until('it says no', async () => { const s = await state(); return s?.renew?.code === 'odd' && s })).version, was)
+  assert.equal(existsSync(join(homedir(), '.anyowl', 'update')), false)
+  ok('does not open a file that was changed, and goes on')
+  // One that is signed and cannot be installed.
+  const bad = mkdtempSync(join(tmpdir(), 'bad-'))
+  writeFileSync(join(bad, file), 'this is no program')
+  serve.set('/news.json', note(bad).replace(/\n$/, ''))
+  serve.set(there, readFileSync(join(bad, file)))
+  rmSync(join(homedir(), '.anyowl', 'news.json'))
+  assert.equal((await ask('POST', '/ui/adapters', {})).owl, true)
+  await press()
+  const s = await until('it says that it failed', async () => { const s = await state(); return s?.renew?.code === 'failed' && s }, 90)
+  assert.equal(s.version, was)
+  if (win) assert.match(s.renew.said, /1620/)
+  ok('goes on as before when the new one cannot be installed, and says why: ' + (s.renew.said || s.renew.code))
+  await press({ seen: true })
+  assert.equal((await state()).renew.code, undefined)
+  serve.set('/news.json', news)
+  serve.set(there, right)
+  rmSync(join(homedir(), '.anyowl', 'news.json'))
+  assert.equal((await ask('POST', '/ui/adapters', {})).owl, true)
+} else {
+  await press()
+  const s = await settled()
+  assert.equal(s.renew.code, 'same')
+  ok('says so when Homebrew does not have it yet')
+  await press({ seen: true })
+  cask(next, join(out, 'AnyOwl-Mac.zip'))
+}
+
+const began = Date.now()
+await press()
+await press() // Pressed twice, it is done once.
+const now = await settled()
+assert.deepEqual([now.version, now.renewed, now.renew], [next, next, null])
+assert.equal(version(), 'anyowl ' + next)
+ok(`is updated by one press, in ${Math.round((Date.now() - began) / 1000)} s, and says that ${next} runs`)
+assert.deepEqual([now.settings.paused, now.settings.noWords, now.ai.find(a => a.id === 'claude').model, now.apps.map(a => a.name)], [true, true, 'sonnet', ['Notes']])
+assert.equal((await ask('GET', '/v1/status', null, { Authorization: 'Bearer ' + app.token })).paused, true)
+ok('keeps the settings and the app, and the page stays signed in')
+await press({ seen: true })
+assert.equal((await state()).renewed, '')
+if (win) {
+  const list = run('powershell', ['-NoProfile', '-Command', "Get-ChildItem HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall | ForEach-Object { $p = Get-ItemProperty $_.PSPath; if ($p.DisplayName -eq 'AnyOwl') { $p.DisplayVersion } }"]).trim()
+  assert.equal(list, next)
+  ok('is in the list of Windows once: ' + list)
+}
+if (brew) {
+  assert.match(run('brew', ['list', '--cask', '--versions', 'anyowl']), new RegExp(next))
+  ok('is known to Homebrew as ' + next)
+}
+if (!win) {
+  // The system starts the new one from now on.
+  run(exe, ['stop'])
+  if (mac) run('launchctl', ['kickstart', `gui/${process.getuid()}/dev.anyowl`])
+  else run('systemctl', ['--user', 'start', 'anyowl'])
+  assert.equal((await until('it runs again', state)).version, next)
+  ok('starts as the new one when the system starts it')
+}
+await ask('PATCH', '/ui/settings', { noFetch: true })
+if (brew) run('brew', ['uninstall', '--zap', 'anyowl'])
+else run(exe, ['uninstall', '--all'])
+await until('it is gone', () => !existsSync(exe))
+rmSync(out, { recursive: true, force: true })
+ok('and is taken out')
+process.exit(0)

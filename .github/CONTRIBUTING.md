@@ -48,6 +48,7 @@ Before a release, whoever changes something for the people who use AnyOwl writes
 
 1. `CHANGELOG.md` begins with the next version. Under it stands what is new since the last one, in words for the people who use AnyOwl. If the first version there is already out (`pack/VERSION` says which one that is), begin a new one above it.
 2. **The number:** if there are only fixes, the last digit goes up (0.1.0, 0.1.1). If something new came, the middle one goes up and the last one begins again (0.1.1, 0.2.0). The first digit is the owner's decision.
+3. `pack/new.json` says in one line what is new, in each language of the page. Everybody who has an older AnyOwl sees this line on the page, beside the button **Update**.
 
 GitHub does everything else:
 

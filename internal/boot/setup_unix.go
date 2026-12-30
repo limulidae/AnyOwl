@@ -44,11 +44,11 @@ func Settle() (string, error) {
 	if err := os.MkdirAll(filepath.Dir(at), 0o755); err != nil {
 		return "", err
 	}
-	next := filepath.Join(filepath.Dir(at), "."+keep.Name+".new")
-	if err := os.WriteFile(next, b, 0o755); err != nil {
+	beside := filepath.Join(filepath.Dir(at), "."+keep.Name+".new")
+	if err := os.WriteFile(beside, b, 0o755); err != nil {
 		return "", err
 	}
-	return at, os.Rename(next, at)
+	return at, os.Rename(beside, at)
 }
 
 // Tell shows a sentence in a small window: there is no terminal to say it in.
@@ -64,8 +64,78 @@ func Ask(string) (yes, known bool) { return false, true }
 // ShowApps is for Windows.
 func ShowApps() error { return errors.New("only on Windows") }
 
-// Next goes on as the newer version that lies here now. On a Mac there is none.
+// Way is how a newer version comes here. It is empty for what somebody built here, or what lies where this person may not write.
+func Way() string {
+	if managed {
+		return ByAPT
+	}
+	self, err := Self()
+	if err != nil {
+		return ""
+	}
+	dir := filepath.Dir(self)
+	if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil || syscall.Access(dir, 2) != nil {
+		return ""
+	}
+	if h, err := os.UserHomeDir(); err == nil && self == filepath.Join(h, ".local", "bin", keep.Name) && brewed() != "" {
+		return ByBrew
+	}
+	return ByFile
+}
+
+// brewed is Homebrew's own program, if it installed AnyOwl.
+func brewed() string {
+	if runtime.GOOS != "darwin" {
+		return ""
+	}
+	for _, at := range []string{"/opt/homebrew", "/usr/local"} {
+		if _, err := os.Stat(filepath.Join(at, "Caskroom", keep.Name)); err == nil {
+			return filepath.Join(at, "bin", "brew")
+		}
+	}
+	return ""
+}
+
+// Renew is how Homebrew installs the newer version, as the person would. It ends this one on its way.
+func Renew(string) []string {
+	brew := brewed()
+	return []string{"/usr/bin/env", "PATH=" + filepath.Dir(brew) + ":/usr/bin:/bin:/usr/sbin:/sbin", "HOMEBREW_NO_ENV_HINTS=1", "HOMEBREW_NO_INSTALL_CLEANUP=1", "NONINTERACTIVE=1",
+		"/bin/sh", "-c", `"$0" update --quiet; exec "$0" upgrade --cask ` + keep.Name, brew}
+}
+
+// OpenStore is for Windows.
+func OpenStore() error { return errors.New("only on Windows") }
+
+// Beside is a file next to this program, where a newer one is tried before it takes its place.
+func Beside() (string, error) {
+	self, err := Self()
+	return filepath.Join(filepath.Dir(self), "."+keep.Name+".new"), err
+}
+
+// replaced is this program's place, once a newer one lies there.
+var replaced string
+
+// Replace puts the program that lies beside this one into its place.
+func Replace() error {
+	self, err := Self()
+	if err != nil {
+		return err
+	}
+	from, err := Beside()
+	if err == nil {
+		err = os.Rename(from, self)
+	}
+	if err == nil {
+		replaced = self
+	}
+	return err
+}
+
+// Next goes on as the newer version that lies here now, if there is one.
 func Next() {
+	if replaced != "" {
+		_ = syscall.Exec(replaced, []string{replaced, "run"}, os.Environ())
+	}
 	if alone {
 		if err := errors.Join(atSignIn(byAPT), Register(byAPT)); err != nil {
 			return

@@ -86,6 +86,7 @@ function home() {
         S.apps.map(appCard),
         !S.apps.length && good.length > 0 && h('div', { class: 'slot', key: 'slot' }, h('p', {}, t('slot.words')), pressing('demo', t('demo.try'), tryDemo, 'main')),
         (good.length > 0 || S.apps.length > 0) && h('button', { class: 'quiet small add', key: 'add', onclick: addApp }, icon('plus'), t('new.title')))),
+    !away && !S.renewed && S.renew && !S.renew.code && newerCard(true),
     h('p', { class: 'foot promise' }, icon('shield'), t('home.promise')))
 }
 

@@ -166,6 +166,11 @@ func command(args []string) error {
 		return nil
 	case "install":
 		return install()
+	case "renew": // The page starts this, from a copy that lies elsewhere. See hand in internal/web/renew.go.
+		if len(args) < 5 {
+			return errors.New("open the AnyOwl page to update AnyOwl")
+		}
+		return renew(args[0], args[1], args[2], args[4:])
 	case "uninstall":
 		all := len(args) == 1 && args[0] == "--all"
 		if len(args) == 1 && args[0] == "--ask" { // From the list of apps in Windows.
@@ -392,6 +397,7 @@ func status() error {
 			Rights keep.Rights
 			Today  int
 		}
+		Renew    *struct{ Version string }
 		Settings struct{ Paused bool }
 		Version  string
 	}
@@ -399,6 +405,9 @@ func status() error {
 		return err
 	}
 	fmt.Printf("AnyOwl %s runs at http://127.0.0.1:%s\n", s.Version, port())
+	if s.Renew != nil {
+		fmt.Printf("AnyOwl %s is out. To update, open the AnyOwl page.\n", s.Renew.Version)
+	}
 	if s.Settings.Paused {
 		fmt.Println("Everything is paused. To continue, press Resume on the AnyOwl page.")
 	}
@@ -696,7 +705,48 @@ func takeOut(all bool) error {
 	return nil
 }
 
-// look asks once a day whether there are newer adapters, unless the person does not want it or went back to the old ones.
+// renew has the system or Homebrew install a newer version, and stays until AnyOwl runs again: the newer one or, if that did not work, the
+// one that was here. The page shows what it writes down.
+func renew(way, program, version string, by []string) error {
+	p := update.Program{Dir: home()}
+	runs := func() string {
+		if h, ok := found(); ok && alive() {
+			return h.Version
+		}
+		return ""
+	}
+	out, err := exec.Command(by[0], by[1:]...).CombinedOutput()
+	for i := range 60 {
+		now := runs()
+		if now == version {
+			return nil
+		}
+		if now != "" && (err != nil || i > 20) {
+			break // The old one goes on.
+		}
+		if err != nil && i == 4 || i == 20 { // Nothing runs, and nothing started it.
+			if _, e := os.Stat(program); e != nil && way == boot.ByBrew {
+				b, _ := os.ReadFile(os.Args[0])
+				_ = os.WriteFile(program, b, 0o755)
+			}
+			_ = boot.Detach(program, "run")
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	r := update.Renewed{To: version, Code: web.RenewFailed, Said: keep.Clip(strings.TrimSpace(string(out)), 600)}
+	if e := (*exec.ExitError)(nil); errors.As(err, &e) && way == boot.ByMSI {
+		r.Said = fmt.Sprintf("Windows Installer: %d", e.ExitCode())
+		if e.ExitCode() == 1602 || e.ExitCode() == 1625 || e.ExitCode() == 1925 {
+			r.Code = web.RenewAdmin
+		}
+	} else if err == nil && way == boot.ByBrew {
+		r.Code = web.RenewSame
+	}
+	return p.Note(r)
+}
+
+// look asks once a day whether there is a newer AnyOwl or newer adapters, unless the person does not want it. Who went back to the old
+// adapters keeps those.
 func look(ctx context.Context, k *keep.Keeper, s *web.Server) {
 	for wait := 2 * time.Minute; ; wait = 24 * time.Hour {
 		select {
@@ -704,6 +754,7 @@ func look(ctx context.Context, k *keep.Keeper, s *web.Server) {
 		case <-ctx.Done():
 			return
 		}
+		s.LookForNewer(ctx)
 		if _, st := s.Newer.Now(); !st.Can || st.Back || k.Settings().NoFetch {
 			continue
 		}
@@ -754,6 +805,7 @@ func run() error {
 	lines := line.New(ctx, k, d)
 	s := web.New(k, d, lines, at, end)
 	s.Newer = newer
+	s.Program = update.Program{Dir: dir}
 	left := make(chan bool, 1)
 	s.Leave = func(all bool) {
 		select {
@@ -764,6 +816,10 @@ func run() error {
 	}
 	go thrown(ctx, s.Leave)
 	var again atomic.Bool
+	s.Again = func() {
+		again.Store(true)
+		end()
+	}
 	go func() {
 		for !again.Load() {
 			select {
@@ -772,11 +828,11 @@ func run() error {
 				return
 			}
 			if boot.Newer() && len(d.Going()) == 0 {
-				again.Store(true)
-				end()
+				s.Again()
 			}
 		}
 	}()
+	go s.FollowRenewal()
 	go look(ctx, k, s)
 	if err := web.Key(k); err != nil {
 		return err

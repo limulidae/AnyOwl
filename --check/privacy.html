@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy · AnyOwl</title>
+<meta name="description" content="AnyOwl runs on your computer. There is no AnyOwl account and no AnyOwl server. The makers of AnyOwl get none of your data: no questions, no answers, n">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="docs.css">
+<script src="docs.js" defer></script>
+<header><a class="mark" href="./"><img src="icon.svg" alt="" width="24" height="24">AnyOwl</a><button type="button" class="menu" aria-expanded="false" aria-controls="nav">Pages</button><span class="end"><a href="https://github.com/limulidae/AnyOwl">GitHub</a></span></header>
+<div class="whole">
+<nav id="nav"><b>Build</b><a href="./">Start here</a><a href="website.html">A website</a><a href="program.html">A program</a><a href="agents.html">With a coding agent</a><b>Look up</b><a href="reference.html">The protocol</a><a href="errors.html">All errors</a><a href="ways.html">Supported AIs</a><b>Use</b><a href="install.html">Install</a><a href="use.html">Use AnyOwl</a><a href="safety.html">Safety</a><a href="privacy.html" aria-current="page">Privacy</a></nav>
+<main>
+<h1>Privacy</h1>
+<p>AnyOwl runs on your computer. There is no AnyOwl account and no AnyOwl server. The makers of AnyOwl get none of your data: no questions, no answers, no keys and no statistics.</p>
+<h2 id="what-stays-on-your-computer">What stays on your computer<a class="here" href="#what-stays-on-your-computer" aria-label="#">#</a></h2>
+<p>AnyOwl keeps its data in one folder, <code>.anyowl</code>, in your home folder:</p>
+<ul><li><strong>The apps that you connected</strong>, and what you allow each of them.</li><li><strong>Your API keys</strong>, if you entered any.</li><li><strong>The history of questions and answers.</strong> Each time AnyOwl starts, it deletes what is older than 14 days. You can delete it on the AnyOwl page. You can also choose that AnyOwl does not keep the text.</li><li><strong>Conversations</strong> that an app continues with an AI. Each time AnyOwl starts, it deletes those without a question in the last 60 days.</li><li><strong>Numbers</strong> of the last 60 days: how many questions and tokens each app used on each day, without any text.</li></ul>
+<h2 id="what-leaves-your-computer">What leaves your computer<a class="here" href="#what-leaves-your-computer" aria-label="#">#</a></h2>
+<ul><li><strong>To the AI that you chose:</strong> when an app that you allowed asks a question, AnyOwl gives the question to that AI. A question can contain personal information, if you or the app put it there. The AI is a company's own program, a company's API, or a model on your own computer. The company handles the question under its own privacy policy and the terms that you have with it. With a model on your own computer, the question stays there.</li><li><strong>To the app that asked:</strong> it gets the answer. It also sees which of your AIs are ready, their models, and how many questions it has left today. It never gets your account, your key or your sign-in.</li><li><strong>To GitHub:</strong> once a day, AnyOwl asks GitHub whether there is a newer AnyOwl and a newer list of supported AIs. GitHub sees the address of your internet connection and which AnyOwl version asks, and nothing about you, your apps or your questions. You can switch this off on the AnyOwl page. A newer AnyOwl is downloaded only when you press <strong>Update</strong>. If you press the button that installs an AI, AnyOwl downloads that AI from its company. As with every download, these companies see the address of your internet connection.</li></ul>
+<p>AnyOwl sends nothing else. It has no advertising and no tracking, and it sells nothing.</p>
+<h2 id="delete-your-data">Delete your data<a class="here" href="#delete-your-data" aria-label="#">#</a></h2>
+<p>Remove an app on the AnyOwl page, and it can no longer ask. To delete everything, remove AnyOwl and then delete the folder <code>.anyowl</code> in your home folder. The AI companies and their programs may keep their own records. Ask them about those.</p>
+<h2 id="children">Children<a class="here" href="#children" aria-label="#">#</a></h2>
+<p>AnyOwl is not made for children.</p>
+<h2 id="questions-and-changes">Questions and changes<a class="here" href="#questions-and-changes" aria-label="#">#</a></h2>
+<p>Ask us on <a href="https://github.com/limulidae/AnyOwl/issues">GitHub</a>. Everybody can read what you write there, so leave out personal information. If this page changes, the <a href="https://github.com/limulidae/AnyOwl/commits/main/docs/privacy.md">history of this page</a> shows what is different.</p>
+<p>Last changed: 30 December 2026.</p>
+<footer><a href="https://github.com/limulidae/AnyOwl/edit/main/docs/privacy.md">Edit this page</a></footer>
+</main>
+<aside><a href="#what-stays-on-your-computer">What stays on your computer</a><a href="#what-leaves-your-computer">What leaves your computer</a><a href="#delete-your-data">Delete your data</a><a href="#children">Children</a><a href="#questions-and-changes">Questions and changes</a></aside>
+</div>
+</html>

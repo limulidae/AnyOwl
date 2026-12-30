@@ -52,11 +52,14 @@ try {
   context.setDefaultTimeout(15000)
   const page = await context.newPage()
   page.on('pageerror', e => wrong.push(e.message))
+  let news = {}, gone = false // What there is to say about a newer AnyOwl, and whether nobody answers.
   // The sites are made up, and shown as connected.
   await page.route('**/ui/state*', async route => {
+    if (gone) return route.abort()
     try {
       const got = await route.fetch({ timeout: 0 }), state = await got.json()
       for (const a of state.apps ?? []) if (a.line) a.line = { on: true }
+      Object.assign(state, news)
       await route.fulfill({ response: got, json: state })
     } catch { await route.abort().catch(() => {}) }
   })
@@ -157,6 +160,32 @@ try {
   await heading(say('usage.none', { n: 7 }))
   await shot('29-usage-none')
 
+  // A newer AnyOwl, step by step. That it really is installed is in test/update.mjs.
+  const newer = async (name, renew, card, more) => {
+    news = { renew: renew && { version: '0.3.0', new: { en: 'Two AIs can answer the same question, side by side.', 'zh-TW': '\u540c\u4e00\u500b\u554f\u984c\uff0c\u53ef\u4ee5\u8b93\u5169\u500b AI \u4e00\u8d77\u56de\u7b54\u3002' }, way: 'file', done: 0, ...renew }, ...more }
+    await page.reload()
+    await page.getByText(card).waitFor()
+    await shot('30-newer-' + name)
+  }
+  await newer('here', {}, say('newer.title', { version: '0.3.0' }))
+  await newer('apt', { way: 'apt' }, say('newer.apt'))
+  await newer('get', { step: 'get', done: 45 }, say('newer.now', { version: '0.3.0' }))
+  await newer('put', { step: 'put', way: 'msi', done: 100 }, say('newer.windows'))
+  // Between the two versions nobody answers.
+  gone = true
+  await page.locator('nav').getByRole('button', { name: say('settings') }).click()
+  await page.evaluate(() => call('PATCH', '/ui/settings', { noWords: false })) // Something changes, so the page asks again.
+  await page.waitForFunction(() => away)
+  assert.equal(await page.getByText(say('home.away')).count(), 0)
+  await shot('30-newer-between')
+  gone = false
+  await newer('failed', { code: 'failed', way: 'msi', said: 'Windows Installer: 1603' }, say('newer.failed'))
+  await newer('done', null, say('newer.done', { version: '0.3.0' }), { renewed: '0.3.0' })
+  news = {}
+  await page.reload()
+  await page.locator('nav').getByRole('button', { name: say('usage') }).click()
+  await heading(say('usage.none', { n: 7 }))
+
   // Counting begins anew. What an app may still ask does not.
   await as(u => u)
   await press(say('usage.clear'))
@@ -176,7 +205,7 @@ try {
   try { owl('stop') } catch {}
   for (const p of run) p.kill()
 }
-if (process.env.PRINT_PICTURES) for (const f of readdirSync(pictures).filter(f => /usage/.test(f))) {
+if (process.env.PRINT_PICTURES) for (const f of readdirSync(pictures).filter(f => /usage|newer/.test(f))) {
   for (const part of readFileSync(join(pictures, f)).toString('base64').match(/.{1,60000}/g)) await new Promise(r => process.stdout.write(`PICTURE ${f} ${part}\n`, r))
 }
 process.exit(failed ? 1 : 0)

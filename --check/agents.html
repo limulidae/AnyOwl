@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>With a coding agent · AnyOwl</title>
+<meta name="description" content="Open Claude Code, Codex, Cursor or another coding agent in the folder of your app. Then paste this: CopyConnect this app to AnyOwl, so that it uses th">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="docs.css">
+<script src="docs.js" defer></script>
+<header><a class="mark" href="./"><img src="icon.svg" alt="" width="24" height="24">AnyOwl</a><button type="button" class="menu" aria-expanded="false" aria-controls="nav">Pages</button><span class="end"><a href="https://github.com/limulidae/AnyOwl">GitHub</a></span></header>
+<div class="whole">
+<nav id="nav"><b>Build</b><a href="./">Start here</a><a href="website.html">A website</a><a href="program.html">A program</a><a href="agents.html" aria-current="page">With a coding agent</a><b>Look up</b><a href="reference.html">The protocol</a><a href="errors.html">All errors</a><a href="ways.html">Supported AIs</a><b>Use</b><a href="install.html">Install</a><a href="use.html">Use AnyOwl</a><a href="safety.html">Safety</a><a href="privacy.html">Privacy</a></nav>
+<main>
+<h1>With a coding agent</h1>
+<p>Open Claude Code, Codex, Cursor or another coding agent in the folder of your app. Then paste this:</p>
+<div class="code"><button type="button" class="copy">Copy</button><pre tabindex="0"><code class="text">Connect this app to AnyOwl, so that it uses the AI that its user already has.
+
+Read https://raw.githubusercontent.com/limulidae/AnyOwl/main/llms.txt first. It says which page to read next: one is for a website, one is for a program that runs on the user's own computer. Decide which of the two this app is.
+
+- Use the package for JavaScript or Python. For any other language, copy the example in that language and keep its behavior.
+- Put the code into one small module, so that the rest of the app only calls &quot;ask&quot;.
+- Show `message` and `fix` of an error to the user without changes.
+- Do not ask for folders, commands or web search unless this app cannot work without them.
+- For a website: store the SHA-256 of tokens in our database, never the token. Use our sign-in for the account. Then run `anyowl check-site` and fix the problems it finds.
+- For a program: run it with `anyowl` and show me the answer it got.
+
+Tell me what you changed, and what I have to do myself.</code></pre></div>
+<p><a href="https://raw.githubusercontent.com/limulidae/AnyOwl/main/llms.txt">llms.txt</a> is a short, one-page version of this documentation for AI agents.</p>
+<footer><a class="next" href="reference.html">The protocol →</a><a href="https://github.com/limulidae/AnyOwl/edit/main/docs/agents.md">Edit this page</a></footer>
+</main>
+<aside></aside>
+</div>
+</html>

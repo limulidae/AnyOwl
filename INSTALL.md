@@ -131,7 +131,13 @@ go build -o anyowl .
 
 ## A newer version
 
-Install it again in the same way. On Ubuntu and Debian it comes with the updates of the system, and with Homebrew by `brew upgrade anyowl`. Your apps stay connected, and your settings stay as they are.
+AnyOwl looks once a day whether there is a newer version. Then its page says what is new, and you press **Update**. The page shows how far it is, and which version runs in the end.
+
+- **Ubuntu and Debian:** a newer version comes with the updates of the system.
+- **In a terminal:** `winget upgrade limulidae.AnyOwl` on Windows and `brew upgrade anyowl` on a Mac also work, if you installed it that way.
+- **AnyOwl 0.1.1 and older** do not look by themselves. Install the newer version over them in the same way.
+
+Your apps stay connected, and your settings stay as they are.
 
 ## Remove AnyOwl
 

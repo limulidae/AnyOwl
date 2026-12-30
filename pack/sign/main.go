@@ -2,6 +2,8 @@
 //
 //	go run ./pack/sign adapters <serial> > adapters.json   the bundle of adapters that AnyOwl fetches; the serial goes up
 //	go run ./pack/sign adapters-key                        what belongs into internal/update/update.go, as PublicKey
+//	go run ./pack/sign news 0.1.0 dist > news.json         what AnyOwl reads to see that this version is newer, and to know its files
+//	go run ./pack/sign news-good 0.1.0 dist                whether dist/news.json is right, and signed with the key that AnyOwl knows
 //	go run ./pack/sign apt-key > anyowl.asc                the key by which APT knows our packages
 //	go run ./pack/sign apt < Release > InRelease           a list for APT, with its signature
 package main
@@ -16,8 +18,11 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
+	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/limulidae/AnyOwl/adapters"
@@ -75,6 +80,19 @@ func run(args []string) error {
 			fmt.Println(public(k))
 		}
 		return err
+	case what == "news" && len(args) == 3:
+		k, err := key("adapters")
+		if err != nil {
+			return err
+		}
+		out, err := news(args[1], args[2], k)
+		if err != nil {
+			return err
+		}
+		_, err = os.Stdout.Write(out)
+		return err
+	case what == "news-good" && len(args) == 3:
+		return newsGood(args[1], args[2])
 	case what == "apt-key" && len(args) == 1:
 		k, err := key("apt")
 		if err == nil {
@@ -92,7 +110,7 @@ func run(args []string) error {
 		}
 		return err
 	}
-	return errors.New("use: sign adapters <serial> | adapters-key | apt-key | apt")
+	return errors.New("use: sign adapters <serial> | adapters-key | news <version> <folder> | news-good <version> <folder> | apt-key | apt")
 }
 
 func public(k ed25519.PrivateKey) string {
@@ -116,4 +134,69 @@ func bundle(serial int, k ed25519.PrivateKey) ([]byte, error) {
 	}
 	_, _, err = update.Open(out)
 	return out, err
+}
+
+// news says what is new (pack/new.json, one line in each language of the page), and by what each file that AnyOwl may download is known.
+func news(version, dir string, k ed25519.PrivateKey) ([]byte, error) {
+	b, err := os.ReadFile(filepath.Join("pack", "new.json"))
+	if err != nil {
+		return nil, err
+	}
+	n := update.News{Version: version, Made: time.Now().UTC().Format(time.DateOnly), New: map[string]string{}}
+	if err := json.Unmarshal(b, &n.New); err != nil {
+		return nil, err
+	}
+	number, _, _ := strings.Cut(version, "-")
+	if n.New["version"] != number || n.New["en"] == "" {
+		return nil, errors.New("pack/new.json does not say what is new in " + number)
+	}
+	delete(n.New, "version")
+	if n.Files, err = files(dir); err != nil {
+		return nil, err
+	}
+	update.PublicKey = public(k)
+	out, err := update.SignNews(n, k)
+	if err != nil {
+		return nil, err
+	}
+	_, err = update.OpenNews(out)
+	return out, err
+}
+
+// files are those that AnyOwl downloads to update itself.
+func files(dir string) (map[string]update.File, error) {
+	out := map[string]update.File{}
+	for _, like := range []string{"*.msi", "*.tar.gz"} {
+		found, _ := filepath.Glob(filepath.Join(dir, like))
+		for _, f := range found {
+			b, err := os.ReadFile(f)
+			if err != nil {
+				return nil, err
+			}
+			out[filepath.Base(f)] = update.File{SHA256: fmt.Sprintf("%x", sha256.Sum256(b)), Size: int64(len(b))}
+		}
+	}
+	if len(out) == 0 {
+		return nil, errors.New("no files are in " + dir)
+	}
+	return out, nil
+}
+
+func newsGood(version, dir string) error {
+	b, err := os.ReadFile(filepath.Join(dir, "news.json"))
+	if err != nil {
+		return err
+	}
+	n, err := update.OpenNews(b)
+	if err != nil {
+		return err
+	}
+	have, err := files(dir)
+	if err != nil {
+		return err
+	}
+	if n.Version != version || !maps.Equal(n.Files, have) {
+		return errors.New("news.json does not fit the files")
+	}
+	return nil
 }

@@ -133,7 +133,7 @@ function settings() {
       S.adapters.can && turn('noFetch', t('settings.fetch'), !S.settings.noFetch, v => ({ noFetch: !v }), t('settings.fetch_note'))),
     h('details', { class: 'deep' }, h('summary', {}, t('settings.advanced')),
       h('div', { class: 'actions' },
-        S.adapters.can && pressing('newer', t('settings.fetch_now'), async () => { const v = await call('POST', '/ui/adapters', {}); say(v.new ? t('settings.fetched') : t('settings.newest')) }, 'small'),
+        S.adapters.can && pressing('newer', t('settings.fetch_now'), async () => { const v = await call('POST', '/ui/adapters', {}); if (!v.owl) say(v.new ? t('settings.fetched') : t('settings.newest')) }, 'small'),
         S.adapters.serial > 0 && pressing('back', t('settings.fetch_back'), () => call('POST', '/ui/adapters', { back: true }), 'small'),
         button(t('settings.others'), () => act('others', async () => { await call('DELETE', '/ui/browsers'); say(t('settings.others_done')) }), 'small'),
         button(t('leave'), leaving, 'small danger')),
@@ -182,6 +182,7 @@ function draw() {
 const alone = (...kids) => h('main', { class: 'alone' }, h('section', { class: 'card' }, h('span', { class: 'logo big', 'aria-hidden': 'true' }), kids, languages()))
 
 function whole() {
+  const mid = S && (between() || renewing() && !away)
   if (left) return h('main', { class: 'alone' }, h('section', { class: 'card' }, h('span', { class: 'logo big', 'aria-hidden': 'true' }), h('h1', {}, t('leave.done')), h('p', {}, t(S?.managed ? 'leave.managed' : 'leave.close'))))
   if (barred && elsewhere) return alone(h('h1', {}, t('alone.elsewhere')), h('p', {}, t('alone.close')))
   if (barred) return alone(h('h1', {}, t('alone.unknown')), h('p', {}, t('alone.why')), wake())
@@ -195,11 +196,12 @@ function whole() {
       h('nav', {}, tab('home', t('home')), tab('log', t('log')), tab('usage', t('usage')), tab('settings', t('settings'))),
       h('div', { class: 'end' }, languages(), pressing('all', S.settings.paused ? t('go_on') : t('pause_all'), () => call('PATCH', '/ui/settings', { paused: !S.settings.paused }), S.settings.paused ? 'main small' : 'small', away)))),
     h('main', {},
-      away && view !== 'home' && h('div', { class: 'strip bad' }, h('b', {}, t('home.away')), wake()),
+      away && !mid && view !== 'home' && h('div', { class: 'strip bad' }, h('b', {}, t('home.away')), wake()),
       S.settings.paused && view !== 'home' && h('p', { class: 'strip' }, t('home.paused')),
       S.mended && h('p', { class: 'strip' }, parts('mended', { file: h('code', {}, S.mended) })),
       h('div', { class: 'waits', 'aria-live': 'polite' }, S.wishes.map(wishCard), came && cameCard(), S.links.map(linkCard)),
-      view === 'log' ? log() : view === 'usage' ? usagePage() : view === 'settings' ? settings() : waits ? null : home()),
+      mid ? newerCard() : [newerCard(view === 'settings'),
+        view === 'log' ? log() : view === 'usage' ? usagePage() : view === 'settings' ? settings() : waits ? null : home()]),
     h('dialog', { onclose: () => { if (dialog) shut() }, onclick: e => { if (e.target.tagName === 'DIALOG') shut() } }, dialog && h('div', { class: 'sheet' }, button(icon('x'), shut, 'icon-button shut', { 'aria-label': t('close') }), dialog())),
     h('div', { class: 'toast' + (toast ? ' up' : '') + (toast && toast.bad ? ' bad' : ''), role: 'status' }, toast ? toast.text : ''))
 }
@@ -209,6 +211,7 @@ async function follow() {
   for (;;) {
     try {
       const v = await call('GET', '/ui/state?rev=' + rev), waits = S ? S.links.length : 0
+      if (S && S.version !== v.version) return location.reload() // Another version answers: it has a page of its own.
       S = v
       notice()
       if (v.links.length > waits && adding) { dialog = adding = null; view = 'home'; scrollTo(0, 0) } // What the open sheet waited for is here.
@@ -222,6 +225,7 @@ async function follow() {
       draw()
     } catch {
       if (barred || left) return
+      if (!away) quietSince = Date.now()
       away = true
       rev = -1
       draw()

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AnyOwl</title>
+<meta name="description" content="People pay for Claude, ChatGPT and other AIs, or run open models at home. With AnyOwl, these AIs can answer your app. You do not pay for the AI, and y">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="docs.css">
+<script src="docs.js" defer></script>
+<header><a class="mark" href="./"><img src="icon.svg" alt="" width="24" height="24">AnyOwl</a><button type="button" class="menu" aria-expanded="false" aria-controls="nav">Pages</button><span class="end"><a href="https://github.com/limulidae/AnyOwl">GitHub</a></span></header>
+<div class="whole">
+<nav id="nav"><b>Build</b><a href="./" aria-current="page">Start here</a><a href="website.html">A website</a><a href="program.html">A program</a><a href="agents.html">With a coding agent</a><b>Look up</b><a href="reference.html">The protocol</a><a href="errors.html">All errors</a><a href="ways.html">Supported AIs</a><b>Use</b><a href="install.html">Install</a><a href="use.html">Use AnyOwl</a><a href="safety.html">Safety</a><a href="privacy.html">Privacy</a></nav>
+<main>
+<h1>Let your app use the AI that people already have</h1>
+<p>People pay for Claude, ChatGPT and other AIs, or run open models at home. With AnyOwl, these AIs can answer your app. You do not pay for the AI, and you do not store any keys. Each person uses their own AI, and your app gets only the answers.</p>
+<div class="code"><button type="button" class="copy">Copy</button><pre tabindex="0"><code class="js">const ai = await anyowl.connect({ app: <span class="s">'Notes'</span> })
+console.log(await ai.ask(<span class="s">'Say hello in Finnish'</span>))</code></pre></div>
+<div class="cards"><a href="website.html"><b>I'm building a website</b><span>Your server offers one WebSocket address. The person's computer connects to it.</span></a><a href="program.html"><b>I'm building a program</b><span>It runs on the person's own computer: a desktop app, a command line tool, a script or a local server.</span></a><a href="agents.html"><b>I use a coding agent</b><span>Paste one prompt. The agent connects your app for you.</span></a><a href="use.html"><b>I just want to use AnyOwl</b><span>Install it, connect an app, and decide what each app may do.</span></a></div>
+<h2 id="how-it-works">How it works<a class="here" href="#how-it-works" aria-label="#">#</a></h2>
+<p><img src="images/whole.svg" alt="AnyOwl on the person’s computer opens a WebSocket to your website. Your program asks AnyOwl over HTTP. AnyOwl asks Claude Code or Codex, an official API, or an open model."></p>
+<p>AnyOwl is a small program on the person's computer. It runs the AI companies' own programs, unchanged, with the sign-in that the person made there. It never reads that sign-in, and it never pretends to be one of those programs. Your app asks in the same way, whichever AI answers.</p>
+<h2 id="what-your-app-can-do">What your app can do<a class="here" href="#what-your-app-can-do" aria-label="#">#</a></h2>
+<p>Your code is the same for every AI. You can stream an answer, stop it, continue a conversation, get JSON that follows a schema, send images, and work in a folder if the person allowed it.</p>
+<ul><li><strong>You can use any language.</strong> A program uses plain HTTP and JSON. A website uses a WebSocket on your own server. There are packages for JavaScript and Python, and <a href="https://github.com/limulidae/AnyOwl/tree/main/examples">complete examples</a> in PHP, C#, Java and Go that need no package.</li><li><strong>A program that already uses the OpenAI format</strong> needs only an address and a key.</li><li><strong>The <a href="reference.html">protocol</a> is fully documented</strong> and has test conversations. You can build either side without our code.</li></ul>
+<h2 id="what-the-person-decides">What the person decides<a class="here" href="#what-the-person-decides" aria-label="#">#</a></h2>
+<ul><li><strong>Whether your app is connected.</strong> AnyOwl asks them once. They can disconnect your app at any time.</li><li><strong>What your app may do.</strong> At the start, an app gets only text. The person allows web search, a folder or commands separately. Websites never get folders or commands.</li><li><strong>How much your app may use.</strong> They can limit the questions per day, the tokens per day, or how much of their plan is used, so that the rest stays for them.</li><li><strong>Which AI answers your app.</strong></li></ul>
+<h2 id="before-you-begin">Before you begin<a class="here" href="#before-you-begin" aria-label="#">#</a></h2>
+<ul><li>The answer comes from the person's computer. If it is off, there is no answer, and your app gets a clear error.</li><li>There is no server in between. A website needs a server that can keep a WebSocket open. <a href="website.html#where-your-site-runs">What this means for your hosting</a></li><li>Companies have rules about their plans. Some do not want public websites to use the plans of their customers. AnyOwl shows each rule to the person. The <a href="ways.html">table of supported AIs</a> shows what each company writes. If people other than you and your friends will use your app, read it first, and ask the company.</li><li><a href="safety.html">What AnyOwl protects, and what it cannot protect</a></li><li><a href="privacy.html">What AnyOwl keeps, and what leaves the computer</a></li></ul>
+<footer><a class="next" href="website.html">A website →</a><a href="https://github.com/limulidae/AnyOwl/edit/main/docs/index.md">Edit this page</a></footer>
+</main>
+<aside><a href="#how-it-works">How it works</a><a href="#what-your-app-can-do">What your app can do</a><a href="#what-the-person-decides">What the person decides</a><a href="#before-you-begin">Before you begin</a></aside>
+</div>
+</html>

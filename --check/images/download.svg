@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="263" height="85" viewBox="0 0 260 84" role="img" aria-label="Download: The easiest way">
+<style>text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #fff }</style>
+<rect width="260" height="84" rx="18" fill="#1b3a7a"/>
+<g transform="translate(20 18)" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M24 6v24M13 20l11 11 11-11M7 41h34"/></g>
+<text x="82" y="41" font-size="25" font-weight="700">Download</text>
+<text x="82" y="64" font-size="16.5">The easiest way</text>
+</svg>

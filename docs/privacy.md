@@ -16,7 +16,7 @@ AnyOwl keeps its data in one folder, `.anyowl`, in your home folder:
 
 - **To the AI that you chose:** when an app that you allowed asks a question, AnyOwl gives the question to that AI. A question can contain personal information, if you or the app put it there. The AI is a company's own program, a company's API, or a model on your own computer. The company handles the question under its own privacy policy and the terms that you have with it. With a model on your own computer, the question stays there.
 - **To the app that asked:** it gets the answer. It also sees which of your AIs are ready, their models, and how many questions it has left today. It never gets your account, your key or your sign-in.
-- **To GitHub:** once a day, AnyOwl asks GitHub for a newer list of supported AIs. You can switch this off on the AnyOwl page. If you press the button that installs an AI, AnyOwl downloads that AI from its company. As with every download, these companies see the address of your internet connection.
+- **To GitHub:** once a day, AnyOwl asks GitHub whether there is a newer AnyOwl and a newer list of supported AIs. GitHub sees the address of your internet connection and which AnyOwl version asks, and nothing about you, your apps or your questions. You can switch this off on the AnyOwl page. A newer AnyOwl is downloaded only when you press **Update**. If you press the button that installs an AI, AnyOwl downloads that AI from its company. As with every download, these companies see the address of your internet connection.
 
 AnyOwl sends nothing else. It has no advertising and no tracking, and it sells nothing.
 

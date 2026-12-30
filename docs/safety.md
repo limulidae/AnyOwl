@@ -11,6 +11,7 @@ AnyOwl makes one promise: an app gets only the answers, and nothing else.
 - **Your sign-in stays where it is.** AnyOwl runs the company's program and never reads its tokens. API keys are in a file that only you can read. AnyOwl sends a key only to the company it belongs to.
 - **Your personal notes stay private.** Codex adds your personal `AGENTS.md` to every question. If you have this file, AnyOwl asks you to sign in to Codex once more, in a separate folder.
 - **The AnyOwl page is only for you.** It answers only this computer, and no website can use it. You must give each browser access with the `anyowl` command.
+- **AnyOwl never updates itself without you.** Once a day it reads two small files on GitHub: one says which AnyOwl is the newest, and the other says how newer versions of the AIs work. It asks for the same two addresses on every computer, and sends only its own version. Both files are signed, and AnyOwl ignores them if the signature is wrong. A newer AnyOwl is downloaded only when you press **Update**. AnyOwl opens it only if it is exactly the file that the signed note names. To switch the daily look off: **Settings**, **Look for new versions by itself**.
 - **Stop really stops.** AnyOwl ends the program and everything that the program started. Only then does it say that the question is stopped.
 
 ## What you should know

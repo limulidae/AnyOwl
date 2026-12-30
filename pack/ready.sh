@@ -12,6 +12,7 @@ elif [ "$was" != none ]; then
   case "|$next|" in *"|$version|"*) ;; *) no "$version does not follow $was. The next one is one of $next" ;; esac
 fi
 sh pack/notes.sh "$version" > /dev/null || no "nothing says what is new in $version"
+grep -qF "\"version\": \"$version\"" pack/new.json || no "pack/new.json does not say what is new in $version"
 if gh api "repos/$GH_REPO/releases/tags/v$version" > /dev/null 2>&1; then no "$version is out already"; fi
 
 # Every test has passed for this commit, or for one before it from which it differs only in texts and in workflows that make no difference to

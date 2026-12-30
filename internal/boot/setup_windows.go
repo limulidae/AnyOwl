@@ -84,6 +84,36 @@ func fullName() string {
 	return syscall.UTF16ToString(b)
 }
 
+// Way is how a newer version comes here. It is empty for what somebody built here.
+func Way() string {
+	if product, _ := msi(); product != "" {
+		return ByMSI
+	}
+	if fromStore() {
+		return ByStore
+	}
+	return ""
+}
+
+// Renew is how Windows installs a newer version over this one, for whom this one was installed. It shows a small window with how far it is.
+func Renew(file string) []string {
+	command := []string{filepath.Join(os.Getenv("SYSTEMROOT"), "System32", "msiexec.exe"), "/i", file, "/norestart", "/qb-!"}
+	if _, everyone := msi(); everyone {
+		command = append(command, "ALLUSERS=1") // Windows asks for an administrator.
+	}
+	return command
+}
+
+// OpenStore opens the page of AnyOwl in the Microsoft Store.
+func OpenStore() error {
+	return exec.Command(filepath.Join(os.Getenv("SYSTEMROOT"), "explorer.exe"), "ms-windows-store://pdp/?ProductId=9P47D3XTPWPW").Start()
+}
+
+// Beside and Replace are for other systems.
+func Beside() (string, error) { return "", errors.New("not on Windows") }
+
+func Replace() error { return errors.New("not on Windows") }
+
 // Downloaded and Settle are for a Mac. On Windows, the .msi puts AnyOwl into its place.
 func Downloaded() bool { return false }
 
