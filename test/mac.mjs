@@ -47,7 +47,8 @@ const offer = version => writeFileSync(cask, sh(`sh pack/mac/homebrew/make.sh ${
 const open = version => sh(`open -W --env ANYOWL_NO_BROWSER=1 "ways/${version}/open/Install AnyOwl.app"`)
 const line = version => sh('cat install.sh | sh', { env: { ...env, ANYOWL_FROM: resolve('ways', version) } })
 const brew = (...a) => run('brew', a)
-const mine = () => sh(`pgrep -u ${process.getuid()} -x anyowl || true`).split('\n').filter(Boolean)
+const all = () => sh(`pgrep -u ${process.getuid()} -x anyowl || true`).split('\n').filter(Boolean)
+const mine = () => sh(`pgrep -u ${process.getuid()} -f 'bin/anyowl run$' || true`).split('\n').filter(Boolean) // Without the owl in the menu bar.
 // However it came: one program, one that runs, one application, one thing that starts at sign-in.
 const one = async version => {
   await until('it runs', () => said('status').includes(' runs at '))
@@ -63,7 +64,7 @@ const one = async version => {
   same('what starts at sign-in', readdirSync(join(home, 'Library/LaunchAgents')).filter(f => /anyowl/i.test(f)), ['dev.anyowl.plist'])
 }
 const none = async () => {
-  await until('nothing of it runs', () => !mine().length, 15)
+  await until('nothing of it runs', () => !all().length, 15)
   same('what is left', [exe, app, plist].filter(existsSync), [])
 }
 const page = async () => {
