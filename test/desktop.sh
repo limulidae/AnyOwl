@@ -1,12 +1,13 @@
 #!/bin/bash
-# AnyOwl on a real Linux desktop, in a computer inside this one, with pictures of what a person sees: bash test/desktop.sh ubuntu|debian|fedora
+# AnyOwl on a real Linux desktop, in a computer inside this one, with pictures of what a person sees: bash test/desktop.sh <system>
+#   ubuntu ubuntu24 debian fedora (GNOME), kde (Fedora), xfce (Debian), line (Fedora, with the one line instead of the package)
 # It needs /dev/kvm. The system signs a person in by itself, as many home computers do.
 set -eu
 [ -n "${CI:-}" ] || { echo "this is for a computer that may be thrown away"; exit 1; }
 system=$1 at=$(mktemp -d) out=${PICTURES:-/tmp/pictures}
 mkdir -p "$out"
 sudo chmod 666 /dev/kvm
-sudo apt-get update -qq >/dev/null; sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 qemu-utils ovmf cloud-image-utils socat imagemagick >/dev/null 2>&1
+sudo apt-get update -qq >/dev/null; sudo apt-get install -y -qq --no-install-recommends rpm createrepo-c qemu-system-x86 qemu-utils ovmf cloud-image-utils socat imagemagick >/dev/null 2>&1
 bad=0
 ok() { echo "ok   $system: $*"; }
 no() { echo "NOT  $system: $*"; bad=1; }
@@ -14,22 +15,26 @@ no() { echo "NOT  $system: $*"; bad=1; }
 go=$(go env GOARCH)
 for v in 0.1.1 0.1.2; do
   TARGETS=linux/$go sh pack/build.sh $v >/dev/null
-  SIGNING_KEY=$(seq 40 | sha256sum | head -c 48) sh pack/linux/apt/make.sh $v >/dev/null
+  SIGNING_KEY=$(seq 40 | sha256sum | head -c 48) sh -c "sh pack/linux/apt/make.sh $v && sh pack/linux/rpm/make.sh $v" >/dev/null 2>&1
+  rm -rf lists
   mv dist "$at/$v"
 done
 tar -C "$at" -czf "$at/files.tgz" 0.1.1 0.1.2 -C "$PWD" install.sh
 
+case $system in kde) shell=plasmashell ;; xfce) shell=xfce4-panel ;; *) shell=gnome-shell ;; esac
 case $system in
   ubuntu) image=https://cloud-images.ubuntu.com/releases/26.04/release/ubuntu-26.04-server-cloudimg-amd64.img
     needs='DEBIAN_FRONTEND=noninteractive apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q ubuntu-desktop-minimal linux-image-generic' ;;
   ubuntu24) image=https://cloud-images.ubuntu.com/releases/24.04/release/ubuntu-24.04-server-cloudimg-amd64.img
     needs='DEBIAN_FRONTEND=noninteractive apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q ubuntu-desktop-minimal linux-image-generic' ;;
-  debian) image=https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-amd64.qcow2
-    needs='DEBIAN_FRONTEND=noninteractive apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q gnome-core gdm3 firefox-esr' ;;
-  fedora) from=https://dl.fedoraproject.org/pub/fedora/linux/releases/
+  debian | xfce) image=https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-amd64.qcow2
+    needs='DEBIAN_FRONTEND=noninteractive apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q gnome-core gdm3 firefox-esr'
+    [ $system = debian ] || needs="${needs% gnome-core*} task-xfce-desktop" ;;
+  fedora | line | kde) from=https://dl.fedoraproject.org/pub/fedora/linux/releases/
     n=$(curl -fsSL $from | grep -o 'href="[0-9]*/' | grep -o '[0-9]*' | sort -n | tail -1)
     image=$from$n/Cloud/x86_64/images/ && image=$image$(curl -fsSL "$image" | grep -o 'Fedora-Cloud-Base-Generic-[^"<>]*x86_64.qcow2' | head -1)
-    needs='dnf install -y -q gnome-shell gdm gnome-session-wayland-session ptyxis gnome-software nautilus firefox xdg-utils zenity' ;;
+    needs='dnf install -y -q gnome-shell gdm gnome-session-wayland-session ptyxis gnome-software nautilus firefox xdg-utils zenity'
+    [ $system != kde ] || needs='dnf group install -y -q kde-desktop && dnf install -y -q sddm firefox && systemctl enable --force sddm' ;;
 esac
 echo "$image"
 curl -fsSL "$image" -o "$at/disk.qcow2"
@@ -49,6 +54,9 @@ runcmd:
     $needs
     d=/etc/gdm3; [ -d \$d ] || d=/etc/gdm; f=\$d/custom.conf; [ ! -e \$d/daemon.conf ] || f=\$d/daemon.conf
     printf '[daemon]\nAutomaticLoginEnable=true\nAutomaticLogin=sam\n' > \$f
+    mkdir -p /etc/sddm.conf.d /etc/lightdm/lightdm.conf.d
+    printf '[Autologin]\nUser=sam\nSession=plasma\n' > /etc/sddm.conf.d/sam.conf
+    printf '[Seat:*]\nautologin-user=sam\nautologin-user-timeout=0\n' > /etc/lightdm/lightdm.conf.d/sam.conf
     usermod -aG sudo sam || usermod -aG wheel sam
     install -d -o sam -g sam /home/sam/.config /home/sam/Downloads
     echo yes > /home/sam/.config/gnome-initial-setup-done
@@ -76,7 +84,8 @@ in_() { timeout 200 ssh -q -i "$at/key" -p 2222 -o StrictHostKeyChecking=no -o U
 # As the desktop would start it, with what a program there is given.
 there() { in_ systemd-run --user --quiet --collect -p KillMode=process -- "$@"; }
 until_() { local n=$1; shift; while ! "$@" >/dev/null 2>&1; do n=$((n - 1)); [ $n -gt 0 ] || return 1; sleep 1; done; }
-desktop() { until_ 120 in_ pgrep -u sam gnome-shell && sleep 15; }
+menu() { if [ $shell = xfce4-panel ]; then say "sendkey alt-f3"; else say "sendkey meta_l"; fi; sleep 3; type_ anyowl; }
+desktop() { until_ 120 in_ pgrep -u sam $shell && sleep 15; }
 
 echo "making the desktop"; date
 boot
@@ -84,34 +93,34 @@ wait $qemu
 date
 boot
 desktop || { no "no desktop"; tail -30 "$at/serial"; picture 0-no-desktop; exit 1; }
-in_ 'gsettings set org.gnome.desktop.session idle-delay 0; gsettings set org.gnome.desktop.screensaver lock-enabled false; . /etc/os-release; echo "$PRETTY_NAME"; gnome-shell --version; getenforce 2>/dev/null || true'
+in_ 'gsettings set org.gnome.desktop.session idle-delay 0; gsettings set org.gnome.desktop.screensaver lock-enabled false; . /etc/os-release; echo "$PRETTY_NAME"; gnome-shell --version || plasmashell --version || xfce4-panel --version | head -1; getenforce 2>/dev/null || true'
 scp -q -i "$at/key" -P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$at/files.tgz" sam@127.0.0.1:
-in_ 'tar -xzf files.tgz; [ ! -e /usr/bin/dpkg ] || cp 0.1.2/anyowl-linux-amd64.deb Downloads/'
+in_ 'tar -xzf files.tgz; if [ -e /usr/bin/dpkg ]; then cp 0.1.2/anyowl-linux-amd64.deb Downloads/; else cp 0.1.2/anyowl-linux-x86_64.rpm Downloads/; fi'
 set +e # From here on every step says itself what is wrong.
 in_ 'pkill -f "[g]nome-initial-setup"; pkill -f "[c]heck-new-release"; true' # Windows that greet a person the first time.
 say "sendkey esc"
 picture 1-desktop
 
-if [ "$system" != fedora ]; then
+if [ "$system" != line ]; then
   # Ubuntu's own computers come with it.
   case $system in ubuntu*) in_ 'sudo snap wait system seed.loaded; snap list snap-store >/dev/null 2>&1 || sudo snap install snap-store' 2>&1 | tail -2; sleep 5 ;; esac
-  in_ 'snap list snap-store 2>/dev/null; xdg-mime query default application/vnd.debian.binary-package'
-  there xdg-open /home/sam/Downloads/anyowl-linux-amd64.deb
+  in_ 'snap list snap-store 2>/dev/null; xdg-mime query default $([ -e /usr/bin/dpkg ] && echo application/vnd.debian.binary-package || echo application/x-rpm)'
+  there sh -c 'xdg-open /home/sam/Downloads/anyowl-linux-*'
   sleep 60
   picture 2-software-centre
-  in_ 'ps -u sam -o args= | grep -iE "snap-store|gnome-software|app-center" | grep -v grep | head -3' || true
+  in_ 'ps -u sam -o args= | grep -iE "snap-store|gnome-software|app-center|discover" | grep -v grep | head -3' || true
   if [ -n "${CLICK:-}" ]; then # Its buttons for installing, as x,y x,y, seen on the picture before.
     n=0
     for c in $CLICK; do n=$((n + 1)); click "${c%,*}" "${c#*,}"; sleep 8; picture "2a-pressed-$n"; done
     type_ owl; say "sendkey ret"; sleep 25; picture 2b-installed
     if in_ test -x /usr/bin/anyowl; then ok "the software centre installs it"; else no "the software centre does not install it"; fi
   fi
-  in_ 'pkill -f "[g]nome-software"; pkill -f "[s]nap-store"; true'
-  in_ 'sudo apt-get install -y -q ~/Downloads/anyowl-linux-amd64.deb' >/dev/null 2>&1 || no "apt does not install it"
-  in_ 'dpkg-query -W anyowl; gio info -a standard::name /usr/share/applications/anyowl.desktop | tail -1; gio mime x-scheme-handler/anyowl'
+  in_ 'pkill -f "[g]nome-software"; pkill -f "[s]nap-store"; pkill -f "[p]lasma-discover"; pkill -f "[p]lasma-welcome"; true'
+  in_ 'if [ -e /usr/bin/dpkg ]; then sudo apt-get install -y -q ~/Downloads/anyowl-linux-amd64.deb; else sudo dnf install -y -q ~/Downloads/anyowl-linux-x86_64.rpm; fi' >/dev/null 2>&1 || no "the system does not install it"
+  in_ 'anyowl version; gio info -a standard::name /usr/share/applications/anyowl.desktop | tail -1; gio mime x-scheme-handler/anyowl'
   sleep 5
-  say "sendkey meta_l-a"; sleep 4; picture 3-programs; say "sendkey esc"; sleep 1; say "sendkey esc"; sleep 2
-  say "sendkey meta_l"; sleep 3; type_ anyowl; sleep 12; picture 3-menu
+  if [ $shell = gnome-shell ]; then say "sendkey meta_l-a"; sleep 4; picture 3-programs; say "sendkey esc"; sleep 1; say "sendkey esc"; sleep 2; fi
+  menu; sleep 12; picture 3-menu
   say "sendkey ret"
 else
   there env ANYOWL_FROM=/home/sam/0.1.1 sh /home/sam/install.sh
@@ -137,15 +146,15 @@ if in_ "sh ask.sh GET '/ui/state?rev=-1'" | grep -qE '"screen": *true'; then ok 
 (in_ "sh ask.sh POST /ui/folder '{}' 12" >"$at/folder" 2>&1 || true) & sleep 7; picture 5-folder; wait $!; say "sendkey esc"
 in_ "sh ask.sh POST /ui/ai/claude/terminal '{\"what\":\"install\"}'"; sleep 10; picture 6-terminal
 
-if [ "$system" = fedora ]; then
+if [ "$system" = line ]; then
   in_ "ANYOWL_NO_BROWSER=1 ANYOWL_FROM=/home/sam/0.1.2 sh install.sh" 2>&1 | tail -3
   if until_ 20 runs 0.1.2; then ok "comes up to date"; else no "does not come up to date"; fi
   in_ '~/.local/bin/anyowl uninstall --all'
 else
-  in_ 'sudo apt-get remove -y -q anyowl' >/dev/null 2>&1
+  in_ 'if [ -e /usr/bin/dpkg ]; then sudo apt-get remove -y -q anyowl; else sudo dnf remove -y -q anyowl; fi' >/dev/null 2>&1
 fi
 gone() { in_ '! pgrep -x anyowl && [ ! -e ~/.config/systemd/user/anyowl.service ] && [ ! -e ~/.local/share/applications/anyowl.desktop ]'; }
 if until_ 100 gone; then ok "is gone after it was removed"; else no "stays after it was removed"; fi
-say "sendkey meta_l"; sleep 3; type_ anyowl; sleep 4; picture 7-menu-after
+menu; sleep 4; picture 7-menu-after
 kill $qemu
 exit $bad

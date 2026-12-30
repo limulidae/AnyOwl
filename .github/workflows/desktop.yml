@@ -6,7 +6,7 @@ on:
     inputs:
       systems:
         description: Which ones
-        default: '["ubuntu", "ubuntu24", "debian", "fedora"]'
+        default: '["ubuntu", "ubuntu24", "debian", "fedora", "kde", "xfce"]'
       click:
         description: Where the software centre has its buttons, as x,y x,y
       print:
