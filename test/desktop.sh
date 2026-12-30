@@ -108,8 +108,8 @@ if [ "$system" != line ]; then
   # Ubuntu's own computers come with it.
   case $system in ubuntu*) in_ 'sudo snap wait system seed.loaded; snap list snap-store >/dev/null 2>&1 || sudo snap install snap-store' 2>&1 | tail -2; sleep 5 ;; esac
   in_ 'snap list snap-store 2>/dev/null; xdg-mime query default $([ -e /usr/bin/dpkg ] && echo application/vnd.debian.binary-package || echo application/x-rpm)'
-  there sh -c 'xdg-open /home/sam/Downloads/anyowl-linux-*'
-  sleep 60
+  there xdg-open '/home/sam/Downloads/anyowl-linux-*'
+  in_ 'pkill -f "[p]lasma-welcome"; true'; sleep 60
   picture 2-software-centre
   if [ "${PRINT:-}" = true ]; then # When it does not come: what is there for such a file, and what does it say?
     in_ 'grep -l "x-rpm\|debian.binary" /usr/share/applications/*.desktop; rpm -qa 2>/dev/null | grep -i "discover\|packagekit\|gnome-software\|dnf5daemon"; journalctl --user --no-pager -o cat -n 40; sudo journalctl --no-pager -o cat -n 25 -u packagekit -u dnf5daemon-server; sudo ausearch -m avc -ts recent 2>/dev/null | tail -5'
