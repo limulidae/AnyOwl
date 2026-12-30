@@ -3,10 +3,12 @@ package main
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/limulidae/AnyOwl/adapters"
 	"github.com/limulidae/AnyOwl/internal/ai"
 )
 
@@ -73,5 +75,35 @@ func TestMoreVersionsThanBefore(t *testing.T) {
 	}
 	if b := bundle(now, nil, []string{"xx/v1.2.0.json"}, 3, time.Now()); len(b.Adapters) != 0 || len(b.Newer) != 1 {
 		t.Error("one that an AnyOwl which is out cannot read is among the others")
+	}
+}
+
+// Every AnyOwl 0.1.1 can go on with the newest adapters. This says so where a new word is made, and not only when they are given out.
+func TestAnyOwl011KnowsEveryWord(t *testing.T) {
+	known := map[string]string{
+		"": "ai name company way speaks official terms can program signIn signedIn install asks update plan own connected lists switches env files keys args input read report " +
+			"mentions forget gone reply kinds models usage address keyPage place offers most count",
+		"program": "names scripts folders version from tested check box",
+		"update":  "run winget",
+	}
+	now, err := read(adapters.Files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for p, o := range now {
+		var all map[string]json.RawMessage
+		_ = json.Unmarshal(older(o).raw, &all)
+		for in, words := range known {
+			m := all
+			if in != "" {
+				m = nil
+				_ = json.Unmarshal(all[in], &m)
+			}
+			for w := range m {
+				if !slices.Contains(strings.Fields(words), w) {
+					t.Errorf("%s: AnyOwl 0.1.1 does not know %q. If it may do without it, put it into extra in main.go. If not, use what is there already, or 0.1.1 gets this adapter no more", p, strings.TrimPrefix(in+"."+w, "."))
+				}
+			}
+		}
 	}
 }

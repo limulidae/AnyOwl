@@ -41,7 +41,7 @@ func main() {
 }
 
 // Words that AnyOwl 0.1.1 does not know, and can do without: it then does what it always did. Never put a word here that keeps an app from something.
-var extra = [][]string{{"is"}, {"catalogs"}, {"program", "is"}, {"update", "newest"}}
+var extra = [][]string{{"account"}, {"catalogs"}, {"is"}, {"manage"}, {"program", "is"}, {"update", "newest"}}
 
 // one is an adapter as its file is. It may be made for another AnyOwl than this one.
 type one struct {
