@@ -44,5 +44,40 @@ try {
     if (Test-Path $owl) { throw 'it is still there' }
     if (Get-Process anyowl*) { throw 'it still runs' }
   }
+  # Later WinGet brings it up to date. For that it needs a list, so there is one here: test/winget-source.mjs.
+  if (Test-Path dist\newer\AnyOwl-x64.msi) {
+    Move-Item dist\winget dist\winget-was; New-Item -ItemType Directory dist\was | Out-Null; Move-Item dist\*.msi dist\was; Copy-Item dist\newer\*.msi dist
+    & "$env:ProgramFiles\Git\bin\bash.exe" pack/windows/winget/make.sh 0.1.1 http://127.0.0.1:8123/newer; Remove-Item dist\*.msi; Move-Item dist\was\*.msi dist
+    $cert = New-SelfSignedCertificate -DnsName localhost -CertStoreLocation Cert:\LocalMachine\My
+    Export-PfxCertificate -Cert $cert -FilePath dist\list.pfx -Password (ConvertTo-SecureString test -AsPlainText -Force) | Out-Null
+    Export-Certificate -Cert $cert -FilePath dist\list.cer | Out-Null; Import-Certificate dist\list.cer -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+    function Offer { if ($script:source) { Stop-Process $script:source -Force; Start-Sleep 1 }; $script:source = Start-Process (Get-Command node).Source -PassThru -NoNewWindow -RedirectStandardOutput dist\asked.txt -ArgumentList (@('test/winget-source.mjs', '8443', 'dist/list.pfx') + $args); Start-Sleep 2 }
+    function One($at) { # There is one AnyOwl, the newer one, and it is where the older one was.
+      $listed = @('HKCU', 'HKLM' | ForEach-Object { Get-ItemProperty "${_}:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" -ErrorAction SilentlyContinue } | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq 'AnyOwl' })
+      if ($listed.Count -ne 1) { throw "Windows lists it $($listed.Count) times: $($listed.DisplayVersion)" }
+      if ("$(& "$at\anyowl.exe" version)" -notmatch '0\.1\.1') { throw "another version: $(& "$at\anyowl.exe" version)" }
+      for ($i = 0; "$(& "$at\anyowl.exe" status 2>&1)" -notmatch 'AnyOwl 0\.1\.1 runs at '; $i++) { if ($i -gt 60) { throw 'the new one does not run' }; Start-Sleep -Milliseconds 500 }
+    }
+    Ask source remove --name msstore | Out-Null; Ask source remove --name winget | Out-Null
+    Offer dist/winget-was
+    Ask source add --name test --arg https://localhost:8443/api --type Microsoft.Rest --accept-source-agreements | Out-Null
+    $yes = '--accept-package-agreements', '--accept-source-agreements'
+    foreach ($way in 'WinGet', 'the .msi', 'the .msi for everyone') {
+      Step "installed by $way, it is brought up to date by WinGet, and stays the only one" {
+        $at = if ($way -match 'everyone') { "$env:ProgramFiles\AnyOwl" } else { "$env:LOCALAPPDATA\Programs\AnyOwl" }
+        Offer dist/winget-was
+        if ($way -eq 'WinGet') { Ask install limulidae.AnyOwl @yes | Out-Null } else {
+          $p = Start-Process msiexec -PassThru -ArgumentList "/i `"$PWD\dist\AnyOwl-x64.msi`" /qb-! $(if ($way -match 'everyone') { 'ALLUSERS=1' })"; $null = $p.Handle; if (-not $p.WaitForExit(120000) -or $p.ExitCode) { throw "msiexec: $($p.ExitCode)" }
+        }
+        Offer dist/winget-was dist/winget
+        if ("$(Ask upgrade)" -notmatch 'limulidae\.AnyOwl\s+0\.1\.0\s+0\.1\.1') { throw 'WinGet does not see that there is a newer one' }
+        Ask upgrade --all @yes | Out-Null
+        One $at
+        Ask uninstall limulidae.AnyOwl | Out-Null
+        if (Test-Path "$at\anyowl.exe") { throw 'it is not taken out' }
+      }
+    }
+    Stop-Process $source -Force; Ask source reset --force | Out-Null
+  }
 } finally { Stop-Process $give -Force }
 if ($failed) { exit 1 }

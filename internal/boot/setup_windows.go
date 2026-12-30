@@ -3,12 +3,14 @@
 package boot
 
 import (
+	"context"
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"github.com/limulidae/AnyOwl/internal/keep"
@@ -17,6 +19,7 @@ import (
 var (
 	messageBox  = syscall.NewLazyDLL("user32.dll").NewProc("MessageBoxW")
 	packageName = kernel.NewProc("GetCurrentPackageFullName")
+	imageName   = kernel.NewProc("QueryFullProcessImageNameW")
 )
 
 const (
@@ -57,7 +60,7 @@ func read(root syscall.Handle, key, name string) string {
 	}
 	defer syscall.RegCloseKey(h)
 	n, _ := syscall.UTF16PtrFromString(name)
-	b := make([]uint16, 200)
+	b := make([]uint16, 1000)
 	kind, size := uint32(0), uint32(len(b)*2)
 	if syscall.RegQueryValueEx(h, n, nil, &kind, (*byte)(unsafe.Pointer(&b[0])), &size) != nil || kind != syscall.REG_SZ {
 		return ""
@@ -82,6 +85,75 @@ func fullName() string {
 		return ""
 	}
 	return syscall.UTF16ToString(b)
+}
+
+// own is where the .msi puts AnyOwl for this person alone.
+func own() string {
+	if base := os.Getenv("LOCALAPPDATA"); filepath.IsAbs(base) {
+		return filepath.Join(base, "Programs", keep.Title)
+	}
+	return ""
+}
+
+// above tells whether this AnyOwl is for everyone on this computer, or from the Microsoft Store. A copy of the person's own gives way to it.
+func above() bool {
+	product, everyone := msi()
+	return own() != "" && (product != "" && everyone || fromStore())
+}
+
+// Yields tells whether that process is such a copy of the person's own.
+func Yields(pid int) bool {
+	if !above() || pid <= 0 {
+		return false
+	}
+	h, err := syscall.OpenProcess(0x1000, false, uint32(pid)) // PROCESS_QUERY_LIMITED_INFORMATION
+	if err != nil {
+		return false
+	}
+	defer syscall.CloseHandle(h)
+	b := make([]uint16, 1<<15)
+	n := uint32(len(b))
+	r, _, _ := imageName.Call(uintptr(h), 0, uintptr(unsafe.Pointer(&b[0])), uintptr(unsafe.Pointer(&n)))
+	return r != 0 && strings.EqualFold(filepath.Dir(syscall.UTF16ToString(b)), own())
+}
+
+// Alone takes that copy out before this AnyOwl starts. Windows does not do it: to Windows they are different programs. Both would start at
+// sign-in, and websites would open the one that is not brought up to date any more. What the person chose stays.
+func Alone() {
+	if !above() {
+		return
+	}
+	product := read(syscall.HKEY_CURRENT_USER, `Software\`+keep.Title, "Product")
+	if product == "" {
+		return
+	}
+	ctx, end := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer end()
+	c := exec.CommandContext(ctx, filepath.Join(os.Getenv("SYSTEMROOT"), "System32", "msiexec.exe"), "/x", product, "/qn", "/norestart")
+	c.Dir = os.TempDir()
+	err := c.Run()
+	if e := (*exec.ExitError)(nil); err != nil && !(errors.As(err, &e) && (e.ExitCode() == 3010 || e.ExitCode() == 1605)) { // It is gone after a restart, or was gone before.
+		return
+	}
+	// Windows leaves what it takes for a part of both.
+	mine := strings.ToLower(own())
+	of := func(key, name string) bool {
+		return strings.Contains(strings.ToLower(read(syscall.HKEY_CURRENT_USER, key, name)), mine)
+	}
+	if of(runKey, keep.Name) {
+		_, _, _ = regDelValue.Call(uintptr(syscall.HKEY_CURRENT_USER), wide(runKey), wide(keep.Name))
+	}
+	if of(linkKey+`\shell\open\command`, "") {
+		for _, k := range []string{`\shell`, `\DefaultIcon`} {
+			_, _, _ = regDelTree.Call(uintptr(syscall.HKEY_CURRENT_USER), wide(linkKey+k))
+		}
+	}
+	_, _ = onPath(own(), false)
+	_ = os.Remove(strings.TrimSuffix(menu(), ".url") + ".lnk")
+	for _, f := range []string{keep.Name + ".exe", keep.Name + "w.exe", "LICENSE", ""} {
+		_ = os.Remove(filepath.Join(own(), f)) // The folder goes only when nothing else is in it.
+	}
+	_, _, _ = regDelValue.Call(uintptr(syscall.HKEY_CURRENT_USER), wide(`Software\`+keep.Title), wide("Product"))
 }
 
 // Way is how a newer version comes here. It is empty for what somebody built here.

@@ -61,6 +61,11 @@ func Tell(words string) {
 // Ask is for Windows, which has a list of programs that asks here before it removes one.
 func Ask(string) (yes, known bool) { return false, true }
 
+// Yields and Alone are for Windows, where AnyOwl can come in more than one way.
+func Yields(int) bool { return false }
+
+func Alone() {}
+
 // ShowApps is for Windows.
 func ShowApps() error { return errors.New("only on Windows") }
 

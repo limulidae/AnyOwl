@@ -57,26 +57,42 @@
       </Component>
     </StandardDirectory>
 
+    <!-- Before anything else, the AnyOwl that runs for this person ends, and is really gone: Windows cannot replace a program that is in use,
+         and an older AnyOwl that hangs would go on beside the new one. First it is asked, so that it ends what it does. It is found by its
+         folder; the one from the Microsoft Store is another. No window shows. -->
+    <SetProperty Id="WixQuietExecCmdLine" Before="Close" Sequence="execute" Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command &quot;function Owls { Get-Process anyowl, anyowlw -ErrorAction SilentlyContinue | Where-Object { $_.Path -match '\\(Programs|Program Files)\\AnyOwl\\anyowlw?.exe$' } }; Owls | Select-Object -First 1 | ForEach-Object { $p = Start-Process $_.Path stop -PassThru -WindowStyle Hidden; $null = $p.WaitForExit(15000) }; for ($i = 0; $i -lt 12 -and (Owls); $i++) { Start-Sleep -Milliseconds 250 }; Owls | Stop-Process -Force -ErrorAction SilentlyContinue; for ($i = 0; $i -lt 40 -and (Owls); $i++) { Start-Sleep -Milliseconds 250 }&quot;" />
+    <CustomAction Id="Close" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec" Execute="immediate" Return="ignore" />
+    <!-- When it does not work, Windows puts the old AnyOwl back, and this lets it go on. -->
+    <CustomAction Id="Again" Directory="Here" ExeCommand="&quot;[Here]anyowlw.exe&quot; start" Execute="rollback" Impersonate="yes" Return="ignore" />
     <!-- Before the files go, AnyOwl ends: your own copy when it is told to, and everyone's for all who are signed in. -->
     <CustomAction Id="Stop" FileRef="quiet" ExeCommand="stop" Execute="deferred" Impersonate="yes" Return="ignore" />
     <CustomAction Id="StopAll" Directory="System64Folder" Execute="deferred" Impersonate="no" Return="ignore"
       ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;Get-Process anyowl, anyowlw -ErrorAction SilentlyContinue | Where-Object Path -like '[Here]*' | Stop-Process -Force&quot;" />
-    <!-- Then it starts: with its page where somebody sits in front of it, and without after an update or in silence. Everyone's copy that is
-         given out in silence starts when they sign in. -->
+    <!-- Then it starts: with its page where somebody opened this file, also when it brought a newer version, so that they see that it is
+         done; and without its page in silence. Everyone's copy that is given out in silence starts when they sign in. -->
     <CustomAction Id="Open" FileRef="quiet" ExeCommand="open" Impersonate="yes" Return="asyncNoWait" />
     <CustomAction Id="Start" FileRef="quiet" ExeCommand="run" Impersonate="yes" Return="asyncNoWait" />
     <InstallExecuteSequence>
+      <Custom Action="Close" Before="InstallInitialize" Condition="NOT Installed" />
+      <Custom Action="Again" Before="RemoveExistingProducts" Condition="WIX_UPGRADE_DETECTED" />
       <Custom Action="Stop" After="InstallInitialize" Condition="REMOVE = &quot;ALL&quot;" />
       <Custom Action="StopAll" After="Stop" Condition="ALLUSERS = 1" />
-      <Custom Action="Open" After="InstallFinalize" Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED AND UILevel &gt;= 4" />
-      <Custom Action="Start" After="InstallFinalize" Condition="NOT Installed AND (WIX_UPGRADE_DETECTED OR UILevel &lt; 4) AND (ALLUSERS &lt;&gt; 1 OR UILevel &gt;= 3)" />
+      <Custom Action="Open" After="InstallFinalize" Condition="NOT Installed AND UILevel &gt;= 4" />
+      <Custom Action="Start" After="InstallFinalize" Condition="NOT Installed AND UILevel &lt; 4 AND (ALLUSERS &lt;&gt; 1 OR UILevel &gt;= 3)" />
     </InstallExecuteSequence>
 
-    <!-- An update goes where the last version is, without asking again. -->
+    <!-- An update goes where the last version is, without asking again, and also in silence. WinGet cannot tell the two apart: Windows lists
+         your own copy where it lists everyone's. -->
     <Property Id="EVERYONES">
       <RegistrySearch Root="HKLM" Key="Software\AnyOwl" Name="Product" Type="raw" />
     </Property>
-    <SetProperty Id="ALLUSERS" Value="1" After="AppSearch" Sequence="ui" Condition="EVERYONES" />
+    <SetProperty Id="ALLUSERS" Value="1" After="AppSearch" Sequence="both" Condition="EVERYONES" />
+
+    <!-- The AnyOwl from the Microsoft Store is brought up to date by Windows. A copy of your own beside it would only be in its way. -->
+    <Property Id="STORES">
+      <DirectorySearch Id="store" Path="[LocalAppDataFolder]Microsoft\WindowsApps\$(Store)" Depth="0" />
+    </Property>
+    <Launch Condition="Installed OR ALLUSERS = 1 OR NOT STORES OR UILevel &gt;= 5" Message="AnyOwl from the Microsoft Store is already installed. Windows brings it up to date by itself." />
 
     <UI>
       <TextStyle Id="Plain" FaceName="Segoe UI" Size="9" />
@@ -111,6 +127,15 @@
         <Control Id="Bar" Type="ProgressBar" X="58" Y="38" Width="230" Height="8" ProgressBlocks="no" Text="How far it is">
           <Subscribe Event="SetProgress" Attribute="Progress" />
         </Control>
+      </Dialog>
+
+      <!-- Opened where the one from the Microsoft Store is. -->
+      <Dialog Id="Stores" Width="300" Height="110" Title="[ProductName]">
+        <Control Id="Close" Type="PushButton" X="228" Y="80" Width="60" Height="18" Default="yes" Cancel="yes" Text="Close">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+        <Control Id="Owl" Type="Icon" X="12" Y="14" Width="36" Height="36" FixedSize="yes" IconSize="48" Text="owl" />
+        <Control Id="Say" Type="Text" X="58" Y="16" Width="230" Height="50" Transparent="yes" Text="AnyOwl from the Microsoft Store is already installed, and Windows brings it up to date by itself. Open it from the Start menu." />
       </Dialog>
 
       <!-- Opened again when it is there already. -->
@@ -159,7 +184,8 @@
       <InstallUISequence>
         <FindRelatedProducts After="SetALLUSERS" />
         <Show Dialog="Failed" OnExit="error" />
-        <Show Dialog="Whom" After="CostFinalize" Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED AND NOT EVERYONES" />
+        <Show Dialog="Stores" After="CostFinalize" Condition="NOT Installed AND STORES AND NOT EVERYONES" />
+        <Show Dialog="Whom" After="Stores" Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED AND NOT EVERYONES" />
         <Show Dialog="There" After="Whom" Condition="Installed AND NOT REMOVE" />
         <Show Dialog="Going" After="There" />
       </InstallUISequence>

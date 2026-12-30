@@ -15,7 +15,8 @@
   $owl = Join-Path $to 'anyowl.exe'
   $kept = Join-Path ([IO.Path]::GetTempPath()) 'AnyOwl-install.log'
   # What it says on the way for mistakes is no mistake of this script.
-  function Ask-It { $ErrorActionPreference = 'Continue'; if (Test-Path $owl) { "$(& $owl @args 2>&1)" } }
+  $no = @{}
+  function Ask-It { $ErrorActionPreference = 'Continue'; if (Test-Path $owl) { try { "$(& $owl @args 2>&1)" } catch { $no.words = $_.Exception.GetBaseException().Message } } }
   function Version { (Ask-It version) -replace '^anyowl ' }
   function Running { @(Get-Process anyowl, anyowlw -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith("$to\", 'OrdinalIgnoreCase') }) }
   # Windows cannot replace a program that runs, and one that has just ended is in use for a moment longer.
@@ -58,6 +59,12 @@
   Write-Host ''
   Write-Host '  AnyOwl' -ForegroundColor Cyan
   Write-Host ''
+  $store = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps') -Directory -Filter '*AnyOwl*_*' -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($store -and -not $all) {
+    Done 'AnyOwl from the Microsoft Store is already on this computer. Windows brings it up to date by itself.'
+    if (-not $env:ANYOWL_NO_BROWSER) { Start-Process 'anyowl://open' }
+    return
+  }
   $was = Version
   if ($was) { Say "AnyOwl $was is on this computer. The newest version comes in its place." }
   $tmp = Join-Path ([IO.Path]::GetTempPath()) ('AnyOwl-' + [Guid]::NewGuid())
@@ -101,12 +108,20 @@
       throw "AnyOwl was not installed ($code)."
     }
     $now = Version
-    Done $(if (-not $was) { "AnyOwl $now is installed." } elseif ($was -eq $now) { "AnyOwl $now was here already. It is the newest version." } else { "AnyOwl $was is now AnyOwl $now." })
+    Done $(if (-not $now) { 'AnyOwl is installed.' } elseif (-not $was) { "AnyOwl $now is installed." } elseif ($was -eq $now) { "AnyOwl $now was here already. It is the newest version." } else { "AnyOwl $was is now AnyOwl $now." })
     if (($env:Path -split ';') -notcontains "$to\") { $env:Path += ";$to\" }
     # The installer starts it. Where this very version was here already, it changes nothing, and starts nothing.
     if ($was -eq $now) { Start-Process (Join-Path $to 'anyowlw.exe') run }
     for ($i = 0; $i -lt 60 -and (Ask-It status) -notmatch ' runs at '; $i++) { Start-Sleep -Milliseconds 500 }
-    if ((Ask-It status) -notmatch ' runs at ') { throw "AnyOwl $now is installed, but it does not start. To see why, run: anyowl run" }
+    if ((Ask-It status) -notmatch ' runs at ') {
+      Write-Host ''
+      Say 'AnyOwl is installed, but it does not start.' Red
+      if ($no.words) { Say "Windows says: $($no.words)" }
+      $smart = Get-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy -ErrorAction SilentlyContinue
+      if ($smart -and $smart.VerifiedAndReputablePolicyState -eq 1) { Say 'Smart App Control is on in Windows. It lets only programs start that a company has signed, and this AnyOwl is not signed yet.' }
+      Say 'Please tell us: https://github.com/limulidae/AnyOwl/issues'
+      throw 'AnyOwl does not start.'
+    }
     Done 'It runs, and starts when you sign in.'
     if (-not $env:ANYOWL_NO_BROWSER) { $null = Ask-It open; Done 'Its page is open in your browser. Later you find it in the Start menu.' }
     Write-Host ''

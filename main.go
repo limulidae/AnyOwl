@@ -243,7 +243,12 @@ func alive() bool {
 
 func ensure() error {
 	if alive() {
-		return nil
+		if h, _ := found(); !boot.Yields(h.PID) && !passes() {
+			return nil
+		}
+		if err := stop(); err != nil {
+			return err
+		}
 	}
 	self, err := boot.Self()
 	if err != nil {
@@ -253,6 +258,13 @@ func ensure() error {
 		return err
 	}
 	return settle()
+}
+
+// passes tells whether the AnyOwl that runs is an older one than this. On Windows there can be two: for everyone on this computer, and from
+// the Microsoft Store. Windows starts both when a person signs in, and the newer one goes on.
+func passes() bool {
+	h, _ := found()
+	return boot.Packaged() && update.After(keep.Version, h.Version)
 }
 
 func settle() error {
@@ -777,8 +789,12 @@ func run() error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
+	boot.Alone()
 	// Opening the folder tidies it, so only the one that runs may.
 	free, ok := boot.Lock(dir)
+	if !ok && boot.Packaged() && settle() == nil && passes() && stop() == nil {
+		free, ok = boot.Lock(dir)
+	}
 	if !ok {
 		return errors.New("AnyOwl is already running")
 	}

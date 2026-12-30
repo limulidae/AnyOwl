@@ -12,10 +12,14 @@ permissions:
 
 jobs:
   store:
-    runs-on: windows-latest
-    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     concurrency:
-      group: store-${{ github.ref }}
+      group: store-${{ matrix.os }}-${{ github.ref }}
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -27,14 +31,18 @@ jobs:
           cache: false
       - name: Two versions, to bring the one up to date with the other
         run: |
-          sh pack/build.sh 0.1.1 && pwsh pack/windows/store/make.ps1 0.1.1 && mkdir /tmp/newer && mv dist/*.msixbundle /tmp/newer/
-          sh pack/build.sh 0.1.0 && pwsh pack/windows/store/make.ps1 0.1.0 && pwsh pack/windows/msi/make.ps1 0.1.0 && mv /tmp/newer dist/
+          make() { sh pack/build.sh $1 && pwsh pack/windows/store/make.ps1 $1 && pwsh pack/windows/msi/make.ps1 $1 AnyOwl.Test "CN=AnyOwl Test"; }
+          make 0.1.1 && mkdir /tmp/newer && mv dist/*.msixbundle dist/*.msi dist/SHA256SUMS /tmp/newer/
+          make 0.1.0 && mv /tmp/newer dist/
         shell: bash
         env:
           TARGETS: windows/amd64 windows/arm64
       - run: pwsh -NoProfile -File test/winget.ps1 0.1.0
+        if: matrix.os == 'windows-latest'
         shell: pwsh
       - run: powershell -NoProfile -ExecutionPolicy Bypass -File test/store.ps1
+        shell: pwsh
+      - run: pwsh -NoProfile -File test/both.ps1
         shell: pwsh
       - run: node test/store.mjs
 

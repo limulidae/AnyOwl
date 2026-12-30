@@ -47,6 +47,10 @@ $file = "`"$PWD\dist\AnyOwl-$as.msi`""; $newer = if (Test-Path dist\newer) { "`"
 $mine = "$env:LOCALAPPDATA\Programs\AnyOwl"; $all = "$env:ProgramFiles\AnyOwl"
 $list = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\*'
 function Listed { @('HKCU', 'HKLM' | ForEach-Object { Get-ItemProperty "${_}:\$list" -ErrorAction SilentlyContinue } | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq 'AnyOwl' }) }
+Add-Type -Namespace Win -Name Nt -MemberDefinition '[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr h);'
+function Hang { Get-Process anyowlw | ForEach-Object { [Win.Nt]::NtSuspendProcess($_.Handle) | Out-Null } }
+# As a virus scanner or a backup does: with Read others may still read the file, with None they may not.
+function Hold($file, $share, $seconds) { Start-Process pwsh -WindowStyle Hidden -ArgumentList "-NoProfile -Command `"`$f = [IO.File]::Open('$file', 'Open', 'Read', '$share'); Start-Sleep $seconds`""; Start-Sleep 2 }
 function Running($here) { "$(& "$here\anyowl.exe" status 2>&1)" -match ' runs at ' -and (Get-Process anyowlw -ErrorAction SilentlyContinue | Where-Object Path -eq "$here\anyowlw.exe") }
 function AtSignIn($root) { $k = Get-Item "${root}:\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue; if ($k) { $k.GetValue('anyowl') } }
 function Is($here, $root, $other, $is) {
@@ -92,8 +96,18 @@ Step 'opened again, it says that it is there' {
   if (-not (Running $mine)) { throw 'it no longer runs' }
 }
 if ($newer) {
-  Step 'a newer one is opened: it asks nothing, and AnyOwl goes on' {
+  Step 'when a newer one cannot be installed, the old one is still there, and goes on' {
+    Hold "$mine\LICENSE" None 25
+    $p = Start-Msi /i $newer /qn
+    if (-not $p.WaitForExit(90000) -or $p.ExitCode -ne 1603) { throw "it ended with $($p.ExitCode)" }
+    Until 'the old one runs' { Running $mine } 15
+    Is $mine HKCU HKLM $version
+    Start-Sleep 20
+  }
+  Step 'a newer one is opened while the old one hangs: it asks nothing, and only the new one runs' {
+    Hang
     Msi /i $newer
+    if (@(Get-Process anyowl*).Count -gt 1) { throw 'the old one still runs' }
     Until 'it runs' { Running $mine }
     Is $mine HKCU HKLM '0.1.1'
   }
@@ -107,11 +121,7 @@ if ($newer) {
   Step 'the line for PowerShell brings it up to date, though it does not listen and another program holds its files, and says each step' {
     Msi /x @(Listed)[0].PSChildName /qn; Msi /i $file /qn; Until 'it runs' { Running $mine }
     Set-Content dist\newer\SHA256SUMS "$((Get-FileHash "dist\newer\AnyOwl-$as.msi").Hash.ToLower())  AnyOwl-$as.msi"
-    Add-Type -Namespace Win -Name Nt -MemberDefinition '[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr h);'
-    Get-Process anyowlw | ForEach-Object { [Win.Nt]::NtSuspendProcess($_.Handle) | Out-Null }
-    # As a virus scanner or a backup does.
-    Start-Process pwsh -WindowStyle Hidden -ArgumentList "-NoProfile -Command `"`$f = [IO.File]::Open('$mine\anyowl.exe', 'Open', 'Read', 'Read'); Start-Sleep 25`""
-    Start-Sleep 2
+    Hang; Hold "$mine\anyowl.exe" Read 25
     $env:ANYOWL_FROM = "$PWD\dist\newer"
     $said = powershell -NoProfile -ExecutionPolicy Bypass -Command 'Get-Content -Raw install.ps1 | iex' 2>&1 | ForEach-Object { "$_".Trim() } | Where-Object { $_ }
     Remove-Item Env:ANYOWL_FROM
@@ -146,14 +156,14 @@ Step 'a company installs it for everyone in silence, and nothing runs yet' {
 Step 'somebody who is no administrator installs it, uses it and removes it' {
   # Windows Server lets only administrators install a .msi. A computer that people use has no such rule.
   $rule = 'HKLM:\Software\Policies\Microsoft\Windows\Installer'; New-Item -Force $rule | New-ItemProperty -Name DisableMSI -Value 0 | Out-Null
-  $word = "aB1!$([Guid]::NewGuid())"; $who = 'guest1'
+  $word = "aB1!$([Guid]::NewGuid())"; $who = '王小明'
   New-LocalUser $who -Password (ConvertTo-SecureString $word -AsPlainText -Force) | Out-Null
   Add-LocalGroupMember -SID S-1-5-32-545 -Member $who
   New-Item -ItemType Directory -Force C:\shared | Out-Null; icacls C:\shared /grant "${who}:(OI)(CI)F" | Out-Null
   Copy-Item "dist\AnyOwl-$as.msi" C:\shared\a.msi
   @'
 # This was started with the surroundings of the one who made the account.
-$env:USERPROFILE = 'C:\Users\guest1'; $env:LOCALAPPDATA = "$env:USERPROFILE\AppData\Local"; $env:APPDATA = "$env:USERPROFILE\AppData\Roaming"; $env:TEMP = $env:TMP = "$env:LOCALAPPDATA\Temp"
+$env:USERPROFILE = 'C:\Users\王小明'; $env:LOCALAPPDATA = "$env:USERPROFILE\AppData\Local"; $env:APPDATA = "$env:USERPROFILE\AppData\Roaming"; $env:TEMP = $env:TMP = "$env:LOCALAPPDATA\Temp"
 $env:ANYOWL_NO_BROWSER = '1'
 "administrator: $(([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))"
 $p = Start-Process msiexec -PassThru -Wait:$false -ArgumentList '/i C:\shared\a.msi /qn /l*v C:\shared\log.txt'; $null = $p.Handle; $p.WaitForExit(); "installed: $($p.ExitCode)"
@@ -163,7 +173,7 @@ for ($i = 0; $i -lt 60 -and "$(& $owl status 2>&1)" -notmatch ' runs at '; $i++)
 "runs: $("$(& $owl status 2>&1)" -match ' runs at ')"
 "listed: $(@('HKCU', 'HKLM' | ForEach-Object { Get-ItemProperty "${_}:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" -ErrorAction SilentlyContinue | Where-Object DisplayName -eq 'AnyOwl' }).Count)"
 $p = Start-Process msiexec -PassThru -ArgumentList '/x C:\shared\a.msi /qn'; $null = $p.Handle; $p.WaitForExit(); "removed: $($p.ExitCode) $(-not (Test-Path $owl))"
-'@ | Set-Content C:\shared\do.ps1
+'@ | Set-Content -Encoding utf8BOM C:\shared\do.ps1
   $as = New-Object Management.Automation.PSCredential $who, (ConvertTo-SecureString $word -AsPlainText -Force)
   $p = Start-Process powershell -Credential $as -LoadUserProfile -WorkingDirectory C:\shared -PassThru -ArgumentList '-NoProfile -ExecutionPolicy Bypass -Command "C:\shared\do.ps1 *> C:\shared\said.txt"'
   $null = $p.Handle; if (-not $p.WaitForExit(180000)) { Picture guest; throw 'it does not end' }
