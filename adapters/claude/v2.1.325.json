@@ -33,6 +33,8 @@
   "plan": "Claude",
   "update": { "run": ["update"], "winget": "Anthropic.ClaudeCode",
     "newest": { "from": "https://downloads.claude.ai/claude-code-releases/{channel}", "channel": { "env": "CLAUDE_CONFIG_DIR", "file": ".claude/settings.json", "at": "autoUpdatesChannel", "names": { "": "latest", "latest": "latest", "stable": "stable" } } } },
+  "manage": "https://claude.ai/settings/billing",
+  "account": [{ "run": ["auth", "status"], "who": "email", "of": "orgName", "plan": "subscriptionType", "plans": { "pro": "Pro", "max": "Max", "team": "Team", "enterprise": "Enterprise" } }],
   "signIn": "claude auth login",
   "signedIn": { "run": ["auth", "status"], "json": { "loggedIn": true } },
   "install": {

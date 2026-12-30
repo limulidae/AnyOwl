@@ -55,6 +55,8 @@ type Spec struct {
 	Kinds     map[string]string `json:"kinds,omitempty"`
 	Models    *Models           `json:"models,omitempty"`
 	Usage     *Usage            `json:"usage,omitempty"`
+	Account   []Accounts        `json:"account,omitempty"`
+	Manage    string            `json:"manage,omitempty"` // The company's own page on the plan.
 
 	Address string `json:"address,omitempty"`
 	// Is is a pattern for the list of models as it is given at that address, where other programs are known to use the same port. It is not
@@ -290,6 +292,9 @@ func (s Spec) Valid() error {
 	if !slices.Contains([]string{"subscription", "key", "local"}, s.Way) {
 		no("way %q must be subscription, key or local", s.Way)
 	}
+	if s.Manage != "" && !strings.HasPrefix(s.Manage, "https://") {
+		no("manage must be an https address")
+	}
 	if !strings.HasPrefix(s.Official, "https://") {
 		no("official must be the address where the owner documents this way")
 	}
@@ -356,6 +361,11 @@ func (s Spec) Valid() error {
 		}
 		if _, err := regexp.Compile(s.Program.Is); err != nil || s.Program.Is == "" {
 			no("program.is is missing or is not a pattern: what the program answers when it is asked for its version")
+		}
+		for _, a := range s.Account {
+			if len(a.Run) == 0 || a.Who+a.Of+a.Plan == "" || len(a.Say) > 0 && len(a.When) == 0 {
+				no("account needs run, what it is told and when it has answered, and where who, of or plan stand")
+			}
 		}
 		if s.SignedIn == nil || s.SignIn == "" {
 			no("signedIn and signIn are missing")

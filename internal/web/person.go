@@ -201,6 +201,7 @@ func (s *Server) page(m *http.ServeMux) {
 	m.HandleFunc("PATCH /ui/ai/{id}", mine(s.changeAI))
 	m.HandleFunc("POST /ui/ai/{id}/look", mine(func(w http.ResponseWriter, r *http.Request) {
 		s.d.Shelf.Look(r.Context(), r.PathValue("id"))
+		go s.d.Shelf.AskAccount(context.WithoutCancel(r.Context()), r.PathValue("id"), true)
 		s.d.Shelf.AskNewest(r.Context(), r.PathValue("id"), true)
 		w.WriteHeader(http.StatusNoContent)
 	}))
@@ -282,6 +283,8 @@ type AIView struct {
 	Ready    bool       `json:"ready"`
 	Reads    bool       `json:"reads,omitempty"` // Its sandbox keeps commands from changing things, not from reading them.
 	Plan     string     `json:"plan,omitempty"`
+	Account  ai.Account `json:"account"`
+	Manage   string     `json:"manage,omitempty"`
 	Setup    *Setup     `json:"setup,omitempty"` // What was begun on the page to get it ready.
 	Asks     []string   `json:"asks,omitempty"`  // What it asks about in a terminal, so that it needs a window.
 	SignIn   string     `json:"signIn,omitempty"`
@@ -335,6 +338,7 @@ func (s *Server) everything() map[string]any {
 		}
 		v.SignIn, _ = s.d.Shelf.SignIn(id)
 		v.Asks, v.Plan, v.Setup = spec.Asks, spec.Plan, s.setups.said(id, st)
+		v.Account, v.Manage = s.d.Shelf.Account(id), spec.Manage
 		if up, by := s.d.Shelf.Updater(id); up != nil {
 			v.Update, v.UpdateBy, v.Newer = strings.Join(up, " "), by, s.d.Shelf.Newer(id)
 		}
@@ -362,7 +366,7 @@ func (s *Server) everything() map[string]any {
 	slices.SortFunc(links, func(a, b Link) int { return a.At.Compare(b.At) })
 	_, newer := s.Newer.Now()
 	return map[string]any{
-		"adapters": newer, "ai": ais, "apps": apps, "day": keep.Today(), "going": s.d.Going(), "links": links, "owl": tray.Place(), "mended": s.k.Mended, "name": keep.Name, "port": s.port, "renew": s.renewal(), "renewed": s.renewed(), "settings": s.k.Settings(),
+		"adapters": newer, "ai": ais, "apps": apps, "day": keep.Today(), "going": s.d.Going(), "store": boot.Way() == boot.ByStore, "links": links, "owl": tray.Place(), "mended": s.k.Mended, "name": keep.Name, "port": s.port, "renew": s.renewal(), "renewed": s.renewed(), "settings": s.k.Settings(),
 		"screen": boot.HasScreen(), "system": ai.System(), "version": keep.Version, "new": s.new, "newest": s.isNewest(), "managed": boot.Manager(), "wishes": s.d.Wishes(),
 	}
 }

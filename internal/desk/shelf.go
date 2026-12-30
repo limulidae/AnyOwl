@@ -19,23 +19,31 @@ import (
 
 // Shelf holds the AIs: their adapters, how each is spoken to, and what is known of them on this computer.
 type Shelf struct {
-	k       *keep.Keeper
-	drivers map[string]ai.Driver
-	finder  ai.Finder
-	mu      sync.Mutex
-	plans   map[string]measured
-	asking  map[string]chan struct{} // AIs that are being asked how much of the plan is used.
-	newest  map[string]newest
-	specs   map[string][]ai.Spec
-	states  map[string]ai.State
-	looking map[string]*looking
-	changed func()
+	k        *keep.Keeper
+	drivers  map[string]ai.Driver
+	finder   ai.Finder
+	mu       sync.Mutex
+	plans    map[string]measured
+	asking   map[string]chan struct{} // AIs that are being asked how much of the plan is used.
+	accounts map[string]accounted
+	newest   map[string]newest
+	specs    map[string][]ai.Spec
+	states   map[string]ai.State
+	looking  map[string]*looking
+	changed  func()
 }
 
 // looking is somebody finding out how an AI is. The page shows it, unless it is the quiet look that goes on while the page is open.
 type looking struct {
 	done  chan struct{}
 	quiet bool
+}
+
+// accounted is who an AI last said is signed in.
+type accounted struct {
+	ai.Account
+	asking bool
+	at     time.Time
 }
 
 // newest is what was last said about the newest version of an AI's program.
@@ -60,16 +68,17 @@ type measured struct {
 func NewShelf(k *keep.Keeper, specs map[string][]ai.Spec, changed func()) *Shelf {
 	f := ai.Finder{Apart: filepath.Join(k.Dir, "apart"), Paths: k.Paths}
 	return &Shelf{
-		finder:  f,
-		changed: changed,
-		drivers: map[string]ai.Driver{"anthropic": ai.Anthropic(), "cli": &ai.CLI{Finder: f}, "openai": ai.OpenAI()},
-		k:       k,
-		looking: map[string]*looking{},
-		asking:  map[string]chan struct{}{},
-		newest:  map[string]newest{},
-		plans:   map[string]measured{},
-		specs:   specs,
-		states:  map[string]ai.State{},
+		finder:   f,
+		changed:  changed,
+		drivers:  map[string]ai.Driver{"anthropic": ai.Anthropic(), "cli": &ai.CLI{Finder: f}, "openai": ai.OpenAI()},
+		k:        k,
+		looking:  map[string]*looking{},
+		asking:   map[string]chan struct{}{},
+		accounts: map[string]accounted{},
+		newest:   map[string]newest{},
+		plans:    map[string]measured{},
+		specs:    specs,
+		states:   map[string]ai.State{},
 	}
 }
 
@@ -118,6 +127,44 @@ func (s *Shelf) Replace(specs map[string][]ai.Spec) {
 func (s *Shelf) set(id string) ai.Set {
 	a := s.k.AI(id)
 	return ai.Set{Address: a.Address, Env: a.Env, Extra: a.Extra, Here: a.Here, Key: s.k.Key(id), Model: a.Model, Path: a.Path}
+}
+
+// Account is who is signed in to an AI, and with which plan, as far as its program says so. It is for the person's own page alone.
+func (s *Shelf) Account(id string) ai.Account {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.states[id].SignedIn {
+		return ai.Account{}
+	}
+	return s.accounts[id].Account
+}
+
+// AskAccount asks an AI's program that, if it was not asked in the last hour.
+func (s *Shelf) AskAccount(ctx context.Context, id string, now bool) {
+	specs, st := s.Specs(id), s.State(id)
+	if len(specs) == 0 || !st.SignedIn {
+		return
+	}
+	c, ok := s.drivers[specs[0].Speaks].(*ai.CLI)
+	if !ok {
+		return
+	}
+	s.mu.Lock()
+	a := s.accounts[id]
+	if a.asking || !now && time.Since(a.at) < time.Hour {
+		s.mu.Unlock()
+		return
+	}
+	a.asking = true
+	s.accounts[id] = a
+	s.mu.Unlock()
+	said := c.Account(ctx, specs, s.set(id))
+	s.mu.Lock()
+	s.accounts[id] = accounted{Account: said, at: time.Now()}
+	s.mu.Unlock()
+	if said != a.Account {
+		s.changed()
+	}
 }
 
 // Newer tells whether there is a newer version of an AI's program, as far as is known. It asks nobody.
@@ -239,6 +286,9 @@ func (s *Shelf) look(ctx context.Context, id string, quiet bool) ai.State {
 	if st.SignedIn && (!quiet || !was.SignedIn) {
 		go s.Measure(id)
 	}
+	if st.SignedIn && known && !was.SignedIn {
+		go s.AskAccount(context.WithoutCancel(ctx), id, true) // It may be another one now.
+	}
 	return st
 }
 
@@ -272,6 +322,7 @@ func (s *Shelf) Watch(ctx context.Context, seen func() bool) {
 			}
 			if open && spec.Speaks == "cli" && st.Found {
 				go s.AskNewest(ctx, id, false)
+				go s.AskAccount(ctx, id, false)
 			}
 			gone := false
 			if st.Found && spec.Speaks == "cli" {

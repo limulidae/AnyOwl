@@ -164,6 +164,11 @@ try {
   await dialog.getByText(say('ai.trying')).or(dialog.getByText(/^Answered in \d/)).first().waitFor() // A quick one has answered already.
   await dialog.getByText(/^Answered in \d/).waitFor()
   await shot('04-tested')
+  // Whose plan it is, and which, stands there as its own program says it. No app is told.
+  if (!win && !record) {
+    for (const words of [say('uses.plan_named', { plan: 'Max' }), 'kim@example.com', 'Garden Ltd', say('plan.manage')]) await dialog.getByText(words, { exact: true }).waitFor()
+    assert.equal(await dialog.getByRole('link', { name: say('plan.manage') }).getAttribute('href'), 'https://claude.ai/settings/billing')
+  }
   // "Update" is there only when there is something newer, and says to which version.
   if (!win && !record) {
     const line = dialog.locator('dd', { hasText: '2.1.358' }), update = dialog.getByRole('button', { name: /^Update/ })
@@ -475,6 +480,7 @@ try {
   await page.locator('.won').getByRole('button', { name: say('done') }).click()
   const may = await (await fetch(`${base}/v1/connect/${one.id}?wait=5`)).json()
   assert.deepEqual((await (await fetch(base + '/v1/status', { headers: { Authorization: 'Bearer ' + may.token } })).json()).rights.commandsFor, { opencode: 'yes' })
+  assert.ok(!(await (await fetch(base + '/v1/status', { headers: { Authorization: 'Bearer ' + may.token } })).text()).includes('kim@'), 'an app is told whose plan it is')
   await page.unrouteAll({ behavior: 'ignoreErrors' })
   await page.reload()
 

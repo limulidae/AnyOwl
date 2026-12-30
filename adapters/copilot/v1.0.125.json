@@ -28,6 +28,14 @@
   "update": { "run": ["update"], "winget": "GitHub.Copilot",
     "newest": { "from": "https://registry.npmjs.org/-/package/@github/copilot/dist-tags", "at": "{channel}", "channel": { "env": "COPILOT_HOME", "file": ".copilot/settings.json", "at": "autoUpdatesChannel", "names": { "": "latest", "stable": "latest", "prerelease": "prerelease" } } } },
   "asks": ["signin"],
+  "manage": "https://github.com/settings/billing",
+  "account": [{
+    "run": ["--headless", "--stdio", "--no-auto-update"], "framed": true,
+    "say": [{ "jsonrpc": "2.0", "id": 1, "method": "account.getCurrentAuth", "params": {} }],
+    "when": { "id": 1 },
+    "who": "result.authInfo.login", "of": "result.authInfo.copilotUser.organization_list.0.name|result.authInfo.copilotUser.organization_list.0.login", "plan": "result.authInfo.copilotUser.copilot_plan",
+    "plans": { "free": "Free", "individual": "Pro", "individual_pro": "Pro+", "business": "Business", "enterprise": "Enterprise" }
+  }],
   "signIn": "copilot login",
   "signedIn": {
     "run": ["--acp"],

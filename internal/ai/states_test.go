@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -23,10 +24,12 @@ import (
 // test is itself the programs: it lies in a folder under their name, with a note beside it on what to say.
 
 type role struct {
-	Says  map[string]string // By the arguments.
-	Else  string
-	Code  int
-	Waits string // For what is said to it ("stdin"), or for nothing at all ("forever").
+	Says   map[string]string // By the arguments.
+	Else   string
+	Code   int
+	By     map[string]string // What it answers to a line with this method.
+	Framed bool
+	Waits  string // For what is said to it ("stdin"), or for nothing at all ("forever").
 }
 
 // playing is asked first in TestMain.
@@ -52,6 +55,37 @@ func playing() bool {
 	said, ok := r.Says[strings.Join(os.Args[1:], " ")]
 	if !ok {
 		said = r.Else
+	}
+	if r.By != nil && !ok {
+		in := bufio.NewReader(os.Stdin)
+		for {
+			line, err := in.ReadString('\n')
+			if n, ok := strings.CutPrefix(line, "Content-Length: "); ok && r.Framed {
+				length, _ := strconv.Atoi(strings.TrimSpace(n))
+				_, _ = in.ReadString('\n')
+				b := make([]byte, length)
+				_, _ = io.ReadFull(in, b)
+				line = string(b)
+			}
+			var v struct {
+				ID     any
+				Method string
+			}
+			if json.Unmarshal([]byte(line), &v) == nil && v.ID != nil {
+				b := fmt.Sprintf(`{"id":%v,"result":%s}`, v.ID, r.By[v.Method])
+				if r.Framed {
+					fmt.Printf("Content-Length: %d\r\n\r\n%s", len(b), b)
+				} else {
+					fmt.Println(b)
+				}
+			}
+			if err != nil {
+				if r.Framed {
+					time.Sleep(time.Hour) // It goes on until it is ended.
+				}
+				return true
+			}
+		}
 	}
 	if said == "{lines}" { // It answers every line that has an id.
 		for in := bufio.NewScanner(os.Stdin); in.Scan(); {

@@ -255,6 +255,7 @@ details dl { margin-bottom: 14px } details .two { margin-bottom: 4px } details .
 .waits > * { margin: 0 auto 26px }
 .ask { max-width: 600px; padding: 28px 30px; border-color: var(--main); box-shadow: 0 14px 40px -20px rgb(27 58 122 / .5); animation: in .25s ease-out }
 .ask h2 { font-size: 22px; letter-spacing: -.015em; line-height: 1.25; text-wrap: balance }
+.whose { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; margin-top: 10px; overflow-wrap: anywhere } .whose small { display: block; color: var(--soft); font-size: 13px } .whose a { font-size: 14px }
 .ask h2 + .from { margin-top: 5px }
 .ask .actions button { min-height: 44px; padding: 8px 22px }
 @keyframes in { from { opacity: 0; transform: translateY(-6px) } }

@@ -27,6 +27,7 @@
   "update": { "run": ["upgrade"], "winget": "SST.opencode",
     "newest": { "from": "https://registry.npmjs.org/-/package/opencode-ai/dist-tags", "at": "latest" } },
   "asks": ["signin"],
+  "manage": "https://opencode.ai/console",
   "signIn": "opencode auth login",
   "signedIn": { "run": ["auth", "list"], "has": ["●"] },
   "install": {

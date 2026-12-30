@@ -10,6 +10,7 @@
 - **Update is there only when there is something newer.** For each AI program you see whether you have the newest version, and if not, which one you get. If AnyOwl cannot find out, it says so.
 - **The models of LM Studio, Ollama and the others are listed as in the program itself.** Each model is there once, with its size, and you see which one is loaded. Models that cannot chat are not in the list. If you choose none, the one that is loaded answers, or else the smallest.
 - **Every page shows which AnyOwl runs,** and so does the menu of the owl by the clock. Press it to see what this version brought. If there is a newer one, it stands beside it.
+- **You see which plan an AI uses, and whose.** Its own program tells it: the plan, the account and the organization, with a link to the company's page for the plan. Only you see that, on your own page. No app gets it.
 - "Everything works" is on the page only when it is true for every AI that you see there.
 - On Linux, `sudo apt remove anyowl` takes everything out. Before, each later look for updates complained about AnyOwl.
 - On Linux you can change from the one line to the package. The package goes on with your apps and settings, and no second AnyOwl stays.

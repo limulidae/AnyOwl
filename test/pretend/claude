@@ -22,7 +22,7 @@ else if (args[0] === 'update') {
   console.log('Opening browser to sign in…\nIf the browser did not open, visit: https://example.com/sign-in')
   await wait(3000)
   rmSync(join(import.meta.dirname, 'signed-out'), { force: true })
-} else if (args[0] === 'auth') say({ loggedIn: !told('signed-out', false) })
+} else if (args[0] === 'auth') say(told('signed-out', false) ? { loggedIn: false } : { loggedIn: true, email: 'kim@example.com', orgName: 'Garden Ltd', subscriptionType: 'max' })
 else if (args[1] === '/usage') {
   const limit = (kind, percent, hours, scope = null) => ({ kind, percent, resets_at: new Date(Date.now() + hours * 36e5).toISOString(), scope })
   say({ type: 'assistant', message: { content: [] }, usage_report: { rate_limits: { limits: [limit('session', 18, 3), limit('weekly_all', 42, 60)] } } })

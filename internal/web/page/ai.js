@@ -8,7 +8,7 @@ const doing = a => a.setup && !a.setup.over
 const yours = a => a.way === 'key' ? a.hasKey : a.state.found || !!a.setup
 
 // uses says what pays for the answers.
-const uses = a => a.way === 'subscription' ? a.plan ? t('uses.plan') : t('uses.own', { name: a.name }) : t('uses.' + a.way)
+const uses = a => a.way === 'subscription' ? a.account.plan ? t('uses.plan_named', { plan: a.account.plan }) : a.plan ? t('uses.plan') : t('uses.own', { name: a.name }) : t('uses.' + a.way)
 
 const planOf = p => kindOf(p.kind) + (p.model ? ' · ' + p.model : '')
 const kindOf = k => text('plan.' + k) || String(k).replaceAll('_', ' ')
@@ -106,6 +106,7 @@ function aiSheet(id) {
   const a = S.ai.find(x => x.id === id), [kind, words] = aiState(a), s = a.state, last = tried.get(id)
   const change = (name, body) => act(name, () => call('PATCH', '/ui/ai/' + id, body))
   return h('div', { class: 'about' }, h('h2', {}, a.name), h('p', { class: 'from' }, light(kind, words), h('span', {}, uses(a))),
+    s.signedIn && a.way === 'subscription' && (a.account.who || a.manage) && h('p', { class: 'whose' }, h('span', {}, a.account.who, a.account.of && h('small', {}, a.account.of)), a.manage && away_(t('plan.manage'), a.manage)),
     next(a), newer(a),
     ready(a) && a.plans.length > 0 && h('div', { class: 'meters' }, a.plans.map(p => meter(p, true))),
     ready(a) && s.models.length > 0 && h('label', {}, h('span', {}, t('model')), modelPick(a, '', a.model, v => change('model', { model: v }))),

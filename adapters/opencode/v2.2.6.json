@@ -28,6 +28,7 @@
   "update": { "run": ["upgrade"], "winget": "Anomaly.OpenCode",
     "newest": { "from": "https://opencode.ai/update/api/latest/cli/npm", "at": "version" } },
   "asks": ["signin"],
+  "manage": "https://opencode.ai/console",
   "signIn": "opencode auth login",
   "signedIn": { "run": ["auth", "list", "--standalone", "--format", "json"], "has": ["\"connections\""] },
   "install": {
