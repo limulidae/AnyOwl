@@ -1,7 +1,8 @@
 #!/bin/sh
 # Installs AnyOwl with the one line on many kinds of Linux, as a person without an administrator's rights, starts the system again, brings
 # AnyOwl up to date and takes it out: sh test/linux.sh [system...]
-# Each system is a container that starts like a computer. With PUBLIC=1 it takes what is out now, from the line that INSTALL.md shows.
+# Each system is a container that starts like a computer. With PUBLIC=1 it takes what is out now, from the line that INSTALL.md shows. With
+# CODE=1 it is the line that gets the newest code and builds it (build.sh), done twice, on fewer systems.
 set -u
 
 # Inside a container: one step, as root.
@@ -48,10 +49,18 @@ if [ "${1:-}" = in ]; then
         until_ "it does not come back after it was killed" runs "$two"
       fi
       ;;
+    code)
+      if systemd; then signin; run=/run/user/1000; fi
+      for time in first second; do
+        sam "cat /files/build.sh | sh" 2>&1
+        until_ "it does not run the $time time" runs "AnyOwl code-[^ ]*"
+      done
+      ;;
     remove)
       if systemd; then run=/run/user/1000; fi
       sam "anyowl uninstall --all"
-      if pgrep -x anyowl; then echo "it still runs"; exit 1; fi
+      until_ "it still runs" sh -c '! pgrep -x anyowl' # It ends a moment after the command does.
+      if [ -d /home/sam/AnyOwl ]; then exit; fi # The code is the person's, and Go keeps notes of its own.
       home > /after
       # Empty folders that every program uses stay.
       if diff /before /after | sed -n 's/^> //p' | while read -r f; do [ -d "/home/sam/$f" ] || echo "left: $f"; done | grep .; then exit 1; fi
@@ -61,13 +70,15 @@ if [ "${1:-}" = in ]; then
 fi
 
 [ -n "${CI:-}" ] || { echo "this is for a computer that may be thrown away"; exit 1; }
-one=0.1.1 two=0.1.2 at=$(mktemp -d) arch=$(uname -m)
-if [ -n "${PUBLIC:-}" ]; then
+one=0.1.1 two=0.1.2 at=$(mktemp -d) arch=$(uname -m) steps="install again update remove"
+if [ -n "${CODE:-}" ]; then
+  steps="code remove"
+elif [ -n "${PUBLIC:-}" ]; then
   one=$PUBLIC two=$PUBLIC
 else
   for v in $one $two; do TARGETS=linux/$(go env GOARCH) sh pack/build.sh $v >/dev/null || exit 1; mv dist "$at/$([ $v = $one ] && echo 1 || echo 2)"; done
 fi
-cp install.sh test/linux.sh "$at/"
+cp install.sh build.sh test/linux.sh "$at/"
 chmod -R a+rX "$at"
 
 rpm='dnf install -y -q systemd shadow-utils util-linux procps-ng tar gzip curl-minimal diffutils findutils || dnf install -y -q systemd shadow-utils util-linux procps-ng tar gzip curl diffutils findutils'
@@ -75,6 +86,7 @@ suse='zypper -q -n install systemd shadow util-linux procps tar gzip curl diffut
 deb='apt-get update -qq && apt-get install -y -qq --no-install-recommends systemd dbus dbus-user-session libpam-systemd procps passwd curl ca-certificates'
 all="ubuntu:22.04 ubuntu:26.04 debian:12 debian:13 fedora:latest almalinux:9 almalinux:10 opensuse/leap:16.0 opensuse/tumbleweed:latest alpine:latest ghcr.io/void-linux/void-glibc-full:latest ghcr.io/void-linux/void-musl-full:latest"
 [ "$arch" = x86_64 ] && all="$all archlinux:latest"
+[ -z "${CODE:-}" ] || all="debian:12 fedora:latest almalinux:9 opensuse/leap:16.0 alpine:latest ghcr.io/void-linux/void-musl-full:latest$([ "$arch" = x86_64 ] && echo " archlinux:latest")"
 
 # What this computer does not let its own programs do, it does not let those in a container do either.
 if [ -e /etc/apparmor.d/unix-chkpwd ]; then sudo apparmor_parser -R /etc/apparmor.d/unix-chkpwd 2>/dev/null; fi
@@ -89,6 +101,16 @@ try() {
     *void*) needs='xbps-install -Syu xbps >/dev/null; xbps-install -y curl >/dev/null' ;;
     *) needs=$rpm ;;
   esac
+  if [ -n "${CODE:-}" ]; then
+    case $image in
+      debian*) needs="$needs git" ;;
+      fedora* | alma*) needs="($needs) && dnf install -y -q git" ;;
+      opensuse*) needs="$needs git" ;;
+      arch*) needs="pacman -Sy --noconfirm git" ;;
+      alpine*) needs="apk add -q git curl" ;;
+      *void*) needs="$needs; xbps-install -y git >/dev/null" ;;
+    esac
+  fi
   case $image in alpine* | *void*) first='sleep infinity' box=--init ;; *) box=--cgroupns=private first='/usr/lib/systemd/systemd' ;; esac
   cat >"$at/$name.made" <<END
 FROM $image
@@ -107,7 +129,7 @@ END
   docker run -d --name "$name" --privileged $box --tmpfs /run --tmpfs /tmp -v "$at:/files:ro" -e one -e two -e PUBLIC "$name" >/dev/null || return 1
   sleep 3
   began=$(date +%s)
-  for step in install again update remove; do
+  for step in $steps; do
     if [ $step = again ]; then docker restart -t 10 "$name" >/dev/null && sleep 3; fi
     if ! docker exec -e one -e two -e PUBLIC "$name" sh /files/linux.sh in $step >"$at/$name.$step" 2>&1; then
       echo "NOT  $image: $step"
@@ -118,6 +140,7 @@ END
     fi
   done
   docker rm -f "$name" >/dev/null
+  if [ -n "${CODE:-}" ]; then echo "ok   $image, $arch: gets the code, builds it twice, runs, and is taken out ($(($(date +%s) - began)) s)"; return; fi
   echo "ok   $image, $arch: installs without an administrator, starts when the person signs in, comes up to date, leaves nothing ($(($(date +%s) - began)) s)"
 }
 export one two PUBLIC="${PUBLIC:-}"

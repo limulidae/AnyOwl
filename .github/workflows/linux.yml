@@ -4,7 +4,7 @@ name: linux
 on:
   push:
     branches: [main]
-    paths: [install.sh, internal/boot/**, main.go, pack/build.sh, test/linux.sh, test/rpm.sh, pack/linux/**, pack/sign/**, .github/workflows/linux.yml]
+    paths: [install.sh, build.sh, internal/boot/**, main.go, pack/build.sh, test/linux.sh, test/rpm.sh, pack/linux/**, pack/sign/**, .github/workflows/linux.yml]
   schedule:
     - cron: "17 7 * * 1"
   workflow_dispatch:
@@ -40,6 +40,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           WHICH: ${{ (inputs.public || github.event_name == 'schedule') && 'public' || '' }}
+
+  # The line that gets the newest code and builds it.
+  code:
+    if: ${{ !inputs.public && github.event_name != 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: code-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: CODE=1 sh test/linux.sh
 
   # The package for Fedora, relatives of Red Hat and openSUSE, and its updates. The one for Ubuntu and Debian is in the workflow "store".
   rpm:
