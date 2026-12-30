@@ -238,4 +238,15 @@ if ($what -eq 'line') { # The line for PowerShell in a window, from the address 
     State $shell
   }
 }
+if ($what -eq 'log') { # The newest code over the version that is out, with what Windows wrote down.
+  Copy-Item $new "$env:TEMP\was.msi"; $new = "$env:TEMP\was.msi"
+  $env:TARGETS = 'windows/' + @{ x64 = 'amd64'; arm64 = 'arm64' }[$as]
+  & "$env:ProgramFiles\Git\bin\bash.exe" pack/build.sh 9.9.9 | Select-Object -Last 2; pwsh pack/windows/msi/make.ps1 9.9.9 | Select-Object -Last 3
+  $next = "$PWD\dist\AnyOwl-$as.msi"
+  Msi /i "`"$new`"" /qn; Start-Sleep 3
+  Msi /i "`"$next`"" /qn
+  $l = Get-Content "$env:TEMP\msi.log"; $l | Select-String -Pattern 'return value 3|-- Error|WixQuietExec|CustomAction ' -Context 6, 1 | Select-Object -First 12 | Out-String -Width 300
+  State 'then'
+  Clean
+}
 exit 0
