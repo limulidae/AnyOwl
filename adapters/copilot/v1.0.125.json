@@ -102,6 +102,7 @@
   "input": { "text": "{{instruction}}\n\nTHE MESSAGE\n\n{{text}}\n\n{{closing}}" },
   "read": [
     { "when": { "type": "session.start" }, "is": "session", "get": { "id": "data.sessionId" } },
+    { "when": { "type": "result", "sessionId": "*" }, "is": "session", "get": { "id": "sessionId" } },
     { "when": { "type": "assistant.turn_start" }, "is": "model", "get": { "id": "data.model" } },
     { "when": { "type": "assistant.message_delta" }, "is": "delta", "get": { "text": "data.deltaContent" } },
     { "when": { "type": "assistant.message" }, "is": "text", "get": { "text": "data.content" } },

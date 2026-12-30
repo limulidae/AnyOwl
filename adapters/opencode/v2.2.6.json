@@ -103,7 +103,7 @@
       { "when": { "id": 6, "error.message": "*" }, "is": "fail", "get": { "words": "error.message" } },
       { "when": { "id": 6, "result.stopReason": "*" }, "is": "done", "get": { "in": "result.usage.inputTokens+result.usage.cachedReadTokens+result.usage.cachedWriteTokens", "cached": "result.usage.cachedReadTokens", "out": "result.usage.outputTokens" } }
     ],
-    "reply": { "stop": { "jsonrpc": "2.0", "method": "session/cancel", "params": { "sessionId": "{{session}}" } }, "else": { "jsonrpc": "2.0", "id": "{{id}}", "error": { "code": -32601, "message": "AnyOwl does not offer this" } } },
+    "reply": { "else": { "jsonrpc": "2.0", "id": "{{id}}", "error": { "code": -32601, "message": "AnyOwl does not offer this" } } },
     "forget": { "run": ["session", "delete", "--standalone", "{{session}}"] },
     "after": { "run": ["api", "session.update", "--standalone", "--param", "sessionID={{session}}", "--data", "{\"title\":\"{{name}}\",\"archived\":true}"] }
   },

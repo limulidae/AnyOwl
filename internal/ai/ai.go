@@ -86,7 +86,8 @@ type Result struct {
 	Used    Tokens
 	Counted Tokens // What the program has counted since the conversation began, for one that counts so.
 	Whole   *Whole
-	whole   bool // The last word was heard; what may still come is the count.
+	Gone    <-chan struct{} // Closed when the program is, and all it leaves is put away. The answer is whole before that. Nil where nothing is left.
+	whole   bool            // The last word was heard; what may still come is the count.
 }
 
 // Whole says why an answer came in one piece from a program that can give its words as it writes them.

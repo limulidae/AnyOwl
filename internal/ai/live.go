@@ -84,10 +84,7 @@ func (r *run) next() {
 		if !holds(t.line.If, r.on) {
 			continue
 		}
-		if r.got.Session == "" {
-			r.got.Session = r.job.Resume // One that goes on need not say its name again.
-		}
-		r.values["session"], r.values["answering"] = r.got.Session, r.got.Model
+		r.values["session"], r.values["answering"] = cmp.Or(r.got.Session, r.job.Resume), r.got.Model
 		if t.line.Ask {
 			t.asked = true
 			if r.got.Model != "" {

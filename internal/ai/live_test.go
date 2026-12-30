@@ -354,3 +354,32 @@ func TestSumsUp(t *testing.T) {
 		})
 	}
 }
+
+// The answer is there with its last word, and does not wait for the program to put its things away. The next question of the conversation does.
+func TestIsDoneAtTheLastWord(t *testing.T) {
+	each(t, func(t *testing.T, b *bench) {
+		b.leaves = true
+		job := b.job
+		job.Keep = true
+		real, before := "", Tokens{}
+		for i, text := range []string{"My number is 4711. <<slow>>", "My other number is 5822. <<say Noted.>>", "Which numbers? <<say Those.>>"} {
+			var last time.Time
+			h := (&told{}).hooks(true)
+			h.Said = func(string) { last = time.Now() }
+			job.Resume, job.Before, job.Text = real, before, text
+			b.srv.Forget()
+			got, bad := b.run(job, h)
+			if bad != nil || got.Text == "" || got.Session == "" {
+				t.Fatalf("question %d: %+v %v", i, got, bad)
+			}
+			if d := time.Since(last); i == 0 && !last.IsZero() {
+				t.Logf("done %v after the last word", d)
+			}
+			body := b.asked()[0].Body
+			if i > 0 && !strings.Contains(body, "4711") || i > 1 && !strings.Contains(body, "5822") {
+				t.Errorf("question %d: it does not know what was said before", i)
+			}
+			real, before = got.Session, got.Counted
+		}
+	})
+}

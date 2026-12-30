@@ -26,7 +26,9 @@ import (
 type CLI struct {
 	Finder
 	mu    sync.Mutex
+	going map[string]<-chan struct{} // The conversations whose last program is still there.
 	known map[string]*held
+	still int // How many programs are.
 }
 
 // held is a program on this computer and the adapter that fits it.
@@ -484,8 +486,10 @@ type run struct {
 	may     []string // The tools it was given.
 	mu      sync.Mutex
 	on      map[string]bool
+	once    sync.Once
 	p       *proc
-	talk    *talk // Where it is spoken to line by line.
+	told    chan struct{} // Closed when the answer is there.
+	talk    *talk         // Where it is spoken to line by line.
 	values  map[string]any
 	got     Result
 	bad     *Trouble
@@ -522,6 +526,17 @@ func (c *CLI) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks Hoo
 // run starts the program, asks it, and hears it out.
 func (r *run) run(ctx context.Context, set Set) (Result, *Trouble) {
 	c, h, job := r.c, r.h, r.job
+	r.told = make(chan struct{})
+	c.mu.Lock()
+	before := c.going[h.spec.AI+" "+job.Resume]
+	c.mu.Unlock()
+	if job.Resume != "" && before != nil { // Two programs at once would write into the same conversation.
+		select {
+		case <-before:
+		case <-ctx.Done():
+			return Result{}, &Trouble{Stopped, ""}
+		}
+	}
 	mark := keep.Random(12)
 	env := c.environmentOf(h.spec, set, mark)
 	args, values, t := r.prepare(ctx, env, set)
@@ -552,11 +567,6 @@ func (r *run) run(ctx context.Context, set Set) (Result, *Trouble) {
 		}
 		return Result{}, &Trouble{Down, err.Error()}
 	}
-	if kept := job.Keep && h.spec.Can.Continue; !kept && h.spec.Forget != nil {
-		defer r.aside(*h.spec.Forget, env)
-	} else if kept && job.Resume == "" && h.spec.after != nil {
-		defer r.aside(*h.spec.after, env)
-	}
 	r.p, r.in = p, in
 	inner, end := context.WithCancel(ctx)
 	defer end()
@@ -566,8 +576,13 @@ func (r *run) run(ctx context.Context, set Set) (Result, *Trouble) {
 		defer close(stopped)
 		select {
 		case <-inner.Done():
-			r.quit()
+		case <-r.told:
 		case <-p.done:
+		}
+		select {
+		case <-r.told: // The answer is there, and the program puts its things away by itself.
+		default:
+			r.quit()
 		}
 	}()
 	for _, l := range h.spec.Input.Lines {
@@ -581,10 +596,22 @@ func (r *run) run(ctx context.Context, set Set) (Result, *Trouble) {
 	if in != nil && !h.spec.Input.Open {
 		_ = in.Close()
 	}
-	r.listen(out, slow)
-	failed := p.wait()
-	r.count(words(values["report"]))
-	r.apart()
+	gone := c.leave()
+	r.got.Gone = gone
+	var failed error
+	go func() {
+		r.listen(out, slow)
+		failed = p.wait()
+		r.count(words(values["report"]))
+		r.tell()
+		if kept := job.Keep && h.spec.Can.Continue; !kept && h.spec.Forget != nil {
+			r.aside(*h.spec.Forget, env)
+		} else if kept && job.Resume == "" && h.spec.after != nil {
+			r.aside(*h.spec.after, env)
+		}
+		c.left(gone)
+	}()
+	<-r.told
 	if ctx.Err() != nil {
 		<-stopped
 		return r.got, &Trouble{Stopped, ""}
@@ -615,6 +642,57 @@ func (r *run) run(ctx context.Context, set Set) (Result, *Trouble) {
 		return r.got, &Trouble{Down, "the answer was empty"}
 	}
 	return r.got, nil
+}
+
+// tell ends the wait for the answer, once: at its last word, or when the program is gone without one. From then on nothing of it changes.
+func (r *run) tell() {
+	r.once.Do(func() {
+		r.apart()
+		if r.got.Session == "" {
+			r.got.Session = r.job.Resume // Some do not say its name again when it goes on.
+		}
+		if r.got.Session != "" {
+			r.c.mu.Lock()
+			if r.c.going == nil {
+				r.c.going = map[string]<-chan struct{}{}
+			}
+			r.c.going[r.h.spec.AI+" "+r.got.Session] = r.got.Gone
+			r.c.mu.Unlock()
+		}
+		close(r.told)
+	})
+}
+
+// leave notes that a program is still there, or that what it left is.
+func (c *CLI) leave() chan struct{} {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.still++
+	return make(chan struct{})
+}
+
+func (c *CLI) left(gone chan struct{}) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.still--
+	close(gone)
+	for s, g := range c.going {
+		if g == gone {
+			delete(c.going, s)
+		}
+	}
+}
+
+// Rest waits until no program is there any more. An answer comes before its program has put its things away.
+func (c *CLI) Rest(most time.Duration) {
+	for end := time.Now().Add(most); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		c.mu.Lock()
+		still := c.still
+		c.mu.Unlock()
+		if still == 0 {
+			return
+		}
+	}
 }
 
 // listen hears a program out, to the end of its last line.
@@ -650,6 +728,9 @@ func (r *run) listen(out io.Reader, slow <-chan time.Time) {
 			}
 			if r.talk != nil {
 				r.answered(v)
+			}
+			if r.done && r.bad == nil && r.h.spec.Report == nil {
+				r.tell()
 			}
 		case <-slow:
 			if slow = nil; !r.talk.asked {
@@ -993,6 +1074,11 @@ func (r *run) quit() {
 	r.p.stop(func() {
 		if r.h.spec.Reply != nil && r.h.spec.Reply.Stop != nil {
 			r.say(r.h.spec.Reply.Stop, nil)
+		}
+		if r.in != nil { // With nothing more to come it ends by itself. Windows has no other kind word.
+			r.mu.Lock()
+			_ = r.in.Close()
+			r.mu.Unlock()
 		}
 	})
 }

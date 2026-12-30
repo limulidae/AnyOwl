@@ -370,6 +370,11 @@ func (d *Desk) Halt() {
 	d.halted = true
 	d.mu.Unlock()
 	d.StopApp("")
+	for _, l := range d.Shelf.drivers {
+		if c, ok := l.(*ai.CLI); ok {
+			c.Rest(10 * time.Second)
+		}
+	}
 }
 
 func (r *Run) add(e Event) {
@@ -1038,7 +1043,15 @@ func (d *Desk) ask(r *Run, a keep.App, id, folder string, talk *keep.Talk) (ai.R
 	if err != nil {
 		return ai.Result{}, &ai.Trouble{Code: ai.Down, Words: err.Error()}
 	}
-	defer os.RemoveAll(room)
+	var gone <-chan struct{}
+	defer func() {
+		go func() {
+			if gone != nil {
+				<-gone
+			}
+			_ = os.RemoveAll(room)
+		}()
+	}()
 	empty, scratch := filepath.Join(room, "empty"), filepath.Join(room, "files")
 	if err := errors.Join(os.Mkdir(empty, 0o700), os.Mkdir(scratch, 0o700)); err != nil {
 		return ai.Result{}, &ai.Trouble{Code: ai.Down, Words: err.Error()}
@@ -1106,6 +1119,7 @@ func (d *Desk) ask(r *Run, a keep.App, id, folder string, talk *keep.Talk) (ai.R
 		},
 		May: func(ctx context.Context, tool, what string) bool { return d.wish(ctx, r, tool, what) },
 	})
+	gone = got.Gone
 	if bad == nil {
 		if folder == "" {
 			d.Shelf.noteWhole(id, got.Whole)

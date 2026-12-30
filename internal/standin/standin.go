@@ -78,8 +78,6 @@ func (s *Server) note(a Asked) {
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
 	switch {
-	case strings.Contains(string(body), slow) && (strings.HasSuffix(r.URL.Path, "/messages") || strings.HasSuffix(r.URL.Path, "/responses")):
-		slowly(w, r, body)
 	case strings.HasSuffix(r.URL.Path, "/messages"):
 		s.anthropic(w, r, body)
 	case strings.HasSuffix(r.URL.Path, "/responses"):
@@ -190,6 +188,10 @@ func (s *Server) anthropic(w http.ResponseWriter, r *http.Request, body []byte) 
 		_, _ = io.WriteString(w, `{"type":"error","error":{"type":"rate_limit_error","message":"You have hit your usage limit"}}`)
 		return
 	}
+	if strings.Contains(a.Text, slow) {
+		slowly(w, r, body)
+		return
+	}
 	steps, say, wait := s.script(a.Text)
 	if wait > 0 && done == 0 {
 		select {
@@ -284,6 +286,10 @@ func (s *Server) openai(w http.ResponseWriter, r *http.Request, body []byte) {
 		w.Header().Set("content-type", "application/json")
 		w.WriteHeader(http.StatusTooManyRequests)
 		_, _ = io.WriteString(w, `{"error":{"type":"usage_limit_reached","message":"You have hit your usage limit"}}`)
+		return
+	}
+	if strings.Contains(a.Text, slow) {
+		slowly(w, r, body)
 		return
 	}
 	steps, say, wait := s.script(a.Text)

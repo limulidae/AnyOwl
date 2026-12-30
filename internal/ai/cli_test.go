@@ -31,6 +31,7 @@ type bench struct {
 	set    Set
 	srv    *standin.Server
 	folder string
+	leaves bool   // The program is not waited for.
 	secret string // A file outside the folder.
 	job    Job
 }
@@ -112,6 +113,7 @@ func newBench(t *testing.T, name string) *bench {
 	t.Cleanup(web.Close)
 	b.usual(usual)
 	b.c = &CLI{Finder: Finder{Paths: func() []string { return filepath.SplitList(os.Getenv("ANYOWL_TEST_PATH")) }}}
+	t.Cleanup(func() { b.c.Rest(20 * time.Second) })
 	if b.c.copies(b.specs, Set{}) == nil {
 		t.Skip(name + " is not here")
 	}
@@ -183,6 +185,9 @@ func (b *bench) run(job Job, h Hooks) (Result, *Trouble) {
 	ctx, end := context.WithTimeout(context.Background(), 60*time.Second)
 	defer end()
 	got, bad := b.c.Run(ctx, b.specs, b.set, job, h)
+	if got.Gone != nil && !b.leaves {
+		<-got.Gone
+	}
 	for _, held := range b.c.known {
 		if held.whole != nil {
 			b.t.Errorf("its words came in one piece: %+v", *held.whole)
@@ -827,6 +832,7 @@ func TestNothingOfItStays(t *testing.T) {
 	if _, bad := b.c.Run(ctx, b.specs, b.set, job, (&told{}).hooks(true)); bad == nil || bad.Code != Stopped {
 		t.Errorf("not stopped: %v", bad)
 	}
+	b.c.Rest(20 * time.Second)
 	if b.there(ran) {
 		t.Error("what the person added to it ran")
 	}
