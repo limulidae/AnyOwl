@@ -121,8 +121,12 @@ const log = () => h('div', {},
 
 // Settings
 
-// A version, or one that was made to try out what has no number yet (pack/which.sh).
-const edition = v => { const [, next, commit] = /^(.+)-try-\d+-(.+)$/.exec(v) || []; return next ? t('settings.try', { version: next, commit }) : `AnyOwl ${v}` }
+// A version, or one that somebody built from the code (build.ps1), or one that was made to try out what has no number yet (pack/which.sh).
+const edition = v => {
+  const [, day, hour, minute, code] = /^code-([\d-]{10})-(\d\d)(\d\d)-(.+)$/.exec(v) || []
+  if (code) return t('settings.code', { when: `${day} ${hour}:${minute}`, commit: code })
+  const [, next, commit] = /^(.+)-try-\d+-(.+)$/.exec(v) || []; return next ? t('settings.try', { version: next, commit }) : `AnyOwl ${v}`
+}
 function settings() {
   const turn = (name, words, on, body, note) => h('li', {}, sw(words, on, v => act(name, () => call('PATCH', '/ui/settings', body(v))), note))
   return h('div', {},

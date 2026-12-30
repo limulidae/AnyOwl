@@ -123,7 +123,7 @@ func Install(self string) (string, error) {
 	}
 	note := `is running, and starts when you sign in (HKCU\` + runKey + ")"
 	// Where it has a folder to itself, the command becomes known to terminals.
-	if dir := filepath.Dir(self); filepath.Base(dir) == keep.Name {
+	if dir := filepath.Dir(self); strings.EqualFold(filepath.Base(dir), keep.Name) {
 		if changed, err := onPath(dir, true); err != nil {
 			note += "\nThe command could not be added to your PATH: " + err.Error()
 		} else if changed {

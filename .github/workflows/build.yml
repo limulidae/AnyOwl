@@ -1,0 +1,47 @@
+# The line that gets the newest code, builds it and puts it in the place of your AnyOwl (build.ps1), on computers that are thrown away.
+name: build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [build.ps1, test/build.ps1, .github/workflows/build.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, what: all }
+          - { os: windows-11-arm, what: all }
+          - { os: windows-latest, what: bare }
+          - { os: windows-2022, what: none }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: The version that is out, and a newer one
+        shell: bash
+        run: |
+          if [ "$WHAT" = all ]; then sh pack/build.sh 9.9.9 && pwsh pack/windows/msi/make.ps1 9.9.9 && mkdir /tmp/newer && mv dist/*.msi /tmp/newer/; fi
+          rm -rf dist && mkdir dist
+          for a in x64 arm64; do curl -fsSL -o dist/AnyOwl-$a.msi "https://github.com/$GITHUB_REPOSITORY/releases/download/v0.1.1/AnyOwl-$a.msi"; done
+          if [ -d /tmp/newer ]; then mv /tmp/newer dist/; fi
+          go clean -cache
+        env:
+          WHAT: ${{ matrix.what }}
+          TARGETS: ${{ matrix.os == 'windows-11-arm' && 'windows/arm64' || 'windows/amd64' }}
+      - run: pwsh -NoProfile -File test/build.ps1 $env:WHAT
+        shell: pwsh
+        env:
+          WHAT: ${{ matrix.what }}

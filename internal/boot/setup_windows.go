@@ -137,22 +137,23 @@ func Alone() {
 	}
 	former := forget()
 	if !above() {
-		// This AnyOwl lies where the former setup had put its own. Only the way to it stood on the PATH twice, once without the last stroke.
-		if former {
-			_, _ = path(func(all []string) []string {
-				if !slices.ContainsFunc(all, func(p string) bool { return strings.EqualFold(p, own()+`\`) }) {
-					return all
-				}
-				return slices.DeleteFunc(all, func(p string) bool { return strings.EqualFold(p, own()) })
-			})
-		}
+		// This AnyOwl lies where the former setup, or build.ps1, had put its own. Only the way to it stood on the PATH twice, once without
+		// the last stroke.
+		_, _ = path(func(all []string) []string {
+			if !slices.ContainsFunc(all, func(p string) bool { return strings.EqualFold(p, own()+`\`) }) {
+				return all
+			}
+			return slices.DeleteFunc(all, func(p string) bool { return strings.EqualFold(p, own()) })
+		})
 		return
 	}
 	// A copy of the person's own gives way to one that is for everyone, or from the Microsoft Store. Windows does not do it: to Windows they
 	// are different programs. Both would start at sign-in, and websites would open the one that is not brought up to date any more.
 	product := read(syscall.HKEY_CURRENT_USER, `Software\`+keep.Title, "Product")
 	if product == "" && !former {
-		return
+		if _, err := os.Stat(filepath.Join(own(), keep.Name+"w.exe")); err != nil {
+			return
+		}
 	}
 	ctx, end := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer end()

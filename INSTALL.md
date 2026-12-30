@@ -108,19 +108,15 @@ AnyOwl starts when you sign in to your computer. [How to use it](docs/use.md)
 
 ## Build it yourself
 
-You need [Git](https://git-scm.com) and [Go](https://go.dev/dl/) 1.24 or newer.
-
-**Windows** (PowerShell)
+**Windows:** paste this line in PowerShell:
 
 ```powershell
-git clone https://github.com/limulidae/AnyOwl
-cd AnyOwl
-go build -o anyowl.exe .
-go build -ldflags "-H windowsgui" -o anyowlw.exe .
-.\anyowl.exe install; .\anyowl.exe open
+irm https://raw.githubusercontent.com/limulidae/AnyOwl/main/build.ps1 | iex
 ```
 
-**Mac and Linux**
+It gets the newest code, builds it, and puts it in the place of your AnyOwl. Your apps and settings stay. What it needs, [Git](https://git-scm.com) and [Go](https://go.dev/dl/), it installs with WinGet if you do not have it. The same line brings you the newest code again. The code is in the folder `AnyOwl` of your own folder.
+
+**Mac and Linux:** you need [Git](https://git-scm.com) and [Go](https://go.dev/dl/) 1.24 or newer.
 
 ```sh
 git clone https://github.com/limulidae/AnyOwl
