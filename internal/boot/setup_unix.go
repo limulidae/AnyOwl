@@ -140,11 +140,11 @@ func Next() {
 		_ = syscall.Exec(replaced, []string{replaced, "run"}, os.Environ())
 	}
 	if alone {
-		if err := errors.Join(atSignIn(byAPT), Register(byAPT)); err != nil {
-			return
+		if atSignIn(byAPT) == nil {
+			_ = Register(byAPT)
+			_ = run("systemctl", "--user", "daemon-reload")
+			_ = os.Remove(byLine())
 		}
-		_ = run("systemctl", "--user", "daemon-reload")
-		_ = os.Remove(byLine())
 	}
 	if managed || alone {
 		_ = syscall.Exec(byAPT, []string{byAPT, "run"}, os.Environ())
