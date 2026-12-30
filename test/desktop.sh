@@ -113,13 +113,13 @@ if [ "$system" != line ]; then
   picture 2-software-centre
   if [ "${PRINT:-}" = true ]; then # When it does not come: what is there for such a file, and what does it say?
     in_ 'grep -l "x-rpm\|debian.binary" /usr/share/applications/*.desktop; rpm -qa 2>/dev/null | grep -i "discover\|packagekit\|gnome-software\|dnf5daemon"; journalctl --user --no-pager -o cat -n 40; sudo journalctl --no-pager -o cat -n 25 -u packagekit -u dnf5daemon-server; sudo ausearch -m avc -ts recent 2>/dev/null | tail -5'
-    sleep 100; picture 2-later
   fi
   in_ 'ps -u sam -o args= | grep -iE "snap-store|gnome-software|app-center|discover" | grep -v grep | head -3' || true
-  if [ -n "${CLICK:-}" ]; then # Its buttons for installing, as x,y x,y, seen on the picture before.
+  if [ -n "${CLICK:-}" ]; then # Its buttons for installing, as x,y and pass for the password, seen on the picture before.
     n=0
-    for c in $CLICK; do n=$((n + 1)); click "${c%,*}" "${c#*,}"; sleep 8; picture "2a-pressed-$n"; done
-    type_ owl; say "sendkey ret"; sleep 25; picture 2b-installed
+    for c in $CLICK; do n=$((n + 1)); if [ $c = pass ]; then type_ owl; say "sendkey ret"; sleep 25; else click "${c%,*}" "${c#*,}"; sleep 8; fi; picture "2a-pressed-$n"; done
+    case $CLICK in *pass*) ;; *) type_ owl; say "sendkey ret"; sleep 25 ;; esac
+    picture 2b-installed
     if in_ test -x /usr/bin/anyowl; then ok "the software centre installs it"; else no "the software centre does not install it"; fi
   fi
   in_ 'pkill -f "[g]nome-software"; pkill -f "[s]nap-store"; pkill -f "[p]lasma-discover"; pkill -f "[p]lasma-welcome"; true'
