@@ -8,12 +8,42 @@ on:
       only:
         description: Only the usage page
         type: boolean
+      github:
+        description: Only the front page and INSTALL.md on GitHub, light and dark, on a computer and on a phone
+        type: boolean
 
 permissions:
   contents: read
 
 jobs:
+  github:
+    if: inputs.github
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          npm install --no-save --no-fund --no-audit playwright-core@1.63.0
+          cat > look.mjs <<'END'
+          import { chromium } from 'playwright-core'
+          const browser = await chromium.launch({ channel: 'chrome' })
+          for (const colorScheme of ['light', 'dark']) for (const width of [1280, 390]) {
+            const page = await browser.newPage({ colorScheme, viewport: { width, height: 900 }, deviceScaleFactor: 1 })
+            for (const [name, address] of [['front', ''], ['install', '/blob/main/INSTALL.md']]) {
+              await page.goto('https://github.com/limulidae/AnyOwl' + address)
+              const text = page.locator('article.markdown-body').first()
+              await text.locator('img').first().waitFor()
+              await page.waitForTimeout(3000)
+              const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+              console.log(name, colorScheme, width, wide > 0 ? `is ${wide} too wide` : 'fits')
+              for (const part of (await text.screenshot({ type: 'jpeg', quality: 80 })).toString('base64').match(/.{1,60000}/g)) await new Promise(r => process.stdout.write(`PICTURE ${name}-${colorScheme}-${width}.jpg ${part}\n`, r))
+            }
+            await page.close()
+          }
+          await browser.close()
+          END
+          node look.mjs
   look:
+    if: ${{ !inputs.github }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
