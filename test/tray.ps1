@@ -43,6 +43,29 @@ namespace Win {
       s.Type = -4; s.Size = 24; s.Least += steps; // From the smallest, which is 100%.
       return "size " + size + ", scale " + was + ", " + read + " " + DisplayConfigSetDeviceInfo(ref s);
     }
+    [DllImport("user32.dll")] static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, [MarshalAs(UnmanagedType.LPWStr)] string kind, IntPtr name);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+    [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint how, bool inherit, uint process);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    [DllImport("kernel32.dll")] static extern IntPtr VirtualAllocEx(IntPtr process, IntPtr at, IntPtr size, uint how, uint may);
+    [DllImport("kernel32.dll")] static extern bool VirtualFreeEx(IntPtr process, IntPtr at, IntPtr size, uint how);
+    [DllImport("kernel32.dll")] static extern bool ReadProcessMemory(IntPtr process, IntPtr at, byte[] into, IntPtr size, IntPtr read);
+    // What an older taskbar shows, also what stayed there of a program that is gone. Its buttons say it only inside of Explorer.
+    public static List<string> Older() {
+      var all = new List<string>(); var bar = FindWindowExW(FindWindowW("Shell_TrayWnd", IntPtr.Zero), IntPtr.Zero, "TrayNotifyWnd", IntPtr.Zero);
+      foreach (var on in new[] { FindWindowExW(bar, IntPtr.Zero, "SysPager", IntPtr.Zero), FindWindowW("NotifyIconOverflowWindow", IntPtr.Zero) }) {
+        var tools = on == IntPtr.Zero ? on : FindWindowExW(on, IntPtr.Zero, "ToolbarWindow32", IntPtr.Zero); if (tools == IntPtr.Zero) continue;
+        uint id; GetWindowThreadProcessId(tools, out id); var p = OpenProcess(0x38, false, id); var m = VirtualAllocEx(p, IntPtr.Zero, new IntPtr(4096), 0x1000, 4);
+        for (int i = 0, n = (int)SendMessageW(tools, 0x418, IntPtr.Zero, IntPtr.Zero); i < n; i++) {
+          var b = new byte[2000]; SendMessageW(tools, 0x417, new IntPtr(i), m); ReadProcessMemory(p, m, b, new IntPtr(32), IntPtr.Zero);
+          if ((b[8] & 8) != 0) continue; // It is hidden.
+          int long_ = (int)SendMessageW(tools, 0x44B, new IntPtr(BitConverter.ToInt32(b, 4)), m); ReadProcessMemory(p, m, b, new IntPtr(2000), IntPtr.Zero);
+          all.Add(long_ > 0 ? Encoding.Unicode.GetString(b, 0, Math.Min(long_, 900) * 2) : "");
+        }
+        VirtualFreeEx(p, m, IntPtr.Zero, 0x8000); CloseHandle(p);
+      }
+      return all;
+    }
     // What is in the menu that is open: the words, whether it can be pressed, and where.
     public static List<object[]> Menu() {
       var all = new List<object[]>(); var w = FindWindowW("#32768", IntPtr.Zero); if (w == IntPtr.Zero) return all;
@@ -78,11 +101,11 @@ $owls = @(Owls)
 function Placed { $owls | Where-Object { -not [double]::IsInfinity($_.Current.BoundingRectangle.X) } }
 # What is behind the arrow may just have been closed.
 if ($owls -and -not (Placed) -and $arrow) { Click $arrow 2 4; Start-Sleep -Milliseconds 1500; $owls = @(Owls) }
-# An older taskbar does not say what is in it, only where.
+# An older taskbar does not say where a button is. Windows does.
 $place = if (-not $owls -and $do -ne 'choose' -and (Test-Path "$env:ANYOWL_HOME\owl")) { [Win.Mouse]::Owl([long](Get-Content "$env:ANYOWL_HOME\owl")) }
 $it = if ($owls) { Placed | Select-Object -First 1 } elseif ($place) { , @(($place[0] + $place[2] / 2), ($place[1] + $place[3] / 2)) }
 switch ($do) {
-  'count' { if ($place) { "1"; "(older taskbar) at $place" } else { "$($owls.Count)"; $owls | ForEach-Object { "$($_.Current.Name) at $($_.Current.BoundingRectangle)" } } }
+  'count' { $older = @([Win.Mouse]::Older() | Where-Object { $_ -like 'AnyOwl*' }); if ($older -or $place) { "$($older.Count)"; $older; "at $place" } else { "$($owls.Count)"; $owls | ForEach-Object { "$($_.Current.Name) at $($_.Current.BoundingRectangle)" } } }
   'press' { Click $it 2 4 }
   'menu' { Click $it 8 16 }
   'move' { if ($it -isnot [array]) { $r = $it.Current.BoundingRectangle; $it = @(($r.X + $r.Width / 2), ($r.Y + $r.Height / 2)) }; Click @(($it[0] - 90), ($it[1] - 90)) 0 0; Click $it 0 0 } # The pointer comes anew, and rests on it.

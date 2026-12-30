@@ -106,7 +106,7 @@ const dark = on => {
 }
 // see shows the owl in every state it can have.
 async function see(name) {
-  const at = async (what, tip) => { await step(`${name}: ${what}`, async () => { if (win) await until('it says so', () => owls().say.some(s => s.includes(tip) || s.startsWith('(older')), 12); else await wait(2500) }); if (win) hand('move'); await wait(800); await picture(`${name}-${what}`) }
+  const at = async (what, tip) => { await step(`${name}: ${what}`, async () => { if (win) await until('it says so', () => owls().say.some(s => s.includes(tip)), 12); else await wait(2500) }); if (win) hand('move'); await wait(800); await picture(`${name}-${what}`) }
   await at('here', say('tray.here'))
   await ask('PATCH', '/ui/settings', { paused: true })
   await at('paused', say('home.paused'))

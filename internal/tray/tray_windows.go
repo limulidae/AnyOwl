@@ -155,6 +155,7 @@ func (w *owlWindow) show() {
 		copy(d.tip[:len(d.tip)-1], tip)
 	}
 	if !w.there || !w.tell(1, fill) {
+		w.tell(2, nil) // Windows 10 says that there is a new taskbar also when another size of all things came, and has kept the owl.
 		if w.there = w.tell(0, fill); w.there {
 			w.tell(4, func(d *icon) { d.version = 4 })
 		} else {
@@ -253,9 +254,7 @@ func (w *owlWindow) hear(window, message, a, b uintptr) uintptr {
 		}
 		return 0
 	case wmOver:
-		if w.there {
-			w.tell(2, nil)
-		}
+		w.tell(2, nil)
 		_ = os.Remove(w.note)
 		_, _, _ = destroyWindow.Call(window)
 		return 0
