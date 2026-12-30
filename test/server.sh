@@ -6,11 +6,12 @@ set -eu
 no() { echo "NOT  $*"; [ ! -e "$at/said" ] || cat "$at/said"; exit 1; }
 at=$(mktemp -d)
 TARGETS=linux/$(go env GOARCH) sh pack/build.sh 0.1.2 >/dev/null; mv dist "$at/files"; cp install.sh "$at/files/"; chmod -R a+rX "$at"
+server() { ssh -o LogLevel=ERROR -i "$at/key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$@"; }
 sudo useradd -m -s /bin/bash pat
 ssh-keygen -q -t ed25519 -N '' -f "$at/key"
 sudo install -d -o pat -m 700 /home/pat/.ssh; sudo install -o pat -m 600 "$at/key.pub" /home/pat/.ssh/authorized_keys
 sudo systemctl start ssh
-server() { ssh -q -i "$at/key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$@"; }
+server pat@127.0.0.1 true || { sudo journalctl -u ssh -n 20 --no-pager -o cat; sudo sshd -T | grep -i "allow\|deny\|pubkey\|authorizedkeys"; no "the server lets nobody in"; }
 
 server pat@127.0.0.1 "ANYOWL_FROM=$at/files sh $at/files/install.sh" > "$at/said"
 grep -q 'goes on when you sign out' "$at/said" || no "it does not say that it goes on"
