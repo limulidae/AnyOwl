@@ -104,7 +104,10 @@ main() {
   fi
   rm -f "$to/.anyowl.old"
   done_ "It runs: AnyOwl from the code of $(printf %s "$when" | sed 's/-\(..\)\(..\)$/ \1:\2/') ($commit). That took $(($(date +%s) - began)) seconds."
-  if [ -z "${ANYOWL_NO_BROWSER:-}" ]; then "$owl" open >/dev/null && done_ "Its page is open in your browser."; fi
+  if [ -z "${ANYOWL_NO_BROWSER:-}" ]; then
+    # On a server it says instead how the page opens on the person's own computer.
+    said=$("$owl" open) && case $said in *"is open in your browser"*) done_ "Its page is open in your browser." ;; *) printf '%s\n' "$said" ;; esac
+  fi
   echo
 }
 
