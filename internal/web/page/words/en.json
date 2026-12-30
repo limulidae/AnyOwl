@@ -376,7 +376,7 @@
     "time.minutes": "{n} min",
     "time.seconds": "{n} s",
     "tray.card": "The owl shows that AnyOwl runs",
-    "tray.card_linux": "It sits in the bar of your desktop. Press it for AnyOwl's menu.",
+    "tray.card_linux": "It sits in the bar of your desktop. Press it to open AnyOwl or its menu.",
     "tray.card_mac": "It sits in the menu bar, at the top of your screen. Press it to open this page. The right mouse button shows more.",
     "tray.card_windows": "It sits by the clock. Windows hides it behind the small arrow. Drag it onto the taskbar, and you always see it.",
     "tray.here": "AnyOwl is running",

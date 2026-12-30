@@ -376,7 +376,7 @@
     "time.minutes": "{n} 分鐘",
     "time.seconds": "{n} 秒",
     "tray.card": "看到貓頭鷹，就是 AnyOwl 在執行",
-    "tray.card_linux": "它在桌面的工作列上。按一下打開 AnyOwl 的選單。",
+    "tray.card_linux": "它在桌面的工作列上。按一下打開 AnyOwl，或它的選單。",
     "tray.card_mac": "它在螢幕最上面的選單列。按一下打開這一頁，按滑鼠右鍵有更多選項。",
     "tray.card_windows": "它在時鐘旁邊。Windows 會把它收在小箭頭裡，把它拖到工作列上，就一直看得到。",
     "tray.here": "AnyOwl 執行中",
