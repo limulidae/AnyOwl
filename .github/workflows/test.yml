@@ -51,6 +51,8 @@ jobs:
       - name: The newest versions that the adapters were tested with
         run: |
           node .github/watch.mjs install claude codex copilot grok-build opencode
+      - name: They start
+        run: |
           claude --version
           codex --version
           # Copilot itself does not start on a Mac with an Intel processor (1.0.129). There it is not tested, and nowhere else is that let pass.
