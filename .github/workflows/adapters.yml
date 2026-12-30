@@ -71,6 +71,7 @@ jobs:
             mkdir -p "$t/pack/adapters/reads" && cp pack/adapters/reads/main.go "$t/pack/adapters/reads/"
             (cd "$t" && go run ./pack/adapters/reads "$RUNNER_TEMP/older") | tee -a unread
           done
+          if [ -s unread ]; then echo "::warning::AnyOwl 0.1.1 cannot read these, and keeps what it has: $(sort -u unread | xargs). May it do without the new word? Then see extra in pack/adapters/main.go."; fi
           go run ./pack/adapters make had.json unread $ALL > bundle.json
           node -e 'const b = JSON.parse(require("fs").readFileSync("bundle.json")); console.log("Number", b.serial, "of", b.made + ":", b.adapters.length, "adapters, and", (b.newer ?? []).length, "for a newer AnyOwl")' | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

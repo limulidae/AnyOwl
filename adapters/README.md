@@ -193,6 +193,6 @@ When an adapter changes on `main`, the workflow `adapters` does the rest:
 
 Every AnyOwl reads that file once a day. It checks the signature, and then uses the new adapters without a restart. The person can switch this off, or go back to the adapters that came with their AnyOwl, in the settings.
 
-- **An older AnyOwl may not know a word that you add to the format.** It cannot read such an adapter, and goes on with the one it has. So use what is there already, if you can. If an older AnyOwl may safely do without the word, add it to `closer` in `pack/adapters/main.go`: then the file holds the adapter twice, with the word and without it.
+- **An older AnyOwl may not know a word that you add to the format.** It cannot read such an adapter, and goes on with the one it has. So use what is there already, if you can. If an older AnyOwl may safely do without the word, add it to `extra` in `pack/adapters/main.go`: then the file holds the adapter twice, with the word and without it.
 - **To take a change back**, change the file back. That makes a new file with the old content and a higher number.
 - When only a number was added to `tested`, nothing is given out: such a version runs anyway after its `check`. The number goes along with the next change.

@@ -40,9 +40,8 @@ func main() {
 	}
 }
 
-// Words that make AnyOwl look closer. An older AnyOwl that does not know them does what it always did when they are left out, and nothing worse.
-// Never put a word here that keeps an app from something.
-var closer = [][]string{{"is"}, {"program", "is"}}
+// Words that AnyOwl 0.1.1 does not know, and can do without: it then does what it always did. Never put a word here that keeps an app from something.
+var extra = [][]string{{"is"}, {"program", "is"}, {"update", "newest"}}
 
 // one is an adapter as its file is. It may be made for another AnyOwl than this one.
 type one struct {
@@ -70,7 +69,7 @@ func parse(raw []byte) (o one, err error) {
 	return o, nil
 }
 
-// older is the same adapter without the words in closer.
+// older is the same adapter without the words in extra.
 func older(o one) one {
 	var take func(raw json.RawMessage, word []string) json.RawMessage
 	take = func(raw json.RawMessage, word []string) json.RawMessage {
@@ -91,7 +90,7 @@ func older(o one) one {
 		_ = e.Encode(m)
 		return bytes.TrimSpace(b.Bytes())
 	}
-	for _, w := range closer {
+	for _, w := range extra {
 		o.raw = take(o.raw, w)
 	}
 	return o
@@ -256,7 +255,7 @@ func same(a, b one) bool {
 		return out
 	}
 	x, y := bare(a), bare(b)
-	for _, w := range closer {
+	for _, w := range extra {
 		m, n, last := x, y, len(w)-1
 		for _, k := range w[:last] {
 			m, _ = m[k].(map[string]any)
