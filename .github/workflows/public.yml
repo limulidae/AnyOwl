@@ -45,6 +45,30 @@ jobs:
           irm https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.ps1 | iex
           if (-not ((anyowl version) -match [regex]::Escape($env:VERSION))) { throw 'another version' }
 
+  # What an installed AnyOwl reads once a day, and downloads when "Update" is pressed.
+  news:
+    needs: version
+    if: needs.version.outputs.version != '0.1.1' # Before 0.2.0 there was none.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+          cache: false
+      - run: |
+          mkdir dist && cd dist
+          curl -fsSLO https://github.com/limulidae/AnyOwl/releases/latest/download/news.json
+          for f in AnyOwl-x64.msi AnyOwl-arm64.msi anyowl-darwin-amd64.tar.gz anyowl-darwin-arm64.tar.gz anyowl-linux-amd64.tar.gz anyowl-linux-arm64.tar.gz; do curl -fsSLO "https://github.com/limulidae/AnyOwl/releases/download/v$VERSION/$f"; done
+          cd .. && go run ./pack/sign news-good "$VERSION" dist
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+
   # The package, and that Ubuntu then looks for updates where the releases are.
   deb:
     needs: version
