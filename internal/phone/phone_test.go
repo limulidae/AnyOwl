@@ -75,11 +75,15 @@ func TestLetters(t *testing.T) {
 	if w, err := unseal(k.to, s, "for this"); err != nil || string(w) != "words" {
 		t.Error(string(w), err)
 	}
+	one := "-"
+	if s[30:31] == one {
+		one = "_"
+	}
 	for what, try := range map[string]func() ([]byte, error){
 		"another code":       func() ([]byte, error) { return unseal(other.to, s, "for this") },
 		"the other way":      func() ([]byte, error) { return unseal(k.from, s, "for this") },
 		"for something else": func() ([]byte, error) { return unseal(k.to, s, "for that") },
-		"changed":            func() ([]byte, error) { return unseal(k.to, s[:30]+"-"+s[31:], "for this") },
+		"changed":            func() ([]byte, error) { return unseal(k.to, s[:30]+one+s[31:], "for this") },
 		"cut":                func() ([]byte, error) { return unseal(k.to, s[:10], "for this") },
 		"nothing":            func() ([]byte, error) { return unseal(k.to, "", "for this") },
 	} {
