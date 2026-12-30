@@ -155,7 +155,9 @@ const now = await settled()
 if (win) { // What stood in its way, also when a second try went well.
   const log = join(homedir(), '.anyowl', 'update', file + '.log')
   const lines = existsSync(log) ? readFileSync(log, 'utf16le').split(/\r?\n/) : []
-  if (lines.some(l => /-- Error \d/.test(l) || / 1603$/.test(l))) console.log(lines.filter(l => /error|return value [^0-1]|in use|Executing op: (File|CustomAction)|Doing action|Action ended.*Return value 3/i.test(l)).slice(-160).join('\n'))
+  const at = lines.findIndex(l => /-- Error \d|[Rr]eturn value 3/.test(l))
+  console.log(`     what Windows wrote down: ${lines.length} lines`)
+  if (at >= 0) console.log(lines.slice(Math.max(0, at - 60), at + 8).join('\n'))
 }
 assert.deepEqual([now.version, now.renewed, now.renew], [next, next, null])
 assert.equal(version(), 'anyowl ' + next)
