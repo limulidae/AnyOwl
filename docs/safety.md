@@ -24,6 +24,8 @@ AnyOwl makes one promise: an app gets only the answers, and nothing else.
 - **A key for a service in your own network can travel without encryption.** This happens only if you enter an address that starts with `http://`. For all other addresses, AnyOwl sends a key only over `https`.
 - **If you delete a conversation,** AnyOwl deletes its own part. The company's program may keep its own record, as it does when you use it yourself.
 
+What AnyOwl keeps, and what leaves your computer: [Privacy](privacy.md).
+
 ## Found a problem?
 
 Please tell us in private first: [how to report it](https://github.com/limulidae/AnyOwl/blob/main/.github/SECURITY.md).

@@ -10,7 +10,7 @@ const repo = 'https://github.com/limulidae/AnyOwl'
 const nav = [
   ['Build', [['index', 'Start here'], ['website', 'A website'], ['program', 'A program'], ['agents', 'With a coding agent']]],
   ['Look up', [['reference', 'The protocol'], ['errors', 'All errors'], ['ways', 'Supported AIs']]],
-  ['Use', [['install', 'Install'], ['use', 'Use AnyOwl'], ['safety', 'Safety']]],
+  ['Use', [['install', 'Install'], ['use', 'Use AnyOwl'], ['safety', 'Safety'], ['privacy', 'Privacy']]],
 ]
 
 // Pages that are made out of what the program itself uses.

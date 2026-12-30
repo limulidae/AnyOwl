@@ -1,0 +1,35 @@
+# Privacy
+
+AnyOwl runs on your computer. There is no AnyOwl account and no AnyOwl server. The makers of AnyOwl get none of your data: no questions, no answers, no keys and no statistics.
+
+## What stays on your computer
+
+AnyOwl keeps its data in one folder, `.anyowl`, in your home folder:
+
+- **The apps that you connected**, and what you allow each of them.
+- **Your API keys**, if you entered any.
+- **The history of questions and answers.** Each time AnyOwl starts, it deletes what is older than 14 days. You can delete it on the AnyOwl page. You can also choose that AnyOwl does not keep the text.
+- **Conversations** that an app continues with an AI. Each time AnyOwl starts, it deletes those without a question in the last 60 days.
+- **Numbers** of the last 60 days: how many questions and tokens each app used on each day, without any text.
+
+## What leaves your computer
+
+- **To the AI that you chose:** when an app that you allowed asks a question, AnyOwl gives the question to that AI. A question can contain personal information, if you or the app put it there. The AI is a company's own program, a company's API, or a model on your own computer. The company handles the question under its own privacy policy and the terms that you have with it. With a model on your own computer, the question stays there.
+- **To the app that asked:** it gets the answer. It also sees which of your AIs are ready, their models, and how many questions it has left today. It never gets your account, your key or your sign-in.
+- **To GitHub:** once a day, AnyOwl asks GitHub for a newer list of supported AIs. You can switch this off on the AnyOwl page. If you press the button that installs an AI, AnyOwl downloads that AI from its company. As with every download, these companies see the address of your internet connection.
+
+AnyOwl sends nothing else. It has no advertising and no tracking, and it sells nothing.
+
+## Delete your data
+
+Remove an app on the AnyOwl page, and it can no longer ask. To delete everything, remove AnyOwl and then delete the folder `.anyowl` in your home folder. The AI companies and their programs may keep their own records. Ask them about those.
+
+## Children
+
+AnyOwl is not made for children.
+
+## Questions and changes
+
+Ask us on [GitHub](https://github.com/limulidae/AnyOwl/issues). Everybody can read what you write there, so leave out personal information. If this page changes, the [history of this page](https://github.com/limulidae/AnyOwl/commits/main/docs/privacy.md) shows what is different.
+
+Last changed: 30 December 2026.

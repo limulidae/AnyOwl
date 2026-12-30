@@ -48,3 +48,4 @@ Your code is the same for every AI. You can stream an answer, stop it, continue 
 - There is no server in between. A website needs a server that can keep a WebSocket open. [What this means for your hosting](website.md#where-your-site-runs)
 - Companies have rules about their plans. Some do not want public websites to use the plans of their customers. AnyOwl shows each rule to the person. The [table of supported AIs](ways.md) shows what each company writes. If people other than you and your friends will use your app, read it first, and ask the company.
 - [What AnyOwl protects, and what it cannot protect](safety.md)
+- [What AnyOwl keeps, and what leaves the computer](privacy.md)
