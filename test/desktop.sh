@@ -77,7 +77,7 @@ picture() { say "screendump $at/p.ppm"; sleep 1; convert "$at/p.ppm" -quality 80
 click() {
   { echo '{"execute":"qmp_capabilities"}'; sleep 0.3
     echo '{"execute":"input-send-event","arguments":{"events":[{"type":"abs","data":{"axis":"x","value":'$(($1 * 32767 / 1280))'}},{"type":"abs","data":{"axis":"y","value":'$(($2 * 32767 / 800))'}}]}}'; sleep 0.3
-    for down in true false; do echo '{"execute":"input-send-event","arguments":{"events":[{"type":"btn","data":{"down":'$down',"button":"left"}}]}}'; sleep 0.2; done
+    for down in true false; do echo '{"execute":"input-send-event","arguments":{"events":[{"type":"btn","data":{"down":'$down',"button":"'${button:-left}'"}}]}}'; sleep 0.2; done
   } | socat - "unix-connect:$at/qmp" | grep error
 }
 type_() { for k in $(echo "$1" | grep -o .); do say "sendkey $k"; done; }

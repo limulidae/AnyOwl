@@ -10,6 +10,8 @@ namespace Win {
   [StructLayout(LayoutKind.Sequential)] public struct Icon { public int Size; public IntPtr Window; public uint Id; public Guid Guid; }
   [StructLayout(LayoutKind.Sequential)] public struct Scale { public int Type, Size; public uint Low; public int High; public uint Source; public int Least, Now, Most; }
   public static class Mouse {
+    // Limit ends this when Windows does not answer.
+    public static void Limit() { var t = new System.Threading.Thread(() => { System.Threading.Thread.Sleep(50000); Console.Error.WriteLine("Windows does not answer"); Environment.Exit(3); }); t.IsBackground = true; t.Start(); }
     [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr how);
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] public static extern void mouse_event(uint what, int x, int y, uint data, IntPtr more);
@@ -54,6 +56,7 @@ namespace Win {
   }
 }
 '@
+[Win.Mouse]::Limit()
 [Win.Mouse]::SetProcessDpiAwarenessContext([IntPtr](-4)) | Out-Null
 if ($do -eq 'screen') { $n = $name -split ' '; [Win.Mouse]::Screen($n[0], $n[1], $n[2]); exit }
 $root = [Windows.Automation.AutomationElement]::RootElement
@@ -82,7 +85,7 @@ switch ($do) {
   'count' { if ($place) { "1"; "(older taskbar) at $place" } else { "$($owls.Count)"; $owls | ForEach-Object { "$($_.Current.Name) at $($_.Current.BoundingRectangle)" } } }
   'press' { Click $it 2 4 }
   'menu' { Click $it 8 16 }
-  'move' { Click @(9, 9) 0 0; Click $it 0 0 } # The pointer rests on it.
+  'move' { if ($it -isnot [array]) { $r = $it.Current.BoundingRectangle; $it = @(($r.X + $r.Width / 2), ($r.Y + $r.Height / 2)) }; Click @(($it[0] - 90), ($it[1] - 90)) 0 0; Click $it 0 0 } # The pointer comes anew, and rests on it.
   'choose' { # An item of the menu that is open.
     $all = [Win.Mouse]::Menu()
     $all | ForEach-Object { "[$($_[0])] $($_[1])" }

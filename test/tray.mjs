@@ -23,7 +23,8 @@ const ok = words => console.log('ok   ' + words)
 const step = async (name, f) => { try { const more = await f(); ok(name + (more ? ': ' + more : '')) } catch (e) { failed = true; console.log(`NOT  ${name}: ${e.message}`); await picture('failed-' + name.replace(/\W+/g, '-')) } }
 
 const ps = line => run('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', line]).trim()
-const bar = (...what) => run('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'test/tray.ps1', ...what]).trim()
+const bar = (...what) => { for (let n = 1; ; n++) try { return look(...what) } catch (e) { if (n > 2) throw e; console.log(`     again, since ${what[0]} failed`) } } // The place behind the arrow may shut by itself.
+const look = (...what) => run('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'test/tray.ps1', ...what]).trim()
 // On a Mac the pointer goes where the owl says that it is.
 const script = `ObjC.import('CoreGraphics')
 function run([what, name]) {
@@ -120,7 +121,7 @@ async function see(name) {
 }
 
 console.log(win ? ps('(Get-CimInstance Win32_OperatingSystem).Caption') : run('sw_vers', []).trim().replace(/\s+/g, ' '))
-if (win) { console.log(bar('screen', '1920 1080 0')); await wait(4000); console.log(bar('names')); dark(false); ps("Get-Process | Where-Object MainWindowTitle -eq 'System Control Panel Applet' | Stop-Process -Force; (New-Object -ComObject Shell.Application).MinimizeAll()") }
+if (win) { console.log(bar('screen', '1920 1080 0')); await wait(4000); await picture('0-screen'); await step('Windows says what is in its taskbar', () => bar('names')); dark(false); ps("Get-Process | Where-Object MainWindowTitle -eq 'System Control Panel Applet' | Stop-Process -Force; (New-Object -ComObject Shell.Application).MinimizeAll()") }
 await start()
 await step('there is an owl while AnyOwl runs', () => one())
 const app = await ask('POST', '/ui/apps', { name: 'Notes' }), its = { Authorization: 'Bearer ' + app.token }
