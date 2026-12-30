@@ -43,6 +43,7 @@ jobs:
       - run: powershell -NoProfile -ExecutionPolicy Bypass -File test/store.ps1
         shell: pwsh
       - run: pwsh -NoProfile -File test/both.ps1
+        if: ${{ !cancelled() }}
         shell: pwsh
       - run: node test/store.mjs
 
