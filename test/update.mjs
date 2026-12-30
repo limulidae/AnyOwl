@@ -162,7 +162,7 @@ ok('keeps the settings and the app, which gets its next answer with the key that
 await press({ seen: true })
 assert.equal((await state()).renewed, '')
 if (win) {
-  const list = run('reg', ['query', (everyone ? 'HKLM' : 'HKCU') + '\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall', '/s', '/f', 'AnyOwl', '/d', '/e']).split(/\r?\n/).filter(l => l.startsWith('HKEY')).map(k => /DisplayVersion\s+REG_SZ\s+(\S+)/.exec(run('reg', ['query', k]))[1]).join()
+  const list = run('pwsh', ['-NoProfile', '-Command', "foreach ($r in 'HKCU', 'HKLM') { Get-ItemProperty \"${r}:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*\" -ErrorAction SilentlyContinue | Where-Object DisplayName -eq 'AnyOwl' | ForEach-Object DisplayVersion }; exit 0"]).trim()
   assert.equal(list, next)
   ok('is in the list of Windows once: ' + list)
 }
