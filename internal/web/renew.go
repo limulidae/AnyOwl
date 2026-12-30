@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"os/exec"
@@ -26,23 +27,19 @@ type Renewal struct {
 }
 
 type renewing struct {
-	Code string `json:"code,omitempty"` // Why it did not work.
+	By   string `json:"by,omitempty"`   // Which programs use the files of AnyOwl, where that was the reason.
+	Code string `json:"code,omitempty"` // Why it did not work: see update.WhyNot.
 	Done int    `json:"done"`           // How much of the download is here, in percent.
-	Said string `json:"said,omitempty"`
+	Log  string `json:"log,omitempty"`  // Where everything that is known of a failure stands.
+	Said string `json:"said,omitempty"` // The number that Windows gave for it.
 	Step string `json:"step,omitempty"`
 }
 
-// The steps, and what can go wrong. The page has words for each.
+// The steps.
 const (
 	renewGet   = "get"   // It is being downloaded.
 	renewWaits = "waits" // An app gets its answer first.
 	renewPut   = "put"   // It is being installed. This AnyOwl ends on the way, and the page waits for the next one.
-
-	RenewAdmin   = "admin"   // Windows asked for an administrator, and nobody agreed.
-	RenewFailed  = "failed"  // It could not be installed, and the old one goes on.
-	renewOdd     = "odd"     // What came is not what was published.
-	renewOffline = "offline" // It could not be downloaded.
-	RenewSame    = "same"    // Homebrew does not have it yet.
 )
 
 type renewer struct {
@@ -104,9 +101,17 @@ func (s *Server) renewed() string {
 
 // renew is the press on "Update", or on "OK" once it is done or did not work.
 func (s *Server) renew(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Seen bool }
+	var in struct{ Seen, Log bool }
 	if err := read(w, r, 1<<10, &in); err != nil {
 		bad(w, "request")
+		return
+	}
+	if in.Log {
+		if boot.Show(s.Program.Log()) != nil {
+			bad(w, "log")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	if in.Seen {
@@ -146,17 +151,21 @@ func (s *Server) showRenewing(now renewing) {
 
 // bring downloads the newer version and has it installed.
 func (s *Server) bring(way string, n update.News) {
-	fail := func(code string) {
+	fail := func(code string, err error) {
 		_ = os.RemoveAll(s.Program.Place())
 		s.Program.Forget()
-		s.showRenewing(renewing{Code: code})
+		if boot.Full(err) {
+			code = update.Full
+		}
+		s.Program.WriteLog(n.Version, code, fmt.Sprint(err))
+		s.showRenewing(renewing{Code: code, Log: s.Program.Log()})
 	}
 	ctx, end := context.WithTimeout(context.Background(), 20*time.Minute)
 	defer end()
 	file := ""
 	if way == boot.ByBrew { // It downloads by itself.
-		if os.RemoveAll(s.Program.Place()) != nil || os.MkdirAll(s.Program.Place(), 0o700) != nil {
-			fail(RenewFailed)
+		if err := errors.Join(os.RemoveAll(s.Program.Place()), os.MkdirAll(s.Program.Place(), 0o700)); err != nil {
+			fail(update.Failed, err)
 			return
 		}
 	} else {
@@ -165,36 +174,40 @@ func (s *Server) bring(way string, n update.News) {
 			name = map[string]string{"amd64": "AnyOwl-x64.msi", "arm64": "AnyOwl-arm64.msi"}[runtime.GOARCH]
 		}
 		var err error
-		file, err = s.Program.Get(ctx, n, name, func(percent int) { s.showRenewing(renewing{Step: renewGet, Done: percent}) })
-		if errors.Is(err, update.ErrOdd) {
-			fail(renewOdd)
-			return
-		} else if err != nil {
-			fail(renewOffline)
+		if file, err = s.Program.Get(ctx, n, name, func(percent int) { s.showRenewing(renewing{Step: renewGet, Done: percent}) }); err != nil {
+			code := update.Offline
+			for e, c := range map[error]string{update.ErrOdd: update.Odd, update.ErrCut: update.Cut, update.ErrDisk: update.Failed} {
+				if errors.Is(err, e) {
+					code = c
+				}
+			}
+			fail(code, err)
 			return
 		}
 	}
-	if way == boot.ByFile && unpack(file, n.Version) != nil {
-		fail(RenewFailed)
-		return
+	if way == boot.ByFile {
+		if code, err := unpack(file, n.Version); err != nil {
+			fail(code, err)
+			return
+		}
 	}
 	s.finish()
 	s.showRenewing(renewing{Step: renewPut, Done: 100})
-	if s.Program.Note(update.Renewed{To: n.Version}) != nil {
-		fail(RenewFailed)
+	if err := s.Program.Note(update.Renewed{To: n.Version}); err != nil {
+		fail(update.Failed, err)
 		return
 	}
 	time.Sleep(time.Second) // So long that the page has this step before AnyOwl ends.
 	if way == boot.ByFile {
-		if boot.Replace() != nil {
-			fail(RenewFailed)
+		if err := boot.Replace(); err != nil {
+			fail(update.Failed, err)
 			return
 		}
 		s.Again()
 		return
 	}
-	if s.hand(way, file, n.Version) != nil {
-		fail(RenewFailed)
+	if err := s.hand(way, file, n.Version); err != nil {
+		fail(update.Failed, err)
 		return
 	}
 	s.FollowRenewal()
@@ -226,10 +239,11 @@ func (s *Server) FollowRenewal() {
 		case !ok || r.To == keep.Version:
 			return
 		case r.Code != "":
-			s.showRenewing(renewing{Code: r.Code, Said: r.Said})
+			s.showRenewing(renewing{By: r.By, Code: r.Code, Log: s.Program.Log(), Said: r.Said})
 			return
 		case ago > 15*time.Minute: // The computer was turned off in between, or the copy was ended.
-			_ = s.Program.Note(update.Renewed{To: r.To, Code: RenewFailed})
+			s.Program.WriteLog(r.To, update.Failed, "It did not come to its end within 15 minutes.")
+			_ = s.Program.Note(update.Renewed{To: r.To, Code: update.Failed})
 		case s.renews.get().Step != renewPut:
 			s.showRenewing(renewing{Step: renewPut, Done: 100})
 		}
@@ -238,21 +252,21 @@ func (s *Server) FollowRenewal() {
 }
 
 // unpack puts the newer program beside this one, and sees that it starts and is the version that it should be.
-func unpack(file, version string) error {
+func unpack(file, version string) (code string, err error) {
 	at, err := boot.Beside()
 	if err != nil {
-		return err
+		return update.Failed, err
 	}
-	if err = update.Unpack(file, at); err == nil {
-		var out []byte
-		if out, err = exec.Command(at, "version").Output(); err == nil && strings.TrimSpace(string(out)) != keep.Name+" "+version {
-			err = errors.New("another version")
-		}
-	}
-	if err != nil {
+	if err = update.Unpack(file, at); err != nil {
 		_ = os.Remove(at)
+		return update.Failed, err
 	}
-	return err
+	out, err := exec.Command(at, "version").CombinedOutput()
+	if said := strings.TrimSpace(string(out)); err != nil || said != keep.Name+" "+version {
+		_ = os.Remove(at)
+		return update.Start, fmt.Errorf("it said %q: %v", said, err)
+	}
+	return "", nil
 }
 
 // finish lets answers come to their end, for a while.

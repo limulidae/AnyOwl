@@ -729,13 +729,21 @@ func renew(way, program, version, file string, by []string) error {
 	}
 	var out []byte
 	var err error
+	var users []string
 	failed := (*exec.ExitError)(nil)
 	for range 3 {
 		if way == boot.ByMSI {
 			// Windows cannot replace a program that runs, and one that has just ended is in use for a moment longer.
 			_ = stop()
-			for i := 0; i < 80 && !boot.Free(program); i++ {
-				time.Sleep(250 * time.Millisecond)
+			free := false
+			for i := 0; i < 40 && !free; i++ {
+				if free = boot.Free(program); !free {
+					time.Sleep(250 * time.Millisecond)
+				}
+			}
+			if users = boot.Users(program); !free && len(users) > 0 {
+				err = errors.New("another program uses the files") // Then nothing is touched.
+				break
 			}
 		}
 		out, err = exec.Command(by[0], by[1:]...).CombinedOutput()
@@ -743,6 +751,7 @@ func renew(way, program, version, file string, by []string) error {
 		if way != boot.ByMSI || !errors.As(err, &failed) || failed.ExitCode() != 1603 && failed.ExitCode() != 1618 {
 			break
 		}
+		users = boot.Users(program)
 		time.Sleep(4 * time.Second)
 	}
 	for i := range 60 {
@@ -762,15 +771,21 @@ func renew(way, program, version, file string, by []string) error {
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
-	r := update.Renewed{To: version, Code: web.RenewFailed, Said: keep.Clip(strings.TrimSpace(string(out)), 600)}
-	if way == boot.ByMSI && errors.As(err, &failed) {
-		r.Said = strings.TrimSpace(fmt.Sprintf("Windows Installer: %d. %s", failed.ExitCode(), boot.Why(file)))
-		if failed.ExitCode() == 1602 || failed.ExitCode() == 1625 || failed.ExitCode() == 1925 {
-			r.Code = web.RenewAdmin
-		}
-	} else if err == nil && way == boot.ByBrew {
-		r.Code, r.Said = web.RenewSame, ""
+	number, wrote := 0, strings.TrimSpace(string(out))
+	if errors.As(err, &failed) {
+		number = failed.ExitCode()
 	}
+	if way == boot.ByMSI {
+		wrote = boot.Wrote(file)
+	}
+	r := update.Renewed{To: version, Code: update.WhyNot(number, wrote, users), By: strings.Join(users, ", ")}
+	if err == nil && way == boot.ByBrew {
+		r.Code = update.Same
+	}
+	if way == boot.ByMSI && number != 0 {
+		r.Said = fmt.Sprintf("Windows Installer %d", number)
+	}
+	p.WriteLog(version, r.Code, r.Said, "Uses a file of AnyOwl: "+r.By, wrote)
 	return p.Note(r)
 }
 

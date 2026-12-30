@@ -108,10 +108,26 @@ func Renew(string) []string {
 		"/bin/sh", "-c", `"$0" update --quiet; exec "$0" upgrade --cask ` + keep.Name, brew}
 }
 
-// Free and Why are for Windows.
+// Free, Users and Wrote are for Windows.
 func Free(string) bool { return true }
 
-func Why(string) string { return "" }
+func Users(string) []string { return nil }
+
+func Wrote(string) string { return "" }
+
+// Full tells whether something could not be written because the disk is full.
+func Full(err error) bool { return errors.Is(err, syscall.ENOSPC) || errors.Is(err, syscall.EDQUOT) }
+
+// Show opens a text in the program that the person reads texts with.
+func Show(file string) error {
+	if !HasScreen() {
+		return errors.New("no screen")
+	}
+	if runtime.GOOS == "darwin" {
+		return exec.Command("/usr/bin/open", "-t", file).Run()
+	}
+	return start("xdg-open", file)
+}
 
 // OpenStore is for Windows.
 func OpenStore() error { return errors.New("only on Windows") }

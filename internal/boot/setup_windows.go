@@ -8,10 +8,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
+	"unicode/utf16"
 	"unsafe"
 
 	"github.com/limulidae/AnyOwl/internal/keep"
@@ -177,8 +178,8 @@ func Renew(file string) []string {
 	return command
 }
 
-// Why is the reason that Windows wrote down for not installing a file, as Renew has it do.
-func Why(file string) string {
+// Wrote is what Windows wrote down about installing a file, as Renew has it do.
+func Wrote(file string) string {
 	b, err := os.ReadFile(file + ".log")
 	if err != nil {
 		return ""
@@ -187,13 +188,74 @@ func Why(file string) string {
 	for i := range u {
 		u[i] = uint16(b[2*i]) | uint16(b[2*i+1])<<8
 	}
-	if m := reason.FindStringSubmatch(syscall.UTF16ToString(u)); m != nil {
-		return strings.TrimSpace(m[1])
-	}
-	return ""
+	return strings.TrimPrefix(string(utf16.Decode(u)), "\ufeff")
 }
 
-var reason = regexp.MustCompile(`-- (Error \d+\..*|.*already installed.*)`)
+var (
+	restarts   = syscall.NewLazyDLL("rstrtmgr.dll")
+	rmStart    = restarts.NewProc("RmStartSession")
+	rmRegister = restarts.NewProc("RmRegisterResources")
+	rmList     = restarts.NewProc("RmGetList")
+	rmEnd      = restarts.NewProc("RmEndSession")
+)
+
+// Users are the programs that use a file of AnyOwl, by Windows' own list, and by the names that people know.
+func Users(program string) []string {
+	type info struct { // RM_PROCESS_INFO
+		id                  uint32
+		began               syscall.Filetime
+		name                [256]uint16
+		service             [64]uint16
+		kind, state, screen uint32
+		again               int32
+	}
+	var session, all, why uint32
+	var key [33]uint16
+	if rmStart.Find() != nil {
+		return nil
+	}
+	if r, _, _ := rmStart.Call(uintptr(unsafe.Pointer(&session)), 0, uintptr(unsafe.Pointer(&key[0]))); r != 0 {
+		return nil
+	}
+	defer rmEnd.Call(uintptr(session))
+	found, _ := filepath.Glob(filepath.Join(filepath.Dir(program), "*"))
+	var files []*uint16
+	for _, f := range found {
+		p, _ := syscall.UTF16PtrFromString(f)
+		files = append(files, p)
+	}
+	if len(files) == 0 {
+		return nil
+	}
+	if r, _, _ := rmRegister.Call(uintptr(session), uintptr(len(files)), uintptr(unsafe.Pointer(&files[0])), 0, 0, 0, 0); r != 0 {
+		return nil
+	}
+	list := make([]info, 20)
+	n := uint32(len(list))
+	if r, _, _ := rmList.Call(uintptr(session), uintptr(unsafe.Pointer(&all)), uintptr(unsafe.Pointer(&n)), uintptr(unsafe.Pointer(&list[0])), uintptr(unsafe.Pointer(&why))); r != 0 {
+		return nil
+	}
+	var names []string
+	for _, i := range list[:n] {
+		if name := syscall.UTF16ToString(i.name[:]); name != "" && !strings.HasPrefix(strings.ToLower(name), keep.Name) && !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+// Full tells whether something could not be written because the disk is full.
+func Full(err error) bool {
+	return errors.Is(err, syscall.Errno(112)) || errors.Is(err, syscall.Errno(39))
+}
+
+// Show opens a text in the program that the person reads texts with.
+func Show(file string) error {
+	if !HasScreen() {
+		return errors.New("no screen")
+	}
+	return exec.Command(filepath.Join(os.Getenv("SYSTEMROOT"), "System32", "notepad.exe"), file).Start()
+}
 
 // Free tells whether nothing uses a program any more, nor its twin without a console.
 func Free(program string) bool {

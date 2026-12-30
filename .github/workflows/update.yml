@@ -43,3 +43,7 @@ jobs:
         run: node test/update.mjs brew
       - if: runner.os == 'Windows' && !cancelled()
         run: node test/update.mjs everyone
+      - if: runner.os == 'Windows' && !cancelled()
+        run: node test/update.mjs no
+        env:
+          PRINT_PICTURES: "1"

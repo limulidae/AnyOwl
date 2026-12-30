@@ -15,14 +15,22 @@ function newerCard(quiet) {
     h('div', {}, h('h1', {}, t('newer.done', { version: S.renewed })), h('p', {}, t('newer.kept'))),
     h('div', { class: 'actions' }, pressing('newer', t('done'), press('seen'), 'main')))
   if (!r) return null
-  if (r.code) return h('section', { class: 'card newer not', key: 'newer', role: 'status' }, h('h2', {}, t('newer.not', { version: r.version })),
-    h('p', {}, t('newer.' + r.code), gap(), t('newer.old', { version: S.version })), r.said && h('pre', {}, r.said),
-    h('div', { class: 'actions' }, pressing('newer', t('setup.again'), press(), 'main'), button(t('newer.later'), () => act('seen', press('seen')), 'quiet')))
+  if (r.code) return notInstalled(r)
   if (r.step) return updating(r)
   if (!quiet) return null
   return h('section', { class: 'newer line', key: 'newer' }, h('span', { class: 'spark' }, icon('up')),
     h('div', { class: 'who' }, h('b', {}, t('newer.title', { version: r.version })), h('p', {}, r.new[lang] || r.new.en), r.way === 'apt' && [h('p', { class: 'note' }, t('newer.apt')), code('sudo apt update && sudo apt install anyowl')]),
     r.way !== 'apt' && pressing('newer', t(r.way === 'store' ? 'newer.store' : 'newer.do'), press(), 'main'))
+}
+
+// notInstalled says in plain words what happened and the one thing to do about it. What only helps an expert stands below, small.
+function notInstalled(r) {
+  const by = r.code === 'held' && r.by ? '_by' : '', put = { app: r.by }
+  const log = () => act('log', async () => { try { await call('POST', '/ui/renew', { log: true }) } catch { say(t('newer.log_at', { file: r.log })) } })
+  return h('section', { class: 'card newer not', key: 'newer', role: 'status' }, h('h1', {}, t('newer.not', { version: r.version })),
+    h('p', { class: 'why' }, t('why.' + r.code + by, put)), h('p', { class: 'fix' }, t('fix.' + r.code + by, put)),
+    h('div', { class: 'actions' }, pressing('newer', t('setup.again'), press(), 'main'), button(t('newer.later'), () => act('seen', press('seen')), 'quiet')),
+    h('p', { class: 'note' }, t('newer.old', { version: S.version }), r.said && [' · ', r.said], r.log && [' · ', button(t('newer.log'), log, 'link')]))
 }
 
 // updating shows the three steps. While Windows or Homebrew installs, no AnyOwl runs.

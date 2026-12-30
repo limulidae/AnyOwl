@@ -107,7 +107,11 @@ func TestNewerProgram(t *testing.T) {
 	}
 
 	last := 0
-	for name, bad := range map[string][]byte{"changed": bytes.Repeat([]byte("x"), pack.Len()), "short": pack.Bytes()[:20], "long": append(bytes.Clone(pack.Bytes()), 1)} {
+	file = pack.Bytes()[:20]
+	if _, err := p.Get(ctx, got, "it.tar.gz", func(int) {}); !errors.Is(err, ErrCut) {
+		t.Error("half of it", err)
+	}
+	for name, bad := range map[string][]byte{"changed": bytes.Repeat([]byte("x"), pack.Len()), "long": append(bytes.Clone(pack.Bytes()), 1)} {
 		file = bad
 		if _, err := p.Get(ctx, got, "it.tar.gz", func(int) {}); !errors.Is(err, ErrOdd) {
 			t.Errorf("%s: %v", name, err)

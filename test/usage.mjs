@@ -179,7 +179,17 @@ try {
   assert.equal(await page.getByText(say('home.away')).count(), 0)
   await shot('30-newer-between')
   gone = false
-  await newer('failed', { code: 'failed', way: 'msi', said: 'Windows Installer: 1603' }, say('newer.failed'))
+  const log = '/home/sam/.anyowl/update.log', no = { way: 'msi', log }
+  await newer('no-held', { ...no, code: 'held', by: 'Backup', said: 'Windows Installer 1603' }, say('why.held_by', { app: 'Backup' }))
+  await newer('no-admin', { ...no, code: 'admin', said: 'Windows Installer 1602' }, say('why.admin'))
+  assert.equal(await page.getByRole('heading', { level: 1 }).count(), 1) // One headline, and it is not that everything works.
+  for (const code of ['busy', 'cut', 'failed', 'full', 'held', 'odd', 'offline', 'policy', 'same', 'start']) {
+    news = { renew: { ...news.renew, code } }
+    await page.reload()
+    await page.getByText(say('why.' + code)).waitFor()
+    await page.getByText(say('fix.' + code)).waitFor()
+  }
+  await newer('no-full', { ...no, code: 'full', said: 'Windows Installer 1603' }, say('why.full'))
   await newer('done', null, say('newer.done', { version: '0.3.0' }), { renewed: '0.3.0' })
   news = {}
   await page.reload()

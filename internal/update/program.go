@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/limulidae/AnyOwl/internal/keep"
@@ -170,8 +171,14 @@ func get(ctx context.Context, from string) (*http.Response, error) {
 	return http.DefaultClient.Do(r)
 }
 
-// ErrOdd says that what came is not what the signed note says.
-var ErrOdd = errors.New("the file is not the one that was published")
+var (
+	// ErrOdd says that what came is not what the signed note says.
+	ErrOdd = errors.New("the file is not the one that was published")
+	// ErrCut says that not all of it came.
+	ErrCut = errors.New("the download ended before its end")
+	// ErrDisk says that it could not be written here.
+	ErrDisk = errors.New("the file could not be written")
+)
 
 // Get downloads a file of a version, and gives the way to it once it is known to be the right one.
 func (p Program) Get(ctx context.Context, n News, name string, far func(percent int)) (string, error) {
@@ -200,8 +207,17 @@ func (p Program) Get(ctx context.Context, n News, name string, far func(percent 
 	}
 	sum := sha256.New()
 	count := &counter{all: want.Size, far: far}
-	_, err = io.Copy(io.MultiWriter(f, sum, count), io.LimitReader(got.Body, want.Size+1))
-	if err = errors.Join(err, f.Close()); err == nil && (count.n != want.Size || hex.EncodeToString(sum.Sum(nil)) != want.SHA256) {
+	disk := &written{to: f}
+	_, err = io.Copy(io.MultiWriter(disk, sum, count), io.LimitReader(got.Body, want.Size+1))
+	if e := f.Close(); disk.err == nil {
+		disk.err = e
+	}
+	switch {
+	case disk.err != nil:
+		err = fmt.Errorf("%w: %w", ErrDisk, disk.err)
+	case count.n < want.Size:
+		err = errors.Join(ErrCut, err)
+	case err == nil && (count.n != want.Size || hex.EncodeToString(sum.Sum(nil)) != want.SHA256):
 		err = ErrOdd
 	}
 	if err != nil {
@@ -209,6 +225,18 @@ func (p Program) Get(ctx context.Context, n News, name string, far func(percent 
 		return "", err
 	}
 	return at, nil
+}
+
+// written remembers whether it was the disk that failed, and not the line.
+type written struct {
+	to  io.Writer
+	err error
+}
+
+func (w *written) Write(b []byte) (int, error) {
+	n, err := w.to.Write(b)
+	w.err = err
+	return n, err
 }
 
 type counter struct {
@@ -259,7 +287,8 @@ func Unpack(from, to string) error {
 type Renewed struct {
 	To   string `json:"to"`
 	Code string `json:"code,omitempty"` // Why it did not work. Empty: it is still going on, or it worked.
-	Said string `json:"said,omitempty"` // What the system or Homebrew said about that.
+	By   string `json:"by,omitempty"`   // Which programs use the files of AnyOwl, where that was the reason.
+	Said string `json:"said,omitempty"` // The number that Windows gave for it.
 }
 
 func (p Program) renewed() string { return filepath.Join(p.Dir, "renewed.json") }
@@ -278,6 +307,14 @@ func (p Program) Noted() (r Renewed, ago time.Duration, ok bool) {
 	b, err := os.ReadFile(p.renewed())
 	ok = err == nil && json.Unmarshal(b, &r) == nil
 	return r, time.Since(i.ModTime()), ok
+}
+
+// Log is where everything that is known of a failure is kept, for whoever wants to read it. It stays on this computer.
+func (p Program) Log() string { return filepath.Join(p.Dir, "update.log") }
+
+func (p Program) WriteLog(to, code string, wrote ...string) {
+	text := fmt.Sprintf("%s\nFrom AnyOwl %s to %s: %s\n%s\n", time.Now().Format(time.DateTime), keep.Version, to, code, strings.Join(wrote, "\n"))
+	_ = keep.WriteFile(p.Log(), []byte(text))
 }
 
 func (p Program) Forget() { _ = os.Remove(p.renewed()) }

@@ -1,7 +1,7 @@
 // An AnyOwl that is installed learns of a newer one, and updates itself when the button on its page is pressed. Two versions are made here,
 // with a key that is made up, and what GitHub gives out comes from this computer. It changes the account it runs in, so it is for a computer
 // that may be thrown away. node test/update.mjs, on a Mac also: node test/update.mjs brew, and on Windows: node
-// test/update.mjs everyone
+// test/update.mjs everyone, and node test/update.mjs no
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 
 if (!process.env.CI) throw new Error('this is for a computer that may be thrown away')
-const win = process.platform === 'win32', mac = process.platform === 'darwin', brew = process.argv[2] === 'brew', everyone = process.argv[2] === 'everyone'
+const win = process.platform === 'win32', mac = process.platform === 'darwin', brew = process.argv[2] === 'brew', no = process.argv[2] === 'no', everyone = no || process.argv[2] === 'everyone'
 const os = win ? 'windows' : process.platform, arch = process.arch === 'x64' ? 'amd64' : 'arm64'
 const env = { ...process.env, ANYOWL_FROM: resolve('dist'), ANYOWL_NO_BROWSER: '1', SIGNING_KEY: 'made up for this test, 0123456789 abcdefghijklmnopqrstuvwxyz' }
 const run = (c, a, more) => execFileSync(c, a, { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], timeout: 300_000, maxBuffer: 1 << 26, ...more })
@@ -79,7 +79,28 @@ const state = async () => {
   return s
 }
 const version = () => run(exe, ['version']).trim()
-const settled = () => until('it says what became of it', async () => { const s = await state(); return s && (s.renewed || s.renew?.code) ? s : null }, 150)
+const settled = (also = () => true) => until('it says what became of it', async () => { const s = await state(); return s && (s.renewed || s.renew?.code) && also(s) ? s : null }, 200)
+// Windows asks for an administrator, and gets a No. AnyOwl runs as it does for a person: without the rights of one.
+const uac = 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System'
+const ps = line => run('pwsh', ['-NoProfile', '-Command', line]).trim()
+async function saidNo() {
+  ps(`Set-ItemProperty ${uac} ConsentPromptBehaviorAdmin 2 -Type DWord; Set-ItemProperty ${uac} PromptOnSecureDesktop 0 -Type DWord`)
+  run(exe, ['stop'])
+  ps(`$a = New-ScheduledTaskAction -Execute '${exe.replace('.exe', 'w.exe')}' -Argument run; $p = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited; Register-ScheduledTask owl -Action $a -Principal $p -Force | Out-Null; Start-ScheduledTask owl`)
+  await until('it runs as a person has it', state)
+  serve.set(there, readFileSync(join(out, file)))
+  await press()
+  await until('Windows asks', () => ps("@(Get-Process consent -ErrorAction SilentlyContinue).Count") !== '0', 90)
+  await wait(3000)
+  if (process.env.PRINT_PICTURES) console.log(`PICTURE asks.png ${ps("Add-Type -AssemblyName System.Drawing, System.Windows.Forms; $b = [Windows.Forms.SystemInformation]::VirtualScreen; $i = New-Object Drawing.Bitmap $b.Width, $b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size); $m = New-Object IO.MemoryStream; $i.Save($m, 'png'); [Convert]::ToBase64String($m.ToArray())")}`)
+  // No program may press a button of that window. It ends here with the number that a press on No gives.
+  console.log('     ' + ps(`Add-Type -Namespace T -Name T -MemberDefinition '[DllImport("kernel32.dll", SetLastError = true)] public static extern IntPtr OpenProcess(uint a, bool b, int c); [DllImport("kernel32.dll", SetLastError = true)] public static extern bool TerminateProcess(IntPtr h, uint c);'; [Diagnostics.Process]::EnterDebugMode(); Get-Process consent | ForEach-Object { [T.T]::TerminateProcess([T.T]::OpenProcess(1, $false, $_.Id), 1223) }`))
+  const s = await settled(s => s.renew?.code !== 'cut')
+  console.log('     ' + JSON.stringify(s.renew) + '\n' + readFileSync(join(homedir(), '.anyowl', 'update.log'), 'utf8').split(/\r?\n/).filter((l, i) => i < 5 || /elevat|consent|-- Error|1602|1625|1925|return value 3/i.test(l)).slice(0, 40).join('\n'))
+  assert.deepEqual([s.renew.code, s.version], ['admin', was])
+  ok('says that Windows got no Yes, and goes on as before')
+  ps(`Set-ItemProperty ${uac} ConsentPromptBehaviorAdmin 0 -Type DWord`) // Now it is a Yes.
+}
 
 await until('it runs', () => { try { return run(exe, ['status'], { stdio: ['ignore', 'pipe', 'ignore'] }).includes(' runs at ') } catch { return false } })
 const [address, ticket] = run(exe, ['page']).split('\n')[0].split('/#ticket=')
@@ -131,8 +152,27 @@ if (!brew) {
   await press({ seen: true })
   assert.equal((await state()).renew.code, undefined)
   serve.set('/news.json', news)
-  serve.set(there, right)
+  serve.set(there, right.subarray(0, 9999))
   rmSync(join(homedir(), '.anyowl', 'news.json'))
+  assert.equal((await ask('POST', '/ui/adapters', {})).owl, true)
+  await press()
+  await until('it says that not all of it came', async () => (await state())?.renew?.code === 'cut')
+  assert.match(readFileSync(join(homedir(), '.anyowl', 'update.log'), 'utf8'), /the download ended before its end/)
+  ok('says when not all of it came')
+  if (win && !everyone) {
+    // Another program holds a file of AnyOwl open, as a backup does.
+    const holds = spawn('pwsh', ['-NoProfile', '-Command', `$f = [IO.File]::Open('${exe}', 'Open', 'Read', 'Read'); 'open'; Start-Sleep 600`])
+    await new Promise(go => holds.stdout.once('data', go))
+    serve.set(there, right)
+    await press()
+    const s = await settled(s => s.renew?.code !== 'cut')
+    holds.kill()
+    console.log('     ' + JSON.stringify(s.renew))
+    assert.deepEqual([s.renew.code, s.version, /PowerShell|pwsh/i.test(s.renew.by)], ['held', was, true])
+    ok('names the program that uses a file of AnyOwl, and goes on: ' + s.renew.by)
+  }
+  if (no) await saidNo()
+  serve.set(there, right)
   assert.equal((await ask('POST', '/ui/adapters', {})).owl, true)
 } else {
   await press()
