@@ -71,7 +71,7 @@ try {
         if (system === 'windows') ps(`Get-Process smartscreen -ErrorAction SilentlyContinue | Stop-Process -Force; Unblock-File '${file}'`)
         else {
           execFileSync('/usr/bin/xattr', ['-dr', 'com.apple.quarantine', file])
-          execFileSync('sh', ['-c', 'killall CoreServicesUIAgent || true'])
+          execFileSync('sh', ['-c', 'pkill -9 -f AppTranslocation; pkill -x open; killall CoreServicesUIAgent; sleep 2'])
         }
         await Promise.race([opening, wait(15_000).then(() => console.log('     the first opening does not come to an end'))])
       }
