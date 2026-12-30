@@ -45,17 +45,13 @@ func Folder(title string) (string, error) {
 	}
 }
 
-// chosen reads what the person did: 0 and the folder's address, 1 when they closed the window, or 2 when it broke.
+// chosen reads what the person did: 0 and the folder's address, or another number when they closed the window. GTK's has 2 for its Escape key.
 func chosen(m *message) (string, error) {
 	if m.signature != "ua{sv}" {
 		return "", errors.New("the desktop gave something else")
 	}
-	switch how := m.body[0].(uint32); how {
-	case 0:
-	case 1:
+	if m.body[0] != uint32(0) {
 		return "", nil
-	default:
-		return "", errors.New("the window for a folder broke")
 	}
 	for _, e := range m.body[1].([]any) {
 		e := e.([]any)

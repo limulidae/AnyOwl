@@ -42,7 +42,7 @@ func TestFolder(t *testing.T) {
 	}{
 		{uri("file:///home/sam/my%20work/%E8%B2%93"), "/home/sam/my work/\u8c93", false},
 		{[]any{uint32(1), []any{}}, "", false},
-		{[]any{uint32(2), []any{}}, "", true},
+		{[]any{uint32(2), []any{}}, "", false},
 		{[]any{uint32(0), []any{}}, "", true},
 		{uri("smb://server/share"), "", true},
 	} {
