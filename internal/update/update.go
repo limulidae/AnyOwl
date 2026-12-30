@@ -33,6 +33,9 @@ type Bundle struct {
 	Serial   int               `json:"serial"`
 	Made     string            `json:"made"`
 	Adapters []json.RawMessage `json:"adapters"`
+	// Newer are those that use something an AnyOwl which is out does not know. Each AnyOwl takes the ones that it can read, and goes on with
+	// what it has for the others. The first versions do not look here, and would refuse a bundle with such a one among Adapters.
+	Newer []json.RawMessage `json:"newer,omitempty"`
 }
 
 // signed is a bundle as it travels: the very bytes that were signed, and the signature.
@@ -76,6 +79,11 @@ func Open(b []byte) (Bundle, []ai.Spec, error) {
 			return out, nil, fmt.Errorf("made for a newer AnyOwl: %w", err)
 		}
 		specs = append(specs, spec)
+	}
+	for _, one := range out.Newer {
+		if spec, err := ai.Parse(one); err == nil {
+			specs = append(specs, spec)
+		}
 	}
 	return out, specs, nil
 }

@@ -88,3 +88,19 @@ func TestAdaptersComeAndGo(t *testing.T) {
 		t.Error("a changed file is used")
 	}
 }
+
+// Adapters that need a newer AnyOwl stand apart, so that one that is out takes the others.
+func TestAdaptersForANewerAnyOwl(t *testing.T) {
+	public, private, _ := ed25519.GenerateKey(nil)
+	was := PublicKey
+	defer func() { PublicKey = was }()
+	PublicKey = base64.StdEncoding.EncodeToString(public)
+	built, _ := ai.Load(adapters.Files)
+	raw, _ := adapters.Files.ReadFile(built["claude"][0].Path())
+	unknown := json.RawMessage(strings.Replace(string(raw), "{", `{"wings": 2,`, 1))
+	other, _ := adapters.Files.ReadFile(built["codex"][0].Path())
+	b, _ := Sign(Bundle{Serial: 1, Adapters: []json.RawMessage{other}, Newer: []json.RawMessage{unknown, raw}}, private)
+	if _, specs, err := Open(b); err != nil || len(specs) != 2 || specs[1].AI != "claude" {
+		t.Error(len(specs), err)
+	}
+}

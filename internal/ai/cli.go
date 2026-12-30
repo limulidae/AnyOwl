@@ -137,7 +137,7 @@ func stamp(command []string) string {
 func (c *CLI) hold(ctx context.Context, specs []Spec, set Set, command []string) *held {
 	key := stamp(command)
 	for _, s := range specs {
-		key += fmt.Sprintf("|%s:%d", s.Since(), len(s.Program.Tested))
+		key += "|" + s.Since() + ":" + s.sum
 	}
 	c.mu.Lock()
 	h := c.known[key]

@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -60,6 +61,8 @@ type Spec struct {
 	Offers  []string `json:"offers,omitempty"` // Models to offer when the AI keeps no list.
 	Most    int      `json:"most,omitempty"`   // The longest answer asked for, where a number must be given.
 	Count   bool     `json:"count,omitempty"`  // It is asked to say how many tokens an answer took. Some refuse to be asked.
+
+	sum string // Of the bytes it was read from: another one for the same versions is another adapter.
 }
 
 // Terms is what the owner of the AI says about its use through another program, in one line, and where it says so.
@@ -471,6 +474,7 @@ func Parse(b []byte) (Spec, error) {
 	if err := d.Decode(&s); err != nil {
 		return s, err
 	}
+	s.sum = fmt.Sprintf("%x", sha256.Sum256(b))
 	return s, s.Valid()
 }
 
