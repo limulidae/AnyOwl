@@ -279,4 +279,13 @@ if ($what -eq 'former') { # The setup that AnyOwl had before the .msi, and only 
   Setup; Msi /i "`"$new`"" /qn; Start-Sleep 3
   cmd /c (Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\AnyOwl).QuietUninstallString; Start-Sleep 10; State 'the old line is pressed'; Lines
 }
+if ($what -eq 'bar') { # The owl beside the clock, with the newest code, and what is on the screen there.
+  New-Item -Force HKLM:\Software\Policies\Microsoft\Windows\OOBE | New-ItemProperty -Name DisablePrivacyExperience -Value 1 | Out-Null
+  function Seen($n) { "== $n"; "   processes: $(Get-Process explorer, sihost, ShellExperienceHost, StartMenuExperienceHost, WWAHost, UserOOBEBroker, CloudExperienceHost* -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name) $($_.Id)" })"; "   owls: $(powershell -NoProfile -ExecutionPolicy Bypass -File test\tray.ps1 count 2>&1)"; "   names: $(powershell -NoProfile -ExecutionPolicy Bypass -File test\tray.ps1 names 2>&1)"; Picture $n }
+  $env:ANYOWL_OWL = '1'; $env:ANYOWL_REPO = "$PWD"; $env:ANYOWL_CODE = "$env:TEMP\code"; git checkout -q -B main
+  Get-Content -Raw build.ps1 | Invoke-Expression
+  Seen 'first'
+  Get-Process WWAHost, UserOOBEBroker, CloudExperienceHost* -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 15; Seen 'questions-away'
+  Get-Process explorer -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 5; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer }; Start-Sleep 25; Seen 'explorer-again'
+}
 exit 0
