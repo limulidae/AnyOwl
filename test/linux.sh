@@ -72,9 +72,12 @@ chmod -R a+rX "$at"
 
 rpm='dnf install -y -q systemd shadow-utils util-linux procps-ng tar gzip curl-minimal diffutils findutils || dnf install -y -q systemd shadow-utils util-linux procps-ng tar gzip curl diffutils findutils'
 suse='zypper -q -n install systemd shadow util-linux procps tar gzip curl diffutils findutils'
-deb='apt-get update -qq && apt-get install -y -qq --no-install-recommends systemd dbus dbus-user-session libpam-systemd procps curl ca-certificates'
+deb='apt-get update -qq && apt-get install -y -qq --no-install-recommends systemd dbus dbus-user-session libpam-systemd procps passwd curl ca-certificates'
 all="ubuntu:22.04 ubuntu:26.04 debian:12 debian:13 fedora:latest almalinux:9 almalinux:10 opensuse/leap:16.0 opensuse/tumbleweed:latest alpine:latest ghcr.io/void-linux/void-glibc-full:latest ghcr.io/void-linux/void-musl-full:latest"
 [ "$arch" = x86_64 ] && all="$all archlinux:latest"
+
+# What this computer does not let its own programs do, it does not let those in a container do either.
+if [ -e /etc/apparmor.d/unix-chkpwd ]; then sudo apparmor_parser -R /etc/apparmor.d/unix-chkpwd 2>/dev/null; fi
 
 try() {
   image=$1 name=try-$(echo "$1" | tr -c 'a-z0-9\n' -)
@@ -83,16 +86,16 @@ try() {
     opensuse*) needs=$suse ;;
     archlinux*) needs=: ;;
     alpine*) needs=${PUBLIC:+apk add -q curl} needs=${needs:-:} ;; # Else the line does with the wget that is there.
-    *void*) needs=: ;;
+    *void*) needs='xbps-install -Syu xbps >/dev/null; xbps-install -y curl >/dev/null' ;;
     *) needs=$rpm ;;
   esac
   case $image in alpine* | *void*) first='sleep infinity' box=--init ;; *) box=--cgroupns=private first='/usr/lib/systemd/systemd' ;; esac
   docker build -q -t "$name" - >"$at/$name.log" 2>&1 <<END || { cat "$at/$name.log"; echo "NOT  $image: the system itself could not be made"; return 1; }
 FROM $image
 RUN $needs
-RUN (useradd -m -u 1000 sam || adduser -D -u 1000 sam) && passwd -d sam && rm -f /etc/nologin /run/nologin
+RUN (useradd -m -u 1000 sam || adduser -D -u 1000 sam) && rm -f /etc/nologin /run/nologin
 STOPSIGNAL SIGRTMIN+3
-CMD $first
+CMD exec $first
 END
   docker rm -f "$name" >/dev/null 2>&1
   docker run -d --name "$name" --privileged $box --tmpfs /run --tmpfs /tmp -v "$at:/files:ro" -e one -e two -e PUBLIC "$name" >/dev/null || return 1
