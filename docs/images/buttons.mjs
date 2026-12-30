@@ -28,9 +28,9 @@ function draw(file, name, says, icon, main) {
   writeFileSync(new URL(file + '.svg', at), `<svg xmlns="http://www.w3.org/2000/svg" width="263" height="85" viewBox="0 0 260 84" role="img" aria-label="${name}: ${says}">
 <style>text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: ${ink} }</style>
 ${main ? `<rect width="260" height="84" rx="18" fill="${light.main}"/>` : `<rect x="1.5" y="1.5" width="257" height="81" rx="16.5" fill="none" stroke="${ink}" stroke-width="3"/>`}
-<g transform="translate(24 18)" fill="none" stroke="${ink}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${icon}</g>
-<text x="92" y="41" font-size="27" font-weight="700">${name}</text>
-<text x="92" y="65" font-size="17">${says}</text>
+<g transform="translate(20 18)" fill="none" stroke="${ink}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${icon}</g>
+<text x="82" y="41" font-size="25" font-weight="700">${name}</text>
+<text x="82" y="64" font-size="16.5">${says}</text>
 </svg>
 `)
 }
