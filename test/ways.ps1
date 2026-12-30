@@ -209,4 +209,27 @@ if ($what -eq 'smart') { # Smart App Control: a new Windows 11 may refuse every 
   Picture 'smart'
   Get-WinEvent -LogName Microsoft-Windows-CodeIntegrity/Operational -MaxEvents 15 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id) $("$($_.Message)" -replace '\s+', ' ')".Substring(0, 250) }
 }
+if ($what -eq 'held') {
+  function Line($script, $shell) { $env:ANYOWL_FROM = "$PWD\dist\new"; "--- $script in $shell"; & $shell -NoProfile -ExecutionPolicy Bypass -Command "Get-Content -Raw $script | iex" 2>&1 | Out-String; "ended with $LASTEXITCODE"; State 'then' }
+  foreach ($script in 'install.ps1', 'test\install-new.ps1') {
+    foreach ($kind in 'nothing', 'a second one', 'one that does not listen', 'its command in a window') {
+      "#### $script, held by: $kind"
+      Msi /i "`"$old`"" /qn
+      for ($i = 0; $i -lt 40 -and "$(& "$mine\anyowl.exe" status 2>&1)" -notmatch ' runs at '; $i++) { Start-Sleep -Milliseconds 500 }
+      if ($kind -eq 'a second one') { $env:ANYOWL_HOME = "$env:TEMP\other-owl"; Start-Process "$mine\anyowlw.exe" run; Start-Sleep 3; Remove-Item Env:ANYOWL_HOME }
+      if ($kind -eq 'its command in a window') { $env:ANYOWL_HOME = "$env:TEMP\other-owl"; Start-Process "$mine\anyowl.exe" run; Start-Sleep 3; Remove-Item Env:ANYOWL_HOME }
+      if ($kind -eq 'one that does not listen') {
+        Add-Type -Namespace N -Name T -MemberDefinition '[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr h);' -ErrorAction SilentlyContinue
+        Get-Process anyowlw | ForEach-Object { [N.T]::NtSuspendProcess($_.Handle) | Out-Null }
+      }
+      Get-Process anyowl* | ForEach-Object { "   before: $($_.Id) $($_.Path)" }
+      $began = Get-Date; Line $script $(if ($kind -eq 'nothing') { 'powershell' } else { 'pwsh' }); "   $([int]((Get-Date) - $began).TotalSeconds) s"
+      Get-Process anyowl* -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1
+      Clean
+    }
+  }
+  $env:ANYOWL_FROM = ''; Remove-Item Env:ANYOWL_FROM; Remove-Item Env:ANYOWL_NO_BROWSER -ErrorAction SilentlyContinue
+  $p = Start-Process cmd -PassThru -ArgumentList '/c start "PowerShell" /max powershell -NoProfile -NoExit -ExecutionPolicy Bypass -Command "Get-Content -Raw test\install-new.ps1 | iex"'
+  Start-Sleep 25; Picture 'window'
+}
 exit 0

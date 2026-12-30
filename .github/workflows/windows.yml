@@ -7,7 +7,7 @@ on:
     inputs:
       what:
         type: choice
-        options: [all, mix, winget, people, warnings, smart]
+        options: [all, mix, winget, people, warnings, smart, held]
       old:
         default: 0.1.0
       new:
