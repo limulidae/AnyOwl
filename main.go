@@ -170,7 +170,7 @@ func command(args []string) error {
 		if len(args) < 5 {
 			return errors.New("open the AnyOwl page to update AnyOwl")
 		}
-		return renew(args[0], args[1], args[2], args[4:])
+		return renew(args[0], args[1], args[2], args[3], args[4:])
 	case "uninstall":
 		all := len(args) == 1 && args[0] == "--all"
 		if len(args) == 1 && args[0] == "--ask" { // From the list of apps in Windows.
@@ -719,7 +719,7 @@ func takeOut(all bool) error {
 
 // renew has the system or Homebrew install a newer version, and stays until AnyOwl runs again: the newer one or, if that did not work, the
 // one that was here. The page shows what it writes down.
-func renew(way, program, version string, by []string) error {
+func renew(way, program, version, file string, by []string) error {
 	p := update.Program{Dir: home()}
 	runs := func() string {
 		if h, ok := found(); ok && alive() {
@@ -727,14 +727,24 @@ func renew(way, program, version string, by []string) error {
 		}
 		return ""
 	}
-	if way == boot.ByMSI {
-		// Windows cannot replace a program that runs, and one that has just ended is in use for a moment longer.
-		_ = stop()
-		for i := 0; i < 80 && !boot.Free(program); i++ {
-			time.Sleep(250 * time.Millisecond)
+	var out []byte
+	var err error
+	failed := (*exec.ExitError)(nil)
+	for range 3 {
+		if way == boot.ByMSI {
+			// Windows cannot replace a program that runs, and one that has just ended is in use for a moment longer.
+			_ = stop()
+			for i := 0; i < 80 && !boot.Free(program); i++ {
+				time.Sleep(250 * time.Millisecond)
+			}
 		}
+		out, err = exec.Command(by[0], by[1:]...).CombinedOutput()
+		// 1618: Windows is installing something else. 1603: something held a file, as a program that looks for viruses does.
+		if way != boot.ByMSI || !errors.As(err, &failed) || failed.ExitCode() != 1603 && failed.ExitCode() != 1618 {
+			break
+		}
+		time.Sleep(4 * time.Second)
 	}
-	out, err := exec.Command(by[0], by[1:]...).CombinedOutput()
 	for i := range 60 {
 		now := runs()
 		if now == version {
@@ -753,9 +763,9 @@ func renew(way, program, version string, by []string) error {
 		time.Sleep(500 * time.Millisecond)
 	}
 	r := update.Renewed{To: version, Code: web.RenewFailed, Said: keep.Clip(strings.TrimSpace(string(out)), 600)}
-	if e := (*exec.ExitError)(nil); errors.As(err, &e) && way == boot.ByMSI {
-		r.Said = fmt.Sprintf("Windows Installer: %d", e.ExitCode())
-		if e.ExitCode() == 1602 || e.ExitCode() == 1625 || e.ExitCode() == 1925 {
+	if way == boot.ByMSI && errors.As(err, &failed) {
+		r.Said = strings.TrimSpace(fmt.Sprintf("Windows Installer: %d. %s", failed.ExitCode(), boot.Why(file)))
+		if failed.ExitCode() == 1602 || failed.ExitCode() == 1625 || failed.ExitCode() == 1925 {
 			r.Code = web.RenewAdmin
 		}
 	} else if err == nil && way == boot.ByBrew {

@@ -152,6 +152,11 @@ await press() // Pressed twice, it is done once.
 assert.equal((await answer).text, 'Six seconds.')
 ok('lets the question that is on its way come to its end first')
 const now = await settled()
+if (win) { // What stood in its way, also when a second try went well.
+  const log = join(homedir(), '.anyowl', 'update', file + '.log')
+  const lines = existsSync(log) ? readFileSync(log, 'utf16le').split(/\r?\n/) : []
+  if (lines.some(l => /-- Error \d/.test(l) || / 1603$/.test(l))) console.log(lines.filter(l => /error|return value [^0-1]|in use|Executing op: (File|CustomAction)|Doing action|Action ended.*Return value 3/i.test(l)).slice(-160).join('\n'))
+}
 assert.deepEqual([now.version, now.renewed, now.renew], [next, next, null])
 assert.equal(version(), 'anyowl ' + next)
 ok(`is updated by one press, in ${Math.round((Date.now() - began) / 1000)} s, and says that ${next} runs`)

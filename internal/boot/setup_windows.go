@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"syscall"
 	"time"
@@ -169,12 +170,30 @@ func Way() string {
 
 // Renew is how Windows installs a newer version over this one, for whom this one was installed. It shows a small window with how far it is.
 func Renew(file string) []string {
-	command := []string{filepath.Join(os.Getenv("SYSTEMROOT"), "System32", "msiexec.exe"), "/i", file, "/norestart", "/qb-!"}
+	command := []string{filepath.Join(os.Getenv("SYSTEMROOT"), "System32", "msiexec.exe"), "/i", file, "/norestart", "/qb-!", "/l*v+", file + ".log"}
 	if _, everyone := msi(); everyone {
 		command = append(command, "ALLUSERS=1") // Windows asks for an administrator.
 	}
 	return command
 }
+
+// Why is the reason that Windows wrote down for not installing a file, as Renew has it do.
+func Why(file string) string {
+	b, err := os.ReadFile(file + ".log")
+	if err != nil {
+		return ""
+	}
+	u := make([]uint16, len(b)/2)
+	for i := range u {
+		u[i] = uint16(b[2*i]) | uint16(b[2*i+1])<<8
+	}
+	if m := reason.FindStringSubmatch(syscall.UTF16ToString(u)); m != nil {
+		return strings.TrimSpace(m[1])
+	}
+	return ""
+}
+
+var reason = regexp.MustCompile(`-- (Error \d+\..*|.*already installed.*)`)
 
 // Free tells whether nothing uses a program any more, nor its twin without a console.
 func Free(program string) bool {
