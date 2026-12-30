@@ -255,8 +255,8 @@ jobs:
       version: ${{ needs.version.outputs.version }}
       signed: ${{ needs.version.outputs.signed == 'yes' }}
 
-  # Macs with an Apple chip. When GitHub finds none for some 20 minutes, it gives the job up, and it is asked for again. A trial that began and
-  # failed is not tried again.
+  # Macs with an Apple chip. GitHub has few of them: when it finds none within some 15 minutes, it gives the job up, and it is asked for again,
+  # up to eight times. A trial that began and failed is not tried again.
   apple:
     needs: [version, files]
     permissions:
@@ -268,14 +268,49 @@ jobs:
       signed: ${{ needs.version.outputs.signed == 'yes' }}
   apple-2:
     needs: [version, files, apple]
-    if: ${{ !cancelled() && needs.files.result == 'success' && needs.apple.result != 'success' && !needs.apple.outputs.began }}
+    if: ${{ !cancelled() && needs.files.result == 'success' && !contains(needs.*.outputs.began, 'yes') }}
     permissions:
       contents: read
     uses: ./.github/workflows/tried.yml
     with: *apple
   apple-3:
     needs: [version, files, apple, apple-2]
-    if: ${{ !cancelled() && needs.files.result == 'success' && needs.apple.result != 'success' && !needs.apple.outputs.began && needs.apple-2.result != 'success' && !needs.apple-2.outputs.began }}
+    if: ${{ !cancelled() && needs.files.result == 'success' && !contains(needs.*.outputs.began, 'yes') }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/tried.yml
+    with: *apple
+  apple-4:
+    needs: [version, files, apple, apple-2, apple-3]
+    if: ${{ !cancelled() && needs.files.result == 'success' && !contains(needs.*.outputs.began, 'yes') }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/tried.yml
+    with: *apple
+  apple-5:
+    needs: [version, files, apple, apple-2, apple-3, apple-4]
+    if: ${{ !cancelled() && needs.files.result == 'success' && !contains(needs.*.outputs.began, 'yes') }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/tried.yml
+    with: *apple
+  apple-6:
+    needs: [version, files, apple, apple-2, apple-3, apple-4, apple-5]
+    if: ${{ !cancelled() && needs.files.result == 'success' && !contains(needs.*.outputs.began, 'yes') }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/tried.yml
+    with: *apple
+  apple-7:
+    needs: [version, files, apple, apple-2, apple-3, apple-4, apple-5, apple-6]
+    if: ${{ !cancelled() && needs.files.result == 'success' && !contains(needs.*.outputs.began, 'yes') }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/tried.yml
+    with: *apple
+  apple-8:
+    needs: [version, files, apple, apple-2, apple-3, apple-4, apple-5, apple-6, apple-7]
+    if: ${{ !cancelled() && needs.files.result == 'success' && !contains(needs.*.outputs.began, 'yes') }}
     permissions:
       contents: read
     uses: ./.github/workflows/tried.yml
@@ -283,10 +318,11 @@ jobs:
 
   # The owner has approved this release before the first files were signed. Whatever failed since then stops it here.
   publish:
-    needs: [version, tried, apple, apple-2, apple-3]
+    needs: [version, tried, apple, apple-2, apple-3, apple-4, apple-5, apple-6, apple-7, apple-8]
     if: >-
       !cancelled() && needs.version.outputs.real && vars.PUBLISH == 'on' && needs.tried.result == 'success' &&
-      (needs.apple.result == 'success' || needs.apple-2.result == 'success' || needs.apple-3.result == 'success')
+      (needs.apple.result == 'success' || needs.apple-2.result == 'success' || needs.apple-3.result == 'success' || needs.apple-4.result == 'success' ||
+      needs.apple-5.result == 'success' || needs.apple-6.result == 'success' || needs.apple-7.result == 'success' || needs.apple-8.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
