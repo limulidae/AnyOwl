@@ -59,7 +59,7 @@
   Write-Host '  AnyOwl' -ForegroundColor Cyan
   Write-Host ''
   $was = Version
-  if ($was) { Say "AnyOwl $was is on this computer. The newest version takes its place." }
+  if ($was) { Say "AnyOwl $was is on this computer. The newest version comes in its place." }
   $tmp = Join-Path ([IO.Path]::GetTempPath()) ('AnyOwl-' + [Guid]::NewGuid())
   New-Item -ItemType Directory $tmp | Out-Null
   try {
@@ -101,8 +101,10 @@
       throw "AnyOwl was not installed ($code)."
     }
     $now = Version
-    Done $(if (-not $was) { "AnyOwl $now is installed." } elseif ($was -eq $now) { "AnyOwl $now is installed again. It is the newest version." } else { "AnyOwl $was is now AnyOwl $now." })
+    Done $(if (-not $was) { "AnyOwl $now is installed." } elseif ($was -eq $now) { "AnyOwl $now was here already. It is the newest version." } else { "AnyOwl $was is now AnyOwl $now." })
     if (($env:Path -split ';') -notcontains "$to\") { $env:Path += ";$to\" }
+    # The installer starts it. Where this very version was here already, it changes nothing, and starts nothing.
+    if ($was -eq $now) { Start-Process $owl start -WindowStyle Hidden }
     for ($i = 0; $i -lt 60 -and (Ask-It status) -notmatch ' runs at '; $i++) { Start-Sleep -Milliseconds 500 }
     if ((Ask-It status) -notmatch ' runs at ') { throw "AnyOwl $now is installed, but it does not start. To see why, run: anyowl run" }
     Done 'It runs, and starts when you sign in.'
