@@ -6,7 +6,10 @@ $env:ANYOWL_OWL = '1'
 $failed = $false
 # GitHub's Windows 11 on ARM still asks its first questions, over the taskbar.
 New-Item -Force HKLM:\Software\Policies\Microsoft\Windows\OOBE | New-ItemProperty -Name DisablePrivacyExperience -Value 1 | Out-Null
-Get-Process WWAHost, UserOOBEBroker, CloudExperienceHost* -ErrorAction SilentlyContinue | Stop-Process -Force
+if ($asks = Get-Process WWAHost, UserOOBEBroker, CloudExperienceHost* -ErrorAction SilentlyContinue) {
+  $asks | Stop-Process -Force; Start-Sleep 15 # Then it opens the Start menu.
+  Add-Type -AssemblyName System.Windows.Forms; [Windows.Forms.SendKeys]::SendWait('{ESC}')
+}
 # How many owls are beside the clock.
 function Owls { [int]@(powershell -NoProfile -ExecutionPolicy Bypass -File test\tray.ps1 count)[0] }
 function Step($name, $do) {
