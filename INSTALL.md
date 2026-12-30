@@ -34,7 +34,7 @@ After a short time, the [AnyOwl page](#what-you-see-next) opens in your browser.
 
 ## Mac
 
-For macOS 12 or newer, with an Apple chip or an Intel processor. Choose one way:
+For macOS 13 or newer, with an Apple chip or an Intel processor. Choose one way:
 
 [![Download: The easiest way](docs/images/download.svg)](https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-Mac.zip) [![Homebrew: If you have it](docs/images/homebrew.svg)](#homebrew) [![Terminal: One line to copy](docs/images/terminal.svg)](#terminal-on-a-mac)
 
@@ -78,7 +78,7 @@ Choose one way:
 For Ubuntu 22.04 and Debian 12, or newer.
 
 1. Press **Download** above, and open the file. The software centre shows AnyOwl.
-2. Press **Install**, and enter your password.
+2. It says "Potentially unsafe", because the file does not come from its own store. Press **Install**, press **Install** once more, and enter your password.
 3. Open **AnyOwl** from your apps. The [AnyOwl page](#what-you-see-next) opens in your browser.
 
 If no software centre opens, run `sudo apt install ./anyowl-linux-amd64.deb` in the folder where the file is. From then on, AnyOwl gets its updates together with your system.
@@ -94,7 +94,7 @@ Does your computer have an ARM processor? Then [download this file](https://gith
 curl -fsSL https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.sh | sh
 ```
 
-After a short time, the [AnyOwl page](#what-you-see-next) opens in your browser.
+After a short time, the [AnyOwl page](#what-you-see-next) opens in your browser. Do not put `sudo` in front of the line: it installs AnyOwl for your own account.
 
 AnyOwl stops when you sign out. To prevent this, for example on a server, run `loginctl enable-linger` once.
 
@@ -139,4 +139,4 @@ On its page, open **Settings**, **Advanced**, and press **Remove AnyOwl**. Or re
 - **Windows:** in **Settings**, **Apps**.
 - **Mac:** move AnyOwl from Applications to the Bin. With Homebrew, `brew uninstall anyowl`.
 - **Ubuntu and Debian:** `sudo apt remove anyowl`.
-- **In a terminal:** `anyowl uninstall`. With `--all` it also deletes everything that AnyOwl stored.
+- **In a terminal:** `anyowl uninstall`. On a Mac, if you installed it with the one line: `~/.local/bin/anyowl uninstall`. With `--all` it also deletes everything that AnyOwl stored.

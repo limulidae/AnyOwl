@@ -93,7 +93,12 @@ async function saidNo() {
   await until('it runs as a person has it', state)
   serve.set(there, readFileSync(join(out, file)))
   await press()
-  await until('Windows asks', () => ps("@(Get-Process consent -ErrorAction SilentlyContinue).Count") !== '0', 90)
+  await until('Windows asks', async () => { await state(); return ps("@(Get-Process consent -ErrorAction SilentlyContinue).Count") !== '0' }, 90).catch(e => {
+    shot('asks-not')
+    console.log(ps(`Get-ItemProperty ${uac} | Format-List EnableLUA, ConsentPromptBehaviorAdmin, PromptOnSecureDesktop, FilterAdministratorToken; $env:USERNAME; Get-Process msiexec, consent, anyowl* -ErrorAction SilentlyContinue | Format-Table Id, SessionId, Name, Path`))
+    try { console.log(readFileSync(join(homedir(), '.anyowl', 'update.log'), 'utf8').slice(0, 3000)) } catch {}
+    throw e
+  })
   await wait(3000)
   shot('asks')
   // No program may press a button of that window. It ends here with the number that a press on No gives.
