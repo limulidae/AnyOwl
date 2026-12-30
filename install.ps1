@@ -41,7 +41,7 @@
   function Holders {
     try {
       Add-Type -Namespace AnyOwl -Name Files -ErrorAction Stop -MemberDefinition @'
-[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct Info { public int Id; public long Began; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)] public string Name; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)] public string Service; public int Kind; public uint State; public uint Session; [MarshalAs(UnmanagedType.Bool)] public bool Restart; }
+[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct Info { public int Id; public uint Began1; public uint Began2; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)] public string Name; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)] public string Service; public int Kind; public uint State; public uint Session; [MarshalAs(UnmanagedType.Bool)] public bool Restart; }
 [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)] static extern int RmStartSession(out uint s, int zero, System.Text.StringBuilder key);
 [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)] static extern int RmRegisterResources(uint s, uint n, string[] files, uint a, IntPtr b, uint c, IntPtr d);
 [DllImport("rstrtmgr.dll")] static extern int RmGetList(uint s, out uint all, ref uint n, [In, Out] Info[] list, ref uint why);
@@ -121,12 +121,12 @@ public static string[] Held(string[] files) {
     if ($code -notin 0, 3010) {
       $why = (New-Object ComponentModel.Win32Exception $code).Message
       $more = if (Test-Path $log) { Copy-Item $log $kept -Force; Get-Content $log | Where-Object { $_ -match '-- (Error \d+\..*|.*already installed.*)$' } | ForEach-Object { $Matches[1] } | Select-Object -First 1 }
-      if ((Test-Path $owl) -and -not (Running)) { Start-Process (Join-Path $to 'anyowlw.exe') run }
+      if ((Test-Path $owl) -and -not (Running)) { try { Start-Process (Join-Path $to 'anyowlw.exe') run } catch { } }
       $still = Version
       Write-Host ''
       Say 'AnyOwl was not installed.' Red
       Say "Windows says: $why ($code) $more".TrimEnd()
-      if ($still) { Say "AnyOwl $still is still here and works as before." }
+      if ($still) { Say "AnyOwl $still is still here." }
       if ($held) { Say "This program uses a file of AnyOwl: $held" }
       if (Test-Path $kept) { Add-Content $kept "AnyOwl: exit code $code. Uses a file of AnyOwl: $(if ($held) { $held } else { 'nothing that Windows knows of' })"; Say "The full log: $kept" }
       Say 'Please tell us, with that log: https://github.com/limulidae/AnyOwl/issues'
@@ -136,7 +136,7 @@ public static string[] Held(string[] files) {
     Done $(if (-not $now) { 'AnyOwl is installed.' } elseif (-not $was) { "AnyOwl $now is installed." } elseif ($was -eq $now) { "AnyOwl $now was here already. It is the newest version." } else { "AnyOwl $was is now AnyOwl $now." })
     if (($env:Path -split ';') -notcontains "$to\") { $env:Path += ";$to\" }
     # The installer starts it. Where this very version was here already, it changes nothing, and starts nothing.
-    if ($now -and $was -eq $now) { Start-Process (Join-Path $to 'anyowlw.exe') run }
+    if ($now -and $was -eq $now) { try { Start-Process (Join-Path $to 'anyowlw.exe') run } catch { } }
     for ($i = 0; $i -lt 60 -and (Ask-It status) -notmatch ' runs at '; $i++) { Start-Sleep -Milliseconds 500 }
     if ((Ask-It status) -notmatch ' runs at ') {
       Write-Host ''

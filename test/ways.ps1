@@ -215,12 +215,12 @@ if ($what -eq 'held') {
   # Holds a file as a virus scanner or a backup does: nobody may write, move or delete it.
   function Hold($file, $share, $seconds) { $script:holder = Start-Process pwsh -PassThru -WindowStyle Hidden -ArgumentList "-NoProfile -Command `"`$f = [IO.File]::Open('$file', 'Open', 'Read', '$share'); Start-Sleep $seconds`"" }
   foreach ($script in 'install.ps1') {
-    foreach ($case in @('None', 12), @('None', 90)) {
+    foreach ($case in @('LICENSE', 90), @('None', 90)) {
       $share = $case[0]; "#### $script, held by another program that shares $share, for $($case[1]) s"
       Msi /i "`"$old`"" /qn
       for ($i = 0; $i -lt 40 -and "$(& "$mine\anyowl.exe" status 2>&1)" -notmatch ' runs at '; $i++) { Start-Sleep -Milliseconds 500 }
-      if ($share -eq 'None') { & "$mine\anyowl.exe" stop }
-      Hold "$mine\anyowlw.exe" $share $case[1]; Start-Sleep 2
+      if ($share -eq 'None') { & "$mine\anyowl.exe" stop }; $file = if ($share -eq 'None') { 'anyowlw.exe' } else { 'LICENSE' }
+      Hold "$mine\$file" None $case[1]; Start-Sleep 2
       $began = Get-Date; Line $script pwsh; "   $([int]((Get-Date) - $began).TotalSeconds) s"
       if (Test-Path "$env:TEMP\AnyOwl-install.log") { Select-String -Path "$env:TEMP\AnyOwl-install.log" -Pattern '1310|1306|in use|being held|^AnyOwl:' | Select-Object -First 6 | ForEach-Object { "   log: $($_.Line)" }; Remove-Item "$env:TEMP\AnyOwl-install.log" }
       Stop-Process $holder -Force -ErrorAction SilentlyContinue; Start-Sleep 1; Clean
