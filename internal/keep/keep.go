@@ -127,6 +127,7 @@ type AI struct {
 	Address string            `json:"address,omitempty"`
 	Env     map[string]string `json:"env,omitempty"`
 	Extra   []string          `json:"extra,omitempty"`
+	Here    string            `json:"here,omitempty"`  // Where its program was when it last worked.
 	Model   string            `json:"model,omitempty"` // The one it uses when neither the app nor the person chose one for it.
 	Name    string            `json:"name,omitempty"`  // What the person calls it, where it is a service of their own.
 	Off     bool              `json:"off,omitempty"`
@@ -528,6 +529,17 @@ func (k *Keeper) SetAI(id string, a AI) error {
 	defer k.mu.Unlock()
 	k.now.AIs[id] = a
 	return k.save()
+}
+
+// NoteHere remembers where the program of an AI was when it worked.
+func (k *Keeper) NoteHere(id, path string) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if a := k.now.AIs[id]; a.Here != path {
+		a.Here = path
+		k.now.AIs[id] = a
+		_ = k.save()
+	}
 }
 
 // Keys are kept apart from everything else, and are never shown again once they are typed.

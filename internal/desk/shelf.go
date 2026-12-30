@@ -102,7 +102,7 @@ func (s *Shelf) Replace(specs map[string][]ai.Spec) {
 
 func (s *Shelf) set(id string) ai.Set {
 	a := s.k.AI(id)
-	return ai.Set{Address: a.Address, Env: a.Env, Extra: a.Extra, Key: s.k.Key(id), Model: a.Model, Path: a.Path}
+	return ai.Set{Address: a.Address, Env: a.Env, Extra: a.Extra, Here: a.Here, Key: s.k.Key(id), Model: a.Model, Path: a.Path}
 }
 
 // SignIn is the command by which the person signs in to an AI, and whether that is for AnyOwl alone.
@@ -151,6 +151,13 @@ func (s *Shelf) look(ctx context.Context, id string, quiet bool) ai.State {
 		s.changed()
 	}
 	st := s.drivers[specs[0].Speaks].Look(ctx, specs, s.set(id))
+	if specs[0].Speaks == "cli" && ctx.Err() == nil {
+		if st.Found && st.Version != "" {
+			s.k.NoteHere(id, st.Path)
+		} else if !st.Found {
+			s.k.NoteHere(id, "")
+		}
+	}
 	s.mu.Lock()
 	s.states[id] = st
 	delete(s.looking, id)

@@ -17,6 +17,7 @@
     "scripts": ["@xai-official/grok/bin/grok"],
     "folders": ["~/.grok/bin"],
     "version": ["--version"],
+    "is": "(?i)^grok( build)? v?\\d",
     "from": "2.0.5",
     "tested": ["2.0.31"],
     "check": [

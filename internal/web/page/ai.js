@@ -58,7 +58,7 @@ function next(a) {
   if (code === 'ai_too_old') return row(t('ai.old_words'), a.update && setButton(a, 'update'))
   if (code === 'ai_too_new') return row(t('ai.new_words'), pressing('newer', t('ai.look'), () => call('POST', '/ui/adapters', {}), 'small'))
   if (code === 'not_signed_in' && a.way === 'key') return row('', button(t('ai.other_key'), () => keyFor(a.id), 'main small'))
-  if (code) return row(a.way === 'subscription' ? t('ai.broken_words', { name }) : s.trouble.words, pressing('look ' + a.id, t('setup.again'), () => call('POST', `/ui/ai/${a.id}/look`), 'small'))
+  if (code) return row(a.way === 'subscription' ? t('ai.broken_words', { name }) : s.trouble.words, pressing('look ' + a.id, t('setup.again'), () => call('POST', `/ui/ai/${a.id}/look`), 'small'), a.install && a.way === 'subscription' && !s.version && setButton(a, 'install', t('setup.anew'), 'small plain'))
   if (!s.found) return a.install && a.way === 'subscription' ? row('', setButton(a, 'install')) : null
   if (!s.signedIn) return a.signIn ? row(s.apart ? t('setup.apart') : '', setButton(a, 'signin')) : a.way === 'local' ? row(t('ai.no_model_words', { name })) : null
   return null
@@ -133,7 +133,8 @@ function addAISheet() {
   if (adding === 'plan') {
     const all = S.ai.filter(a => a.way === 'subscription')
     const row = a => h('li', { key: a.id },
-      h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, a.plan ? t('add.through', { name: a.program, company: a.company }) : t('add.other_plans'))),
+      h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, a.plan ? t('add.through', { name: a.program, company: a.company }) : t('add.other_plans')),
+        !a.state.found && a.state.other && h('small', { class: 'other', title: a.state.other.path }, t('add.other', { name: a.program || a.name }))),
       ready(a) ? light('good', t('ai.ready')) : a.state.found ? button(t('add.see'), () => { adding = dialog = null; view = 'home'; draw() }, 'small')
         : a.install ? setButton(a, 'install') : h('a', { class: 'button small plain', href: a.official, target: '_blank', rel: 'noreferrer' }, t('add.get', { name: '' }).trim()))
     return h('div', { key: 'plan' }, back(t('add.plan'), 'ai'), h('ul', { class: 'choices' }, all.filter(a => a.plan).map(row)),

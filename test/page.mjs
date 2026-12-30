@@ -90,7 +90,11 @@ try {
   const card = (name, p = page) => p.locator('.thing', { hasText: name })
   const press = (name, p = page) => p.getByRole('button', { name, exact: true }).click()
 
-  // A computer with no AI. What is installed or started while the page is open appears on it by itself.
+  // A computer with no AI. Something else stands there under the name of one, as an editor puts it there to offer the real one: it is not
+  // that AI, so nothing on the page says that the person has it. What is installed or started while the page is open appears on it by itself.
+  if (!win) {
+    writeFileSync(join(programs, 'copilot'), '#!/bin/sh\necho "GitHub Copilot CLI was not found. Install it? [y/N]" >&2\nread yes || exit 127\n', { mode: 0o755 })
+  }
   await page.goto(at)
   if (!win) {
     await page.getByRole('heading', { name: say('home.looking') }).waitFor()
@@ -319,6 +323,20 @@ try {
     pretend('version')
     install()
     await page.reload()
+    await card('Claude').getByText(say('ai.ready')).waitFor()
+  }
+
+  // One that worked here and does not start any more says so, on its card and above everything else.
+  if (!win) {
+    pretend('broken')
+    install()
+    await page.reload()
+    await page.getByRole('heading', { name: say('need.look', { name: 'Claude' }) }).waitFor()
+    await card('Claude').getByText(say('ai.broken')).waitFor()
+    await card('Claude').getByRole('button', { name: say('setup.anew'), exact: true }).waitFor()
+    await shot('22-broken')
+    rmSync(join(programs, 'broken'))
+    await card('Claude').getByRole('button', { name: say('setup.again'), exact: true }).click()
     await card('Claude').getByText(say('ai.ready')).waitFor()
   }
 

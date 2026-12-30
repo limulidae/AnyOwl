@@ -16,6 +16,7 @@
     "names": ["codex"],
     "scripts": ["@openai/codex/bin/codex.js"],
     "version": ["--version"],
+    "is": "^codex(-cli)? v?\\d",
     "from": "0.180.0",
     "tested": ["0.180.0"],
     "check": [

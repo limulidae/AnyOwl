@@ -30,7 +30,7 @@
   for (let link; ; await new Promise(go => setTimeout(go, 500))) {
     const me = await (await fetch('/api/me')).json()
     document.title = me.app
-    $('how').textContent = !me.linked ? me.app : me.on ? 'Connected to your computer' : 'Connection lost'
+    $('how').textContent = !me.linked ? me.app : me.paused ? 'Paused' : me.on ? 'Connected to your computer' : 'Connection lost'
     $('link').hidden = me.linked
     $('text').hidden = !me.linked
     if (me.linked) link = null

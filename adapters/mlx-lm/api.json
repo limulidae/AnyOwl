@@ -16,6 +16,7 @@
     "continue": true
   },
   "address": "http://127.0.0.1:8080/v1",
+  "is": "\"object\": \"model\", \"created\": ",
   "install": {
     "mac": "pip install mlx-lm"
   }

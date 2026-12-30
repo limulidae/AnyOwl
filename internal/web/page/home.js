@@ -38,8 +38,14 @@ function owl(mood) {
 // needed is what waits for the person: an AI that should answer and cannot, or an app that lost its connection. One that they have beside
 // the AI that answers, and that no app was given to, is not worth a headline.
 function needed(mine, good) {
+  const given = S.apps.find(x => x.ai && !x.paused && S.ai.some(a => a.id === x.ai && a.looked && !doing(a) && (a.off || !a.state.found)))
+  if (given) {
+    const a = S.ai.find(a => a.id === given.ai)
+    return [t(a.off ? 'need.off' : a.way === 'local' ? 'need.open' : 'need.gone', { name: a.name }), t('home.app_waits', { app: given.name })]
+  }
   for (const a of mine) {
-    if (good.length && S.ai.indexOf(a) > S.ai.indexOf(good[0]) && !S.apps.some(x => x.ai === a.id)) continue
+    const broken = a.state.trouble && a.state.trouble.code === 'ai_failed' // It worked here before, or it would not be shown.
+    if (!broken && good.length && S.ai.indexOf(a) > S.ai.indexOf(good[0]) && !S.apps.some(x => x.ai === a.id)) continue
     if (ready(a) || a.off || doing(a) || !a.looked || !a.state.found) continue
     const code = a.state.trouble && a.state.trouble.code, stuck = a.setup && a.setup.code === 'same'
     const what = stuck || code === 'ai_too_new' ? 'wait' : code === 'ai_too_old' ? 'update' : code === 'not_signed_in' && a.way === 'key' ? 'key' : code ? 'look' : a.way === 'local' ? 'model' : 'signin'
@@ -60,6 +66,7 @@ function headline(mine, good, news, asked, looking) {
   if (need) return need
   if (asked) return [t('home.asked', { ai: asked.ai ? nameOf(asked.ai) : 'AnyOwl', app: (S.apps.find(a => a.id === asked.app) || {}).name || '' }), asked.title || t('log.private')]
   if (!good.length) return looking ? [t('home.looking'), t('home.looking_how')] : mine.length ? [t('home.almost'), t('home.almost_how')] : [t('home.none'), t('home.none_how')]
+  if (mine.some(a => !ready(a) && !a.off)) return [t('home.found', { name: good[0].name }), then]
   return [S.apps.length ? t('home.good') : many('home.ready', good.length), then]
 }
 

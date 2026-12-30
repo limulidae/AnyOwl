@@ -6,6 +6,8 @@
 - **There is a package for Fedora, Red Hat and openSUSE.** AnyOwl then gets its updates together with your system.
 - **An owl by the clock shows that AnyOwl runs,** on Windows, in the menu bar of a Mac, and on most Linux desktops. You see whether an app is asking, whether everything is paused, and whether something needs you. Press it to open the page, or pause everything in its menu.
 - **AnyOwl holds no app of its own any more.** Small talk is gone from it, and its connection goes with the update. You find it, and more to try, among the [sample apps](https://github.com/limulidae/anyowl-sample-apps).
+- **An AI is on the page only when its own program answers.** Before, a file with the same name was enough: some editors put one there for Copilot that only offers to install it. An AI that worked and does not start any more stays there and says so.
+- "Everything works" is on the page only when it is true for every AI that you see there.
 - On Linux, `sudo apt remove anyowl` takes everything out. Before, each later look for updates complained about AnyOwl.
 - On Linux you can change from the one line to the package. The package goes on with your apps and settings, and no second AnyOwl stays.
 - On a Linux desktop, the buttons that open a window also work after the computer was started again, and in the newer terminal programs.

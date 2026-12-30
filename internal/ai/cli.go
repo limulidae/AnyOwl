@@ -32,6 +32,8 @@ type CLI struct {
 type held struct {
 	command []string
 	fit     string
+	other   time.Time // When it did not answer as this AI does. It is asked again after a while.
+	said    string
 	spec    Spec
 	trouble *Trouble
 	version string
@@ -52,6 +54,23 @@ func (c *CLI) copies(specs []Spec, set Set) [][]string {
 		}
 	}
 	return c.unpacked(specs[0].Own, set, all)
+}
+
+// real are the copies that are the program itself, as far as is known. What did not answer as itself is left out, unless it did so before.
+func (c *CLI) real(specs []Spec, set Set) (out [][]string) {
+	all := c.copies(specs, set)
+	for _, command := range all {
+		c.mu.Lock()
+		h := c.known[key(specs, command)]
+		c.mu.Unlock()
+		if h == nil || h.other.IsZero() {
+			out = append(out, command)
+		}
+	}
+	if out == nil {
+		out = slices.DeleteFunc(all, func(o []string) bool { return o[len(o)-1] != set.Here })
+	}
+	return out
 }
 
 // unpacked puts the program itself in the place of a launcher that npm installed. Such a launcher looks in the program's own folder, and
@@ -89,7 +108,7 @@ func isScript(p string) bool {
 
 // Updater is the command that brings a program up to date in the way it was installed, and who does it.
 func (c *CLI) Updater(specs []Spec, set Set, now State) (command []string, by string) {
-	all := c.copies(specs, set)
+	all := c.real(specs, set)
 	if len(all) == 0 {
 		return nil, ""
 	}
@@ -132,25 +151,55 @@ func stamp(command []string) string {
 	return fmt.Sprintf("%s|%d|%d", last, i.Size(), i.ModTime().UnixNano())
 }
 
+// patient is how long an unknown program may take to say which version it is.
+var patient = 20 * time.Second
+
+// key names a program as it is now, and what is known about all of its versions.
+func key(specs []Spec, command []string) string {
+	k := stamp(command)
+	for _, s := range specs {
+		k += "|" + s.Since() + ":" + s.sum
+	}
+	return k
+}
+
 // hold finds out which version a program is and which adapter fits it. It is asked before every question, and costs nothing
 // while the program is the same.
 func (c *CLI) hold(ctx context.Context, specs []Spec, set Set, command []string) *held {
-	key := stamp(command)
-	for _, s := range specs {
-		key += "|" + s.Since() + ":" + s.sum
-	}
+	was := command[len(command)-1] == set.Here
+	name := key(specs, command)
 	c.mu.Lock()
-	h := c.known[key]
+	h := c.known[name]
 	c.mu.Unlock()
-	if h != nil {
+	if h != nil && (h.other.IsZero() || !was && time.Since(h.other) < time.Minute) {
 		return h
+	}
+	keepIt := func() {
+		if ctx.Err() != nil {
+			return
+		}
+		c.mu.Lock()
+		if c.known == nil {
+			c.known = map[string]*held{}
+		}
+		c.known[name] = h
+		c.mu.Unlock()
 	}
 	h = &held{command: command, fit: FitNone}
 	env := c.environmentOf(specs[0], set, "")
-	said, err := short(ctx, command, env, specs[0].Program.Version...)
-	if err != nil {
-		h.trouble = &Trouble{Down, "it did not report its version: " + err.Error()}
-		return h // Not kept: it may be in the middle of an update.
+	patience := patient
+	if was {
+		patience = time.Minute
+	}
+	said, err := within(ctx, patience, command, env, specs[0].Program.Version...)
+	if !slices.ContainsFunc(specs, func(s Spec) bool { return regexp.MustCompile(s.Program.Is).MatchString(said) }) {
+		if h.said = keep.Clip(strings.TrimSpace(said), 300); err != nil {
+			h.said = err.Error()
+		}
+		// One that did before may be in the middle of an update.
+		h.other, h.trouble = time.Now(), &Trouble{Down, "it did not report its version: " + h.said}
+		keepIt()
+		return h
 	}
 	h.version = versionShape.FindString(said)
 	if h.version == "" {
@@ -175,14 +224,7 @@ func (c *CLI) hold(ctx context.Context, specs []Spec, set Set, command []string)
 			h.fit = FitChecked
 		}
 	}
-	if ctx.Err() == nil {
-		c.mu.Lock()
-		if c.known == nil {
-			c.known = map[string]*held{}
-		}
-		c.known[key] = h
-		c.mu.Unlock()
-	}
+	keepIt()
 	return h
 }
 
@@ -257,15 +299,31 @@ func (c *CLI) Look(ctx context.Context, specs []Spec, set Set) State {
 	if len(all) == 0 {
 		return s
 	}
-	s.Found = true
-	var first *held
+	var first, broken *held
 	for _, command := range all {
-		h := c.hold(ctx, specs, set, command)
+		h, at := c.hold(ctx, specs, set, command), command[len(command)-1]
+		if !h.other.IsZero() {
+			if s.Other == nil {
+				s.Other = &Other{Path: at, Said: h.said}
+			}
+			if at == set.Here {
+				broken = h
+			}
+			continue
+		}
 		if first == nil {
 			first = h
 		}
-		s.Copies = append(s.Copies, Copy{Path: command[len(command)-1], Version: h.version})
+		s.Copies = append(s.Copies, Copy{Path: at, Version: h.version})
 	}
+	if first == nil && broken != nil {
+		first = broken
+		s.Copies = []Copy{{Path: set.Here}}
+	}
+	if first == nil {
+		return s
+	}
+	s.Found, s.Other = true, nil
 	s.Path, s.Version, s.Fit, s.Trouble = s.Copies[0].Path, first.version, first.fit, first.trouble
 	if first.trouble != nil {
 		return s
@@ -325,7 +383,7 @@ func (c *CLI) models(command, env []string, m *Models) (out []Model, usual strin
 // person may be signed in with a key.
 func (c *CLI) Usage(ctx context.Context, specs []Spec, set Set) []Plan {
 	out := []Plan{}
-	all := c.copies(specs, set)
+	all := c.real(specs, set)
 	if len(all) == 0 {
 		return out
 	}
@@ -441,7 +499,7 @@ type run struct {
 }
 
 func (c *CLI) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks Hooks) (Result, *Trouble) {
-	all := c.copies(specs, set)
+	all := c.real(specs, set)
 	if len(all) == 0 {
 		return Result{}, &Trouble{NoAI, specs[0].Name + " is not on this computer"}
 	}
@@ -1124,19 +1182,29 @@ func toml(s string) string {
 
 // short runs a program that answers at once, and gives what it said. It is never cut off: see Look.
 func short(ctx context.Context, command, env []string, args ...string) (string, error) {
+	return said(ctx, time.Minute, false, command, env, args...)
+}
+
+// within does the same with what may be no AI at all, and ends it when it takes too long. It hears nothing, so whoever asks whether to
+// install something gets no answer.
+func within(ctx context.Context, patience time.Duration, command, env []string, args ...string) (string, error) {
+	return said(ctx, patience, true, command, env, args...)
+}
+
+func said(ctx context.Context, patience time.Duration, end bool, command, env []string, args ...string) (string, error) {
 	p, in, out, err := begin(command, args, env, os.TempDir(), "", nil)
 	if err != nil {
 		return "", err
 	}
 	_ = in.Close()
-	type end struct {
+	type last struct {
 		err  error
 		said string
 	}
-	said := make(chan end, 1)
+	said := make(chan last, 1)
 	go func() {
 		b, _ := io.ReadAll(out)
-		said <- end{p.wait(), string(b)}
+		said <- last{p.wait(), string(b)}
 	}()
 	select {
 	case e := <-said:
@@ -1151,8 +1219,11 @@ func short(ctx context.Context, command, env []string, args ...string) (string, 
 			return p.stderr.String(), nil
 		}
 		return e.said, nil
-	case <-time.After(60 * time.Second):
+	case <-time.After(patience):
 	case <-ctx.Done():
+	}
+	if end {
+		p.stop(nil)
 	}
 	return "", errors.New("it did not answer")
 }

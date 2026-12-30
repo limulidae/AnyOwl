@@ -29,12 +29,14 @@ A new file comes only when a program changes so much that the old file does not 
 "program": {
   "names": ["claude"],
   "version": ["--version"],
+  "is": "\\(Claude Code\\)",
   "from": "2.1.325",
   "tested": ["2.1.325", "2.1.326"],
   "check": [{ "run": ["--help"], "has": ["--restricted", "--tools"] }]
 }
 ```
 
+- `is` is a pattern for what the program answers to `version`. Another program may have the same name: one that only offers to install the real one, or one of another company. A program that gives another answer, or an error, does not count as this AI. Copy the real answer from the program itself.
 - `from` is the first version that passed every test and has every fix that the limits on apps depend on. It is the same number as in the file name; a test checks this.
 - `tested` lists the versions that passed every test. For this, the program itself was installed and attacked: see [Testing an adapter](#testing-an-adapter).
 - AnyOwl asks for the version before every question. It asks the same program file that it is about to run. A version in `tested` runs.
@@ -75,6 +77,7 @@ Most APIs use the format that OpenAI made. This is a complete adapter, `example/
 | `count` | The API supports `stream_options.include_usage`, so it can say how many tokens an answer used. Leave this out if the API refuses fields that it does not know. |
 | `most` | The longest answer to ask for, if the API requires a number (`anthropic`) |
 | `keyPage` | The page where a person creates a key |
+| `is` | Only for a program on this computer whose usual port another program also uses: a pattern for its answer at `{address}/models` |
 | `place` | Use this instead of `address` if each person has their own address. It shows what the address looks like, and the person types it in. |
 
 ## A program

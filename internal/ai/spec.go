@@ -55,7 +55,10 @@ type Spec struct {
 	Models    *Models           `json:"models,omitempty"`
 	Usage     *Usage            `json:"usage,omitempty"`
 
-	Address string   `json:"address,omitempty"`
+	Address string `json:"address,omitempty"`
+	// Is is a pattern for the list of models as it is given at that address, where other programs are known to use the same port. It is not
+	// held against an address that the person gave.
+	Is      string   `json:"is,omitempty"`
 	KeyPage string   `json:"keyPage,omitempty"`
 	Place   string   `json:"place,omitempty"`  // How the address looks where each person has their own: they type it in.
 	Offers  []string `json:"offers,omitempty"` // Models to offer when the AI keeps no list.
@@ -91,7 +94,10 @@ type Program struct {
 	Scripts []string `json:"scripts,omitempty"` // Where npm puts it on Windows, under node_modules.
 	Folders []string `json:"folders,omitempty"` // Where its own installer puts it, when that is not where programs usually are.
 	Version []string `json:"version"`
-	From    string   `json:"from"`
+	// Is is a pattern for what it answers to that. Another program may have the same name: one that offers to install the real one, or one of
+	// another company. Such a one does not count as this AI.
+	Is   string `json:"is"`
+	From string `json:"from"`
 	// Tested are the versions the whole test passed with. A newer one is used only after Check.
 	Tested []string `json:"tested"`
 	Check  []Probe  `json:"check"`
@@ -278,6 +284,9 @@ func (s Spec) Valid() error {
 		if s.Can.Folders || len(s.Can.Commands) > 0 {
 			no("only a program can work in folders")
 		}
+		if _, err := regexp.Compile(s.Is); err != nil {
+			no("is is not a pattern")
+		}
 		if (s.Address == "") == (s.Place == "") {
 			no("it needs address, or place if each person has their own address")
 		}
@@ -303,6 +312,9 @@ func (s Spec) Valid() error {
 		}
 		if s.Own != nil && slices.ContainsFunc(s.Own.Takes, func(f string) bool { return strings.ContainsAny(f, `/\`) || strings.Contains(f, "auth") }) {
 			no("own takes files that lie in its folder, and never a sign-in")
+		}
+		if _, err := regexp.Compile(s.Program.Is); err != nil || s.Program.Is == "" {
+			no("program.is is missing or is not a pattern: what the program answers when it is asked for its version")
 		}
 		if s.SignedIn == nil || s.SignIn == "" {
 			no("signedIn and signIn are missing")

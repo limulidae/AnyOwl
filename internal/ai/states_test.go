@@ -94,9 +94,6 @@ func real(s Spec, version string) role {
 		}
 		r.Says[strings.Join(p.Run, " ")] = said
 	}
-	if s.Models != nil {
-		r.Says[strings.Join(s.Models.Args, " ")] = "{lines}"
-	}
 	return r
 }
 
@@ -125,9 +122,6 @@ func plays(t *testing.T, name string, r role) (folder, program string) {
 }
 
 func TestProgramIsWhatItsNameSays(t *testing.T) {
-	if os.Getenv("ANYOWL_TEST_STATES") == "" {
-		t.Skip("AnyOwl does not hold to this yet") // Take this out with the change that makes it so.
-	}
 	// Nothing of this computer is found.
 	none := t.TempDir()
 	for _, n := range []string{"HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "PATH"} {
@@ -176,12 +170,16 @@ func TestProgramIsWhatItsNameSays(t *testing.T) {
 				"another program that knows no such word": {Else: "unknown option", Code: 2},
 			} {
 				t.Run(what, func(t *testing.T) {
+					if r.Waits == "forever" {
+						defer func(was time.Duration) { patient = was }(patient)
+						patient = 2 * time.Second
+					}
 					other, file := plays(t, name, r)
 					st, took := look(other)
 					if st.Found {
 						t.Errorf("it counts as installed: version %q, %+v", st.Version, st.Trouble)
 					}
-					if took > 25*time.Second {
+					if took > 15*time.Second {
 						t.Errorf("it is waited for too long: %v", took)
 					}
 					if _, err := os.Stat(file + ".installed"); err == nil {
@@ -198,9 +196,6 @@ func TestProgramIsWhatItsNameSays(t *testing.T) {
 
 // What the programs for models on one's own computer answer at /models is what they really answered: see test/local.mjs.
 func TestAddressIsWhatItsPortSays(t *testing.T) {
-	if os.Getenv("ANYOWL_TEST_STATES") == "" {
-		t.Skip("AnyOwl does not hold to this yet") // Take this out with the change that makes it so.
-	}
 	all, _ := Load(adapters.Files)
 	for id, specs := range all {
 		s := specs[0]

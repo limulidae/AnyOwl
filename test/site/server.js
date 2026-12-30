@@ -8,7 +8,7 @@ const owl = owlSite({ app, about: 'Answers questions about tea.', url: process.e
 const json = (res, v) => res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(v))
 const body = async req => { let s = ''; for await (const part of req) s += part; return JSON.parse(s) }
 const api = {
-  '/api/me': async (_, res) => { const s = await owl.status(me); json(res, { app, linked: s.linked, on: s.on }) },
+  '/api/me': async (_, res) => { const s = await owl.status(me); json(res, { app, linked: s.linked, on: s.on, paused: s.paused }) },
   '/api/link': async (_, res) => json(res, await owl.link(me)),
   '/api/ask': async (req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' })

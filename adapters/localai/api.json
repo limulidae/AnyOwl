@@ -16,6 +16,7 @@
     "continue": true
   },
   "address": "http://127.0.0.1:8080/v1",
+  "is": "\"object\":\"model\"[,}]",
   "install": {
     "windows": "powershell -ExecutionPolicy ByPass -c \"irm https://localai.io/install.ps1 | iex\"",
     "mac": "curl -sSL https://localai.io/install.sh | sh",

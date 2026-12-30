@@ -116,6 +116,12 @@ type Copy struct {
 	Version string `json:"version"`
 }
 
+// Other is a program that has the name of an AI and did not answer as that AI does.
+type Other struct {
+	Path string `json:"path"`
+	Said string `json:"said"`
+}
+
 // How well an adapter is known to fit the version that was found.
 const (
 	FitTested  = "tested"  // The whole test passed with this very version.
@@ -133,6 +139,7 @@ type State struct {
 	Fit      string    `json:"fit"`
 	Found    bool      `json:"found"`
 	Models   []Model   `json:"models"`
+	Other    *Other    `json:"other,omitempty"` // What stands here under the name of this AI and is not it, where the AI itself is not here.
 	Path     string    `json:"path,omitempty"`
 	SignedIn bool      `json:"signedIn"`
 	Trouble  *Trouble  `json:"trouble,omitempty"`
@@ -151,6 +158,7 @@ type Driver interface {
 type Set struct {
 	Address string            `json:"address,omitempty"`
 	Env     map[string]string `json:"env,omitempty"`   // Passed on as it stands, for networks that need it.
+	Here    string            `json:"here,omitempty"`  // Where the program was when it last answered as itself. When it no longer does, it is broken, and not another one.
 	Extra   []string          `json:"extra,omitempty"` // Arguments put where the adapter has {extra}.
 	Key     string            `json:"key,omitempty"`
 	Model   string            `json:"model,omitempty"`

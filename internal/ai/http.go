@@ -140,8 +140,10 @@ func (c remote) Look(ctx context.Context, specs []Spec, set Set) State {
 		return s
 	}
 	defer r.Body.Close()
-	if r.StatusCode != 200 && spec.Way == "local" && r.StatusCode != 401 {
-		return s
+	b, _ := io.ReadAll(io.LimitReader(r.Body, 8<<20))
+	r.Body = io.NopCloser(bytes.NewReader(b))
+	if spec.Way == "local" && !answers(spec, set, r.StatusCode, b) {
+		return s // Another program has that port.
 	}
 	s.Found = true
 	if r.StatusCode != 200 {
@@ -153,11 +155,7 @@ func (c remote) Look(ctx context.Context, specs []Spec, set Set) State {
 		var v struct {
 			Data []listed
 		}
-		if err := json.NewDecoder(io.LimitReader(r.Body, 8<<20)).Decode(&v); (err != nil || v.Data == nil) && spec.Way == "local" {
-			// Another program has that port.
-			s.Found = false
-			return s
-		}
+		_ = json.Unmarshal(b, &v)
 		// The newest first, where it says when they were made.
 		made := func(raw json.RawMessage) float64 { var n float64; _ = json.Unmarshal(raw, &n); return n }
 		slices.SortStableFunc(v.Data, func(a, b listed) int {
@@ -178,6 +176,23 @@ func (c remote) Look(ctx context.Context, specs []Spec, set Set) State {
 	}
 	s.Usual = usual(spec, s.Models)
 	return s
+}
+
+// answers tells whether what came from an address of this computer is what a program for models says: a list in which each has a name, or that
+// it wants a key first. Any website of the person's own may have the same port.
+func answers(spec Spec, set Set, status int, b []byte) bool {
+	var v struct {
+		Data  []listed
+		Error any
+	}
+	if json.Unmarshal(b, &v) != nil {
+		return false
+	}
+	if status == 401 {
+		return v.Error != nil
+	}
+	return status == 200 && v.Data != nil && !slices.ContainsFunc(v.Data, func(m listed) bool { return m.ID == "" }) &&
+		(spec.Is == "" || set.Address != "" || len(v.Data) == 0 || regexp.MustCompile(spec.Is).Match(b))
 }
 
 // listed is a model as an API lists it.

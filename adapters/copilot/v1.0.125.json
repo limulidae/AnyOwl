@@ -16,6 +16,7 @@
     "names": ["copilot"],
     "scripts": ["@github/copilot/npm-loader.js"],
     "version": ["--version"],
+    "is": "(?i)^GitHub Copilot CLI v?\\d",
     "from": "1.0.125",
     "tested": ["1.0.125", "1.0.126", "1.0.127", "1.0.128", "1.0.129"],
     "check": [

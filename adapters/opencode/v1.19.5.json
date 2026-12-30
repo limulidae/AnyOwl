@@ -17,6 +17,7 @@
     "scripts": ["opencode-ai/bin/opencode.exe"],
     "folders": ["~/.opencode/bin"],
     "version": ["--version"],
+    "is": "^(opencode )?v?\\d+\\.\\d+\\.\\d+\\s*$",
     "from": "1.19.5",
     "tested": ["1.19.5", "1.19.6"],
     "check": [
