@@ -134,7 +134,7 @@ jobs:
           bad=
           mkdir /tmp/deb && dpkg-deb -x dist/anyowl-linux-amd64.deb /tmp/deb
           if gpg --dearmor < /tmp/deb/usr/share/keyrings/anyowl.asc > /tmp/apt.gpg && gpgv --keyring /tmp/apt.gpg dist/InRelease 2>/dev/null; then echo "ok   SIGNING_KEY signs what APT reads"; else bad=1; echo "NOT  SIGNING_KEY"; fi
-          if go run ./pack/sign adapters 1 > /dev/null; then echo "ok   SIGNING_KEY signs the adapters. PublicKey: $(go run ./pack/sign adapters-key)"; else bad=1; echo "NOT  SIGNING_KEY for the adapters"; fi
+          if go run ./pack/sign adapters-key > /dev/null; then echo "ok   SIGNING_KEY signs the adapters. PublicKey: $(go run ./pack/sign adapters-key)"; else bad=1; echo "NOT  SIGNING_KEY for the adapters"; fi
           if may=$(gh api -i user 2>/dev/null | tr -d '\r' | sed -n 's/^x-oauth-scopes: *//Ip') && [ -n "$may" ]; then echo "     PUBLISH_TOKEN may: $may"; else bad=1; echo "NOT  PUBLISH_TOKEN: GitHub does not know it, or it is not a classic token"; fi
           case ", $may," in *", public_repo,"* | *", repo,"*) ;; *) bad=1; echo "NOT  PUBLISH_TOKEN: public_repo is not ticked" ;; esac
           if [ "$(gh api repos/limulidae/homebrew-anyowl --jq .permissions.push 2>/dev/null)" = true ]; then echo "ok   PUBLISH_TOKEN can write to homebrew-anyowl"; else bad=1; echo "NOT  PUBLISH_TOKEN cannot write to homebrew-anyowl"; fi

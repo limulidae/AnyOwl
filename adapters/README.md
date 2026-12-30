@@ -40,7 +40,7 @@ A new file comes only when a program changes so much that the old file does not 
 - AnyOwl asks for the version before every question. It asks the same program file that it is about to run. A version in `tested` runs.
 - A version after `from` that is not in `tested` runs only if `check` passes. `check` reads what the program says about itself, without contacting its company. The page tells the person that this version is very new.
 - A version that begins with a higher number than any tested one (3.0 after 2.1) does not run until somebody has tested it. An older version than `from` does not run either. The person sees why, and a button to update.
-- To fix a mistake in an adapter, change the file. People get it with the next AnyOwl, or with the signed update of the adapters.
+- To fix a mistake in an adapter, change the file. People get it without a new AnyOwl: see [How a change reaches people](#how-a-change-reaches-people).
 
 ## An API
 
@@ -174,4 +174,21 @@ This checks that every adapter is complete. For a program, the attacks in `inter
 
 To find out which versions an adapter fits, run the workflow `versions` with the name of the AI and the first version to try. It installs every version since then and attacks each one. No account is used.
 
+Every day the workflow `watch` looks for new versions of the programs. A version that passes everything goes into `tested`. For one that does not, it opens an issue. It also reads the pages on which the companies say how to install their programs (`.github/pages.json`), and opens an issue when a command there is new, changed or gone. After you looked at it, write down what the pages say now: `node .github/watch.mjs pages write`.
+
 If you have an account for the AI, also run `anyowl check <ai>`. It prints a report that contains nothing private: put it into the pull request.
+
+## How a change reaches people
+
+When an adapter changes on `main`, the workflow `adapters` does the rest:
+
+1. It tries the changed adapter on Windows, Mac and Linux, in this AnyOwl and in every AnyOwl that is out.
+2. It puts all adapters into one file with a number that only goes up.
+3. It takes the AnyOwl that people have, on each system, and shows that it uses this file, and that it refuses one that is broken, changed, older or signed by somebody else.
+4. After the owner's approval, it signs the file and puts it on GitHub, in the release `adapters`.
+
+Every AnyOwl reads that file once a day. It checks the signature, and then uses the new adapters without a restart. The person can switch this off, or go back to the adapters that came with their AnyOwl, in the settings.
+
+- **An older AnyOwl may not know a word that you add to the format.** It would refuse such an adapter. The workflow finds this out and puts the adapter apart from the others (`newer`), where only an AnyOwl that knows the word takes it. So use what is there already, if you can.
+- **To take a change back**, change the file back. That makes a new file with the old content and a higher number.
+- When only a number was added to `tested`, nothing is given out: such a version runs anyway after its `check`. The number goes along with the next change.

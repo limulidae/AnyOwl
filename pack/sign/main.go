@@ -1,6 +1,7 @@
 // Command sign signs what AnyOwl gives out. All keys come from one secret, SIGNING_KEY: a long random text.
 //
-//	go run ./pack/sign adapters <serial> > adapters.json   the bundle of adapters that AnyOwl fetches; the serial goes up
+//	go run ./pack/sign adapters < bundle > adapters.json   the adapters that AnyOwl fetches; go run ./pack/adapters makes the bundle
+//	go run ./pack/sign adapters-good adapters.json         whether it is signed with the key that AnyOwl knows
 //	go run ./pack/sign adapters-key                        what belongs into internal/update/update.go, as PublicKey
 //	go run ./pack/sign news 0.1.0 dist > news.json         what AnyOwl reads to see that this version is newer, and to know its files
 //	go run ./pack/sign news-good 0.1.0 dist                whether dist/news.json is right, and signed with the key that AnyOwl knows
@@ -18,15 +19,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
-	"github.com/limulidae/AnyOwl/adapters"
 	"github.com/limulidae/AnyOwl/internal/update"
 )
 
@@ -60,20 +58,23 @@ func run(args []string) error {
 		what = args[0]
 	}
 	switch {
-	case what == "adapters" && len(args) == 2:
-		serial, err := strconv.Atoi(args[1])
-		if err != nil {
-			return err
-		}
+	case what == "adapters" && len(args) == 1:
 		k, err := key("adapters")
 		if err != nil {
 			return err
 		}
-		out, err := bundle(serial, k)
+		out, err := bundle(os.Stdin, k)
 		if err != nil {
 			return err
 		}
 		_, err = os.Stdout.Write(out)
+		return err
+	case what == "adapters-good" && len(args) == 2:
+		b, err := os.ReadFile(args[1])
+		if err != nil {
+			return err
+		}
+		_, _, err = update.Open(b)
 		return err
 	case what == "adapters-key" && len(args) == 1:
 		k, err := key("adapters")
@@ -127,22 +128,22 @@ func run(args []string) error {
 		}
 		return os.WriteFile(args[1], newPGP(k).beside(b, time.Now(), strings.HasSuffix(args[1], ".asc")), 0o644)
 	}
-	return errors.New("use: sign adapters <serial> | adapters-key | news <version> <folder> | news-good <version> <folder> | apt-key | apt | file <signature> [<file>]")
+	return errors.New("use: sign adapters | adapters-good <file> | adapters-key | news <version> <folder> | news-good <version> <folder> | apt-key | apt | file <signature> [<file>]")
 }
 
 func public(k ed25519.PrivateKey) string {
 	return base64.StdEncoding.EncodeToString(k.Public().(ed25519.PublicKey))
 }
 
-func bundle(serial int, k ed25519.PrivateKey) ([]byte, error) {
-	b := update.Bundle{Serial: serial, Made: time.Now().UTC().Format("2006-01-02")}
-	files, _ := fs.Glob(adapters.Files, "*/*.json")
-	for _, f := range files {
-		raw, err := fs.ReadFile(adapters.Files, f)
-		if err != nil {
-			return nil, err
-		}
-		b.Adapters = append(b.Adapters, json.RawMessage(raw))
+func bundle(from io.Reader, k ed25519.PrivateKey) ([]byte, error) {
+	var b update.Bundle
+	d := json.NewDecoder(from)
+	d.DisallowUnknownFields()
+	if err := d.Decode(&b); err != nil {
+		return nil, err
+	}
+	if b.Serial < 1 || b.Made == "" || len(b.Adapters) == 0 {
+		return nil, errors.New("this is no bundle of adapters")
 	}
 	update.PublicKey = public(k)
 	out, err := update.Sign(b, k)

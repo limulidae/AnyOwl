@@ -1,0 +1,211 @@
+# The adapters reach people without a new AnyOwl. When one changed, it is tried here on three systems, in this AnyOwl and in every one that is
+# out. Then all of them become one signed file, which each AnyOwl fetches once a day. Before it is given out, an AnyOwl that is out takes it on
+# every system, and refuses it when anything about it is wrong (test/adapters.mjs).
+#
+# It is given out only when the variable PUBLISH_ADAPTERS is "on", and the owner approves, since the key stands in the environment "release".
+# Until then everything runs with a key that is made up. To go back, change the adapter back: that makes a newer file with the old content.
+name: adapters
+
+on:
+  push:
+    branches: [main]
+    paths: ["adapters/**.json", ".github/workflows/adapters.yml", "pack/adapters/**", "test/adapters.mjs"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: adapters
+  cancel-in-progress: true # One that waits for the owner gives way to a newer one.
+
+env:
+  OLDEST: v0.1.1 # The first AnyOwl that takes them. Version 0.1.0 cannot read some that came with 0.1.1.
+
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      try: ${{ steps.changed.outputs.try }}
+      worth: ${{ steps.changed.outputs.worth }}
+      out: ${{ steps.out.outputs.out }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go test ./adapters ./internal/update ./pack/...
+      - id: out
+        name: The AnyOwls that are out
+        run: |
+          for t in $(git tag -l 'v*' | sort -rV); do
+            [ "$(printf '%s\n%s\n' "$OLDEST" "$t" | sort -V | head -1)" = "$OLDEST" ] || break
+            git worktree add -q "../out/$t" "$t"
+            all="$all ../out/$t" names="$names $t"
+          done
+          echo "ALL=$all" >> "$GITHUB_ENV"
+          echo "out=$(echo $names)" | tee -a "$GITHUB_OUTPUT"
+      - name: The last file that was given out
+        run: |
+          code=$(curl -sSL --retry 3 -o had.json -w '%{http_code}' "$(sed -n 's/^var From = "\(.*\)"$/\1/p' internal/update/update.go)")
+          case $code in 200) ;; 404) rm had.json; echo "None yet." ;; *) echo "GitHub answered $code"; exit 1 ;; esac
+          # Each file stays there under its number too, so that no number is ever given twice.
+          last=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[] | select(.tag_name == "adapters") | .assets[].name | capture("^adapters-(?<n>[0-9]+)[.]json$").n | tonumber] | max // 0')
+          echo "LAST=$last" >> "$GITHUB_ENV"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - id: changed
+        run: go run ./pack/adapters changed had.json $ALL | tee -a "$GITHUB_OUTPUT"
+      - name: Which of them could an AnyOwl that is out not read?
+        run: |
+          for t in $ALL; do
+            mkdir -p "$t/pack/adapters/reads" && cp pack/adapters/reads/main.go "$t/pack/adapters/reads/"
+            (cd "$t" && go run ./pack/adapters/reads "$GITHUB_WORKSPACE/adapters") | tee -a unread
+          done
+          go run ./pack/adapters make had.json unread $ALL > bundle.json
+          node -e 'const b = JSON.parse(require("fs").readFileSync("bundle.json")); console.log("Number", b.serial, "of", b.made + ":", b.adapters.length, "adapters, and", (b.newer ?? []).length, "for a newer AnyOwl")' | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundle
+          path: bundle.json
+
+  holds:
+    needs: make
+    if: needs.make.outputs.try != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        one: ${{ fromJSON(needs.make.outputs.try) }}
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    name: ${{ matrix.one.ai }} ${{ matrix.one.versions }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: The sandbox that Linux needs
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y -q bubblewrap socat
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          if [ -e /etc/apparmor.d/bwrap-userns-restrict ]; then sudo apparmor_parser -R /etc/apparmor.d/bwrap-userns-restrict; fi
+          echo ANYOWL_TEST_BOX=must >> "$GITHUB_ENV"
+      - run: |
+          trees=.
+          for t in $OUT; do git worktree add -q "../out/$t" "$t" && trees="$trees ../out/$t"; done
+          TREES=$trees node .github/watch.mjs try "$AI" "$VERSIONS"
+        env:
+          OUT: ${{ needs.make.outputs.out }}
+          AI: ${{ matrix.one.ai }}
+          VERSIONS: ${{ matrix.one.versions }}
+
+  taken:
+    needs: make
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bundle
+      - run: node test/adapters.mjs bundle.json $OUT
+        env:
+          OUT: ${{ needs.make.outputs.out }}
+
+  publish:
+    needs: [make, holds, taken]
+    if: ${{ !cancelled() && vars.PUBLISH_ADAPTERS == 'on' && github.ref == 'refs/heads/main' && needs.make.outputs.worth && needs.taken.result == 'success' && (needs.holds.result == 'success' || needs.holds.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bundle
+      - name: Signed, and right for the key that every AnyOwl knows
+        run: |
+          go run ./pack/sign adapters < bundle.json > adapters.json
+          env -u SIGNING_KEY go run ./pack/sign adapters-good adapters.json
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+      - name: Given out
+        run: |
+          n=$(node -p 'JSON.parse(require("fs").readFileSync("bundle.json")).serial')
+          cp adapters.json "adapters-$n.json"
+          gh release view adapters > /dev/null 2>&1 || gh release create adapters --latest=false --target "$GITHUB_SHA" --title "Adapters" --notes "How AnyOwl speaks with each AI. AnyOwl reads this file once a day, so nobody has to download it. [What it is](https://github.com/limulidae/AnyOwl/tree/main/adapters)"
+          gh release upload adapters "adapters-$n.json"
+          gh release upload adapters adapters.json --clobber
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+
+  published:
+    needs: [make, publish]
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bundle
+      - name: The AnyOwls that are out take it, as people have them
+        run: node test/adapters.mjs bundle.json $OUT
+        env:
+          OUT: ${{ needs.make.outputs.out }}
+          GIVEN: "1"
