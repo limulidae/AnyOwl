@@ -245,11 +245,9 @@ if ($what -eq 'log') { # The newest code over the version that is out, with what
   $next = "$PWD\dist\AnyOwl-$as.msi"
   Msi /i "`"$new`"" /qn; Start-Sleep 3
   Msi /i "`"$next`"" /qn
-  Copy-Item "$env:TEMP\msi.log" "$env:TEMP\first.log"; State 'then'
-  Msi /x @(Listed)[0].PSChildName /qn; Msi /i "`"$new`"" /qn; Start-Sleep 3
-  Start-Process pwsh -WindowStyle Hidden -ArgumentList "-NoProfile -Command `"`$f = [IO.File]::Open('$mine\LICENSE', 'Open', 'Read', 'None'); Start-Sleep 20`""; Start-Sleep 2
-  Msi /i "`"$next`"" /qn; foreach ($i in 1..6) { Start-Sleep 1; Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | ForEach-Object { "   $i s: $($_.CommandLine)".PadRight(200).Substring(0, 200) } }; State 'it could not be installed, and the old one goes on'; Start-Sleep 12
-  Get-Content "$env:TEMP\msi.log" | Select-String -Pattern 'Again|InProgress|Rollback:|Action ended .*INSTALL|1721|1722|-- Error|Fatal' -Context 0, 1 | Select-Object -Last 40 | Out-String -Width 260
+  Clean
+  Msi /i "`"$new`"" ALLUSERS=1 /qb-!; Start-Sleep 2; Msi /i "`"$next`"" /qn; State 'for everyone, and then in silence without saying for whom'
+  Get-Content "$env:TEMP\msi.log" | Select-String -Pattern 'ALLUSERS|EVERYONES|MSIINSTALLPERUSER|FindRelated|WIX_UPGRADE|-- |1925|Privileged' | Select-Object -First 50 | Out-String -Width 240
   State 'then'
   Clean
 }

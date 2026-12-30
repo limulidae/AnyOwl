@@ -74,6 +74,7 @@
     <CustomAction Id="Open" FileRef="quiet" ExeCommand="open" Impersonate="yes" Return="asyncNoWait" />
     <CustomAction Id="Start" FileRef="quiet" ExeCommand="run" Impersonate="yes" Return="asyncNoWait" />
     <InstallExecuteSequence>
+      <FindRelatedProducts After="SetALLUSERS" />
       <Custom Action="Close" Before="InstallInitialize" Condition="NOT Installed" />
       <Custom Action="Again" OnExit="error" Condition="WIX_UPGRADE_DETECTED" />
       <Custom Action="Stop" After="InstallInitialize" Condition="REMOVE = &quot;ALL&quot;" />

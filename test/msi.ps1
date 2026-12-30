@@ -105,9 +105,9 @@ if ($newer) {
     Start-Sleep 20
   }
   Step 'a newer one is opened while the old one hangs: it asks nothing, and only the new one runs' {
-    Hang
+    $was = (Get-Process anyowlw).Id; Hang
     Msi /i $newer
-    if (@(Get-Process anyowl*).Count -gt 1) { throw 'the old one still runs' }
+    if (Get-Process -Id $was -ErrorAction SilentlyContinue) { throw 'the old one still runs' }
     Until 'it runs' { Running $mine }
     Is $mine HKCU HKLM '0.1.1'
   }
