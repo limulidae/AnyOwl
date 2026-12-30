@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -291,21 +292,55 @@ func Install(self string) (string, error) {
 			return "", err
 		}
 		if _, err := os.Stat("/run/systemd/system"); err == nil {
-			return "is running, and starts when you sign in (" + unit() + ")", nil
+			return "is running, and starts when you sign in", nil
 		}
 		if HasScreen() {
-			return "is running, and starts when you sign in to the desktop (" + autostart() + ")", nil
+			return "is running, and starts when you sign in to the desktop", nil
 		}
 		return "is running, but this system has no systemd. After a restart of the computer, run: " + self + " start", nil
 	}
 	if err := errors.Join(run("systemctl", "--user", "daemon-reload"), run("systemctl", "--user", "restart", keep.Name)); err != nil {
 		return "", err
 	}
-	note := "is running, and starts when you sign in (" + unit() + ")"
-	if !HasScreen() {
-		note += "\nOn a server, it stops when you sign out. To prevent this, run once: loginctl enable-linger"
+	if HasScreen() {
+		return "is running, and starts when you sign in", nil
 	}
-	return note, nil
+	if linger() {
+		return "is running. It goes on when you sign out, and starts with this computer", nil
+	}
+	return "is running, and starts when you sign in\nIt stops when you sign out. To prevent this, type once: sudo loginctl enable-linger " + strconv.Itoa(os.Getuid()), nil
+}
+
+// lingers is there when AnyOwl asked systemd to keep this person's programs running, and nobody had asked before.
+func lingers() string {
+	home, _ := keep.Home()
+	return filepath.Join(home, "lingers")
+}
+
+// linger has systemd keep this person's programs running when nobody is signed in. On a computer without a screen that is what they came for.
+func linger() bool {
+	is := func() bool {
+		out, _ := exec.Command("loginctl", "show-user", strconv.Itoa(os.Getuid()), "--property=Linger").Output()
+		return strings.TrimSpace(string(out)) == "Linger=yes"
+	}
+	if is() {
+		return true
+	}
+	if exec.Command("loginctl", "--no-ask-password", "enable-linger").Run() != nil || !is() {
+		return false
+	}
+	_ = keep.WriteFile(lingers(), nil)
+	return true
+}
+
+// unlinger takes that back, unless something else of this person has come to start by itself.
+func unlinger() {
+	if os.Remove(lingers()) != nil {
+		return
+	}
+	if others, err := filepath.Glob(filepath.Join(filepath.Dir(unit()), "*.wants", "*")); err == nil && len(others) == 0 {
+		_ = run("loginctl", "--no-ask-password", "disable-linger")
+	}
 }
 
 func desktop() string {
@@ -515,6 +550,7 @@ func Uninstall(itself bool) {
 		_ = os.Remove(unit())
 		_ = run("systemctl", "--user", "daemon-reload")
 	}
+	unlinger()
 }
 
 // Installed tells whether it starts by itself.

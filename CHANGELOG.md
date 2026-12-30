@@ -22,6 +22,7 @@
 - On Linux, `sudo apt remove anyowl` takes everything out. Before, each later look for updates complained about AnyOwl.
 - On Linux you can change from the one line to the package. The package goes on with your apps and settings, and no second AnyOwl stays.
 - On a Linux desktop, the buttons that open a window also work after the computer was started again, and in the newer terminal programs.
+- On a Linux server, AnyOwl goes on when you sign out. It also says how to open its page on your own computer, and that works beside an AnyOwl there.
 - AnyOwl also starts when you sign in to a Linux desktop without systemd.
 - **Choose a folder** works on more Linux desktops. Where there is no window for it, you can type the folder's path.
 - On Windows there is never more than one AnyOwl. Install it another way, or for everyone, and the older copy goes. Your apps and settings stay.

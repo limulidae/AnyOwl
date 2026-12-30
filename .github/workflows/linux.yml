@@ -4,7 +4,7 @@ name: linux
 on:
   push:
     branches: [main]
-    paths: [install.sh, build.sh, internal/boot/**, main.go, pack/build.sh, test/linux.sh, test/rpm.sh, pack/linux/**, pack/sign/**, .github/workflows/linux.yml]
+    paths: [install.sh, build.sh, internal/boot/**, main.go, pack/build.sh, test/linux.sh, test/rpm.sh, test/server.sh, pack/linux/**, pack/sign/**, .github/workflows/linux.yml]
   schedule:
     - cron: "17 7 * * 1"
   workflow_dispatch:
@@ -54,6 +54,21 @@ jobs:
         with:
           persist-credentials: false
       - run: CODE=1 sh test/linux.sh
+
+  # A computer without a screen, which people reach over SSH.
+  server:
+    if: ${{ !inputs.public && github.event_name != 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: sh test/server.sh
 
   # The package for Fedora, relatives of Red Hat and openSUSE, and its updates. The one for Ubuntu and Debian is in the workflow "store".
   rpm:

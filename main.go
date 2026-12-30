@@ -138,7 +138,7 @@ func command(args []string) error {
 			return err
 		}
 		fmt.Println(at)
-		fmt.Printf("\nThis address works once, within five minutes. To open it on another computer, first run this there:\n  ssh -L %s:127.0.0.1:%s <this computer>\n", port(), port())
+		fmt.Println("\nThis address works once, within five minutes. To open it on another computer instead, do this there:\n\n" + there(at))
 		return nil
 	case "check":
 		if len(args) != 1 {
@@ -375,13 +375,28 @@ func show(site, code string) error {
 	if err != nil {
 		return err
 	}
+	if boot.Afar() {
+		fmt.Println("\nThe AnyOwl page opens on the computer where you sit. Do this there:\n\n" + there(at) + "\n\nFor a new address, type here: " + myself())
+		return nil
+	}
 	if boot.Open(at) != nil {
 		fmt.Println("Open this address in a browser on this computer. It works once, within five minutes:\n  " + at)
-		fmt.Printf("To open it on another computer, first run this there: ssh -L %s:127.0.0.1:%s <this computer>\n", port(), port())
+		fmt.Println("\nTo open it on another computer instead, do this there:\n\n" + there(at))
 		return nil
 	}
 	fmt.Println("The AnyOwl page is open in your browser: http://127.0.0.1:" + port())
 	return nil
+}
+
+// there says how the page of this computer opens on another one. It takes another port there, because that computer may have an AnyOwl too.
+func there(at string) string {
+	far := port()
+	if n, err := strconv.Atoi(far); err == nil && n+10000 < 1<<16 {
+		far = strconv.Itoa(n + 10000)
+	}
+	who, note := boot.Here()
+	return fmt.Sprintf("1. Open a new terminal, and type this. It shows nothing: leave it open.\n     ssh -N -L %s:127.0.0.1:%s %s%s\n2. Open this address in the browser. It works once, within five minutes.\n     %s",
+		far, port(), who, note, strings.Replace(at, ":"+port()+"/", ":"+far+"/", 1))
 }
 
 func status() error {
@@ -650,6 +665,9 @@ func install() error {
 	}
 	fmt.Println("AnyOwl " + note)
 	fmt.Println("Open the AnyOwl page with: " + myself())
+	if boot.Afar() {
+		fmt.Println("Remove AnyOwl with: " + myself() + " uninstall")
+	}
 	if _, err := exec.LookPath(keep.Name); err != nil && runtime.GOOS != "windows" {
 		if exe, err := os.Executable(); err == nil {
 			fmt.Printf("To use the command %s everywhere, add this line to the profile of your shell:\n  export PATH=\"%s:$PATH\"\n", keep.Name, filepath.Dir(exe))

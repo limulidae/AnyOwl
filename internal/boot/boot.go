@@ -4,8 +4,10 @@ package boot
 
 import (
 	"errors"
+	"net"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -22,6 +24,26 @@ func Open(address string) error {
 		return errors.New("opening a browser is turned off")
 	}
 	return open(address)
+}
+
+// Afar tells whether the person works on this computer from another one, over SSH. A browser that opens here is not in front of them.
+var Afar = func() func() bool {
+	is := os.Getenv("SSH_CONNECTION") != "" && os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == ""
+	return func() bool { return is }
+}()
+
+// Here is how SSH gets to this computer. Behind a router, or in a cloud, it does not know its own address.
+func Here() (who, note string) {
+	who = "you@this-computer"
+	if u, err := user.Current(); err == nil {
+		who = u.Username[strings.LastIndex(u.Username, `\\`)+1:] + "@this-computer"
+	}
+	if f := strings.Fields(os.Getenv("SSH_CONNECTION")); len(f) == 4 {
+		if at := net.ParseIP(f[2]); at != nil && at.IsGlobalUnicast() && !at.IsPrivate() {
+			return strings.Replace(who, "this-computer", f[2], 1), ""
+		}
+	}
+	return who, "\n   In place of this-computer, write the address with which you connect to it."
 }
 
 func start(name string, args ...string) error {
