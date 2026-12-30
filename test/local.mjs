@@ -133,7 +133,7 @@ const programs = {
     async start() {
       sh("mkdir -p ~/textgen && cd ~/textgen && at=$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/oobabooga/textgen/releases/latest) && v=${at##*/v} && curl -fsSL https://github.com/oobabooga/textgen/releases/download/v$v/textgen-portable-$v-linux-cpu.tar.gz | tar -xz --strip-components=1 && ls && ls user_data")
       for (const at of ['ggml-org/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_0.gguf', 'nomic-ai/nomic-embed-text-v1.5-GGUF/resolve/main/nomic-embed-text-v1.5.Q4_K_M.gguf']) sh('cd ~/textgen/user_data/models && curl -fsSLO https://huggingface.co/' + at)
-      serve('bash', '-c', 'cd ~/textgen && ./start_linux.sh --nowebui --api --model Qwen3-0.6B-Q4_0.gguf --ctx-size 4096')
+      serve('bash', '-c', 'cd ~/textgen && ./textgen --nowebui --api --model Qwen3-0.6B-Q4_0.gguf --ctx-size 4096')
       await until('TextGen', async () => (await get(base + '/models')).data, 240)
     },
     async lists() { keep('internal', await get(base + '/internal/model/list')); keep('info', await get(base + '/internal/model/info')); return byName() },
