@@ -23,8 +23,9 @@ func Downloaded() bool {
 	return err == nil && runtime.GOOS == "darwin" && strings.Contains(self, ".app/Contents/MacOS/")
 }
 
-// Settle puts this program into its place and gives the way to it.
-func Settle() (string, error) {
+// Settle puts this program into its place and gives the way to it. A newer one that is there already stays: people open an old download
+// again to get to the page.
+func Settle(newer func(there, here string) bool) (string, error) {
 	self, err := Self()
 	if err != nil {
 		return "", err
@@ -40,7 +41,13 @@ func Settle() (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if made := filepath.Join(filepath.Dir(self), "..", "Helpers", keep.Title+".app"); exists(made) {
+		_ = os.Setenv(madeApp, made)
+	}
 	at := filepath.Join(h, ".local", "bin", keep.Name)
+	if there, err := exec.Command(at, "version").Output(); err == nil && newer(strings.TrimPrefix(strings.TrimSpace(string(there)), keep.Name+" "), keep.Version) {
+		return at, nil
+	}
 	if err := os.MkdirAll(filepath.Dir(at), 0o755); err != nil {
 		return "", err
 	}

@@ -75,15 +75,21 @@ if [ -n "$apple" ] || [ -n "${REHEARSE:-}" ]; then
   fi
 fi
 
+# The application that opens the page. It comes along with the program, because one that is made on the person's Mac is signed by nobody, and
+# the Mac would then show the name of whoever signed the program beside what starts at sign-in, and not "AnyOwl".
+owl="$tmp/AnyOwl.app"
+go run ./pack/looks app "$owl"
+plutil -replace CFBundleShortVersionString -string "${version%%-*}" "$owl/Contents/Info.plist"
+codesign --force --options runtime $stamp --sign "$by" "$owl"
+
 # The programs for a terminal.
 for arch in amd64 arm64; do
   [ -f "dist/anyowl-darwin-$arch.tar.gz" ] || continue
   mkdir "$tmp/$arch"
   tar -xzf "dist/anyowl-darwin-$arch.tar.gz" -C "$tmp/$arch"
-  if [ "$by" != - ]; then
-    codesign --force --options runtime $stamp --identifier dev.anyowl --sign "$by" "$tmp/$arch/anyowl"
-    COPYFILE_DISABLE=1 tar -czf "dist/anyowl-darwin-$arch.tar.gz" -C "$tmp/$arch" anyowl LICENSE
-  fi
+  [ "$by" = - ] || codesign --force --options runtime $stamp --identifier dev.anyowl --sign "$by" "$tmp/$arch/anyowl"
+  ditto "$owl" "$tmp/$arch/AnyOwl.app"
+  COPYFILE_DISABLE=1 tar -czf "dist/anyowl-darwin-$arch.tar.gz" -C "$tmp/$arch" anyowl LICENSE AnyOwl.app
 done
 
 app="$tmp/Install AnyOwl.app"
@@ -91,6 +97,11 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers" "$app/Contents/Resources"
 lipo -create "$tmp"/*64/anyowl -output "$app/Contents/MacOS/anyowl"
 # What an application starts with is signed as a part of it, and not whole anywhere else. So what stays on the computer lies beside it.
 cp "$app/Contents/MacOS/anyowl" "$app/Contents/Helpers/anyowl"
+# The oldest macOS that Go makes programs for rises with Go itself. INSTALL.md, install.sh and Homebrew's file name it too.
+for arch in x86_64 arm64; do
+  oldest=$(otool -arch $arch -l "$app/Contents/MacOS/anyowl" | awk '$1 == "minos" { print $2; exit }')
+  [ "${oldest:-13.0}" = 13.0 ] || { echo "This needs macOS $oldest, and everything here says 13" >&2; exit 1; }
+done
 cp internal/boot/owl.icns "$app/Contents/Resources/owl.icns"
 cp LICENSE "$app/Contents/Resources/"
 cat > "$app/Contents/Info.plist" <<END
@@ -105,10 +116,11 @@ cat > "$app/Contents/Info.plist" <<END
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>${version%%-*}</string>
 <key>CFBundleVersion</key><string>${version%%-*}</string>
-<key>LSMinimumSystemVersion</key><string>12.0</string>
+<key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSUIElement</key><true/>
 </dict></plist>
 END
+ditto "$owl" "$app/Contents/Helpers/AnyOwl.app"
 codesign --force --options runtime $stamp --identifier dev.anyowl --sign "$by" "$app/Contents/Helpers/anyowl"
 codesign --force --options runtime $stamp --sign "$by" "$app"
 codesign --verify --strict --deep "$app"

@@ -320,7 +320,15 @@ func Replace() error { return errors.New("not on Windows") }
 // Downloaded and Settle are for a Mac. On Windows, the .msi puts AnyOwl into its place.
 func Downloaded() bool { return false }
 
-func Settle() (string, error) { return "", errors.New("only on a Mac") }
+// ForgetBrew and StillBrewed are for a Mac.
+func ForgetBrew()         {}
+func StillBrewed() string { return "" }
+
+// Placed and MakeApp are for a Mac.
+func Placed() string                { return "" }
+func MakeApp(at, self string) error { return errors.New("only on a Mac") }
+
+func Settle(func(there, here string) bool) (string, error) { return "", errors.New("only on a Mac") }
 
 // Tell shows a sentence in a small window: there is no terminal to say it in.
 func Tell(words string) { _, _, _ = messageBox.Call(0, wide(words), wide(keep.Title), 0x10040) }

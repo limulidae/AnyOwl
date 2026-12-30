@@ -20,7 +20,7 @@ main() {
     aarch64 | arm64) arch=arm64 ;;
     *) fail "there is no version for $(uname -m)" ;;
   esac
-  if [ $os = linux ] && [ "$(id -u)" = 0 ] && [ "${SUDO_USER:-root}" != root ]; then
+  if [ "$(id -u)" = 0 ] && [ "${SUDO_USER:-root}" != root ]; then
     fail "run this line without sudo. AnyOwl is installed only for your own account, and needs no administrator."
   fi
   if [ $os = linux ] && [ -x /usr/bin/anyowl ]; then
@@ -30,6 +30,8 @@ main() {
     [ -n "${ANYOWL_NO_BROWSER:-}" ] || /usr/bin/anyowl open
     return
   fi
+  # A program made with today's Go does not start on an older one.
+  if [ $os = darwin ] && [ "$(sw_vers -productVersion | cut -d. -f1)" -lt 13 ]; then fail "this Mac has macOS $(sw_vers -productVersion). AnyOwl needs macOS 13 or newer."; fi
   # In a terminal under Rosetta, uname reports the wrong processor.
   if [ $os = darwin ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" = 1 ]; then arch=arm64; fi
 
@@ -49,6 +51,7 @@ main() {
   [ -n "$want" ] && [ "$want" = "$have" ] || fail "the downloaded file does not match the published checksum. Nothing was installed."
 
   tar -xzf "$tmp/$file" -C "$tmp" anyowl
+  if [ $os = darwin ] && tar -xzf "$tmp/$file" -C "$tmp" AnyOwl.app 2>/dev/null; then export ANYOWL_APP="$tmp/AnyOwl.app"; fi
   mkdir -p "$to"
   # Replace the file in one step, so that a running AnyOwl is not overwritten.
   mv "$tmp/anyowl" "$to/.anyowl.new" && chmod 755 "$to/.anyowl.new" && mv "$to/.anyowl.new" "$to/anyowl"

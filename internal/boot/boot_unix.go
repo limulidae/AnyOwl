@@ -3,6 +3,7 @@
 package boot
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -256,6 +257,7 @@ func Install(self string) (string, error) {
 <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
 <key>ThrottleInterval</key><integer>30</integer>
 <key>ProcessType</key><string>Interactive</string>
+<key>AssociatedBundleIdentifiers</key><array><string>` + label + `</string></array>
 </dict></plist>
 `
 		if err := os.MkdirAll(filepath.Dir(agent()), 0o755); err != nil {
@@ -315,14 +317,66 @@ func desktop() string {
 
 const services = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 
-// applet is where the application is on a Mac: where the others are, if this person may put one there.
+// applet is where the application is on a Mac: where it was put, or where the person has moved it since. A new one goes where the others are,
+// if this person may put one there and nobody else on this Mac has.
 func applet() string {
 	h, _ := os.UserHomeDir()
-	mine, all := filepath.Join(h, "Applications", keep.Title+".app"), filepath.Join("/Applications", keep.Title+".app")
-	if _, err := os.Stat(mine); err == nil || syscall.Access("/Applications", 2) != nil {
-		return mine
+	home, _ := keep.Home()
+	note := filepath.Join(home, "installed") // Written by Placed.
+	was, err := os.ReadFile(note)
+	if at := string(was); at != "" && own(at) {
+		return at
 	}
-	return all
+	mine, at := filepath.Join(h, "Applications", keep.Title+".app"), filepath.Join("/Applications", keep.Title+".app")
+	if exists(mine) || syscall.Access("/Applications", 2) != nil || !own(at) && exists(at) {
+		at = mine
+	}
+	if exists(at) || err != nil {
+		return at
+	}
+	out, _ := exec.Command("/usr/bin/mdfind", "kMDItemCFBundleIdentifier == '"+label+"'").Output()
+	for _, p := range strings.Split(string(out), "\n") {
+		if (strings.HasPrefix(p, "/Applications/") || strings.HasPrefix(p, h+"/")) && !strings.Contains(p, "/.Trash/") && !strings.Contains(p, ".app/") && own(p) {
+			_ = keep.WriteFile(note, []byte(p))
+			return p
+		}
+	}
+	return at
+}
+
+// Placed is where Register put the application of a Mac. It is written down, since Spotlight needs a while to find it.
+func Placed() string { return placed }
+
+var placed string
+
+func exists(at string) bool {
+	_, err := os.Stat(at)
+	return err == nil
+}
+
+func own(at string) bool {
+	i, err := os.Stat(at)
+	return err == nil && i.Sys().(*syscall.Stat_t).Uid == uint32(os.Getuid())
+}
+
+// ForgetBrew has Homebrew take AnyOwl off its list, after the person removed it on its page or put it into the Bin. Otherwise Homebrew would say
+// later that it is installed, and install nothing.
+func ForgetBrew() {
+	if brew := brewed(); brew != "" {
+		ctx, end := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer end()
+		c := exec.CommandContext(ctx, brew, "uninstall", "--cask", "--force", keep.Name)
+		c.Env = append(os.Environ(), "HOMEBREW_NO_AUTO_UPDATE=1")
+		_ = c.Run()
+	}
+}
+
+// StillBrewed is what is left to do in a terminal, where Homebrew itself may be what removes AnyOwl just now.
+func StillBrewed() string {
+	if brewed() == "" || os.Getenv("ANYOWL_BY") == "homebrew" {
+		return ""
+	}
+	return "Homebrew still has it on its list. To take it off, run: brew uninstall " + keep.Name
 }
 
 // picture is where a Linux desktop looks for the icon.
@@ -347,19 +401,48 @@ func Register(self string) error {
 		_ = os.WriteFile(picture(), owl, 0o644)
 		return run("xdg-mime", "default", filepath.Base(desktop()), "x-scheme-handler/"+keep.Name)
 	}
-	// On a Mac only an application is given addresses. This is the smallest there is: three lines of AppleScript, made here by the
-	// system's own tool.
 	at := applet()
+	placed = at
 	_ = os.RemoveAll(at)
 	if err := os.MkdirAll(filepath.Dir(at), 0o755); err != nil {
 		return err
 	}
-	script := `property owl : "` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(self) + `"
+	// The one that came along is signed by whoever signed this program, so that the system knows that they belong together. It asks nothing when
+	// it is opened: the person was asked about the download already.
+	if made := os.Getenv(madeApp); made != "" && self == byLine() && run("/usr/bin/ditto", made, at) == nil {
+		_ = run("/usr/bin/xattr", "-d", "-r", "com.apple.quarantine", at)
+		return run(services, "-f", at)
+	}
+	_ = os.RemoveAll(at)
+	return errors.Join(MakeApp(at, self), run(services, "-f", at))
+}
+
+// madeApp says where the application lies that came along with this program: see install.sh, Settle and pack/mac/make.sh.
+const madeApp = "ANYOWL_APP"
+
+// MakeApp makes the application for a Mac that opens the page. Only an application is given the addresses that begin with "AnyOwl:". This is the
+// smallest there is: some lines of AppleScript, put together by the system's own tool. Without a program it is one for everybody: each
+// person has their own in the same place.
+func MakeApp(at, self string) error {
+	program := quote(self)
+	if self == "" || self == byLine() {
+		program = `"$HOME/.local/bin/` + keep.Name + `"`
+	}
+	script := `on send_owl(whatfor)
+	set owl to "` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(program) + `"
+	set found_it to do shell script "if [ -x " & owl & " ]; then echo yes; fi"
+	if found_it is "yes" then
+		do shell script owl & " " & whatfor & " >/dev/null 2>&1"
+	else
+		activate
+		display dialog "` + keep.Title + ` is not installed for your account on this Mac. You find it at github.com/limulidae/AnyOwl" with title "` + keep.Title + `" buttons {"OK"} default button 1
+	end if
+end send_owl
 on run
-	do shell script quoted form of owl & " open >/dev/null 2>&1"
+	send_owl("open")
 end run
 on open location address
-	do shell script quoted form of owl & " link " & quoted form of address & " >/dev/null 2>&1"
+	send_owl("link " & quoted form of address)
 end open location
 `
 	plist := filepath.Join(at, "Contents", "Info.plist")
@@ -375,15 +458,14 @@ end open location
 		run("/usr/bin/plutil", "-replace", "LSUIElement", "-bool", "true", plist),
 		run("/usr/bin/plutil", "-replace", "CFBundleURLTypes", "-json", `[{"CFBundleURLName":"`+keep.Title+`","CFBundleURLSchemes":["`+keep.Name+`"]}]`, plist),
 		run("/usr/bin/codesign", "--force", "--sign", "-", at),
-		run(services, "-f", at),
 	)
 }
 
 func unregister() {
 	if runtime.GOOS == "darwin" {
-		if _, err := os.Stat(applet()); err == nil {
-			_ = run(services, "-u", applet())
-			_ = os.RemoveAll(applet())
+		if at := applet(); exists(at) {
+			_ = run(services, "-u", at)
+			_ = os.RemoveAll(at)
 		}
 		return
 	}

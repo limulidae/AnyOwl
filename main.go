@@ -642,6 +642,8 @@ func install() error {
 	if err := k.SetPaths(paths); err != nil {
 		return err
 	}
+	// The application comes first: a Mac shows its name beside what starts at sign-in.
+	wrong := boot.Register(self)
 	note, err := boot.Install(self)
 	if err != nil {
 		return err
@@ -649,10 +651,10 @@ func install() error {
 	if err := settle(); err != nil {
 		return err
 	}
-	if err := boot.Register(self); err != nil {
-		note += "\nThe AnyOwl button on websites may not work: " + err.Error()
+	if wrong != nil {
+		note += "\nThe AnyOwl button on websites may not work: " + wrong.Error()
 	} else {
-		_ = keep.WriteFile(filepath.Join(home(), "installed"), nil)
+		_ = keep.WriteFile(filepath.Join(home(), "installed"), []byte(boot.Placed()))
 	}
 	fmt.Println("AnyOwl " + note)
 	fmt.Println("Open the AnyOwl page with: " + myself())
@@ -670,7 +672,7 @@ func setUp(quiet bool) error {
 	if err := stop(); err != nil {
 		return err
 	}
-	at, err := boot.Settle()
+	at, err := boot.Settle(update.After)
 	if err != nil {
 		return err
 	}
@@ -690,7 +692,13 @@ func uninstall(all bool) error {
 	if err := stop(); err != nil {
 		return err
 	}
-	return takeOut(all)
+	if err := takeOut(all); err != nil {
+		return err
+	}
+	if more := boot.StillBrewed(); more != "" {
+		fmt.Println(more)
+	}
+	return nil
 }
 
 // takeOut deletes the program itself. Nothing of it runs any more, or it is the last thing that it does.
@@ -922,7 +930,9 @@ func run() error {
 			return nil
 		}
 		boot.Uninstall(true)
-		return takeOut(all)
+		err := takeOut(all)
+		boot.ForgetBrew()
+		return err
 	default:
 	}
 	if again.Load() {

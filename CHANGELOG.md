@@ -10,6 +10,11 @@
 - On Windows there is never more than one AnyOwl. Install it another way, or for everyone, and the older copy goes. Your apps and settings stay.
 - On Windows, an update closes the running AnyOwl first, and opens the page when it is done. If something goes wrong, the old one goes on.
 - On Windows, the line for PowerShell says each step. If another program is in the way, it names it.
+- On a Mac, an old download that you open again no longer takes the place of a newer AnyOwl. You can move AnyOwl into another folder, and it stays.
+- A Mac shows "AnyOwl" and the owl beside what starts when you sign in, and no longer the name of a person.
+- On a Mac that several people use, each has an AnyOwl of their own.
+- After you install it with Homebrew, the command `anyowl` works in every terminal.
+- AnyOwl needs macOS 13 or newer. Before, INSTALL.md said macOS 12.
 
 ## 0.1.1
 

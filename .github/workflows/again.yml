@@ -4,7 +4,7 @@ name: again
 
 on:
   workflow_run:
-    workflows: [test, apple, store, setup, look, public]
+    workflows: [test, apple, mac, store, setup, look, public]
     branches: [main]
     types: [completed]
 

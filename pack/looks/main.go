@@ -4,6 +4,7 @@
 //	go run ./pack/looks windows <version> <folder>   writes looks_windows_amd64.syso and looks_windows_arm64.syso, which go build takes in
 //	go run ./pack/looks mac <file.icns>
 //	go run ./pack/looks ico <file.ico> <size>...
+//	go run ./pack/looks app <AnyOwl.app>             on a Mac: the application that opens the page
 package main
 
 import (
@@ -17,6 +18,7 @@ import (
 	"strconv"
 	"unicode/utf16"
 
+	"github.com/limulidae/AnyOwl/internal/boot"
 	"github.com/limulidae/AnyOwl/internal/keep"
 )
 
@@ -29,8 +31,10 @@ func main() {
 		err = mac(os.Args[2])
 	case len(os.Args) > 3 && os.Args[1] == "ico":
 		err = ico(os.Args[2], os.Args[3:])
+	case len(os.Args) == 3 && os.Args[1] == "app":
+		err = boot.MakeApp(os.Args[2], "")
 	default:
-		err = fmt.Errorf("use: looks windows <version> <folder> | looks mac <file.icns> | looks ico <file.ico> <size>...")
+		err = fmt.Errorf("use: looks windows <version> <folder> | looks mac <file.icns> | looks ico <file.ico> <size>... | looks app <AnyOwl.app>")
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "looks:", err)
