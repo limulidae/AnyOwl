@@ -87,8 +87,9 @@ say "sendkey esc"
 picture 1-desktop
 
 if [ "$system" != fedora ]; then
+  in_ 'snap list snap-store 2>/dev/null; xdg-mime query default application/vnd.debian.binary-package'
   there xdg-open /home/sam/Downloads/anyowl-linux-amd64.deb
-  sleep 40
+  sleep 60
   picture 2-software-centre
   in_ 'ps -u sam -o args= | grep -iE "snap-store|gnome-software|app-center" | grep -v grep | head -3' || true
   if [ -n "${CLICK:-}" ]; then # x,y of its button for installing, seen on the picture before.
