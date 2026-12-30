@@ -70,7 +70,7 @@ if ($what -eq 'all') {
   }
   Step 'code that is built and does not start: the one from before goes on' {
     $was = Ask-It version; $text = Get-Content -Raw "$env:ANYOWL_REPO\main.go"
-    Set-Content -NoNewline "$env:ANYOWL_REPO\main.go" $text.Replace("func run() error {", "func run() error {`n`tos.Exit(3)"); git -C $env:ANYOWL_REPO commit -qam 'It does not start'
+    [IO.File]::WriteAllText("$env:ANYOWL_REPO\main.go", $text.Replace("func run() error {", "func run() error {`n`tos.Exit(3)")); git -C $env:ANYOWL_REPO commit -qam 'It does not start'
     Refused 'from before goes on'
     Until 'the one from before runs' { (Ask-It status) -match ' runs at ' }
     if ((Ask-It version) -ne $was) { throw 'it is another one' }
@@ -93,8 +93,15 @@ function Forget-Both {
   if ((Get-Command git, go -CommandType Application -ErrorAction SilentlyContinue)) { throw 'they are still there' }
 }
 if ($what -eq 'bare') {
-  $is = Newest
-  Step 'without Git and Go, WinGet brings them, and it goes on in the same run' { Msi /i $out; Forget-Both; Line; Is $is 1 }
+  Remove-Item Env:ANYOWL_REPO, Env:GOTOOLCHAIN -ErrorAction SilentlyContinue
+  Step 'without Git and Go, WinGet brings them, and it goes on in the same run: the line and the code as they are out' {
+    Msi /i $out; Forget-Both
+    $line = [regex]::Match((Get-Content -Raw INSTALL.md), 'irm \S+/build\.ps1 \| iex').Value
+    $said = powershell -NoProfile -ExecutionPolicy Bypass -Command "$line; exit `$LASTEXITCODE" 2>&1 | ForEach-Object { "$_".Trim() } | Where-Object { $_ -match '\w{3}' }
+    if ($LASTEXITCODE) { throw ($said -join "`n") }
+    $env:ANYOWL_REPO = $code; $env:Path += ";$env:ProgramFiles\Git\cmd"
+    Is (Newest) 1; $said
+  }
 }
 if ($what -eq 'none') {
   Step 'without Git and without WinGet it says what to do, and the AnyOwl that runs goes on' {
