@@ -68,7 +68,7 @@ click() { say "mouse_move $(($1 * 32767 / 1280)) $(($2 * 32767 / 800))"; sleep 0
 type_() { for k in $(echo "$1" | grep -o .); do say "sendkey $k"; done; }
 in_() { timeout 200 ssh -q -i "$at/key" -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 sam@127.0.0.1 "$@"; }
 # As the desktop would start it, with what a program there is given.
-there() { in_ systemd-run --user --quiet --collect -- "$@"; }
+there() { in_ systemd-run --user --quiet --collect -p KillMode=process -- "$@"; }
 until_() { local n=$1; shift; while ! "$@" >/dev/null 2>&1; do n=$((n - 1)); [ $n -gt 0 ] || return 1; sleep 1; done; }
 desktop() { until_ 120 in_ pgrep -u sam gnome-shell && sleep 15; }
 
@@ -97,12 +97,15 @@ if [ "$system" != fedora ]; then
   fi
   in_ 'pkill -f "[g]nome-software"; pkill -f "[s]nap-store"; true'
   in_ 'sudo apt-get install -y -q ~/Downloads/anyowl-linux-amd64.deb' >/dev/null 2>&1 || no "apt does not install it"
-  say "sendkey esc"; say "sendkey meta_l"; sleep 3; type_ anyowl; sleep 4; picture 3-menu
+  in_ 'dpkg-query -W anyowl; gio info -a standard::name /usr/share/applications/anyowl.desktop | tail -1; gio mime x-scheme-handler/anyowl'
+  sleep 5
+  say "sendkey meta_l-a"; sleep 4; picture 3-programs; say "sendkey esc"; sleep 1; say "sendkey esc"; sleep 2
+  say "sendkey meta_l"; sleep 3; type_ anyowl; sleep 12; picture 3-menu
   say "sendkey ret"
 else
   there env ANYOWL_FROM=/home/sam/0.1.1 sh /home/sam/install.sh
 fi
-runs() { in_ '[ -x /usr/bin/anyowl ] && c=anyowl || c=~/.local/bin/anyowl; $c status' | grep "$1 runs at "; }
+runs() { in_ '[ -x /usr/bin/anyowl ] && c=anyowl || c=~/.local/bin/anyowl; $c status' | grep "AnyOwl $1[^ ]* runs at "; }
 if until_ 30 runs 0.1; then ok "is opened and runs"; else no "does not run after it was opened"; fi
 sleep 20
 picture 4-page
