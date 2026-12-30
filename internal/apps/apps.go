@@ -424,14 +424,22 @@ func (s Store) Remove(id string) (Installed, error) {
 	if err != nil {
 		return a, fail(Disk, err)
 	}
-	defer os.RemoveAll(room)
 	if err := os.Rename(at, filepath.Join(room, "app")); err != nil {
+		_ = os.Remove(room)
 		return a, fail(Open, err)
 	}
 	if err := os.RemoveAll(room); err != nil {
 		if _, e := os.Stat(filepath.Join(room, "app", "app.json")); e == nil && os.Rename(filepath.Join(room, "app"), at) == nil {
 			return a, fail(Open, err)
 		}
+		go func() { // Windows may still look at a program that has just ended.
+			for range 60 {
+				time.Sleep(2 * time.Second)
+				if os.RemoveAll(room) == nil {
+					return
+				}
+			}
+		}()
 	}
 	return a, nil
 }

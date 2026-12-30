@@ -195,10 +195,13 @@ func TestNothingIsInstalled(t *testing.T) {
 		}},
 		"another file": {Changed, func(h *hub) {
 			k := "/get/garden/tea/releases/download/v1/" + file
-			h.says[k] = strings.Replace(h.says[k], h.says[k][4:8], "abcd", 1)
+			h.says[k] = h.says[k][:len(h.says[k])-1] + "\x7f"
 		}},
-		"a longer file":    {Changed, func(h *hub) { h.says["/get/garden/tea/releases/download/v1/"+file] += "x" }},
-		"half of it":       {Offline, func(h *hub) { k := "/get/garden/tea/releases/download/v1/" + file; h.says[k] = h.says[k][:9] }},
+		"a longer file": {Changed, func(h *hub) { h.says["/get/garden/tea/releases/download/v1/"+file] += "x" }},
+		"half of it": {Offline, func(h *hub) {
+			k := "/get/garden/tea/releases/download/v1/" + file
+			h.says[k] = h.says[k][:len(h.says[k])/2]
+		}},
 		"the file is gone": {NoRepo, func(h *hub) { delete(h.says, "/get/garden/tea/releases/download/v1/"+file) }},
 	} {
 		h, s := start(t)

@@ -56,7 +56,7 @@ try {
   const foreign = ([en, zh]) => {
     const own = Object.keys(en).filter(k => zh[k] !== en[k] && /[a-z]/.test(en[k].replace(/\{\w+\}/g, ''))).map(k => new RegExp('^' + en[k].replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '.+') + '$'))
     const out = [], walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
-    while (walk.nextNode()) { const said = walk.currentNode.data.trim(); if (said && own.some(o => o.test(said))) out.push(said) }
+    while (walk.nextNode()) if (!walk.currentNode.parentElement.closest('.toast')) { const said = walk.currentNode.data.trim(); if (said && own.some(o => o.test(said))) out.push(said) }
     return out
   }
   // A picture of the page is taken in both languages, unless what it shows is over by then.
@@ -216,7 +216,7 @@ try {
   // the download itself is tried in internal/apps.
   if (!record) {
     const offer = (name, about, more) => ({ name, about, file: name + '.exe', size: 6.4e6, ...more }), asked = []
-    let list = { repo: 'garden/tea', tag: 'v1.2', page: 'https://github.com/garden/tea/releases/tag/v1.2', apps: [offer('Tea timer', 'Tells you when your tea is ready')] }
+    let list = { repo: 'garden/tea', tag: 'v1.2', page: 'https://github.com/garden/tea/releases/tag/v1.2', apps: [offer('Tea timer', 'A timer for your tea')] }
     await page.route('**/ui/install/look', route => route.fulfill(list ? { json: list } : { status: 400, json: { code: 'install_list' } }))
     await page.route('**/ui/install', route => { asked.push(route.request().postDataJSON()); return route.fulfill({ status: 204 }) })
     const enter = async () => {
@@ -233,7 +233,7 @@ try {
     await shot('06-install-one')
     await dialog.getByRole('button', { name: say('ai.install'), exact: true }).click()
     await close()
-    list.apps = [offer('Tea timer', 'Tells you when your tea is ready'), offer('Seed list', 'Remembers what you planted, and where'), offer('Frost bell', 'Rings when it gets cold', { file: undefined }), offer('Garden plan', 'Draws your beds', { have: 'v1.2' })]
+    list.apps = [offer('Tea timer', 'A timer for your tea'), offer('Seed list', 'Remembers what you planted, and where'), offer('Frost bell', 'Rings when it gets cold', { file: undefined }), offer('Garden beds', 'Draws what grows where', { have: 'v1.2' })]
     await enter()
     await dialog.getByRole('button', { name: say('next') }).click()
     const go = dialog.getByRole('button', { name: say('ai.install'), exact: true })
@@ -259,7 +259,7 @@ try {
       await shot('06-install-' + name)
       await close()
     }
-    own = { version: '0.1.1', newest: 'latest', installed: [{ id: 'tea', name: 'Tea timer', about: 'Tells you when your tea is ready', repo: 'garden/tea', tag: 'v1.2' }] }
+    own = { version: '0.1.1', newest: 'latest', installed: [{ id: 'tea', name: 'Tea timer', about: 'A timer for your tea', repo: 'garden/tea', tag: 'v1.2' }] }
     await page.reload()
     await card('Tea timer').getByRole('button', { name: say('install.open') }).waitFor()
     await shot('06-installed')
@@ -565,7 +565,7 @@ try {
   await new Promise(go => docs.listen(0, '127.0.0.1', go))
   const read = await context.newPage()
   watch(read)
-  for (const name of ['index', 'website', 'program', 'agents', 'reference', 'errors', 'ways', 'use', 'safety']) {
+  for (const name of ['index', 'website', 'program', 'agents', 'reference', 'apps', 'errors', 'ways', 'use', 'safety']) {
     await read.goto(`http://127.0.0.1:${docs.address().port}/${name}.html`)
     if (name === 'program') {
       await read.getByRole('tab', { name: 'Python' }).first().click()

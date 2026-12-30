@@ -47,7 +47,7 @@ jobs:
         shell: bash
         run: |
           for id in Anthropic.ClaudeCode OpenAI.Codex GitHub.Copilot xAI.GrokBuild SST.opencode Anomaly.OpenCode; do
-            winget search --id $id --exact --source winget --disable-interactivity | tee /dev/stderr | grep -E "$id +[0-9]+\.[0-9]+"
+            winget search --id $id --exact --source winget --disable-interactivity | grep -E "$id +[0-9]+\.[0-9]+"
           done
   apps:
     strategy:

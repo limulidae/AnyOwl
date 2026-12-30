@@ -13,6 +13,8 @@
 - **Every page shows which AnyOwl runs,** and so does the menu of the owl by the clock. Press it to see what this version brought. If there is a newer one, it stands beside it.
 - **You see which plan an AI uses, and whose.** Its own program tells it: the plan, the account and the organization, with a link to the company's page for the plan. Only you see that, on your own page. No app gets it.
 - "Everything works" is on the page only when it is true for every AI that you see there.
+- If a key for Gemini is wrong, AnyOwl asks for another one, instead of saying that Gemini does not work.
+- What an update downloaded is deleted when the update is done.
 - On Linux, `sudo apt remove anyowl` takes everything out. Before, each later look for updates complained about AnyOwl.
 - On Linux you can change from the one line to the package. The package goes on with your apps and settings, and no second AnyOwl stays.
 - On a Linux desktop, the buttons that open a window also work after the computer was started again, and in the newer terminal programs.

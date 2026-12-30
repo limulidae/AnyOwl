@@ -68,7 +68,7 @@ func refusal(s Spec, r *http.Response) *Trouble {
 	}
 	t := why(fmt.Sprintf("%s (%d)", said, r.StatusCode))
 	switch {
-	case r.StatusCode == 401 || r.StatusCode == 403:
+	case r.StatusCode == 401 || r.StatusCode == 403 || r.StatusCode == 400 && keyWords.MatchString(said): // Gemini says 400 to a wrong key.
 		t.Code = SignedOut
 	case r.StatusCode == 429 || r.StatusCode == 402:
 		t.Code = Limit
@@ -77,6 +77,8 @@ func refusal(s Spec, r *http.Response) *Trouble {
 	}
 	return t
 }
+
+var keyWords = regexp.MustCompile(`(?i)\bapi.?key\b|authorization header`)
 
 // events reads a stream of server-sent events, one data line at a time.
 func events(r io.Reader, each func([]byte) (bool, *Trouble)) *Trouble {

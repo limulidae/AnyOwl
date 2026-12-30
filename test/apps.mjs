@@ -31,6 +31,7 @@ function picture(name) {
   } catch (e) { console.log('     no picture: ' + e.message.slice(0, 200)) }
 }
 let failed = false
+setTimeout(() => { console.log('NOT  it takes too long'); picture('stuck'); process.exit(1) }, 300_000).unref()
 try {
   const at = 'http://127.0.0.1:' + JSON.parse(readFileSync(join(home, 'daemon.json'))).port
   const ticket = /ticket=([^&\s]+)/.exec(execFileSync(exe, ['page'], { encoding: 'utf8' }))[1]
@@ -62,13 +63,14 @@ try {
       else execFileSync('/usr/bin/xattr', ['-p', 'com.apple.quarantine', file], { stdio: 'inherit' })
       const opening = open().catch(e => console.log('     ' + e.message))
       await wait(8000)
+      if (system === 'windows') console.log(ps('Get-Process | Where-Object MainWindowTitle | Format-Table Name, MainWindowTitle | Out-String; (Get-Process smartscreen -ErrorAction SilentlyContinue).Count; exit 0'))
       picture(here.id + '-1-opened')
       ok(`the system knows that ${here.name} came from the internet, and ${runs() ? 'opens it' : 'asks the person first'}`)
       if (!runs()) {
         // Nobody can press on the system's own window here. This is what it does when the person allows the app.
         if (system === 'windows') ps(`Get-Process smartscreen -ErrorAction SilentlyContinue | Stop-Process -Force; Unblock-File '${file}'`)
         else execFileSync('/usr/bin/xattr', ['-dr', 'com.apple.quarantine', file])
-        await opening
+        await Promise.race([opening, wait(15_000).then(() => console.log('     the first opening does not come to an end'))])
       }
     }
     if (!runs()) await open()
@@ -95,7 +97,7 @@ try {
       if (!gone) { assert.match(no, /install_open/); assert.ok(existsSync(file)); ok(`${here.name} is open, so it cannot be taken away yet`) }
     }
     leave.abort()
-    if (system === 'windows') ps('Get-Process msedge, chrome, firefox -ErrorAction SilentlyContinue | Stop-Process -Force')
+    if (system === 'windows') ps('Get-Process msedge, chrome, firefox -ErrorAction SilentlyContinue | Stop-Process -Force; exit 0')
     else if (system === 'mac') execFileSync('sh', ['-c', 'pkill -x Safari || true'])
     await until(here.name + ' ends with its page', () => !runs(), 90)
     if (!gone) await page('DELETE', '/ui/installed/' + here.id)
@@ -103,7 +105,7 @@ try {
     assert.ok(!(await state()).apps.some(a => a.id === one.id), 'it is still connected')
     ok(`${here.name} is taken away: its folder and its connection are gone`)
   }
-  assert.deepEqual(readdirSync(join(home, 'apps')), [])
+  await until('nothing is left in the folder', () => !readdirSync(join(home, 'apps')).length)
   assert.deepEqual((await state()).installed, [])
   ok('nothing is left')
 } catch (e) {

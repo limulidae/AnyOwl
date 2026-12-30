@@ -258,7 +258,10 @@ func (s *Server) FollowRenewal() {
 	for {
 		r, ago, ok := s.Program.Noted()
 		switch {
-		case !ok || r.To == keep.Version:
+		case !ok:
+			s.Program.Forget() // Nothing is on its way, so nothing of a download that ended halfway is needed.
+			return
+		case r.To == keep.Version:
 			return
 		case r.Code != "":
 			s.showRenewing(renewing{By: r.By, Code: r.Code, Log: s.Program.Log(), Said: r.Said})

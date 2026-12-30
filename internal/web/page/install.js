@@ -25,7 +25,7 @@ function installSheet() {
   const row = a => h('li', { key: a.name },
     h('label', { class: a.file ? '' : 'not' },
       !one && h('input', { type: 'checkbox', checked: picked.has(a.name), disabled: !a.file, onchange: e => { e.target.checked ? picked.add(a.name) : picked.delete(a.name); draw() } }),
-      h('span', { class: 'who' }, h('b', {}, a.name), a.about && h('small', {}, a.about),
+      h('span', { class: 'who' }, !one && h('b', {}, a.name), a.about && h('small', {}, a.about),
         h('small', {}, !a.file ? t('install.not_here') : a.have === offered.tag ? t('install.have') : mib(a.size)))))
   return h('div', { key: 'which' }, h('div', { class: 'back' }, button(icon('left'), installApp, 'icon-button', { 'aria-label': t('back') }), h('h2', {}, one ? t('install.one', { app: offered.apps[0].name }) : t('install.which'))),
     h('p', { class: 'careful' }, t('install.who', { owner })),

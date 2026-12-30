@@ -106,7 +106,7 @@ function aiSheet(id) {
   const a = S.ai.find(x => x.id === id), [kind, words] = aiState(a), s = a.state, last = tried.get(id)
   const change = (name, body) => act(name, () => call('PATCH', '/ui/ai/' + id, body))
   return h('div', { class: 'about' }, h('h2', {}, a.name), h('p', { class: 'from' }, light(kind, words), h('span', {}, uses(a))),
-    s.signedIn && a.way === 'subscription' && (a.account.who || a.manage) && h('p', { class: 'whose' }, h('span', {}, a.account.who, a.account.of && h('small', {}, a.account.of)), a.manage && away_(t('plan.manage'), a.manage)),
+    s.signedIn && a.way === 'subscription' && (a.account.who || a.manage) && h('p', { class: 'whose' }, h('span', {}, h('span', {}, a.account.who), a.account.of && h('small', {}, a.account.of)), a.manage && away_(t('plan.manage'), a.manage)),
     next(a), newer(a),
     ready(a) && a.plans.length > 0 && h('div', { class: 'meters' }, a.plans.map(p => meter(p, true))),
     ready(a) && s.models.length > 0 && h('label', {}, h('span', {}, t('model')), modelPick(a, '', a.model, v => change('model', { model: v }))),

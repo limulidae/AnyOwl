@@ -2,10 +2,10 @@ package apps
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"syscall"
-	"unsafe"
 )
 
 // foreign writes down where a file came from, as every browser does. Windows then looks at the program before it opens it.
@@ -38,14 +38,14 @@ func starts(file string, b []byte) bool {
 	return n == len(b)
 }
 
-var execute = syscall.NewLazyDLL("shell32.dll").NewProc("ShellExecuteW")
-
-// open is a double click: Windows asks what it has to ask.
+// open is a double click. The desktop does it, because the question whether to run a program from the internet would come up behind all
+// other windows if a program asked for it that has no window itself.
 func open(at string) error {
-	w := func(s string) uintptr { p, _ := syscall.UTF16PtrFromString(s); return uintptr(unsafe.Pointer(p)) }
-	// It answers above 32 when it went well. 5 is also the answer when the person said No to Windows.
-	if r, _, err := execute.Call(0, w("open"), w(at), 0, w(filepath.Dir(at)), 1); r <= 32 && r != 5 {
+	explorer := filepath.Join(os.Getenv("SystemRoot"), "explorer.exe")
+	c := exec.Command(explorer)
+	c.SysProcAttr = &syscall.SysProcAttr{CmdLine: `explorer.exe "` + at + `"`}
+	if err := c.Start(); err != nil {
 		return err
 	}
-	return nil
+	return c.Process.Release()
 }

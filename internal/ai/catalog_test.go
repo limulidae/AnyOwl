@@ -3,9 +3,12 @@ package ai
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/limulidae/AnyOwl/adapters"
@@ -57,6 +60,24 @@ func TestCatalog(t *testing.T) {
 		srv.Close()
 		if !slices.Equal(st.Models, one.models) || st.SignedIn != (len(one.models) > 0) || !st.Found {
 			t.Errorf("%s:\n%+v\nnot\n%+v (%v)", name, st.Models, one.models, st.SignedIn)
+		}
+	}
+}
+
+// A key that the company does not know is the person's to put right, however the company says so.
+func TestRefusal(t *testing.T) {
+	for said, want := range map[string]string{
+		`400 [{"error":{"message":"API key not valid. Please pass a valid API key."}}]`: SignedOut,
+		`400 [{"error":{"message":"Missing or invalid Authorization header."}}]`:        SignedOut,
+		`400 {"error":{"message":"The model does not exist."}}`:                         Down,
+		`401 <!doctype html><title>No</title>`:                                          SignedOut,
+		`402 {"message":"Your credit is used up."}`:                                     Limit,
+		`500 {"detail":"Something went wrong."}`:                                        Down,
+	} {
+		status, body, _ := strings.Cut(said, " ")
+		n, _ := strconv.Atoi(status)
+		if got := refusal(Spec{}, &http.Response{StatusCode: n, Body: io.NopCloser(strings.NewReader(body))}); got.Code != want {
+			t.Errorf("%s is %s, not %s", said, got.Code, want)
 		}
 	}
 }

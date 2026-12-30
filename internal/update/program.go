@@ -320,4 +320,8 @@ func (p Program) WriteLog(to, code string, wrote ...string) {
 	_ = keep.WriteFile(p.Log(), []byte(text))
 }
 
-func (p Program) Forget() { _ = os.Remove(p.renewed()) }
+// Forget is for when an update is over: the note goes, and what was downloaded for it.
+func (p Program) Forget() {
+	_ = os.Remove(p.renewed())
+	_ = os.RemoveAll(p.Place())
+}

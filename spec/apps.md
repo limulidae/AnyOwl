@@ -50,4 +50,4 @@ If the file names one app, there is nothing to choose. If it names more, the per
 
 Nothing runs until the person opens it. AnyOwl compares each file with the checksum that GitHub gives for it. Windows and macOS check the app as they check every download, and AnyOwl does not switch that off or go round it. Sign your app if you can.
 
-An installed app has no more rights than any other. It [asks for permission](README.md#1-connect-once) the first time it wants an answer.
+An installed app has no more rights than any other. It [asks for permission](../spec/README.md#1-connect-once) the first time it wants an answer.
