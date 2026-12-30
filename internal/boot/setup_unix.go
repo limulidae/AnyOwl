@@ -66,8 +66,32 @@ func ShowApps() error { return errors.New("only on Windows") }
 
 // Next goes on as the newer version that lies here now. On a Mac there is none.
 func Next() {
-	if managed {
+	if alone {
+		if err := errors.Join(atSignIn(byAPT), Register(byAPT)); err != nil {
+			return
+		}
+		_ = run("systemctl", "--user", "daemon-reload")
+		_ = os.Remove(byLine())
+	}
+	if managed || alone {
 		_ = syscall.Exec(byAPT, []string{byAPT, "run"}, os.Environ())
+	}
+}
+
+// Starts tells whether this very program is the one that starts at sign-in.
+func Starts(self string) bool {
+	for _, at := range []string{unit(), autostart()} {
+		if b, err := os.ReadFile(at); err == nil {
+			return strings.Contains(string(b), self)
+		}
+	}
+	return false
+}
+
+// forgetOther removes the copy that install.sh put here before the package came. A terminal would go on finding that one first.
+func forgetOther() {
+	if i, err := os.Lstat(byLine()); managed && err == nil && i.Mode().IsRegular() {
+		_ = os.Remove(byLine())
 	}
 }
 

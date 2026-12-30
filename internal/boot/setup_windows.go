@@ -156,3 +156,6 @@ func Next() {
 		_ = Detach(at, "run")
 	}
 }
+
+// Starts is for Linux, where a package and install.sh can each bring a copy.
+func Starts(string) bool { return true }

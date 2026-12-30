@@ -336,7 +336,7 @@ func page(site, code string) (string, error) {
 
 func show(site, code string) error {
 	// A package is installed for the whole computer. What belongs to this person is put into place when they open it.
-	if _, err := os.Stat(filepath.Join(home(), "installed")); err != nil && boot.Managed() {
+	if _, err := os.Stat(filepath.Join(home(), "installed")); boot.Managed() && (err != nil || !boot.Starts("/usr/bin/"+keep.Name)) {
 		if err := install(); err != nil {
 			return err
 		}

@@ -53,11 +53,27 @@ var managed = func() bool {
 	return err == nil && runtime.GOOS == "linux" && self == byAPT
 }()
 
-// Newer tells whether the package manager has put another version here since this one started.
+// alone tells whether install.sh put this program here, on Linux.
+var alone = func() bool {
+	self, err := Self()
+	return err == nil && runtime.GOOS == "linux" && self == byLine()
+}()
+
+// byLine is where install.sh puts it.
+func byLine() string {
+	h, _ := os.UserHomeDir()
+	if real, err := filepath.EvalSymlinks(h); err == nil {
+		h = real
+	}
+	return filepath.Join(h, ".local", "bin", keep.Name)
+}
+
+// Newer tells whether the package manager has put another version here since this one started. It also has done so when it brought AnyOwl to a
+// person who had it from install.sh: the one that gets its updates with the system is the one to go on with.
 var Newer = func() func() bool {
 	was, err := os.Stat(byAPT)
 	return func() bool {
 		is, e := os.Stat(byAPT)
-		return managed && err == nil && e == nil && !os.SameFile(was, is)
+		return e == nil && (alone || managed && err == nil && !os.SameFile(was, is))
 	}
 }()

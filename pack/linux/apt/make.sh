@@ -5,7 +5,7 @@
 # on GitHub, and a package that a person installs once tells APT to look there. So AnyOwl gets its updates together with the system.
 # Without the secret it says so, and the packages bring no updates. The address is another one only in the test.
 set -eu
-version=$1 from=${2:-https://github.com/limulidae/AnyOwl/releases/latest/download}
+version=$1 from=${2:-https://github.com/limulidae/AnyOwl/releases}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 go build -o "$tmp/sign" ./pack/sign
@@ -33,8 +33,8 @@ END
   if [ -f "$tmp/anyowl.asc" ]; then
     mkdir -p "$at/usr/share/keyrings" "$at/etc/apt/sources.list.d"
     cp "$tmp/anyowl.asc" "$at/usr/share/keyrings/"
-    printf 'Types: deb\nURIs: %s\nSuites: /\nSigned-By: /usr/share/keyrings/anyowl.asc\n' "$from" > "$at/etc/apt/sources.list.d/anyowl.sources"
-    echo /etc/apt/sources.list.d/anyowl.sources > "$at/DEBIAN/conffiles"
+    # Not named as a file that people change: it would stay when AnyOwl is removed, without its key, and APT would complain from then on.
+    printf 'Types: deb\nURIs: %s\nSuites: latest/download/\nSigned-By: /usr/share/keyrings/anyowl.asc\n' "$from" > "$at/etc/apt/sources.list.d/anyowl.sources"
   fi
   # A Debian version may not have a "-" before the part that says what came earlier.
   cat > "$at/DEBIAN/control" <<END
@@ -60,8 +60,12 @@ done
 cd dist
 if [ -f "$tmp/anyowl.asc" ]; then
   : > Packages
+  # Each package is named twice, and APT takes the name that it finds. The first one stays where it is when there is a newer version, so a
+  # computer that has not looked for a while still gets what its list says. The second one is for the packages 0.1.0 and 0.1.1.
   for f in anyowl-linux-*.deb; do
-    { dpkg-deb --field "$f"; echo "Filename: $f"; echo "Size: $(stat -c %s "$f")"; echo "SHA256: $(sha256sum "$f" | cut -d' ' -f1)"; echo; } >> Packages
+    for name in "download/v$version/$f" "$f"; do
+      { dpkg-deb --field "$f"; echo "Filename: $name"; echo "Size: $(stat -c %s "$f")"; echo "SHA256: $(sha256sum "$f" | cut -d' ' -f1)"; echo; } >> Packages
+    done
   done
   {
     printf 'Origin: AnyOwl\nLabel: AnyOwl\nDate: %s\nArchitectures: amd64 arm64\nSHA256:\n' "$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S UTC')"

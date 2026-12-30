@@ -1,5 +1,12 @@
 # What is new
 
+## 0.1.2
+
+- On Linux, `sudo apt remove anyowl` takes everything out. Before, each later look for updates complained about AnyOwl.
+- On Linux you can change from the one line to the package. The package goes on with your apps and settings, and no second AnyOwl stays.
+- On a Linux desktop, the buttons that open a window also work after the computer was started again, and in the newer terminal programs.
+- AnyOwl also starts when you sign in to a Linux desktop without systemd.
+
 ## 0.1.1
 
 - AnyOwl is navy blue now, instead of green. The owl stays yellow.

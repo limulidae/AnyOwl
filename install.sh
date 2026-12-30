@@ -20,6 +20,16 @@ main() {
     aarch64 | arm64) arch=arm64 ;;
     *) fail "there is no version for $(uname -m)" ;;
   esac
+  if [ $os = linux ] && [ "$(id -u)" = 0 ] && [ "${SUDO_USER:-root}" != root ]; then
+    fail "run this line without sudo. AnyOwl is installed only for your own account, and needs no administrator."
+  fi
+  if [ $os = linux ] && [ -x /usr/bin/anyowl ]; then
+    say "AnyOwl is already here, and gets its updates together with your system. Nothing was downloaded."
+    /usr/bin/anyowl install
+    rm -f "$HOME/.local/bin/anyowl" # What this script put here before the system had it.
+    [ -n "${ANYOWL_NO_BROWSER:-}" ] || /usr/bin/anyowl open
+    return
+  fi
   # In a terminal under Rosetta, uname reports the wrong processor.
   if [ $os = darwin ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" = 1 ]; then arch=arm64; fi
 

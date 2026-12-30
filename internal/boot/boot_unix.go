@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -35,8 +36,42 @@ func HasScreen() bool {
 	if runtime.GOOS == "darwin" {
 		return os.Getenv("SSH_CONNECTION") == ""
 	}
+	session()
 	return os.Getenv("DISPLAY") != "" || os.Getenv("WAYLAND_DISPLAY") != ""
 }
+
+// session finds the person's desktop. At sign-in systemd starts AnyOwl before the desktop is there, so it asks systemd again each time.
+var session = func() func() {
+	alone := os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == ""
+	var mu sync.Mutex
+	var asked time.Time
+	return func() {
+		mu.Lock()
+		defer mu.Unlock()
+		if !alone || runtime.GOOS != "linux" || time.Since(asked) < 5*time.Second {
+			return
+		}
+		asked = time.Now()
+		out, err := exec.Command("systemctl", "--user", "show-environment").Output()
+		if err != nil {
+			return
+		}
+		now := map[string]string{"DISPLAY": "", "WAYLAND_DISPLAY": "", "XAUTHORITY": "", "XDG_CURRENT_DESKTOP": "", "XDG_SESSION_TYPE": ""}
+		for _, l := range strings.Split(string(out), "\n") {
+			k, v, _ := strings.Cut(l, "=")
+			if _, ok := now[k]; ok && !strings.HasPrefix(v, "$") { // What begins so is written for a shell, and none of these ever has to be.
+				now[k] = v
+			}
+		}
+		for k, v := range now {
+			if v == "" {
+				_ = os.Unsetenv(k)
+			} else {
+				_ = os.Setenv(k, v)
+			}
+		}
+	}
+}()
 
 func open(address string) error {
 	if !HasScreen() {
@@ -63,7 +98,19 @@ func open(address string) error {
 		go func() { _ = c.Wait() }()
 		return nil
 	}
-	return start("xdg-open", address)
+	c := exec.Command("xdg-open", address)
+	if err := c.Start(); err != nil {
+		return err
+	}
+	// Without a browser it soon says so. With one it may stay for as long as the browser is open.
+	over := make(chan error, 1)
+	go func() { over <- c.Wait() }()
+	select {
+	case err := <-over:
+		return err
+	case <-time.After(3 * time.Second):
+		return nil
+	}
 }
 
 // Terminal runs a command in a window the person sees.
@@ -86,7 +133,8 @@ func Terminal(command string, path []string) error {
 	if runtime.GOOS == "darwin" {
 		return start("/usr/bin/open", "-a", "Terminal", f.Name())
 	}
-	for _, t := range [][]string{{"x-terminal-emulator", "-e"}, {"gnome-terminal", "--"}, {"konsole", "-e"}, {"xfce4-terminal", "-x"}, {"xterm", "-e"}} {
+	for _, t := range [][]string{{"x-terminal-emulator", "-e"}, {"xdg-terminal-exec"}, {"ptyxis", "--new-window", "--"}, {"gnome-terminal", "--"}, {"kgx", "--"}, {"konsole", "-e"},
+		{"xfce4-terminal", "-x"}, {"mate-terminal", "-x"}, {"lxterminal", "-e"}, {"qterminal", "-e"}, {"ghostty", "-e"}, {"alacritty", "-e"}, {"kitty"}, {"foot"}, {"xterm", "-e"}} {
 		if p, err := exec.LookPath(t[0]); err == nil {
 			return start(p, append(t[1:], "bash", f.Name())...)
 		}
@@ -150,7 +198,49 @@ func run(name string, args ...string) error {
 }
 
 func hasSystemd() bool {
+	// After "su" the way to it is not named, though it may be there.
+	if at := fmt.Sprintf("/run/user/%d", os.Getuid()); os.Getenv("XDG_RUNTIME_DIR") == "" {
+		if _, err := os.Stat(filepath.Join(at, "bus")); err == nil {
+			_ = os.Setenv("XDG_RUNTIME_DIR", at)
+		}
+	}
 	return exec.Command("systemctl", "--user", "show-environment").Run() == nil
+}
+
+// autostart is for a desktop on a Linux without systemd.
+func autostart() string {
+	return filepath.Join(filepath.Dir(filepath.Dir(filepath.Dir(unit()))), "autostart", keep.Name+".desktop")
+}
+
+// atSignIn writes down that this program starts when the person signs in to Linux. It starts nothing now.
+func atSignIn(self string) error {
+	at, text := unit(), "[Unit]\nDescription="+keep.Title+": lets apps use your own AI, as far as you allow\nAfter=network-online.target\nConditionFileIsExecutable="+strings.ReplaceAll(self, "%", "%%")+"\nStartLimitIntervalSec=300\nStartLimitBurst=5\n\n[Service]\nExecStart=\""+strings.NewReplacer(`\`, `\\`, `"`, `\"`, "%", "%%", "$", "$$").Replace(self)+"\" run\nRestart=on-failure\nRestartSec=5\n\n[Install]\nWantedBy=default.target\n"
+	if _, err := os.Stat("/run/systemd/system"); err != nil {
+		at, text = autostart(), entry(self, "run")+"NoDisplay=true\n"
+	}
+	if err := os.MkdirAll(filepath.Dir(at), 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(at, []byte(text), 0o644); err != nil || at != unit() {
+		return err
+	}
+	// This is what "systemctl enable" does, and it is done also where nobody is signed in who could be asked.
+	link := filepath.Join(filepath.Dir(at), "default.target.wants", filepath.Base(at))
+	if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+		return err
+	}
+	_ = os.Remove(link)
+	return os.Symlink(at, link)
+}
+
+// entry is AnyOwl in the list of programs of a Linux desktop. When the program is gone, the desktop leaves it out.
+func entry(self, args string) string {
+	exe := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "`", "\\`", "$", `\$`, "%", "%%").Replace(self)
+	// Without quotes where they are not needed: xdg-open, where there is no desktop to do it, takes them for a part of the name.
+	if strings.ContainsAny(exe, " \t\"'\\><~|&;$*?#()`") {
+		exe = `"` + exe + `"`
+	}
+	return "[Desktop Entry]\nType=Application\nName=" + keep.Title + "\nComment=Lets apps use your own AI, as far as you allow\nExec=" + exe + " " + args + "\nTryExec=" + strings.ReplaceAll(self, `\`, `\\`) + "\nIcon=" + keep.Name + "\nTerminal=false\nCategories=Utility;\n"
 }
 
 // Install has the daemon start when the person signs in, and starts it. It gives a line on what it did.
@@ -189,20 +279,23 @@ func Install(self string) (string, error) {
 		}
 		return "is running. It will start by itself the next time you sign in to the desktop", nil
 	}
+	if err := atSignIn(self); err != nil {
+		return "", err
+	}
+	forgetOther()
 	if !hasSystemd() {
 		if err := Detach(self, "run"); err != nil {
 			return "", err
 		}
-		return "is running, but this system has no systemd for users. After a restart of the computer, run `" + keep.Name + "` again", nil
+		if _, err := os.Stat("/run/systemd/system"); err == nil {
+			return "is running, and starts when you sign in (" + unit() + ")", nil
+		}
+		if HasScreen() {
+			return "is running, and starts when you sign in to the desktop (" + autostart() + ")", nil
+		}
+		return "is running, but this system has no systemd. After a restart of the computer, run: " + self + " start", nil
 	}
-	text := "[Unit]\nDescription=" + keep.Title + ": lets apps use your own AI, as far as you allow\nAfter=network-online.target\nStartLimitIntervalSec=300\nStartLimitBurst=5\n\n[Service]\nExecStart=\"" + strings.ReplaceAll(self, `"`, `\"`) + "\" run\nRestart=on-failure\nRestartSec=5\n\n[Install]\nWantedBy=default.target\n"
-	if err := os.MkdirAll(filepath.Dir(unit()), 0o755); err != nil {
-		return "", err
-	}
-	if err := os.WriteFile(unit(), []byte(text), 0o644); err != nil {
-		return "", err
-	}
-	if err := errors.Join(run("systemctl", "--user", "daemon-reload"), run("systemctl", "--user", "enable", keep.Name), run("systemctl", "--user", "restart", keep.Name)); err != nil {
+	if err := errors.Join(run("systemctl", "--user", "daemon-reload"), run("systemctl", "--user", "restart", keep.Name)); err != nil {
 		return "", err
 	}
 	note := "is running, and starts when you sign in (" + unit() + ")"
@@ -243,13 +336,7 @@ func Register(self string) error {
 		if _, err := exec.LookPath("xdg-mime"); err != nil {
 			return nil // No desktop here.
 		}
-		exe := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "`", "\\`", "$", `\$`, "%", "%%").Replace(self)
-		// Without quotes where they are not needed: xdg-open, where there is no desktop to do it, takes them for a part of the name.
-		quoted := exe
-		if strings.ContainsAny(exe, " \t\"'\\><~|&;$*?#()`") {
-			quoted = `"` + exe + `"`
-		}
-		text := "[Desktop Entry]\nType=Application\nName=" + keep.Title + "\nComment=Lets apps use your own AI, as far as you allow\nExec=" + quoted + " link %u\nIcon=" + keep.Name + "\nTerminal=false\nCategories=Utility;\nMimeType=x-scheme-handler/" + keep.Name + ";\n"
+		text := entry(self, "link %u") + "MimeType=x-scheme-handler/" + keep.Name + ";\n"
 		if err := os.MkdirAll(filepath.Dir(desktop()), 0o755); err != nil {
 			return err
 		}
@@ -334,12 +421,14 @@ func Uninstall(itself bool) {
 		_ = os.Remove(agent())
 		return
 	}
+	_ = os.Remove(autostart())
 	if _, err := os.Stat(unit()); err == nil {
 		how := []string{"--user", "disable", "--now", keep.Name}
 		if itself {
 			how = []string{"--user", "disable", keep.Name}
 		}
 		_ = run("systemctl", how...)
+		_ = os.Remove(filepath.Join(filepath.Dir(unit()), "default.target.wants", filepath.Base(unit())))
 		_ = os.Remove(unit())
 		_ = run("systemctl", "--user", "daemon-reload")
 	}

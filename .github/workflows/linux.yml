@@ -1,0 +1,42 @@
+# The one line on many kinds of Linux: installed as a person without an administrator's rights, started again, brought up to date, taken out.
+name: linux
+
+on:
+  push:
+    branches: [main]
+    paths: [install.sh, internal/boot/**, main.go, pack/build.sh, test/linux.sh, .github/workflows/linux.yml]
+  schedule:
+    - cron: "17 7 * * 1"
+  workflow_dispatch:
+    inputs:
+      public:
+        description: Take what is out now, instead of the newest code
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    concurrency:
+      group: linux-${{ matrix.os }}-${{ github.ref }}-${{ github.event_name }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      # Once a week it is about the files that are out: the systems change, and nobody would notice otherwise.
+      - run: PUBLIC=${WHICH:+$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name | ltrimstr("v")')} sh test/linux.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WHICH: ${{ (inputs.public || github.event_name == 'schedule') && 'public' || '' }}
