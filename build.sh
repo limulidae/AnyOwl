@@ -90,12 +90,14 @@ main() {
 
   # In the place of the one that is there. The old one waits beside it until the new one runs.
   runs() { i=0; while [ $i -lt 80 ]; do if "$owl" status 2>/dev/null | grep -q ' runs at '; then return; fi; sleep 0.25; i=$((i + 1)); done; return 1; }
+  # Linux does not start what was started five times within five minutes, unless it is told to forget that.
+  again() { if [ $os = linux ] && has systemctl; then systemctl --user reset-failed anyowl >/dev/null 2>&1 || true; fi; "$owl" install >/dev/null; }
   if [ -x "$owl" ]; then cp -p "$owl" "$to/.anyowl.old"; fi
   mv "$to/.anyowl.new" "$owl"
-  if ! { "$owl" install >/dev/null && runs; }; then
+  if ! { again && runs; }; then
     if [ -x "$to/.anyowl.old" ]; then
       "$owl" stop >/dev/null 2>&1 || true
-      mv "$to/.anyowl.old" "$owl"; "$owl" install >/dev/null || true
+      mv "$to/.anyowl.old" "$owl"; again || true
       fail "The new one did not work, and your AnyOwl from before goes on."
     fi
     fail "It does not start. To see why: $owl run"
