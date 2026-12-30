@@ -1,0 +1,58 @@
+# By hand: what happens on Windows when AnyOwl comes in one way and then in another, with the files that are out. It says what it finds, and
+# writes pictures of the screen into the log.
+name: windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        type: choice
+        options: [all, mix, winget, people, warnings]
+      old:
+        default: 0.1.0
+      new:
+        default: 0.1.1
+
+permissions:
+  contents: read
+
+jobs:
+  ways:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-latest, windows-11-arm]
+        what: ${{ fromJSON(inputs.what == 'all' && '["mix", "winget", "people", "warnings"]' || format('["{0}"]', inputs.what)) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: matrix.what == 'mix'
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: The package for the Store
+        if: matrix.what == 'mix'
+        shell: bash
+        run: sh pack/build.sh "$NEW" && pwsh pack/windows/store/make.ps1 "$NEW" && mkdir /tmp/store && mv dist/*.msixbundle /tmp/store && rm -rf dist
+        env:
+          NEW: ${{ inputs.new }}
+          TARGETS: windows/amd64 windows/arm64
+      - name: The files that are out
+        shell: bash
+        run: |
+          for v in "old $OLD" "new $NEW"; do
+            mkdir -p "dist/${v% *}"
+            for f in AnyOwl-x64.msi AnyOwl-arm64.msi SHA256SUMS; do curl -fsSL -o "dist/${v% *}/$f" "https://github.com/$GITHUB_REPOSITORY/releases/download/v${v#* }/$f"; done
+          done
+          if [ -d /tmp/store ]; then mv /tmp/store dist/; fi
+        env:
+          OLD: ${{ inputs.old }}
+          NEW: ${{ inputs.new }}
+      - run: pwsh -NoProfile -File test/ways.ps1 $env:WHAT
+        shell: pwsh
+        env:
+          WHAT: ${{ matrix.what }}
