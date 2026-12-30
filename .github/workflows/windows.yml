@@ -7,7 +7,7 @@ on:
     inputs:
       what:
         type: choice
-        options: [all, mix, winget, people, warnings]
+        options: [all, mix, winget, people, warnings, smart]
       old:
         default: 0.1.0
       new:
@@ -22,7 +22,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-2022, windows-latest, windows-11-arm]
-        what: ${{ fromJSON(inputs.what == 'all' && '["mix", "winget", "people", "warnings"]' || format('["{0}"]', inputs.what)) }}
+        what: ${{ fromJSON(inputs.what == 'all' && '["mix", "winget", "people", "warnings", "smart"]' || format('["{0}"]', inputs.what)) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:

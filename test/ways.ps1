@@ -2,6 +2,7 @@
 # dist/old and dist/new hold the .msi of two versions, dist/store the package for the Store of the newer one.
 param([string]$what = 'mix')
 $ErrorActionPreference = 'Stop'
+Import-Module Appx -UseWindowsPowerShell -WarningAction SilentlyContinue
 if (-not $env:CI) { throw 'this is for a computer that may be thrown away' }
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $as = if ([Environment]::GetEnvironmentVariable('PROCESSOR_ARCHITECTURE', 'Machine') -eq 'ARM64') { 'arm64' } else { 'x64' }
@@ -28,14 +29,17 @@ function State($title) {
     if (Test-Path "${r}:\Software\AnyOwl") { "   ${r}\Software\AnyOwl: $((Get-Item "${r}:\Software\AnyOwl").GetValueNames() -join ' ')" }
   }
   Get-Process anyowl* -ErrorAction SilentlyContinue | ForEach-Object { "   runs: $($_.Id) $($_.Path)" }
-  foreach ($e in "$mine\anyowl.exe", "$all\anyowl.exe", $alias) { if (Test-Path $e) { "   there: $e = $(cmd /c "`"$e`" version 2>&1") / $(@(cmd /c "`"$e`" status 2>&1")[0])" } }
+  $ErrorActionPreference = 'Continue'
+  foreach ($e in "$mine\anyowl.exe", "$all\anyowl.exe", $alias) { if (Test-Path $e) { "   there: $e = $(& $e version 2>&1) / $(@(& $e status 2>&1)[0])" } }
+  if (Test-Path "$env:LOCALAPPDATA\Packages\AnyOwl*") { "   Packages: $((Get-ChildItem "$env:LOCALAPPDATA\Packages\AnyOwl*").Name)" }
+  if (Test-Path "$env:LOCALAPPDATA\Microsoft\WindowsApps\AnyOwl*") { "   WindowsApps: $((Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WindowsApps\AnyOwl*").Name)" }
   Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs", "$env:ProgramData\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter '*nyOwl*' | ForEach-Object { "   menu: $($_.FullName)" }
   foreach ($t in 'User', 'Machine') { [Environment]::GetEnvironmentVariable('PATH', $t) -split ';' | Where-Object { $_ -match 'AnyOwl' } | ForEach-Object { "   PATH ${t}: $_" } }
   if (Test-Path "$env:USERPROFILE\.anyowl") { "   .anyowl: $((Get-ChildItem "$env:USERPROFILE\.anyowl" -Force | ForEach-Object Name) -join ' ')" }
 }
 function Clean {
   foreach ($l in Listed) { Msi /x $l.PSChildName /qn }
-  Get-AppxPackage *AnyOwl* | Remove-AppxPackage
+  Get-AppxPackage *AnyOwl* | ForEach-Object { Remove-AppxPackage $_.PackageFullName }
   Start-Sleep 3
   Get-Process anyowl* -ErrorAction SilentlyContinue | Stop-Process -Force
   Start-Sleep 1
@@ -80,38 +84,49 @@ if ($what -eq 'mix') {
   Store; Open-Store; State 'the package'
   Msi /i "`"$new`"" /qn; State 'and the .msi'
   One-Line "$PWD\dist\new"; State 'and install.ps1'
-  Get-AppxPackage *AnyOwl* | Remove-AppxPackage; Start-Sleep 60; State 'the package is removed (after 60 s)'
+  Get-AppxPackage *AnyOwl* | ForEach-Object { Remove-AppxPackage $_.PackageFullName }; Start-Sleep 60; State 'the package is removed (after 60 s)'
   Clean; State 'nothing is left'
 }
 if ($what -eq 'winget') {
-  Set-Location $PWD
+  if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+    Install-Module Microsoft.WinGet.Client -Force -Scope CurrentUser; Repair-WinGetPackageManager -AllUsers
+    $env:Path += ";$env:LOCALAPPDATA\Microsoft\WindowsApps"
+  }
   winget --version
-  $give = Start-Process node -PassThru -NoNewWindow -ArgumentList '-e', '"require(''http'').createServer((q,r)=>require(''fs'').createReadStream(''dist''+q.url).on(''error'',()=>r.writeHead(404).end()).pipe(r)).listen(8123,''127.0.0.1'')"'
+  $node = (Get-Command node).Source
+  $give = Start-Process $node -PassThru -NoNewWindow -ArgumentList '-e', '"require(''http'').createServer((q,r)=>require(''fs'').createReadStream(''dist''+q.url).on(''error'',()=>r.writeHead(404).end()).pipe(r)).listen(8123,''127.0.0.1'')"'
   New-Item -Force HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Associations | New-ItemProperty -Name LowRiskFileTypes -Value '.msi' | Out-Null
-  function Ask { $p = Start-Process cmd -PassThru -WindowStyle Hidden -ArgumentList "/c winget.exe $args --disable-interactivity > `"$env:TEMP\said.txt`" 2>&1 < nul"; $null = $p.Handle; if (-not $p.WaitForExit(150000)) { Picture 'winget'; 'DOES NOT END' }; "winget $args : $($p.ExitCode)"; Get-Content "$env:TEMP\said.txt" | Where-Object { $_ -match '\w{3}' -and $_ -notmatch '[█▒]' } | ForEach-Object { "   > $_" } }
-  Ask settings --enable LocalManifestFiles
+  function Ask { $p = Start-Process cmd -PassThru -WindowStyle Hidden -ArgumentList "/c winget.exe $args --disable-interactivity > `"$env:TEMP\said.txt`" 2>&1 < nul"; $null = $p.Handle; if (-not $p.WaitForExit(150000)) { Picture 'winget'; 'DOES NOT END' }; "winget $args : $($p.ExitCode)"; Get-Content "$env:TEMP\said.txt" | Where-Object { $_ -match '\w{3}' -and $_ -notmatch '[█▒]|^\s*\d+ .B|licensed to you|Microsoft is not' } | ForEach-Object { "   > $_" } }
   foreach ($v in 'old', 'new') { # make.sh takes the checksums of what lies in dist.
     Copy-Item "dist\$v\*.msi" dist; & "$env:ProgramFiles\Git\bin\bash.exe" pack/windows/winget/make.sh $(if ($v -eq 'old') { '0.1.0' } else { '0.1.1' }) "http://127.0.0.1:8123/$v"; Move-Item dist\winget "dist\winget-$v"
   }
+  $c = New-SelfSignedCertificate -DnsName localhost -CertStoreLocation Cert:\LocalMachine\My
+  Export-PfxCertificate -Cert $c -FilePath dist\t.pfx -Password (ConvertTo-SecureString test -AsPlainText -Force) | Out-Null
+  Export-Certificate -Cert $c -FilePath dist\t.cer | Out-Null; Import-Certificate dist\t.cer -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+  function Offer { if ($script:source) { Stop-Process $script:source -Force; Start-Sleep 1 }; $script:source = Start-Process $node -PassThru -NoNewWindow -RedirectStandardOutput "dist\asked-$($args.Count).txt" -ArgumentList (@('test/winget-source.mjs', '8443', 'dist/t.pfx') + $args); Start-Sleep 2 }
+  Offer dist/winget-old
+  Ask source remove --name msstore; Ask source remove --name winget
+  Ask source add --name test --arg https://localhost:8443/api --type Microsoft.Rest --accept-source-agreements
   $yes = '--accept-package-agreements', '--accept-source-agreements'
-  '#### 1 installed by WinGet, updated by WinGet'
-  Ask install --manifest dist\winget-old @yes; State 'old by WinGet'
-  Ask install --manifest dist\winget-old @yes; State 'the same again'
-  Ask upgrade --manifest dist\winget-new @yes; State 'updated by WinGet'
-  Ask list --name AnyOwl --accept-source-agreements
-  Clean
-  '#### 2 the .msi by hand, then WinGet'
-  Msi /i "`"$old`"" /qn
-  Ask install --manifest dist\winget-new @yes; State 'only for me, then WinGet'
-  Clean
-  Msi /i "`"$old`"" ALLUSERS=1 /qb-!
-  Ask install --manifest dist\winget-new @yes; State 'for everyone, then WinGet'
-  Clean
-  Msi /i "`"$old`"" /qn
-  Ask install --manifest dist\winget-new --scope machine @yes; State 'only for me, then WinGet for everyone'
-  Ask uninstall --name AnyOwl --accept-source-agreements; State 'and WinGet takes it out'
-  Clean; State 'nothing is left'
-  Stop-Process $give -Force
+  foreach ($scope in '', '--scope machine') {
+    "#### 1 WinGet, and later WinGet again: $scope"
+    Offer dist/winget-old
+    Ask install limulidae.AnyOwl $scope @yes; Ask list limulidae.AnyOwl; State 'old by WinGet'
+    Offer dist/winget-old dist/winget-new
+    Ask upgrade; Ask upgrade limulidae.AnyOwl @yes; State 'updated by WinGet'
+    Ask uninstall limulidae.AnyOwl; State 'taken out by WinGet'
+    Clean
+  }
+  foreach ($as in '/qn', 'ALLUSERS=1 /qb-!') {
+    "#### 2 the .msi by hand, and later WinGet: $as"
+    Msi /i "`"$old`"" $as; Ask list; Ask install limulidae.AnyOwl @yes; State 'installed by WinGet'
+    Clean
+    Msi /i "`"$old`"" $as; Ask upgrade --all @yes; State 'everything updated by WinGet'
+    Clean
+  }
+  State 'nothing is left'
+  Get-Content dist\asked-2.txt | Select-Object -First 20
+  Stop-Process $give, $source -Force
 }
 if ($what -eq 'people') {
   $rule = 'HKLM:\Software\Policies\Microsoft\Windows\Installer'; New-Item -Force $rule | New-ItemProperty -Name DisableMSI -Value 0 | Out-Null
@@ -119,11 +134,11 @@ if ($what -eq 'people') {
   Copy-Item install.ps1 C:\shared; Copy-Item -Recurse dist\old C:\shared; Copy-Item -Recurse dist\new C:\shared
   @'
 $env:ANYOWL_NO_BROWSER = '1'
-$env:USERPROFILE = [Environment]::GetFolderPath('UserProfile'); $env:LOCALAPPDATA = [Environment]::GetFolderPath('LocalApplicationData'); $env:APPDATA = [Environment]::GetFolderPath('ApplicationData')
+$env:USERPROFILE = [Environment]::GetFolderPath('UserProfile'); $env:LOCALAPPDATA = "$env:USERPROFILE\AppData\Local"; $env:APPDATA = "$env:USERPROFILE\AppData\Roaming"
 $env:TEMP = $env:TMP = "$env:LOCALAPPDATA\Temp"
 "I am $(whoami), at $env:USERPROFILE, administrator: $(([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))"
 $owl = "$env:LOCALAPPDATA\Programs\AnyOwl\anyowl.exe"
-function State { for ($i = 0; $i -lt 40 -and "$(& $owl status 2>&1)" -notmatch ' runs at '; $i++) { Start-Sleep -Milliseconds 500 }; "   $(@(& $owl status 2>&1)[0])"; "   sign-in: $((Get-Item HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).GetValue('anyowl'))"; "   PATH: $((Get-Item HKCU:\Environment).GetValue('Path','','DoNotExpandEnvironmentNames'))"; "   menu: $(Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\AnyOwl.lnk")" }
+function State { if (-not (Test-Path $owl)) { return "   NOT THERE: $owl" }; foreach ($r in 'HKCU', 'HKLM') { Get-ItemProperty "${r}:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" -ErrorAction SilentlyContinue | Where-Object DisplayName -eq 'AnyOwl' | ForEach-Object { "   listed in ${r}: $($_.DisplayVersion)" } }; for ($i = 0; $i -lt 40 -and "$(& $owl status 2>&1)" -notmatch ' runs at '; $i++) { Start-Sleep -Milliseconds 500 }; "   $(@(& $owl status 2>&1)[0])"; "   sign-in: $((Get-Item HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).GetValue('anyowl'))"; "   PATH: $((Get-Item HKCU:\Environment).GetValue('Path','','DoNotExpandEnvironmentNames'))"; "   menu: $(Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\AnyOwl.lnk")" }
 foreach ($v in 'old', 'new') { try { $env:ANYOWL_FROM = "C:\shared\$v"; Get-Content -Raw C:\shared\install.ps1 | Invoke-Expression; "install.ps1 ${v}: ok" } catch { "install.ps1 ${v}: $_" }; State }
 Start-Process 'anyowl://open'; Start-Sleep 2; State
 $said = & $owl uninstall --all 2>&1; "$said"
@@ -160,8 +175,38 @@ if ($what -eq 'warnings') {
   Remove-Item HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Associations -Recurse -ErrorAction SilentlyContinue
   $got = "$env:USERPROFILE\Downloads\AnyOwl-$as.msi"; New-Item -Force -ItemType Directory (Split-Path $got) | Out-Null; Copy-Item $new $got
   Set-Content -Path $got -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3`r`nReferrerUrl=https://github.com/limulidae/AnyOwl`r`nHostUrl=https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-$as.msi"
+  New-Item -Force HKLM:\Software\Policies\Microsoft\Windows\OOBE | New-ItemProperty -Name DisablePrivacyExperience -Value 1 | Out-Null
+  Get-Process WWAHost, UserOOBEBroker, CloudExperienceHost* -ErrorAction SilentlyContinue | ForEach-Object { "ends $($_.Name)"; $_ } | Stop-Process -Force
+  Start-Sleep 3
   Picture 'before'
+  Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+  function Press($words) {
+    foreach ($i in 1..40) {
+      $e = [Windows.Automation.AutomationElement]::RootElement.FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), $words))
+      if ($e) { try { $e.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); return "pressed: $words" } catch { "cannot press ${words}: $_" } }
+      Start-Sleep -Milliseconds 500
+    }
+    "NOT FOUND: $words"
+  }
   Start-Process explorer.exe -ArgumentList "`"$got`""
-  foreach ($i in 1..3) { Start-Sleep 5; Picture "opened-$i"; Get-Process | Where-Object MainWindowTitle | ForEach-Object { "window: $($_.Name): $($_.MainWindowTitle)" }; Get-Process smartscreen -ErrorAction SilentlyContinue | ForEach-Object { 'smartscreen runs' } }
+  Start-Sleep 8; Picture '1-opened'
+  Press 'More info'; Start-Sleep 2; Picture '2-more-info'
+  Press 'Run anyway'; Start-Sleep 5; Picture '3-run-anyway'
+  Press 'Only for me'; Start-Sleep 15; Picture '4-installed'
+  State 'opened like a person'
+  '#### the one line, with the warnings on'
+  Clean
+  irm https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.ps1 | iex
+  Start-Sleep 10; Picture '5-one-line'
+  State 'the one line'
+}
+if ($what -eq 'smart') { # Smart App Control: a new Windows 11 may refuse every program that Microsoft does not know.
+  Set-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy VerifiedAndReputablePolicyState 1 -Type DWord
+  CiTool.exe -r -json | Out-String
+  Start-Sleep 5
+  Get-MpComputerStatus -ErrorAction SilentlyContinue | Select-Object SmartAppControlState | Format-List | Out-String
+  Msi /i "`"$new`"" /qn; State 'with Smart App Control'
+  Picture 'smart'
+  Get-WinEvent -LogName Microsoft-Windows-CodeIntegrity/Operational -MaxEvents 15 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id) $("$($_.Message)" -replace '\s+', ' ')".Substring(0, 250) }
 }
 exit 0
