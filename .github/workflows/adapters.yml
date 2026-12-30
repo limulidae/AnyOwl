@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: adapters
+  group: adapters-${{ github.event_name }} # One that was started by hand goes on. No number is given out twice.
   cancel-in-progress: true # One that waits for the owner gives way to a newer one.
 
 env:
