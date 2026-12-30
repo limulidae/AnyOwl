@@ -247,8 +247,8 @@ if ($what -eq 'log') { # The newest code over the version that is out, with what
   Copy-Item "$env:TEMP\msi.log" "$env:TEMP\first.log"; State 'then'
   Msi /x @(Listed)[0].PSChildName /qn; Msi /i "`"$new`"" /qn; Start-Sleep 3
   Start-Process pwsh -WindowStyle Hidden -ArgumentList "-NoProfile -Command `"`$f = [IO.File]::Open('$mine\LICENSE', 'Open', 'Read', 'None'); Start-Sleep 20`""; Start-Sleep 2
-  Msi /i "`"$next`"" /qn; Start-Sleep 6; State 'it could not be installed, and the old one goes on'; Start-Sleep 12
-  $l = Get-Content "$env:TEMP\first.log"; $l | Select-String -Pattern 'return value 3|-- Error|WixQuietExec|CustomAction ' -Context 6, 1 | Select-Object -First 12 | Out-String -Width 300
+  Msi /i "`"$next`"" /qn; foreach ($i in 1..6) { Start-Sleep 1; Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | ForEach-Object { "   $i s: $($_.CommandLine)".Substring(0, 120) } }; State 'it could not be installed, and the old one goes on'; Start-Sleep 12
+  Get-Content "$env:TEMP\msi.log" | Select-String -Pattern 'Again|InProgress|Rollback:|Action ended .*INSTALL|1721|1722|-- Error|Fatal' -Context 0, 1 | Select-Object -Last 40 | Out-String -Width 260
   State 'then'
   Clean
 }
