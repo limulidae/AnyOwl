@@ -31,7 +31,8 @@
     }
   },
   "plan": "Claude",
-  "update": { "run": ["update"], "winget": "Anthropic.ClaudeCode" },
+  "update": { "run": ["update"], "winget": "Anthropic.ClaudeCode",
+    "newest": { "from": "https://downloads.claude.ai/claude-code-releases/{channel}", "channel": { "env": "CLAUDE_CONFIG_DIR", "file": ".claude/settings.json", "at": "autoUpdatesChannel", "names": { "": "latest", "latest": "latest", "stable": "stable" } } } },
   "signIn": "claude auth login",
   "signedIn": { "run": ["auth", "status"], "json": { "loggedIn": true } },
   "install": {

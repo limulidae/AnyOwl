@@ -27,7 +27,8 @@
   },
   "own": { "env": "GROK_HOME", "usual": ".grok", "program": "bin/grok", "takes": ["agent_id"] },
   "plan": "Grok",
-  "update": { "run": ["update"], "winget": "xAI.GrokBuild" },
+  "update": { "run": ["update"], "winget": "xAI.GrokBuild",
+    "newest": { "run": ["update", "--check", "--json"], "at": "latestVersion" } },
   "signIn": "grok login",
   "signedIn": { "run": ["models"], "has": ["Default model"], "not": ["You are not authenticated"] },
   "install": {

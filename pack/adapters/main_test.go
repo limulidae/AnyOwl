@@ -8,7 +8,7 @@ import (
 	"github.com/limulidae/AnyOwl/internal/ai"
 )
 
-const file = `{"ai":"xx","name":"X","company":"X","way":"subscription","speaks":"cli","official":"https://x.example","terms":{"says":"x","url":"https://x.example","clear":true,"read":"2026-12-30"},"can":{},"program":{"names":["x"],"version":["-v"],"from":"1.2.0","tested":["1.2.0", "1.2.1"],"check":[{"run":["-h"]}]},"signIn":"x login","signedIn":{"run":["who"]},"args":[{"add":["-p"]}],"input":{"text":"{{text}}"},"read":[{"is":"done"}]}`
+const file = `{"ai":"xx","name":"X","company":"X","way":"subscription","speaks":"cli","official":"https://x.example","terms":{"says":"x","url":"https://x.example","clear":true,"read":"2026-12-30"},"can":{},"program":{"names":["x"],"version":["-v"],"is":"x","from":"1.2.0","tested":["1.2.0", "1.2.1"],"check":[{"run":["-h"]}]},"signIn":"x login","signedIn":{"run":["who"]},"args":[{"add":["-p"]}],"input":{"text":"{{text}}"},"read":[{"is":"done"}]}`
 
 func adapter(t *testing.T, change ...string) map[string]one {
 	t.Helper()

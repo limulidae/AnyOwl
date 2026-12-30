@@ -90,6 +90,16 @@ try {
   const card = (name, p = page) => p.locator('.thing', { hasText: name })
   const press = (name, p = page) => p.getByRole('button', { name, exact: true }).click()
 
+  // Which version of Claude Code is the newest is not asked of its maker here: this says it.
+  let newest = { state: 'latest' }
+  await page.route('**/ui/state*', async route => {
+    try {
+      const got = await route.fetch({ timeout: 0 }), state = await got.json()
+      for (const a of state.ai) a.newer = a.id === 'claude' ? newest : { state: '' }
+      await route.fulfill({ response: got, json: state })
+    } catch { /* The page went on. */ }
+  })
+
   // A computer with no AI. Something else stands there under the name of one, as an editor puts it there to offer the real one: it is not
   // that AI, so nothing on the page says that the person has it. What is installed or started while the page is open appears on it by itself.
   if (!win) {
@@ -152,6 +162,23 @@ try {
   await dialog.getByText(say('ai.trying')).or(dialog.getByText(/^Answered in \d/)).first().waitFor() // A quick one has answered already.
   await dialog.getByText(/^Answered in \d/).waitFor()
   await shot('04-tested')
+  // "Update" is there only when there is something newer, and says to which version.
+  if (!win && !record) {
+    const line = dialog.locator('dd', { hasText: '2.1.358' }), update = dialog.getByRole('button', { name: /^Update/ })
+    await dialog.getByText(say('details')).click()
+    await line.getByText(say('ai.newer_latest')).waitFor()
+    assert.equal(await update.count(), 0)
+    await shot('04-newest')
+    for (const [now, words] of [[{ state: 'unknown' }, say('ai.newer_unknown')], [{ state: 'newer', version: '2.1.360' }, say('ai.newer_is', { version: '2.1.360' })]]) {
+      newest = now
+      await dialog.getByRole('button', { name: say('ai.look') }).click()
+      await dialog.getByText(words, { exact: false }).waitFor()
+      assert.equal(await update.count(), now.version ? 1 : 0)
+      await shot('04-' + now.state)
+    }
+    await dialog.getByRole('button', { name: say('ai.update_to', { version: '2.1.360' }) }).waitFor()
+    newest = { state: 'latest' }
+  }
   await close()
 
   // Adding an AI: what does the person have already?
@@ -295,13 +322,15 @@ try {
 
   // An AI that is too old or signed out says so, and one press puts it right.
   if (!win) {
+    const update = say('ai.update_to', { version: '2.1.358' })
+    newest = { state: 'newer', version: '2.1.358' }
     for (const [name, words, state, button, doing] of [['version', '1.0.9', 'ai.old', 'ai.update', 'setup.update'], ['signed-out', 'x', 'ai.signed_out', 'ai.signin', 'setup.signin']]) {
       pretend(name, words)
       install() // What is known of a program is asked again when its file is another.
       await page.reload()
       await card('Claude').getByText(say(state)).waitFor()
       await shot('22-' + name)
-      await card('Claude').getByRole('button', { name: say(button), exact: true }).click()
+      await card('Claude').getByRole('button', { name: button === 'ai.update' ? update : say(button), exact: true }).click()
       await card('Claude').getByText(say(doing)).waitFor()
       await shot(`22-${name}-doing`, page, true)
       if (name === 'version') install() // As a new version is another file.
@@ -312,7 +341,7 @@ try {
     pretend('stuck', '1')
     install()
     await page.reload()
-    await card('Claude').getByRole('button', { name: say('ai.update'), exact: true }).click()
+    await card('Claude').getByRole('button', { name: update, exact: true }).click()
     await card('Claude').getByText(say('setup.same', { name: 'Claude Code' }), { exact: false }).waitFor()
     await shot('22-no-newer')
     pretend('stuck', 'EACCES: permission denied')
@@ -328,7 +357,7 @@ try {
 
   // One that worked here and does not start any more says so, on its card and above everything else.
   if (!win) {
-    pretend('broken')
+    pretend('broken', 'x')
     install()
     await page.reload()
     await page.getByRole('heading', { name: say('need.look', { name: 'Claude' }) }).waitFor()
@@ -339,6 +368,8 @@ try {
     await card('Claude').getByRole('button', { name: say('setup.again'), exact: true }).click()
     await card('Claude').getByText(say('ai.ready')).waitFor()
   }
+
+  newest = { state: 'latest' }
 
   // Everything pauses, and the site is told.
   await tab(say('home'))

@@ -25,6 +25,7 @@ type Shelf struct {
 	mu      sync.Mutex
 	plans   map[string]measured
 	asking  map[string]chan struct{} // AIs that are being asked how much of the plan is used.
+	newest  map[string]newest
 	specs   map[string][]ai.Spec
 	states  map[string]ai.State
 	looking map[string]*looking
@@ -35,6 +36,19 @@ type Shelf struct {
 type looking struct {
 	done  chan struct{}
 	quiet bool
+}
+
+// newest is what was last said about the newest version of an AI's program.
+type newest struct {
+	asking  bool
+	at      time.Time
+	version string // Empty when nobody could say.
+}
+
+// Newer is what is known of a newer version of an AI's program.
+type Newer struct {
+	State   string `json:"state"` // "latest", "newer", "unknown", or "" when it was not asked.
+	Version string `json:"version,omitempty"`
 }
 
 // measured is what an AI said of the person's plan: a plan may have a limit for some hours and one for the week.
@@ -52,6 +66,7 @@ func NewShelf(k *keep.Keeper, specs map[string][]ai.Spec, changed func()) *Shelf
 		k:       k,
 		looking: map[string]*looking{},
 		asking:  map[string]chan struct{}{},
+		newest:  map[string]newest{},
 		plans:   map[string]measured{},
 		specs:   specs,
 		states:  map[string]ai.State{},
@@ -103,6 +118,60 @@ func (s *Shelf) Replace(specs map[string][]ai.Spec) {
 func (s *Shelf) set(id string) ai.Set {
 	a := s.k.AI(id)
 	return ai.Set{Address: a.Address, Env: a.Env, Extra: a.Extra, Here: a.Here, Key: s.k.Key(id), Model: a.Model, Path: a.Path}
+}
+
+// Newer tells whether there is a newer version of an AI's program, as far as is known. It asks nobody.
+func (s *Shelf) Newer(id string) Newer {
+	st := s.State(id)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n, ok := s.newest[id]
+	switch {
+	case !ok || n.at.IsZero() || !st.Found || st.Version == "":
+		return Newer{}
+	case n.version == "":
+		return Newer{State: "unknown"}
+	case ai.Later(n.version, st.Version):
+		return Newer{State: "newer", Version: n.version}
+	}
+	return Newer{State: "latest"}
+}
+
+const (
+	newestFresh = 24 * time.Hour   // The page looks once a day by itself, unless the person switched that off.
+	newestAgain = 10 * time.Minute // After nobody could say, as without a connection.
+)
+
+// AskNewest asks who made an AI's program for the newest version of it. By itself only when it is time for that.
+func (s *Shelf) AskNewest(ctx context.Context, id string, now bool) {
+	specs, st := s.Specs(id), s.State(id)
+	if len(specs) == 0 || !st.Found || st.Version == "" {
+		return
+	}
+	c, ok := s.drivers[specs[0].Speaks].(*ai.CLI)
+	if !ok {
+		return
+	}
+	s.mu.Lock()
+	n := s.newest[id]
+	if fresh := time.Since(n.at); n.asking || !now && (s.k.Settings().NoFetch || fresh < newestAgain || fresh < newestFresh && n.version != "") {
+		s.mu.Unlock()
+		return
+	}
+	n.asking = true
+	s.newest[id] = n
+	s.mu.Unlock()
+	version, err := c.Newest(ctx, specs, s.set(id), st)
+	if err != nil {
+		version = ""
+	}
+	s.mu.Lock()
+	s.newest[id] = newest{at: time.Now(), version: version}
+	s.mu.Unlock()
+	if s.Newer(id).State == "newer" {
+		s.look(ctx, id, true) // It may have updated itself since.
+	}
+	s.changed()
 }
 
 // SignIn is the command by which the person signs in to an AI, and whether that is for AnyOwl alone.
@@ -200,6 +269,9 @@ func (s *Shelf) Watch(ctx context.Context, seen func() bool) {
 			st, spec := s.State(id), s.spec(id)
 			if open && s.Ready(id) && spec.Usage != nil && s.unmeasured(id) {
 				go s.Measure(id)
+			}
+			if open && spec.Speaks == "cli" && st.Found {
+				go s.AskNewest(ctx, id, false)
 			}
 			gone := false
 			if st.Found && spec.Speaks == "cli" {

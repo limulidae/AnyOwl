@@ -27,7 +27,8 @@
   },
   "own": { "env": "CODEX_HOME", "usual": ".codex", "adds": ["AGENTS.md", "AGENTS.override.md"], "skills": ["{{own}}/skills", "~/.agents/skills"], "sign": "$" },
   "plan": "ChatGPT",
-  "update": { "run": ["update"], "winget": "OpenAI.Codex" },
+  "update": { "run": ["update"], "winget": "OpenAI.Codex",
+    "newest": { "from": "https://releases.openai.com/codex/channels/latest", "at": "tag_name" } },
   "signIn": "codex login",
   "signedIn": { "run": ["login", "status"], "has": ["Logged in"] },
   "install": {

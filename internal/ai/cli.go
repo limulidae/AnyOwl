@@ -107,35 +107,49 @@ func isScript(p string) bool {
 }
 
 // Updater is the command that brings a program up to date in the way it was installed, and who does it.
-func (c *CLI) Updater(specs []Spec, set Set, now State) (command []string, by string) {
-	all := c.real(specs, set)
-	if len(all) == 0 {
+func (c *CLI) Updater(specs []Spec, set Set, now State) ([]string, string) {
+	command, spec, by, _ := c.came(specs, set, now)
+	if command == nil || spec.Update == nil {
 		return nil, ""
 	}
+	if by == "WinGet" && spec.Update.WinGet != "" {
+		if winget := wingetAt(); winget != "" {
+			return []string{winget, "upgrade", "--id", spec.Update.WinGet, "--exact", "--source", "winget", "--silent", "--disable-interactivity"}, by
+		}
+	}
+	return append(slices.Clone(command), spec.Update.Run...), by
+}
+
+// wingetAt is where WinGet stands: as a link that only starting it can follow.
+func wingetAt() string {
+	at, err := exec.LookPath(filepath.Join(os.Getenv("LOCALAPPDATA"), "Microsoft", "WindowsApps", "winget.exe"))
+	if err != nil {
+		return ""
+	}
+	return at
+}
+
+// came tells from whom the program came, by the folder it is in, and which adapter is for its version.
+func (c *CLI) came(specs []Spec, set Set, now State) (command []string, spec Spec, by, where string) {
+	all := c.real(specs, set)
+	if len(all) == 0 {
+		return nil, Spec{}, "", ""
+	}
 	// What is right for one version need not be for another. The program is not asked again: this is needed whenever the page is drawn.
-	spec := specs[len(specs)-1]
+	spec = specs[len(specs)-1]
 	if i := slices.IndexFunc(specs, func(s Spec) bool { return now.Version != "" && Compare(now.Version, s.Since()) >= 0 }); i >= 0 {
 		spec = specs[i]
 	}
-	if spec.Update == nil {
-		return nil, ""
-	}
-	u, at := spec.Update, all[0][len(all[0])-1]
+	at := all[0][len(all[0])-1]
 	real, _ := filepath.EvalSymlinks(at)
-	where := strings.ToLower(filepath.ToSlash(at + "|" + real))
+	where = filepath.ToSlash(at + "|" + real)
 	for _, m := range [][2]string{{"/microsoft/winget/", "WinGet"}, {"/scoop/", "Scoop"}, {"/chocolatey/", "Chocolatey"}, {"/cellar/", "Homebrew"}, {"/caskroom/", "Homebrew"}, {"/node_modules/", "npm"}} {
-		if strings.Contains(where, m[0]) {
+		if strings.Contains(strings.ToLower(where), m[0]) {
 			by = m[1]
 			break
 		}
 	}
-	if by == "WinGet" && u.WinGet != "" {
-		// It stands there as a link that only starting it can follow.
-		if winget, err := exec.LookPath(filepath.Join(os.Getenv("LOCALAPPDATA"), "Microsoft", "WindowsApps", "winget.exe")); err == nil {
-			return append([]string{winget}, "upgrade", "--id", u.WinGet, "--exact", "--source", "winget", "--silent", "--disable-interactivity"), by
-		}
-	}
-	return append(slices.Clone(all[0]), u.Run...), by
+	return all[0], spec, by, where
 }
 
 // stamp changes when a program is replaced, as it is when it updates itself.

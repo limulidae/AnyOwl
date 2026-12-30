@@ -25,7 +25,8 @@
     ]
   },
   "plan": "GitHub Copilot",
-  "update": { "run": ["update"], "winget": "GitHub.Copilot" },
+  "update": { "run": ["update"], "winget": "GitHub.Copilot",
+    "newest": { "from": "https://registry.npmjs.org/-/package/@github/copilot/dist-tags", "at": "{channel}", "channel": { "env": "COPILOT_HOME", "file": ".copilot/settings.json", "at": "autoUpdatesChannel", "names": { "": "latest", "stable": "latest", "prerelease": "prerelease" } } } },
   "asks": ["signin"],
   "signIn": "copilot login",
   "signedIn": {

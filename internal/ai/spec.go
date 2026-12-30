@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path/filepath"
 	"regexp"
 	"runtime"
 	"slices"
@@ -215,6 +216,7 @@ type Models struct {
 type Update struct {
 	Run    []string `json:"run"`
 	WinGet string   `json:"winget,omitempty"`
+	Newest *Newest  `json:"newest,omitempty"`
 }
 
 // Usage is how a program says how much of the person's plan is used, without asking an AI.
@@ -306,6 +308,18 @@ func (s Spec) Valid() error {
 		}
 		if s.Input == nil || (s.Input.Text == "") == (len(s.Input.Lines) == 0) {
 			no("input needs text or lines")
+		}
+		if s.Update != nil && s.Update.Newest != nil {
+			n := s.Update.Newest
+			if (n.From == "") == (len(n.Run) == 0) || n.From != "" && !strings.HasPrefix(n.From, "https://") {
+				no("update.newest needs either from, an https address, or run")
+			}
+			if strings.Contains(n.From+n.At, "{channel}") && (n.Channel == nil || n.Channel.Names[""] == "") {
+				no("update.newest names a channel and does not say which is the usual one")
+			}
+			if n.Channel != nil && (strings.Contains(n.Channel.File, "auth") || strings.Contains(n.Channel.File, "credential") || !filepath.IsLocal(filepath.FromSlash(n.Channel.File))) {
+				no("update.newest.channel is read from the program's settings in the person's home, and never from a sign-in")
+			}
 		}
 		if s.Own != nil && (s.Own.Env == "" || s.Own.Usual == "" || !passed.MatchString(s.Own.Env)) {
 			no("own needs usual, and an env variable that is passed on to the program")

@@ -14,6 +14,7 @@ import (
 
 	"github.com/limulidae/AnyOwl/internal/ai"
 	"github.com/limulidae/AnyOwl/internal/boot"
+	"github.com/limulidae/AnyOwl/internal/desk"
 	"github.com/limulidae/AnyOwl/internal/keep"
 	"github.com/limulidae/AnyOwl/internal/line"
 	"github.com/limulidae/AnyOwl/internal/tray"
@@ -201,6 +202,7 @@ func (s *Server) page(m *http.ServeMux) {
 	m.HandleFunc("PATCH /ui/ai/{id}", mine(s.changeAI))
 	m.HandleFunc("POST /ui/ai/{id}/look", mine(func(w http.ResponseWriter, r *http.Request) {
 		s.d.Shelf.Look(r.Context(), r.PathValue("id"))
+		s.d.Shelf.AskNewest(r.Context(), r.PathValue("id"), true)
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	m.HandleFunc("POST /ui/leave", mine(func(w http.ResponseWriter, r *http.Request) {
@@ -260,35 +262,36 @@ type AppView struct {
 
 // AIView is an AI as the page shows it.
 type AIView struct {
-	Address  string    `json:"address,omitempty"`
-	Can      ai.Can    `json:"can"`
-	Company  string    `json:"company"`
-	HasKey   bool      `json:"hasKey"`
-	ID       string    `json:"id"`
-	Install  string    `json:"install,omitempty"`
-	KeyPage  string    `json:"keyPage,omitempty"`
-	Model    string    `json:"model"`
-	Place    string    `json:"place,omitempty"`
-	Looking  bool      `json:"looking"`
-	Looked   bool      `json:"looked"`
-	Name     string    `json:"name"`
-	Program  string    `json:"program"` // What does it here, where the person knows it by another name.
-	Off      bool      `json:"off"`
-	Official string    `json:"official"`
-	Plans    []ai.Plan `json:"plans"`
-	Measured time.Time `json:"measured"`
-	Tells    Tells     `json:"tells"`
-	Ready    bool      `json:"ready"`
-	Reads    bool      `json:"reads,omitempty"` // Its sandbox keeps commands from changing things, not from reading them.
-	Plan     string    `json:"plan,omitempty"`
-	Setup    *Setup    `json:"setup,omitempty"` // What was begun on the page to get it ready.
-	Asks     []string  `json:"asks,omitempty"`  // What it asks about in a terminal, so that it needs a window.
-	SignIn   string    `json:"signIn,omitempty"`
-	Update   string    `json:"update,omitempty"` // The command, for those who want to see it.
-	UpdateBy string    `json:"updateBy,omitempty"`
-	State    ai.State  `json:"state"`
-	Terms    ai.Terms  `json:"terms"`
-	Way      string    `json:"way"`
+	Address  string     `json:"address,omitempty"`
+	Can      ai.Can     `json:"can"`
+	Company  string     `json:"company"`
+	HasKey   bool       `json:"hasKey"`
+	ID       string     `json:"id"`
+	Install  string     `json:"install,omitempty"`
+	KeyPage  string     `json:"keyPage,omitempty"`
+	Model    string     `json:"model"`
+	Place    string     `json:"place,omitempty"`
+	Looking  bool       `json:"looking"`
+	Looked   bool       `json:"looked"`
+	Name     string     `json:"name"`
+	Program  string     `json:"program"` // What does it here, where the person knows it by another name.
+	Off      bool       `json:"off"`
+	Official string     `json:"official"`
+	Plans    []ai.Plan  `json:"plans"`
+	Measured time.Time  `json:"measured"`
+	Tells    Tells      `json:"tells"`
+	Ready    bool       `json:"ready"`
+	Reads    bool       `json:"reads,omitempty"` // Its sandbox keeps commands from changing things, not from reading them.
+	Plan     string     `json:"plan,omitempty"`
+	Setup    *Setup     `json:"setup,omitempty"` // What was begun on the page to get it ready.
+	Asks     []string   `json:"asks,omitempty"`  // What it asks about in a terminal, so that it needs a window.
+	SignIn   string     `json:"signIn,omitempty"`
+	Newer    desk.Newer `json:"newer"`
+	Update   string     `json:"update,omitempty"` // The command, for those who want to see it.
+	UpdateBy string     `json:"updateBy,omitempty"`
+	State    ai.State   `json:"state"`
+	Terms    ai.Terms   `json:"terms"`
+	Way      string     `json:"way"`
 }
 
 // Tells is which of its own limits an AI speaks of; one that says nothing cannot be held to a share.
@@ -334,7 +337,7 @@ func (s *Server) everything() map[string]any {
 		v.SignIn, _ = s.d.Shelf.SignIn(id)
 		v.Asks, v.Plan, v.Setup = spec.Asks, spec.Plan, s.setups.now(id)
 		if up, by := s.d.Shelf.Updater(id); up != nil {
-			v.Update, v.UpdateBy = strings.Join(up, " "), by
+			v.Update, v.UpdateBy, v.Newer = strings.Join(up, " "), by, s.d.Shelf.Newer(id)
 		}
 		v.Plans, v.Measured = s.d.Shelf.Plans(id), s.d.Shelf.Measured(id)
 		_, v.Tells.Tokens = spec.Tells()

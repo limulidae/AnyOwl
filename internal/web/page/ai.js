@@ -46,7 +46,7 @@ function next(a) {
     if (now.what !== 'signin') return row(t('setup.wait'), stop)
     return row(t('setup.browser'), now.open && h('a', { class: 'button small plain', href: now.open, target: '_blank', rel: 'noreferrer' }, t('setup.open')), stop)
   }
-  if (now && now.code && !ready(a)) {
+  if (now && now.code && (!ready(a) || now.what === 'update' && now.code !== 'same')) {
     const again = setButton(a, now.what, t('setup.again')), window_ = S.screen && button(t('setup.in_window'), () => inWindow(a, now.what), 'small')
     if (now.code === 'admin') return row(t('setup.admin'), S.screen ? button(t('setup.in_window'), () => inWindow(a, now.what), 'main small') : again, drop)
     if (now.code === 'in_use') return row(t('setup.in_use', { name }), again)
@@ -55,13 +55,19 @@ function next(a) {
     return row(t('setup.failed'), again, window_, drop)
   }
   if (!a.looked || a.off || ready(a)) return null
-  if (code === 'ai_too_old') return row(t('ai.old_words'), a.update && setButton(a, 'update'))
+  if (code === 'ai_too_old') return a.newer.state === 'latest' ? row(t('setup.same', { name })) : row(t('ai.old_words'), a.update && setButton(a, 'update', a.newer.version && t('ai.update_to', { version: a.newer.version })))
   if (code === 'ai_too_new') return row(t('ai.new_words'), pressing('newer', t('ai.look'), () => call('POST', '/ui/adapters', {}), 'small'))
   if (code === 'not_signed_in' && a.way === 'key') return row('', button(t('ai.other_key'), () => keyFor(a.id), 'main small'))
   if (code) return row(a.way === 'subscription' ? t('ai.broken_words', { name }) : s.trouble.words, pressing('look ' + a.id, t('setup.again'), () => call('POST', `/ui/ai/${a.id}/look`), 'small'), a.install && a.way === 'subscription' && !s.version && setButton(a, 'install', t('setup.anew'), 'small plain'))
   if (!s.found) return a.install && a.way === 'subscription' ? row('', setButton(a, 'install')) : null
   if (!s.signedIn) return a.signIn ? row(s.apart ? t('setup.apart') : '', setButton(a, 'signin')) : a.way === 'local' ? row(t('ai.no_model_words', { name })) : null
   return null
+}
+
+// newer is there only when its owner has a newer version of the program than the one here.
+function newer(a) {
+  if (a.newer.state !== 'newer' || !a.update || !a.state.found || a.state.trouble || doing(a) || a.setup && a.setup.what === 'update' && a.setup.code) return null
+  return h('div', { class: 'next', key: 'newer' }, h('p', {}, t('ai.newer_is', { version: a.newer.version })), h('div', {}, setButton(a, 'update', t('ai.update_to', { version: a.newer.version }), 'small')))
 }
 
 function aiCard(a) {
@@ -100,7 +106,7 @@ function aiSheet(id) {
   const a = S.ai.find(x => x.id === id), [kind, words] = aiState(a), s = a.state, last = tried.get(id)
   const change = (name, body) => act(name, () => call('PATCH', '/ui/ai/' + id, body))
   return h('div', { class: 'about' }, h('h2', {}, a.name), h('p', { class: 'from' }, light(kind, words), h('span', {}, uses(a))),
-    next(a),
+    next(a), newer(a),
     ready(a) && a.plans.length > 0 && h('div', { class: 'meters' }, a.plans.map(p => meter(p, true))),
     ready(a) && s.models.length > 0 && h('label', {}, h('span', {}, t('model')), pick(a.model, models(a), v => change('model', { model: v }), t('model'))),
     ready(a) && h('div', { class: 'does' }, testButton(a), testSaid(a)),
@@ -108,15 +114,14 @@ function aiSheet(id) {
     h('details', {}, h('summary', {}, t('details')),
       h('dl', {},
         a.plan && [h('dt', {}, t('ai.program')), h('dd', {}, a.program)],
-        s.version && [h('dt', {}, t('ai.version')), h('dd', {}, s.version, s.fit === 'checked' && h('small', {}, ' · ' + t('ai.newer')))],
+        s.version && [h('dt', {}, t('ai.version')), h('dd', {}, s.version, a.newer.state === 'latest' ? h('small', {}, ' · ' + t('ai.newer_latest')) : a.newer.state === 'unknown' && h('small', {}, ' · ' + t('ai.newer_unknown')), s.fit === 'checked' && h('small', {}, ' · ' + t('ai.newer')))],
         s.path && [h('dt', {}, t('ai.where')), h('dd', {}, (s.copies || []).length > 1 ? pick(s.path, s.copies.map(c => [c.path, `${c.path}  ${c.version}`]), p => change('path', { path: p }), t('ai.which')) : h('code', {}, s.path))],
-        a.setup && a.setup.said && [h('dt', {}, t('ai.last_said')), h('dd', {}, h('code', {}, a.setup.said))],
+        a.setup && a.setup.code === 'failed' && a.setup.said && [h('dt', {}, t('ai.last_said')), h('dd', {}, h('code', {}, a.setup.said))],
         s.trouble && s.trouble.words && [h('dt', {}, t('ai.trouble')), h('dd', {}, s.trouble.words)],
         last && last.said && [h('dt', {}, t('ai.trouble')), h('dd', {}, last.said)]),
       (a.way === 'local' || a.place) && h('form', { class: 'two', onsubmit: e => { e.preventDefault(); const f = e.target.elements; change('at', { address: f.at.value, ...(a.place && { name: f.called.value }) }) } }, a.place && h('label', {}, h('span', {}, t('ai.name')), h('input', { name: 'called', type: 'text', maxlength: 40, value: a.name })), h('label', {}, h('span', {}, t('ai.address')), h('input', { name: 'at', type: 'text', class: 'mono', spellcheck: 'false', value: a.address })), h('button', { class: 'small' }, t('save'))),
       h('div', { class: 'actions' },
         pressing('look ' + id, t('ai.look'), () => call('POST', `/ui/ai/${id}/look`), 'small'),
-        s.found && a.update && setButton(a, 'update', '', 'small'),
         away_(t('ai.terms'), a.terms.url))),
     h('div', { class: 'actions' },
       a.way === 'key' && a.hasKey && button(t('ai.other_key'), () => keyFor(id)),

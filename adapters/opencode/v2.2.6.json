@@ -25,7 +25,8 @@
       { "run": ["session", "delete", "--help"], "has": ["--standalone", "<sessionID>"] }
     ]
   },
-  "update": { "run": ["upgrade"], "winget": "Anomaly.OpenCode" },
+  "update": { "run": ["upgrade"], "winget": "Anomaly.OpenCode",
+    "newest": { "from": "https://opencode.ai/update/api/latest/cli/npm", "at": "version" } },
   "asks": ["signin"],
   "signIn": "opencode auth login",
   "signedIn": { "run": ["auth", "list", "--standalone", "--format", "json"], "has": ["\"connections\""] },
