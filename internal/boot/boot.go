@@ -45,7 +45,23 @@ func Self() (string, error) {
 // Managed tells whether the system's package manager put this program here. Then only that may remove or replace it.
 func Managed() bool { return managed }
 
-const byAPT = "/usr/bin/" + keep.Name
+// Manager is the program by which it did: apt, dnf or zypper.
+func Manager() string {
+	if !managed {
+		return ""
+	}
+	if _, err := os.Stat("/var/lib/dpkg/info/" + keep.Name + ".list"); err == nil {
+		return "apt"
+	}
+	if _, err := exec.LookPath("zypper"); err == nil {
+		if _, err := exec.LookPath("dnf"); err != nil {
+			return "zypper"
+		}
+	}
+	return "dnf"
+}
+
+const byAPT = "/usr/bin/" + keep.Name // Or by one of the others.
 
 // It is asked once, because a program that was replaced no longer finds itself.
 var managed = func() bool {

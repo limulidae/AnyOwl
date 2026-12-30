@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **AnyOwl tells you when there is a newer version.** Its page says what is new, and you press **Update**. Your apps and settings stay. Nothing is installed without your press, and you can switch the daily look off.
+- **There is a package for Fedora, Red Hat and openSUSE.** AnyOwl then gets its updates together with your system.
 - On Linux, `sudo apt remove anyowl` takes everything out. Before, each later look for updates complained about AnyOwl.
 - On Linux you can change from the one line to the package. The package goes on with your apps and settings, and no second AnyOwl stays.
 - On a Linux desktop, the buttons that open a window also work after the computer was started again, and in the newer terminal programs.

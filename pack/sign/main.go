@@ -6,6 +6,7 @@
 //	go run ./pack/sign news-good 0.1.0 dist                whether dist/news.json is right, and signed with the key that AnyOwl knows
 //	go run ./pack/sign apt-key > anyowl.asc                the key by which APT knows our packages
 //	go run ./pack/sign apt < Release > InRelease           a list for APT, with its signature
+//	go run ./pack/sign file <file> <signature>             a signature in a file of its own, for RPM; readable letters if it ends with .asc
 package main
 
 import (
@@ -109,8 +110,24 @@ func run(args []string) error {
 			fmt.Print(newPGP(k).clearsign(string(text), time.Now()))
 		}
 		return err
+	case what == "file" && len(args) == 3:
+		k, err := key("apt")
+		if err != nil {
+			return err
+		}
+		from := os.Stdin
+		if args[1] != "-" {
+			if from, err = os.Open(args[1]); err != nil {
+				return err
+			}
+		}
+		b, err := io.ReadAll(from)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(args[2], newPGP(k).beside(b, time.Now(), strings.HasSuffix(args[2], ".asc")), 0o644)
 	}
-	return errors.New("use: sign adapters <serial> | adapters-key | news <version> <folder> | news-good <version> <folder> | apt-key | apt")
+	return errors.New("use: sign adapters <serial> | adapters-key | news <version> <folder> | news-good <version> <folder> | apt-key | apt | file <file> <signature>")
 }
 
 func public(k ed25519.PrivateKey) string {

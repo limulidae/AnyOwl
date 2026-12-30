@@ -18,7 +18,7 @@ if gh api "repos/$GH_REPO/releases/tags/v$version" > /dev/null 2>&1; then no "$v
 
 # Every test has passed for this commit, or for one before it from which it differs only in texts and in workflows that make no difference to
 # what is tested.
-texts='pack/VERSION|pack/(ready|wait|which)\.sh|pack/windows/winget/send\.sh|(.*/)?[^/]*\.md|docs/.*|\.github/watch\.mjs|\.github/workflows/(again|look|public|release|slow|store-package|tried|versions|watch)\.yml'
+texts='pack/VERSION|pack/(ready|wait|which)\.sh|pack/windows/winget/send\.sh|(.*/)?[^/]*\.md|docs/.*|pack/linux/rpm/repodata/.*|\.github/watch\.mjs|\.github/workflows/(again|look|public|release|slow|store-package|tried|versions|watch)\.yml'
 for what in test store apple keys; do
   passed=
   for at in $(git rev-list --first-parent --max-count=30 HEAD); do

@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// pgp is as much of OpenPGP (RFC 4880, with the Ed25519 keys that GnuPG uses) as APT needs: one key, and a signature around a text.
+// pgp is as much of OpenPGP (RFC 4880, with the Ed25519 keys that GnuPG uses) as APT and RPM need: one key, a signature around a text, and one beside a file.
 // The program gpg would keep the key in a folder of its own; so it never leaves this process.
 type pgp struct {
 	key    ed25519.PrivateKey
@@ -95,6 +95,15 @@ func (p pgp) clearsign(text string, at time.Time) string {
 		}
 	}
 	return "-----BEGIN PGP SIGNED MESSAGE-----\nHash: SHA512\n\n" + strings.Join(lines, "\n") + "\n" + armor("SIGNATURE", s)
+}
+
+// beside is a signature over a file, for a file of its own.
+func (p pgp) beside(b []byte, at time.Time, readable bool) []byte {
+	s := p.sign(0, b, at)
+	if readable {
+		return []byte(armor("SIGNATURE", s))
+	}
+	return s
 }
 
 func armor(what string, b []byte) string {

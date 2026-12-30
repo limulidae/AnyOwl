@@ -12,6 +12,7 @@ $notes
 - **Windows:** [AnyOwl-x64.msi]($at/AnyOwl-x64.msi). No company has signed this file yet, so Windows may say "Windows protected your PC". Press **More info**, then **Run anyway**.
 - **Mac:** [AnyOwl-Mac.zip]($at/AnyOwl-Mac.zip). Open it, and open **Install AnyOwl** in it.
 - **Ubuntu and Debian:** [anyowl-linux-amd64.deb]($at/anyowl-linux-amd64.deb).
+- **Fedora, Red Hat and openSUSE:** [anyowl-linux-x86_64.rpm]($at/anyowl-linux-x86_64.rpm).
 
 [All ways to install it](https://github.com/limulidae/AnyOwl/blob/main/INSTALL.md), also for ARM processors and companies. Something does not work? [Tell us](https://github.com/limulidae/AnyOwl/issues).
 END

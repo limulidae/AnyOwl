@@ -8,6 +8,7 @@
 | `AnyOwl-<version>.msixbundle` | the Microsoft Store | `pack/windows/store/make.ps1`, on Windows |
 | `windows/winget/` | `winget install limulidae.AnyOwl` | `pack/windows/winget/make.sh`; `send.sh` hands it in at Microsoft's list |
 | `anyowl-linux-*.deb`, `Packages`, `InRelease` | Ubuntu and Debian: open the package once; updates come with the system's own | `pack/linux/apt/make.sh`, on Linux |
+| `anyowl-linux-*.rpm`, `linux/rpm/repodata/` | Fedora, Red Hat, openSUSE and their relatives: install the package once; updates come with the system's own | `pack/linux/rpm/make.sh`, on Linux |
 | `anyowl-*.tar.gz` | `install.sh` | `build.sh` |
 
 Nothing here is sent anywhere by itself: see [Releases](../.github/CONTRIBUTING.md#releases).
@@ -15,6 +16,8 @@ Nothing here is sent anywhere by itself: see [Releases](../.github/CONTRIBUTING.
 **Windows.** The .msi asks one question: only for you, or for everyone on this computer. Only the second one needs an administrator. `msiexec /i AnyOwl-x64.msi /qn` installs it only for you, and `ALLUSERS=1` on the same line for everyone. An update stays where the last version is. Windows starts AnyOwl at sign-in and removes it, so the program writes nothing of that itself. No company has signed the file, so Windows may show "Windows protected your PC"; then it takes **More info** and **Run anyway**. The package in the Store is signed by Microsoft and has no such question. The .msi is made with WiX 5: from version 6 on, WiX asks everyone who uses its programs to agree to a further contract.
 
 **APT.** The lists that APT reads lie beside the packages in the release on GitHub. The package brings the key and the address with it, so installing it once is enough, and removing it takes both away. What belongs to one person (starting with their desktop, the button of websites) is put into place when they open AnyOwl for the first time.
+
+**RPM.** It works like APT, with two differences. The packages themselves are signed too. And the lists need a folder, which a release does not have, so a release writes them into `linux/rpm/repodata/` here, once its files are out. openSUSE installs only what it can check, so a person tells it the key first (INSTALL.md).
 
 **Mac.** The application puts one file into `~/.local/bin` and an application AnyOwl to the others. To remove AnyOwl, put that one into the Bin. The same file and the same application are what the one line and Homebrew install, so there is one AnyOwl however it came. A release is signed with the owner's Apple developer account and checked by Apple, so a Mac opens it without a warning. `pack/mac/make.sh` names the secrets for this. A file that you make yourself without them is signed by nobody, and a Mac refuses it the first time; then it takes **System Settings**, **Privacy & Security**, **Open Anyway**.
 

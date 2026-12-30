@@ -715,7 +715,7 @@ func takeOut(all bool) error {
 	}
 	gone := "AnyOwl was removed."
 	if boot.Managed() {
-		gone = "AnyOwl has stopped and no longer starts by itself. To remove the program too: sudo apt remove " + keep.Name
+		gone = "AnyOwl has stopped and no longer starts by itself. To remove the program too: sudo " + boot.Manager() + " remove " + keep.Name
 	} else if _, err := os.Stat(filepath.Join(filepath.Dir(self), "go.mod")); err == nil {
 		gone += " The program you built is still there: " + self
 	} else if err := boot.RemoveSelf(self); err != nil {

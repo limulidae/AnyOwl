@@ -11,3 +11,4 @@ package-lock.json
 clients/python/build/
 *.egg-info/
 *.syso
+/lists/

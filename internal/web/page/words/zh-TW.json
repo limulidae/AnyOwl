@@ -239,7 +239,7 @@
     "leave.all": "也刪掉我的連結、key 和紀錄",
     "leave.close": "可以關掉這一頁了。",
     "leave.done": "AnyOwl 移除了",
-    "leave.managed": "要連程式一起移除，請用系統的軟體中心，或執行：sudo apt remove anyowl",
+    "leave.managed": "要連程式一起移除，請用系統的軟體中心，或執行：sudo {manager} remove anyowl",
     "leave.title": "要從這台電腦移除 AnyOwl 嗎？",
     "leave.words": "你的 App 不會再得到回答。Claude Code 和其他 AI 程式都不會動。",
     "limit.answers": "由誰回答",

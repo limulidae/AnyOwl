@@ -90,7 +90,7 @@ jobs:
             dist/AnyOwl-Mac.zip
             dist/anyowl-darwin-*.tar.gz
 
-  # The packages for Ubuntu and Debian, and the lists that APT reads. A rehearsal makes a key up.
+  # The packages for Linux, and the lists by which each system finds the next one. A rehearsal makes a key up.
   apt:
     needs: version
     runs-on: ubuntu-latest
@@ -109,7 +109,8 @@ jobs:
       - run: |
           if [ -z "$SIGNING_KEY" ] && [ -z "$REAL" ]; then SIGNING_KEY=$(head -c 48 /dev/urandom | base64 -w0) && export SIGNING_KEY; fi
           if [ -z "$SIGNING_KEY" ]; then echo "::warning::APT was left out: the secret SIGNING_KEY is missing. The packages are there, and bring no updates."; fi
-          TARGETS="linux/amd64 linux/arm64" sh pack/build.sh "$VERSION" && sh pack/linux/apt/make.sh "$VERSION"
+          sudo apt-get install -y -qq rpm createrepo-c >/dev/null
+          TARGETS="linux/amd64 linux/arm64" sh pack/build.sh "$VERSION" && sh pack/linux/apt/make.sh "$VERSION" && sh pack/linux/rpm/make.sh "$VERSION"
         env:
           VERSION: ${{ needs.version.outputs.version }}
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
@@ -119,8 +120,13 @@ jobs:
           name: parts-apt
           path: |
             dist/*.deb
+            dist/*.rpm
             dist/Packages
             dist/InRelease
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rpm-lists
+          path: lists
       # Said here, since only a job that was approved can read the secrets. The key that is shown is the half that everybody may know.
       - name: The other keys work
         if: ${{ !cancelled() && needs.version.outputs.signed }}
@@ -226,6 +232,20 @@ jobs:
           archive: false
           retention-days: 14
       - if: ${{ !needs.version.outputs.real }}
+        id: rpm
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dist/anyowl-linux-x86_64.rpm
+          archive: false
+          retention-days: 14
+      - if: ${{ !needs.version.outputs.real }}
+        id: rpmarm
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dist/anyowl-linux-aarch64.rpm
+          archive: false
+          retention-days: 14
+      - if: ${{ !needs.version.outputs.real }}
         run: |
           {
             echo "## Download AnyOwl $VERSION"
@@ -234,6 +254,8 @@ jobs:
             echo "- **Mac:** [AnyOwl-Mac.zip](${{ steps.macs.outputs.artifact-url }})"
             echo "- **Ubuntu, Debian:** [anyowl-linux-amd64.deb](${{ steps.deb.outputs.artifact-url }})"
             echo "- **Ubuntu, Debian with an ARM processor:** [anyowl-linux-arm64.deb](${{ steps.debarm.outputs.artifact-url }})"
+            echo "- **Fedora, Red Hat, openSUSE:** [anyowl-linux-x86_64.rpm](${{ steps.rpm.outputs.artifact-url }})"
+            echo "- **Fedora, Red Hat, openSUSE with an ARM processor:** [anyowl-linux-aarch64.rpm](${{ steps.rpmarm.outputs.artifact-url }})"
             echo
             echo "Sign in to GitHub to download, within 14 days. It installs over the AnyOwl that you have, and the next version installs over it."
             [ -n "$SIGNED" ] || { echo; echo "Apple has not checked this file for the Mac, so the Mac refuses it the first time. Then press **Open Anyway** in **System Settings**, **Privacy & Security**. A run with **Try it out, signed** has no such question."; }
@@ -382,6 +404,10 @@ jobs:
         with:
           name: news
           path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rpm-lists
+          path: rpm-lists
       - name: A proof of where the files were made
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
@@ -402,6 +428,11 @@ jobs:
           gh release create "$tag" --draft --title "AnyOwl $VERSION" --notes-file /tmp/notes.md dist/*
           git push -q origin "$at:refs/tags/$tag"
           gh release edit "$tag" --verify-tag --draft=false --latest
+          # Fedora, Red Hat and openSUSE read in main what the newest version is. So they learn it once its files are there.
+          if [ -d rpm-lists/repodata ]; then
+            rm -rf pack/linux/rpm/repodata && mv rpm-lists/repodata pack/linux/rpm/ && git add pack/linux/rpm/repodata
+            git commit -qm "Fedora, Red Hat and openSUSE have AnyOwl $VERSION" && at=$(git rev-parse HEAD)
+          fi
           # main may have moved on while this ran.
           git push -q origin "$at:refs/heads/main" || { git fetch -q origin main && git checkout -q --detach FETCH_HEAD && git merge -q --no-edit -m "AnyOwl $VERSION" "$at" && git push -q origin HEAD:refs/heads/main; } ||
             echo "::warning::$VERSION is out, and main does not say so yet. Merge the tag $tag into main."

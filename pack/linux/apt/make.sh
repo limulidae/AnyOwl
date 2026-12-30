@@ -14,48 +14,15 @@ if [ -n "${SIGNING_KEY:-}" ]; then "$tmp/sign" apt-key > "$tmp/anyowl.asc"; else
 for arch in amd64 arm64; do
   [ -f "dist/anyowl-linux-$arch.tar.gz" ] || continue
   at="$tmp/$arch"
-  mkdir -p "$at/DEBIAN" "$at/usr/bin" "$at/usr/share/applications" "$at/usr/share/icons/hicolor/256x256/apps" "$at/usr/share/doc/anyowl" "$at/usr/share/metainfo"
-  tar -xzf "dist/anyowl-linux-$arch.tar.gz" -C "$at/usr/bin" anyowl
-  cp pack/icons/256.png "$at/usr/share/icons/hicolor/256x256/apps/anyowl.png"
-  cp LICENSE "$at/usr/share/doc/anyowl/copyright"
-  # When it is opened for the first time, AnyOwl writes this file once more for the person, and starts with their desktop from then on.
-  cat > "$at/usr/share/applications/anyowl.desktop" <<END
-[Desktop Entry]
-Type=Application
-Name=AnyOwl
-Comment=Lets apps use your own AI, as far as you allow
-Exec=/usr/bin/anyowl link %u
-Icon=anyowl
-Terminal=false
-Categories=Utility;
-MimeType=x-scheme-handler/anyowl;
-END
-  # By this the software centre knows it as a program, with its name and picture, and can remove it.
-  cat > "$at/usr/share/metainfo/io.github.limulidae.AnyOwl.metainfo.xml" <<END
-<?xml version="1.0" encoding="UTF-8"?>
-<component type="desktop-application">
-  <id>io.github.limulidae.AnyOwl</id>
-  <metadata_license>CC0-1.0</metadata_license>
-  <project_license>Apache-2.0</project_license>
-  <name>AnyOwl</name>
-  <summary>Lets any app use the AI you already have</summary>
-  <developer id="io.github.limulidae"><name>limulidae</name></developer>
-  <description>
-    <p>AnyOwl connects your apps to your own AI: a Claude or ChatGPT plan, an API key, or a model on this computer. You decide what each app may do.</p>
-  </description>
-  <launchable type="desktop-id">anyowl.desktop</launchable>
-  <url type="homepage">https://github.com/limulidae/AnyOwl</url>
-  <url type="bugtracker">https://github.com/limulidae/AnyOwl/issues</url>
-  <content_rating type="oars-1.1"/>
-  <releases><release version="$version" date="$(date -u +%Y-%m-%d)"/></releases>
-</component>
-END
+  mkdir -p "$at/DEBIAN"
+  sh pack/linux/tree.sh "$version" "$arch" "$at"
   if [ -f "$tmp/anyowl.asc" ]; then
     mkdir -p "$at/usr/share/keyrings" "$at/etc/apt/sources.list.d"
     cp "$tmp/anyowl.asc" "$at/usr/share/keyrings/"
     # Not named as a file that people change: it would stay when AnyOwl is removed, without its key, and APT would complain from then on.
     printf 'Types: deb\nURIs: %s\nSuites: latest/download/\nSigned-By: /usr/share/keyrings/anyowl.asc\n' "$from" > "$at/etc/apt/sources.list.d/anyowl.sources"
   fi
+  mkdir -p "$at/usr/share/doc/anyowl" && cp LICENSE "$at/usr/share/doc/anyowl/copyright"
   # A Debian version may not have a "-" before the part that says what came earlier.
   cat > "$at/DEBIAN/control" <<END
 Package: anyowl
@@ -71,9 +38,8 @@ Description: Lets any app use the AI you already have
  AnyOwl connects your apps to your own AI: a Claude or ChatGPT plan, an API
  key, or a model on this computer. You decide what each app may do.
 END
+  find "$at" -type f ! -path "$at/usr/bin/*" -exec chmod 644 {} +
   find "$at" -type d -exec chmod 755 {} +
-  find "$at" -type f -exec chmod 644 {} +
-  chmod 755 "$at/usr/bin/anyowl"
   dpkg-deb --root-owner-group --build "$at" "dist/anyowl-linux-$arch.deb"
 done
 
