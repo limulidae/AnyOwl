@@ -29,6 +29,16 @@
     "newest": { "from": "https://opencode.ai/update/api/latest/cli/npm", "at": "version" } },
   "asks": ["signin"],
   "manage": "https://opencode.ai/console",
+  "usage": [{
+    "run": ["api", "--standalone", "experimental.usage.limits"],
+    "of": "data.workspace.name", "plan": "data.go.monthly.limited", "plans": { "true": "Go", "false": "Go" },
+    "limits": [
+      { "each": "[data.go.rolling]", "kind": "=five_hour", "name": "=Go", "used": "percent", "resets": "resetsAt" },
+      { "each": "[data.go.weekly]", "kind": "=seven_day", "name": "=Go", "used": "percent", "resets": "resetsAt" },
+      { "each": "[data.go.monthly]", "kind": "=month", "name": "=Go", "used": "percent", "resets": "resetsAt" },
+      { "each": "data.budgets", "kind": "=month", "name": "=Budget", "part": "spent", "whole": "limit", "in": "=USD", "resets": "resetsAt" }
+    ]
+  }],
   "signIn": "opencode auth login",
   "signedIn": { "run": ["auth", "list", "--standalone", "--format", "json"], "has": ["\"connections\""] },
   "install": {

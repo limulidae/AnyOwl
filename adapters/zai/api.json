@@ -17,6 +17,7 @@
   },
   "address": "https://api.z.ai/api/paas/v4",
   "keyPage": "https://z.ai/manage-apikey/apikey-list",
+  "manage": "https://z.ai/manage-apikey/billing",
   "offers": [
     "glm-5.4",
     "glm-5.3",

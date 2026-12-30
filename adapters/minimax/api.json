@@ -18,5 +18,13 @@
   },
   "address": "https://api.minimax.io/v1",
   "keyPage": "https://platform.minimax.io/user-center/basic-information/interface-key",
+  "manage": "https://platform.minimax.io/console/usage",
+  "usage": [{
+    "get": "/backend/account/token_plan/remains_percent",
+    "limits": [
+      { "each": "model_remains", "where": { "current_interval_status": [1, 2] }, "kind": "=five_hour", "used": "current_interval_used_percent", "resets": "end_time" },
+      { "each": "model_remains", "where": { "current_weekly_status": [1, 2] }, "kind": "=seven_day", "used": "current_weekly_used_percent", "resets": "weekly_end_time" }
+    ]
+  }],
   "count": true
 }

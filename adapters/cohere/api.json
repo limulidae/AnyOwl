@@ -17,6 +17,7 @@
   },
   "address": "https://api.cohere.ai/compatibility/v1",
   "keyPage": "https://dashboard.cohere.com/api-keys",
+  "manage": "https://dashboard.cohere.com/",
   "offers": [
     "command-a-plus-05-2026"
   ]

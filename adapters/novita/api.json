@@ -18,5 +18,13 @@
   },
   "address": "https://api.novita.ai/openai/v1",
   "keyPage": "https://novita.ai/settings/key-management",
+  "manage": "https://novita.ai/console",
+  "usage": [
+    { "get": "/openapi/v1/billing/balance/detail", "money": [{ "kind": "balance", "amount": "availableBalance", "per": 10000, "in": "=USD" }] },
+    {
+      "get": "/openapi/v1/billing/bill/list?cycleType=Day&productCategory=llm&startTime={{since}}&endTime={{now}}",
+      "money": [{ "each": "bills", "sum": true, "kind": "spent", "last": "month", "amount": "amountDecimal", "in": "=USD" }]
+    }
+  ],
   "count": true
 }

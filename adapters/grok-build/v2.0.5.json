@@ -29,21 +29,18 @@
   "plan": "Grok",
   "update": { "run": ["update"], "winget": "xAI.GrokBuild",
     "newest": { "run": ["update", "--check", "--json"], "at": "latestVersion" } },
+  "together": true,
   "manage": "https://grok.com/dashboard",
   "account": [
-    {
-      "run": ["agent", "stdio"],
-      "say": [{ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": 1, "clientCapabilities": {} } }, { "jsonrpc": "2.0", "id": 2, "method": "_x.ai/auth/info", "params": {} }],
-      "when": { "id": 2 },
-      "who": "result.email", "of": "result.organizationName|result.teamName"
-    },
-    {
-      "run": ["agent", "stdio"],
-      "say": [{ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": 1, "clientCapabilities": {} } }, { "jsonrpc": "2.0", "id": 2, "method": "_x.ai/billing", "params": {} }],
-      "when": { "id": 2 },
-      "plan": "result.subscription_tier|result.subscriptionTier|result.config.subscription_tier|result.config.subscriptionTier"
-    }
+    { "run": ["whoami", "--format", "json"], "who": "userInfo.email|user.email|email|userEmail", "of": "userInfo.teamName|teamName" },
+    { "run": ["about", "--json"], "from": "2.0.13", "who": "userEmail", "plan": "subscriptionTier" }
   ],
+  "usage": [{
+    "run": ["usage", "--json"],
+    "plan": "plan",
+    "limits": [{ "where": { "status": "ok" }, "kind": "period", "used": "usedPercent", "resets": "resetsAt" }],
+    "money": [{ "where": { "payAsYouGo.mode": ["limited", "unlimited", "noPersonalLimit"] }, "kind": "beyond", "last": "month", "amount": "payAsYouGo.usedCents", "whole": "payAsYouGo.limitCents", "per": 100, "in": "=USD" }]
+  }],
   "signIn": "grok login",
   "signedIn": { "run": ["models"], "has": ["Default model"], "not": ["You are not authenticated"] },
   "install": {

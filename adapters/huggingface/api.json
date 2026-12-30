@@ -18,5 +18,7 @@
   },
   "address": "https://router.huggingface.co/v1",
   "keyPage": "https://huggingface.co/settings/tokens/new?ownUserPermissions=inference.serverless.write&tokenType=fineGrained",
+  "manage": "https://huggingface.co/settings/billing",
+  "account": [{ "get": "https://huggingface.co/api/whoami-v2", "who": "name", "plan": "isPro", "plans": { "true": "PRO", "false": "Free" }, "ends": "periodEnd" }],
   "count": true
 }

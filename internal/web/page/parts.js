@@ -38,6 +38,7 @@ const host = at => { try { return new URL(at).host } catch { return at } }
 
 function when(at) {
   const d = new Date(at), today = new Date().toDateString() === d.toDateString()
+  if (d - new Date() > 7 * 864e5) return new Intl.DateTimeFormat(lang, { month: 'short', day: 'numeric' }).format(d)
   return new Intl.DateTimeFormat(lang, today ? { hour: 'numeric', minute: '2-digit' } : { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(d)
 }
 const took = ms => ms < 59500 ? seconds(ms) : t('time.minutes', { n: Math.round(ms / 60000) })

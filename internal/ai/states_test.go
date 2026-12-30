@@ -72,7 +72,10 @@ func playing() bool {
 				Method string
 			}
 			if json.Unmarshal([]byte(line), &v) == nil && v.ID != nil {
-				b := fmt.Sprintf(`{"id":%v,"result":%s}`, v.ID, r.By[v.Method])
+				b := fmt.Sprintf(`{"id":%v,"error":{"code":-32601,"message":"no such method"}}`, v.ID)
+				if by := r.By[v.Method]; by != "" {
+					b = fmt.Sprintf(`{"id":%v,"result":%s}`, v.ID, by)
+				}
 				if r.Framed {
 					fmt.Printf("Content-Length: %d\r\n\r\n%s", len(b), b)
 				} else {

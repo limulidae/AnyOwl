@@ -17,5 +17,15 @@
     "continue": true
   },
   "address": "https://ai-gateway.vercel.sh/v1",
-  "keyPage": "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys&title=AI+Gateway+API+Keys"
+  "keyPage": "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys&title=AI+Gateway+API+Keys",
+  "manage": "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway",
+  "usage": [{
+    "get": "/v1/credits",
+    "limits": [{ "each": "[token_pass.window]", "kind": "=five_hour", "name": "=Token Pass", "part": "used", "whole": "limit", "in": "=USD", "resets": "resets_at" }],
+    "money": [
+      { "kind": "balance", "amount": "balance", "in": "=USD" },
+      { "kind": "included", "amount": "token_pass.remaining", "in": "=USD", "resets": "token_pass.resets_at" },
+      { "kind": "spent", "amount": "total_used", "in": "=USD" }
+    ]
+  }]
 }

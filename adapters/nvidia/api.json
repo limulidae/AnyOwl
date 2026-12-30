@@ -18,6 +18,7 @@
   },
   "address": "https://integrate.api.nvidia.com/v1",
   "keyPage": "https://build.nvidia.com/explore/discover",
+  "manage": "https://build.nvidia.com",
   "offers": [
     "nvidia/nemotron-3.5-super-vl-120b-a12b",
     "z-ai/glm-5.3-flash",

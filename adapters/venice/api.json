@@ -18,5 +18,15 @@
   },
   "address": "https://api.venice.ai/api/v1",
   "keyPage": "https://venice.ai/settings/api",
+  "manage": "https://venice.ai/settings/api",
+  "usage": [{
+    "get": "/api/v1/api_keys/rate_limits",
+    "ends": "data.keyExpiration",
+    "money": [
+      { "kind": "balance", "amount": "data.balances.USD", "in": "=USD" },
+      { "where": { "data.balances.BUNDLED_CREDITS": { "not": [0] } }, "kind": "included", "amount": "data.balances.BUNDLED_CREDITS", "in": "=USD" },
+      { "where": { "data.balances.DIEM": { "not": [0] } }, "kind": "included", "amount": "data.balances.DIEM", "in": "=DIEM", "resets": "data.nextEpochBegins" }
+    ]
+  }],
   "count": true
 }

@@ -40,6 +40,10 @@ Press **Test** to see that it answers. If the AI needs an update, press **Update
 
 The page says in a few sentences what the app can do. Press **Change** to give it less, or more. Click an app at any time to change this, to pause it, or to remove it.
 
+## See your plan
+
+Click an AI to see what its own program says about your plan: the account, how much is used of each limit, and when it starts again. With an API key you see your balance and what you spent, if the company tells it. What a company shows only on its own page, AnyOwl says so, with a link to that page.
+
 ## See what each app uses
 
 The **Usage** page shows which app uses your AI the most: today, in the last 7 days, or in the last 30 days. Click an app to see each day, which AI and model answered, and its limits. You can change the limits there.

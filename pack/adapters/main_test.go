@@ -93,6 +93,9 @@ func TestAnyOwl011KnowsEveryWord(t *testing.T) {
 	for p, o := range now {
 		var all map[string]json.RawMessage
 		_ = json.Unmarshal(older(o).raw, &all)
+		if u := string(all["usage"]); strings.HasPrefix(u, "[") || u == "" && (o.spec.AI == "claude" || o.spec.AI == "codex") {
+			t.Errorf("%s: AnyOwl 0.1.1 could not see how much of the plan is used: %s", p, u)
+		}
 		for in, words := range known {
 			m := all
 			if in != "" {

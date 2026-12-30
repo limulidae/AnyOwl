@@ -282,6 +282,10 @@ type AIView struct {
 	Off      bool       `json:"off"`
 	Official string     `json:"official"`
 	Plans    []ai.Plan  `json:"plans"`
+	Money    []ai.Money `json:"money"`
+	Silent   bool       `json:"silent,omitempty"` // It was asked how much is used, and did not say.
+	Mute     bool       `json:"mute,omitempty"`   // It has no way to say it.
+	Together bool       `json:"together,omitempty"`
 	Measured time.Time  `json:"measured"`
 	Tells    Tells      `json:"tells"`
 	Ready    bool       `json:"ready"`
@@ -346,7 +350,8 @@ func (s *Server) everything() map[string]any {
 		if up, by := s.d.Shelf.Updater(id); up != nil {
 			v.Update, v.UpdateBy, v.Newer = strings.Join(up, " "), by, s.d.Shelf.Newer(id)
 		}
-		v.Plans, v.Measured = s.d.Shelf.Plans(id), s.d.Shelf.Measured(id)
+		v.Plans, v.Money, v.Measured, v.Silent = s.d.Shelf.Plans(id), s.d.Shelf.Money(id), s.d.Shelf.Measured(id), s.d.Shelf.Silent(id)
+		v.Mute, v.Together = len(spec.Usage) == 0, spec.Together
 		_, v.Tells.Tokens = spec.Tells()
 		v.Tells.Plan, v.Looking = s.d.Shelf.Tells(id), s.d.Shelf.Looking(id)
 		ais = append(ais, v)

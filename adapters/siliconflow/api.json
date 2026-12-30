@@ -17,5 +17,7 @@
     "continue": true
   },
   "address": "https://api.siliconflow.com/v1",
-  "keyPage": "https://cloud.siliconflow.com/account/ak"
+  "keyPage": "https://cloud.siliconflow.com/account/ak",
+  "manage": "https://cloud.siliconflow.com/account/expensebill",
+  "usage": [{ "get": "/v1/user/info", "money": [{ "kind": "balance", "amount": "data.totalBalance" }] }]
 }

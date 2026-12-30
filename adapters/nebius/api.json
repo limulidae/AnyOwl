@@ -17,5 +17,6 @@
   },
   "address": "https://api.tokenfactory.nebius.com/v1",
   "keyPage": "https://tokenfactory.nebius.com/project/api-keys",
+  "manage": "https://tokenfactory.nebius.com/",
   "count": true
 }

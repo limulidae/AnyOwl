@@ -204,6 +204,10 @@ jobs:
         env:
           PRINT_PICTURES: ${{ inputs.pictures && '1' || '' }}
       - run: node test/flow.mjs
+      - run: node test/plans.mjs
+        if: ${{ !cancelled() }}
+        env:
+          PRINT_PICTURES: ${{ inputs.pictures && '1' || '' }}
       - run: node test/usage.mjs
         if: ${{ !cancelled() }}
         env:

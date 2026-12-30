@@ -18,5 +18,6 @@
   },
   "address": "https://api.grok.com/v1",
   "keyPage": "https://console.x.ai/team/default/api-keys",
+  "manage": "https://console.x.ai/team/default/usage",
   "count": true
 }

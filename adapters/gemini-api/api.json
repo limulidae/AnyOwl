@@ -18,5 +18,6 @@
   },
   "address": "https://generativelanguage.googleapis.com/v1beta/openai",
   "keyPage": "https://aistudio.google.com/apikey",
+  "manage": "https://aistudio.google.com/usage",
   "count": true
 }

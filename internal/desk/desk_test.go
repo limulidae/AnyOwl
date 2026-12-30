@@ -5,8 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -44,27 +46,60 @@ func TestShareOfThePlan(t *testing.T) {
 	if e := ask(); e.Code != ShareDark {
 		t.Fatal("nothing is known of the plan, and it was asked", e)
 	}
-	d.Shelf.notePlans("ollama", []ai.Plan{{Kind: "five_hour", Used: 0.2, Resets: time.Now().Add(time.Hour)}, {Kind: "seven_day", Used: 0.4, Resets: time.Now().Add(time.Hour)}})
+	d.Shelf.noteTold("ollama", ai.Told{Plans: []ai.Plan{{Kind: "five_hour", Used: 0.2, Resets: time.Now().Add(time.Hour)}, {Kind: "seven_day", Used: 0.4, Resets: time.Now().Add(time.Hour)}}})
 	if e := ask(); e.Type != "done" {
 		t.Error(e)
 	}
-	d.Shelf.notePlans("ollama", nil) // It says nothing for once: what it said before still holds.
+	d.Shelf.noteTold("ollama", ai.Told{}) // It says nothing for once: what it said before still holds.
 	if e := ask(); e.Type != "done" {
 		t.Error(e)
 	}
-	d.Shelf.notePlans("ollama", []ai.Plan{{Kind: "five_hour", Used: 0.2, Resets: time.Now().Add(time.Hour)}, {Kind: "seven_day", Used: 0.5, Resets: time.Now().Add(time.Hour)}})
+	d.Shelf.noteTold("ollama", ai.Told{Plans: []ai.Plan{{Kind: "five_hour", Used: 0.2, Resets: time.Now().Add(time.Hour)}, {Kind: "seven_day", Used: 0.5, Resets: time.Now().Add(time.Hour)}}})
 	if e := ask(); e.Code != ShareUsed {
 		t.Error(e)
 	}
-	d.Shelf.notePlans("ollama", []ai.Plan{{Kind: "seven_day", Used: 0.5, Resets: time.Now().Add(-time.Second)}})
+	d.Shelf.noteTold("ollama", ai.Told{Plans: []ai.Plan{{Kind: "seven_day", Used: 0.5, Resets: time.Now().Add(-time.Second)}}})
 	if e := ask(); e.Type != "done" {
 		t.Error("the week began anew, and it is still refused", e)
 	}
-	d.Shelf.notePlans("ollama", []ai.Plan{{Kind: "seven_day", Used: 0.1}, {Kind: "seven_day", Model: "Opus", Used: 0.9}})
+	d.Shelf.noteTold("ollama", ai.Told{Plans: []ai.Plan{{Kind: "seven_day", Used: 0.1}, {Kind: "seven_day", Model: "Opus", Used: 0.9}}})
 	for model, want := range map[string]float64{"claude-opus-5-6": 90, "claude-haiku-5-5": 10} {
 		if used, known := d.Shelf.Used("ollama", model); used != want || !known {
 			t.Errorf("with %q %v is used, not %v", model, used, want)
 		}
+	}
+}
+
+// What an AI answered is written down by the names of its fields alone, and one that gave nothing is told as such.
+func TestAnswers(t *testing.T) {
+	k, err := keep.Open(filepath.Join(t.TempDir(), "keep"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, _ := ai.Load(adapters.Files)
+	d := New(k, map[string][]ai.Spec{"openrouter": all["openrouter"], "groq": all["groq"]})
+	defer d.Halt()
+	s := d.Shelf
+	s.states["openrouter"], s.states["groq"] = ai.State{SignedIn: true}, ai.State{SignedIn: true}
+	if s.Silent("openrouter") {
+		t.Error("it was not asked yet")
+	}
+	s.noteFields("openrouter", "usage", ai.Told{Fields: []string{"data.owner"}})
+	s.noteTold("openrouter", ai.Told{})
+	if !s.Silent("openrouter") || s.Silent("groq") {
+		t.Error("silent is only one that was asked and gave nothing")
+	}
+	b, _ := os.ReadFile(filepath.Join(k.Dir, "answers.json"))
+	if !strings.Contains(string(b), `"data.owner"`) || !strings.Contains(string(b), `"shown": false`) {
+		t.Error(string(b))
+	}
+	s.noteTold("openrouter", ai.Told{Money: []ai.Money{{Kind: "balance", Amount: 7}}})
+	if s.Silent("openrouter") || len(s.Money("openrouter")) != 1 {
+		t.Error(s.Money("openrouter"))
+	}
+	s.states["openrouter"] = ai.State{}
+	if len(s.Money("openrouter")) != 0 {
+		t.Error("the key is gone, and its balance is still told")
 	}
 }
 

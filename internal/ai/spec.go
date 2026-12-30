@@ -54,9 +54,10 @@ type Spec struct {
 	Reply     *Reply            `json:"reply,omitempty"`
 	Kinds     map[string]string `json:"kinds,omitempty"`
 	Models    *Models           `json:"models,omitempty"`
-	Usage     *Usage            `json:"usage,omitempty"`
-	Account   []Accounts        `json:"account,omitempty"`
-	Manage    string            `json:"manage,omitempty"` // The company's own page on the plan.
+	Usage     []Tell            `json:"usage,omitempty"`    // How much is used and left, asked again while the page is open.
+	Account   []Tell            `json:"account,omitempty"`  // Who is signed in and with which plan, asked once an hour.
+	Manage    string            `json:"manage,omitempty"`   // The company's own page on the plan, or on what a key has spent.
+	Together  bool              `json:"together,omitempty"` // It tells one number for what the company's page shows for each kind of model.
 
 	Address string `json:"address,omitempty"`
 	// Is is a pattern for the list of models as it is given at that address, where other programs are known to use the same port. It is not
@@ -243,26 +244,6 @@ type Update struct {
 	Newest *Newest  `json:"newest,omitempty"`
 }
 
-// Usage is how a program says how much of the person's plan is used, without asking an AI.
-type Usage struct {
-	From string            `json:"from"` // An older version would take what it is told for a question.
-	Args []string          `json:"args"`
-	Say  []json.RawMessage `json:"say"`
-	When map[string]any    `json:"when"`
-	Read []Meter           `json:"read"`
-}
-
-// Meter finds limits in the line that Usage waits for.
-type Meter struct {
-	Each   string            `json:"each,omitempty"`
-	Where  map[string]any    `json:"where,omitempty"`
-	Kind   string            `json:"kind"`
-	Kinds  map[string]string `json:"kinds,omitempty"` // The program's names for the limits, and ours.
-	Model  string            `json:"model,omitempty"`
-	Used   string            `json:"used"` // In percent.
-	Resets string            `json:"resets"`
-}
-
 // The kinds of thing a tool can be, in Kinds. One that is not named there is "other".
 const (
 	KindCommand = "command"
@@ -362,11 +343,6 @@ func (s Spec) Valid() error {
 		if _, err := regexp.Compile(s.Program.Is); err != nil || s.Program.Is == "" {
 			no("program.is is missing or is not a pattern: what the program answers when it is asked for its version")
 		}
-		for _, a := range s.Account {
-			if len(a.Run) == 0 || a.Who+a.Of+a.Plan == "" || len(a.Say) > 0 && len(a.When) == 0 {
-				no("account needs run, what it is told and when it has answered, and where who, of or plan stand")
-			}
-		}
 		if s.SignedIn == nil || s.SignIn == "" {
 			no("signedIn and signIn are missing")
 		}
@@ -413,9 +389,6 @@ func (s Spec) Valid() error {
 		if s.Update != nil && len(s.Update.Run) == 0 {
 			no("update needs run")
 		}
-		if u := s.Usage; u != nil && (len(u.Args) == 0 || len(u.When) == 0 || len(u.Read) == 0) {
-			no("usage needs args, say, when and read")
-		}
 		if s.Can.Folders && !slices.Equal(s.Can.Commands, []string{"yes"}) && !strings.Contains(s.Keys, "{{key}}") {
 			no("a program that works in folders needs keys: how it is told which files it must not read")
 		}
@@ -437,6 +410,26 @@ func (s Spec) Valid() error {
 		}
 	default:
 		no("speaks %q must be cli, openai or anthropic", s.Speaks)
+	}
+	for _, t := range slices.Concat(s.Usage, s.Account) {
+		switch {
+		case s.Speaks == "cli" && (len(t.Run) == 0 || t.Get != ""):
+			no("usage and account need run")
+		case s.Speaks != "cli" && (len(t.Run) > 0 || !strings.HasPrefix(t.Get, "/") && !(strings.HasPrefix(t.Get, "https://") && sameCompany(t.Get, s.Address))):
+			no("usage and account need get: a path, or an https address of the same company")
+		case len(t.Say) > 0 && len(t.When) == 0:
+			no("usage and account need when beside say")
+		}
+		for _, m := range t.Limits {
+			if m.Used == "" && m.Left == "" && (m.Whole == "" || m.Part == "" && m.Rest == "") {
+				no("a limit needs used, left, or part or rest with whole")
+			}
+		}
+		for _, m := range t.Money {
+			if !slices.Contains(purses, m.Kind) || m.Amount == "" {
+				no("money needs an amount and a kind: one of %s", strings.Join(purses, ", "))
+			}
+		}
 	}
 	if len(bad) > 0 {
 		return fmt.Errorf("adapter %s: %s", s.Path(), strings.Join(bad, "; "))
@@ -592,5 +585,5 @@ func (s Spec) Tells() (plan, tokens bool) {
 	for _, r := range s.Read {
 		tokens = tokens || r.Is == "done" && r.Get["in"] != ""
 	}
-	return s.Usage != nil, tokens || s.Speaks != "cli"
+	return slices.ContainsFunc(s.Usage, func(t Tell) bool { return len(t.Limits) > 0 }), tokens || s.Speaks != "cli"
 }

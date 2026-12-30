@@ -17,5 +17,6 @@
     "continue": true
   },
   "address": "https://api.cerebras.ai/v1",
-  "keyPage": "https://cloud.cerebras.ai"
+  "keyPage": "https://cloud.cerebras.ai",
+  "manage": "https://cloud.cerebras.ai"
 }

@@ -65,6 +65,9 @@ jobs:
       - run: node test/usage.mjs
         env:
           PRINT_PICTURES: 1
+      - run: node test/plans.mjs
+        env:
+          PRINT_PICTURES: 1
       - run: node test/flow.mjs
         if: ${{ !inputs.only && !cancelled() }}
         env:

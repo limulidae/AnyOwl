@@ -18,5 +18,6 @@
   },
   "address": "https://api.anthropic.com/v1",
   "keyPage": "https://platform.claude.com/settings/keys",
+  "manage": "https://platform.claude.com/spending/cost",
   "most": 16000
 }

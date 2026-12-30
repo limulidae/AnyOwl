@@ -2,6 +2,7 @@ package desk
 
 import (
 	"context"
+	"encoding/json"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -41,7 +42,7 @@ type looking struct {
 
 // accounted is who an AI last said is signed in.
 type accounted struct {
-	ai.Account
+	ai.Told
 	asking bool
 	at     time.Time
 }
@@ -61,8 +62,9 @@ type Newer struct {
 
 // measured is what an AI said of the person's plan: a plan may have a limit for some hours and one for the week.
 type measured struct {
-	at    time.Time
-	plans []ai.Plan
+	ai.Told
+	at    time.Time // When it said something.
+	asked time.Time
 }
 
 func NewShelf(k *keep.Keeper, specs map[string][]ai.Spec, changed func()) *Shelf {
@@ -129,40 +131,81 @@ func (s *Shelf) set(id string) ai.Set {
 	return ai.Set{Address: a.Address, Env: a.Env, Extra: a.Extra, Here: a.Here, Key: s.k.Key(id), Model: a.Model, Path: a.Path}
 }
 
-// Account is who is signed in to an AI, and with which plan, as far as its program says so. It is for the person's own page alone.
+// Account is who is signed in to an AI, and with which plan, as far as the AI says so. It is for the person's own page alone.
 func (s *Shelf) Account(id string) ai.Account {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.states[id].SignedIn {
 		return ai.Account{}
 	}
-	return s.accounts[id].Account
+	return s.accounts[id].Account.Or(s.plans[id].Account)
 }
 
-// AskAccount asks an AI's program that, if it was not asked in the last hour.
+// Money is what an AI said of balances and of what was spent. It is for the person's own page alone.
+func (s *Shelf) Money(id string) []ai.Money {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.states[id].SignedIn {
+		return []ai.Money{}
+	}
+	out := []ai.Money{}
+	if m := s.plans[id]; time.Since(m.at) < planKnown {
+		out = append(out, m.Money...)
+	}
+	return append(out, s.accounts[id].Money...)
+}
+
+// Silent tells whether an AI was asked how much of the plan is used, and gave nothing that the page could show.
+func (s *Shelf) Silent(id string) bool {
+	usage := len(s.spec(id).Usage) > 0
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m := s.plans[id]
+	return usage && !m.asked.IsZero() && len(m.Plans) == 0 && len(m.Money) == 0 && s.asking[id] == nil
+}
+
+// noteFields writes down which fields an AI answered with, by their names alone and never with a value, so that an answer that differs
+// from those that AnyOwl knows can be seen.
+func (s *Shelf) noteFields(id, what string, told ai.Told) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	at := filepath.Join(s.k.Dir, "answers.json")
+	all := map[string]any{}
+	if b, err := os.ReadFile(at); err == nil {
+		_ = json.Unmarshal(b, &all)
+	}
+	st := s.states[id]
+	all[id+" "+what] = map[string]any{"at": time.Now().UTC().Format(time.RFC3339), "fields": told.Fields, "shown": !told.Nothing(), "version": st.Version}
+	if b, err := json.MarshalIndent(all, "", "  "); err == nil {
+		_ = keep.WriteFile(at, append(b, '\n'))
+	}
+}
+
+// AskAccount asks an AI that, if it was not asked in the last hour, or a few minutes ago when it said nothing.
 func (s *Shelf) AskAccount(ctx context.Context, id string, now bool) {
 	specs, st := s.Specs(id), s.State(id)
 	if len(specs) == 0 || !st.SignedIn {
 		return
 	}
-	c, ok := s.drivers[specs[0].Speaks].(*ai.CLI)
-	if !ok {
+	c, ok := s.drivers[specs[0].Speaks].(ai.Teller)
+	if !ok || len(s.spec(id).Account) == 0 {
 		return
 	}
 	s.mu.Lock()
 	a := s.accounts[id]
-	if a.asking || !now && time.Since(a.at) < time.Hour {
+	if a.asking || !now && time.Since(a.at) < planKnown && !(a.Nothing() && time.Since(a.at) > planShown) {
 		s.mu.Unlock()
 		return
 	}
 	a.asking = true
 	s.accounts[id] = a
 	s.mu.Unlock()
-	said := c.Account(ctx, specs, s.set(id))
+	said := c.Tell(ctx, specs, s.set(id), func(spec ai.Spec) []ai.Tell { return spec.Account })
+	s.noteFields(id, "account", said)
 	s.mu.Lock()
-	s.accounts[id] = accounted{Account: said, at: time.Now()}
+	s.accounts[id] = accounted{Told: said, at: time.Now()}
 	s.mu.Unlock()
-	if said != a.Account {
+	if !reflect.DeepEqual(said, a.Told) {
 		s.changed()
 	}
 }
@@ -317,11 +360,13 @@ func (s *Shelf) Watch(ctx context.Context, seen func() bool) {
 		var all sync.WaitGroup
 		for _, id := range s.IDs() {
 			st, spec := s.State(id), s.spec(id)
-			if open && s.Ready(id) && spec.Usage != nil && s.unmeasured(id) {
+			if open && s.Ready(id) && len(spec.Usage) > 0 && s.unmeasured(id) {
 				go s.Measure(id)
 			}
 			if open && spec.Speaks == "cli" && st.Found {
 				go s.AskNewest(ctx, id, false)
+			}
+			if open && s.Ready(id) {
 				go s.AskAccount(ctx, id, false)
 			}
 			gone := false
@@ -386,7 +431,7 @@ func (s *Shelf) Plans(id string) []ai.Plan {
 	defer s.mu.Unlock()
 	out := []ai.Plan{}
 	if m := s.plans[id]; time.Since(m.at) < planKnown {
-		for _, p := range m.plans {
+		for _, p := range m.Plans {
 			if p.Resets.IsZero() || time.Now().Before(p.Resets) {
 				out = append(out, p)
 			}
@@ -417,7 +462,7 @@ func (s *Shelf) Used(id, model string) (float64, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	m := s.plans[id]
-	return most, len(m.plans) > 0 && time.Since(m.at) < planKnown
+	return most, len(m.Plans) > 0 && time.Since(m.at) < planKnown
 }
 
 // named tells whether a model's id goes with a name that is made for people, as claude-opus-5-6 does with Opus.
@@ -433,24 +478,26 @@ func (s *Shelf) Tells(id string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	m, asked := s.plans[id]
-	return spec.Usage != nil && (!asked || len(m.plans) > 0)
+	plan, _ := spec.Tells()
+	return plan && (!asked || len(m.Plans) > 0)
 }
 
 // unmeasured tells whether it is a while ago that an AI said how much of the plan is used.
 func (s *Shelf) unmeasured(id string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.asking[id] == nil && time.Since(s.plans[id].at) > planShown
+	return s.asking[id] == nil && time.Since(s.plans[id].asked) > planShown
 }
 
 // Measure asks an AI how much of the plan is used, unless it said so just now. It uses nothing up.
 func (s *Shelf) Measure(id string) {
-	c, ok := s.drivers["cli"].(*ai.CLI)
-	if !ok || s.spec(id).Usage == nil {
+	spec := s.spec(id)
+	c, ok := s.drivers[spec.Speaks].(ai.Teller)
+	if !ok || len(spec.Usage) == 0 {
 		return
 	}
 	s.mu.Lock()
-	if time.Since(s.plans[id].at) < planFresh {
+	if time.Since(s.plans[id].asked) < planFresh {
 		s.mu.Unlock()
 		return
 	}
@@ -462,20 +509,25 @@ func (s *Shelf) Measure(id string) {
 	at := make(chan struct{})
 	s.asking[id] = at
 	s.mu.Unlock()
-	said := c.Usage(context.Background(), s.Specs(id), s.set(id))
-	s.notePlans(id, said)
+	said := c.Tell(context.Background(), s.Specs(id), s.set(id), func(spec ai.Spec) []ai.Tell { return spec.Usage })
+	s.noteFields(id, "usage", said)
 	s.mu.Lock()
 	delete(s.asking, id)
 	s.mu.Unlock()
+	s.noteTold(id, said)
 	close(at)
 }
 
-func (s *Shelf) notePlans(id string, said []ai.Plan) {
+func (s *Shelf) noteTold(id string, said ai.Told) {
+	now := time.Now()
 	s.mu.Lock()
+	m := s.plans[id]
+	m.asked = now
 	// Asked too often it says nothing for a while; what it said before still holds.
-	if m := s.plans[id]; len(said) > 0 || len(m.plans) == 0 || time.Since(m.at) > planKnown {
-		s.plans[id] = measured{time.Now(), said}
+	if !said.Nothing() || now.Sub(m.at) > planKnown {
+		m.Told, m.at = said, now
 	}
+	s.plans[id] = m
 	s.mu.Unlock()
 	s.changed()
 }

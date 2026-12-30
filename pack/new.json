@@ -5,7 +5,8 @@
   "list": {
     "en": [
       "Install an app from its address on GitHub.",
-      "You see which plan an AI uses, and whose.",
+      "Each AI shows your plan, every limit, and when it starts again.",
+      "With an API key you see your balance, where the company tells it.",
       "You see which app talks to which AI, and which way it goes.",
       "You see on every page which version runs, and update with one press.",
       "An owl by the clock shows that AnyOwl runs. Its menu pauses everything.",
@@ -16,7 +17,8 @@
     ],
     "zh-TW": [
       "輸入 GitHub 網址，就能安裝 App。",
-      "看得到每個 AI 用的是哪個方案、哪個帳號。",
+      "每個 AI 都看得到方案、每一條用量，和什麼時候重新開始。",
+      "用 API key 時，看得到餘額（公司有提供的話）。",
       "看得出哪個 App 正在跟哪個 AI 溝通，往哪邊走。",
       "每一頁都看得到正在執行的版本，按一下就更新。",
       "時鐘旁邊的貓頭鷹讓你知道 AnyOwl 正在執行，也能從它的選單全部暫停。",

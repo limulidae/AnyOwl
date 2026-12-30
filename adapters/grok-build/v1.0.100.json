@@ -30,20 +30,27 @@
   "update": { "run": ["update"], "winget": "xAI.GrokBuild",
     "newest": { "run": ["update", "--check", "--json"], "at": "latestVersion" } },
   "manage": "https://grok.com/dashboard",
-  "account": [
-    {
-      "run": ["agent", "stdio"],
+  "account": [{
+    "run": ["agent", "stdio"],
       "say": [{ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": 1, "clientCapabilities": {} } }, { "jsonrpc": "2.0", "id": 2, "method": "_x.ai/auth/info", "params": {} }],
       "when": { "id": 2 },
-      "who": "result.email", "of": "result.organizationName|result.teamName"
-    },
-    {
-      "run": ["agent", "stdio"],
+    "who": "result.email", "of": "result.organizationName|result.teamName"
+  }],
+  "usage": [{
+    "run": ["agent", "stdio"],
       "say": [{ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": 1, "clientCapabilities": {} } }, { "jsonrpc": "2.0", "id": 2, "method": "_x.ai/billing", "params": {} }],
       "when": { "id": 2 },
-      "plan": "result.subscription_tier|result.subscriptionTier|result.config.subscription_tier|result.config.subscriptionTier"
-    }
-  ],
+    "plan": "result.subscription_tier|result.subscriptionTier|result.config.subscription_tier|result.config.subscriptionTier",
+    "limits": [
+      { "each": "result.config.productUsage", "kind": "=month", "name": "product", "used": "usagePercent", "resets": "resetsAt" },
+      { "each": "[result.config]", "where": { "productUsage": null }, "kind": "currentPeriod.type|currentPeriod.kind", "used": "creditUsagePercent", "resets": "currentPeriod.end|billingPeriodEnd" },
+      { "each": "[result.config]", "where": { "creditUsagePercent": null }, "kind": "=month", "part": "used|usage", "whole": "monthlyLimit", "per": 100, "in": "=USD", "resets": "billingPeriodEnd|billingCycle.billingPeriodEnd" }
+    ],
+    "money": [
+      { "each": "[result.config]", "where": { "prepaidBalance.val": { "not": [0, "0"] } }, "kind": "balance", "amount": "prepaidBalance", "per": 100, "in": "=USD" },
+      { "each": "[result.config]", "where": { "onDemandCap.val": { "not": [0, "0"] } }, "kind": "beyond", "last": "month", "amount": "onDemandUsed", "whole": "onDemandCap", "per": 100, "in": "=USD" }
+    ]
+  }],
   "signIn": "grok login",
   "signedIn": { "run": ["models"], "has": ["Default model"], "not": ["You are not authenticated"] },
   "install": {

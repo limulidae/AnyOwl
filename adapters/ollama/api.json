@@ -28,5 +28,19 @@
     "mac": "curl -fsSL https://ollama.com/install.sh | sh",
     "linux": "curl -fsSL https://ollama.com/install.sh | sh"
   },
+  "manage": "https://ollama.com/settings",
+  "account": [{ "get": "/api/me", "post": true, "who": "email|name", "plan": "plan", "plans": { "free": "Free", "pro": "Pro", "max": "Max", "team": "Team" } }],
+  "usage": [
+    {
+      "get": "/api/balance",
+      "limits": [
+        { "each": "[included.session]", "kind": "=five_hour", "left": "remaining_percent", "resets": "resets_at" },
+        { "each": "[included.weekly]", "kind": "=seven_day", "left": "remaining_percent", "resets": "resets_at" },
+        { "each": "[included]", "kind": "=month", "rest": "balance_usd", "whole": "allowance_usd", "in": "=USD", "resets": "period.until" }
+      ],
+      "money": [{ "where": { "purchased.balance_usd": { "not": [0] } }, "kind": "balance", "amount": "purchased.balance_usd", "in": "=USD" }]
+    },
+    { "get": "/api/usage?range=30d", "money": [{ "kind": "worth", "last": "30 days", "amount": "totals.usage_usd", "in": "=USD" }] }
+  ],
   "count": true
 }

@@ -12,6 +12,7 @@ package main
 import (
 	"bytes"
 	"cmp"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -41,7 +42,12 @@ func main() {
 }
 
 // Words that AnyOwl 0.1.1 does not know, and can do without: it then does what it always did. Never put a word here that keeps an app from something.
-var extra = [][]string{{"account"}, {"catalogs"}, {"is"}, {"manage"}, {"program", "is"}, {"update", "newest"}}
+var extra = [][]string{{"account"}, {"catalogs"}, {"is"}, {"manage"}, {"program", "is"}, {"together"}, {"update", "newest"}}
+
+// AnyOwl 0.1.1 asks how much of a plan is used in a form of its own. It gets what it had.
+//
+//go:embed usage-0.1.1.json
+var usage []byte
 
 // one is an adapter as its file is. It may be made for another AnyOwl than this one.
 type one struct {
@@ -92,6 +98,13 @@ func older(o one) one {
 	}
 	for _, w := range extra {
 		o.raw = take(o.raw, w)
+	}
+	var had, m map[string]json.RawMessage
+	if json.Unmarshal(o.raw, &m) == nil && bytes.HasPrefix(m["usage"], []byte("[")) {
+		_ = json.Unmarshal(usage, &had)
+		if o.raw = take(o.raw, []string{"usage"}); had[o.spec.AI] != nil {
+			o.raw = append(append(bytes.TrimSuffix(o.raw, []byte("}")), `,"usage":`...), append(had[o.spec.AI], '}')...)
+		}
 	}
 	return o
 }
@@ -265,6 +278,10 @@ func same(a, b one) bool {
 			delete(m, w[last])
 			delete(n, w[last])
 		}
+	}
+	if x["usage"] != nil && y["usage"] != nil && reflect.TypeOf(x["usage"]) != reflect.TypeOf(y["usage"]) {
+		delete(x, "usage") // One of them has it in the form of AnyOwl 0.1.1.
+		delete(y, "usage")
 	}
 	return reflect.DeepEqual(x, y)
 }

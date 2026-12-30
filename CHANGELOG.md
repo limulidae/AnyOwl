@@ -12,7 +12,9 @@
 - **Update is there only when there is something newer.** For each AI program you see whether you have the newest version, and if not, which one you get. If AnyOwl cannot find out, it says so.
 - **The models of LM Studio, Ollama and the others are listed as in the program itself.** Each model is there once, with its size, and you see which one is loaded. Models that cannot chat are not in the list. If you choose none, the one that is loaded answers, or else the smallest.
 - **Every page shows which AnyOwl runs,** and so does the menu of the owl by the clock. Press it to see what this version brought. If there is a newer one, it stands beside it.
-- **You see which plan an AI uses, and whose.** Its own program tells it: the plan, the account and the organization, with a link to the company's page for the plan. Only you see that, on your own page. No app gets it.
+- **The page of each AI shows your plan as the company's own page does.** Its own program tells it: the account, every limit with how much is used and when it starts again, and what you used beyond the plan. Grok 2, GitHub Copilot, OpenCode and Ollama tell it now too. What only the company's page shows is said in a sentence, with a link. Only you see all that. No app gets it.
+- **With an API key you see your balance and what you spent,** where the company tells it: OpenRouter, DeepSeek, Moonshot, SiliconFlow, Novita, Vercel, Venice, Ollama Cloud, MiniMax, Together, DeepInfra and Baseten.
+- If the limit of your plan is reached, the page says so, and when the AI can answer again.
 - "Everything works" is on the page only when it is true for every AI that you see there.
 - If a key for Gemini is wrong, AnyOwl asks for another one, instead of saying that Gemini does not work.
 - What an update downloaded is deleted when the update is done.

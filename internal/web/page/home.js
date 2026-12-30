@@ -43,6 +43,11 @@ function needed(mine, good) {
     const a = S.ai.find(a => a.id === given.ai)
     return [t(a.off ? 'need.off' : a.way === 'local' ? 'need.open' : 'need.gone', { name: a.name }), t('home.app_waits', { app: given.name })]
   }
+  const first = good[0], full = first && (S.apps.length > 0 || good.every(usedUp)) && usedUp(first)
+  if (full) {
+    const next = S.settings.moveOn && good.find(a => a !== first && !usedUp(a))
+    return [t('need.limit', { name: first.name }), next ? t('home.others', { ai: next.name }) : t('ai.used_up_until', { when: when(full.resets) })]
+  }
   for (const a of mine) {
     const broken = a.state.trouble && a.state.trouble.code === 'ai_failed' // It worked here before, or it would not be shown.
     if (!broken && good.length && S.ai.indexOf(a) > S.ai.indexOf(good[0]) && !S.apps.some(x => x.ai === a.id)) continue
@@ -70,7 +75,7 @@ function headline(mine, good, news, asked, looking) {
   if (asked) return [t(asked.writing ? 'home.answers' : 'home.asked', { ai: asked.ai ? nameOf(asked.ai) : 'AnyOwl', app: appName(asked.app) }), asked.title || t('log.private')]
   if (!good.length) return looking ? [t('home.looking'), t('home.looking_how')] : mine.length ? [t('home.almost'), t('home.almost_how')] : [t('home.none'), t('home.none_how')]
   if (mine.some(a => !ready(a) && !a.off)) return [t('home.found', { name: good[0].name }), then]
-  return [S.apps.length ? t('home.good') : many('home.ready', good.length), then]
+  return [S.apps.length ? t('home.good') : many('home.ready', good.filter(a => !usedUp(a)).length), then]
 }
 
 function home() {

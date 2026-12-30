@@ -18,5 +18,10 @@
   },
   "address": "https://inference.baseten.co/v1",
   "keyPage": "https://app.baseten.co/settings/api_keys",
+  "manage": "https://app.baseten.co/settings/billing",
+  "usage": [{
+    "get": "https://api.baseten.co/v1/billing/usage_summary?start_date={{since_day}}&end_date={{now_day}}",
+    "money": [{ "kind": "spent", "last": "month", "amount": "dedicated_usage.total+training_usage.total+model_apis_usage.total+loops_usage.total", "in": "=USD" }]
+  }],
   "count": true
 }

@@ -18,5 +18,7 @@
   },
   "address": "https://api.deepseek.com",
   "keyPage": "https://platform.deepseek.com/api_keys",
+  "manage": "https://platform.deepseek.com/",
+  "usage": [{ "get": "/user/balance", "money": [{ "each": "balance_infos", "kind": "balance", "amount": "total_balance", "in": "currency" }] }],
   "count": true
 }

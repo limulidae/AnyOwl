@@ -18,5 +18,6 @@
   },
   "address": "https://api.meta.ai/v1",
   "keyPage": "https://dev.meta.ai/",
+  "manage": "https://dev.meta.ai/usage",
   "count": true
 }

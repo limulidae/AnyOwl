@@ -35,6 +35,13 @@
     "newest": { "from": "https://downloads.claude.ai/claude-code-releases/{channel}", "channel": { "env": "CLAUDE_CONFIG_DIR", "file": ".claude/settings.json", "at": "autoUpdatesChannel", "names": { "": "latest", "latest": "latest", "stable": "stable" } } } },
   "manage": "https://claude.ai/settings/billing",
   "account": [{ "run": ["auth", "status"], "who": "email", "of": "orgName", "plan": "subscriptionType", "plans": { "pro": "Pro", "max": "Max", "team": "Team", "enterprise": "Enterprise" } }],
+  "usage": [{
+    "from": "2.1.273",
+    "run": ["-p", "/usage", "--output-format", "stream-json", "--verbose", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence"],
+    "when": { "type": "assistant" },
+    "limits": [{ "each": "usage_report.rate_limits.limits", "kind": "kind", "kinds": { "session": "five_hour" }, "model": "scope.model.display_name", "name": "scope.surface.display_name", "used": "percent", "resets": "resets_at" }],
+    "money": [{ "each": "[usage_report.rate_limits.extra_usage]", "where": { "is_enabled": true }, "kind": "beyond", "last": "month", "amount": "used_credits", "whole": "monthly_limit", "per": 100, "in": "currency|=USD" }]
+  }],
   "signIn": "claude auth login",
   "signedIn": { "run": ["auth", "status"], "json": { "loggedIn": true } },
   "install": {
@@ -140,14 +147,5 @@
     "real": "resolvedModel",
     "usual": "default",
     "called": ["^claude-([a-z]+)-(\\d+)-(\\d+).*$", "$1 $2.$3"]
-  },
-  "usage": {
-    "from": "2.1.273",
-    "args": ["-p", "/usage", "--output-format", "stream-json", "--verbose", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence"],
-    "when": { "type": "assistant" },
-    "read": [
-      { "each": "usage_report.rate_limits.limits", "where": { "scope": null }, "kind": "kind", "kinds": { "session": "five_hour", "weekly_all": "seven_day" }, "used": "percent", "resets": "resets_at" },
-      { "each": "usage_report.rate_limits.limits", "where": { "kind": "weekly_scoped" }, "kind": "kind", "kinds": { "weekly_scoped": "seven_day" }, "model": "scope.model.display_name", "used": "percent", "resets": "resets_at" }
-    ]
   }
 }

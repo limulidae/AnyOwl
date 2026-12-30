@@ -18,5 +18,6 @@
   },
   "address": "https://api.openai.com/v1",
   "keyPage": "https://platform.openai.com/api-keys",
+  "manage": "https://platform.openai.com/settings/organization/billing",
   "count": true
 }

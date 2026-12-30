@@ -17,5 +17,23 @@
     "continue": true
   },
   "address": "https://openrouter.ai/api/v1",
-  "keyPage": "https://openrouter.ai/keys"
+  "keyPage": "https://openrouter.ai/keys",
+  "manage": "https://openrouter.ai/settings/credits",
+  "usage": [
+    {
+      "get": "/api/v1/key",
+      "ends": "data.expires_at",
+      "limits": [
+        { "each": "[data]", "where": { "limit": "*" }, "kind": "limit_reset|=limit", "name": "=API key", "rest": "limit_remaining", "whole": "limit", "in": "=USD" },
+        { "each": "data.budgets", "kind": "reset_interval|=limit", "name": "=Budget", "part": "spend_usd", "whole": "limit_usd", "in": "=USD", "resets": "resets_at" },
+        { "each": "[data.free_model_daily_requests]", "kind": "=day", "name": "=Free models", "part": "used", "whole": "limit", "in": "=requests" }
+      ],
+      "money": [
+        { "kind": "spent", "last": "day", "amount": "data.usage_daily", "in": "=USD" },
+        { "kind": "spent", "last": "week", "amount": "data.usage_weekly", "in": "=USD" },
+        { "kind": "spent", "last": "month", "amount": "data.usage_monthly", "in": "=USD" }
+      ]
+    },
+    { "get": "/api/v1/credits", "money": [{ "kind": "balance", "amount": "data.total_credits", "less": "data.total_usage", "in": "=USD" }] }
+  ]
 }

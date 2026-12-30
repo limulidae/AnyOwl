@@ -54,7 +54,7 @@ try {
   let site_ = null
   // foreign is what a page in Chinese says in English though there is Chinese for it. Names, and what apps and AIs say, are not among the words.
   const foreign = ([en, zh]) => {
-    const own = Object.keys(en).filter(k => zh[k] !== en[k] && /[a-z]/.test(en[k].replace(/\{\w+\}/g, ''))).map(k => new RegExp('^' + en[k].replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '.+') + '$'))
+    const own = Object.keys(en).filter(k => zh[k] !== en[k] && /[a-z]{3}/i.test(en[k].replace(/\{\w+\}/g, ''))).map(k => new RegExp('^' + en[k].replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '.+') + '$'))
     const out = [], walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
     while (walk.nextNode()) if (!walk.currentNode.parentElement.closest('.toast')) { const said = walk.currentNode.data.trim(); if (said && own.some(o => o.test(said))) out.push(said) }
     return out

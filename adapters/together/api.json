@@ -18,6 +18,11 @@
   },
   "address": "https://api.together.ai/v1",
   "keyPage": "https://api.together.ai/settings/projects/~current/api-keys",
+  "manage": "https://api.together.ai/settings/organization/~current/billing",
+  "usage": [{
+    "get": "/v1/billing/usage?month={{month}}&granularity=day&limit=1000", "when": { "next_cursor": null },
+    "money": [{ "each": "data > line_items", "sum": true, "kind": "spent", "last": "month", "amount": "cost", "in": "=USD" }]
+  }],
   "offers": [
     "deepseek-ai/DeepSeek-V4.1-Flash",
     "moonshotai/Kimi-K3",

@@ -18,5 +18,10 @@
   },
   "address": "https://api.deepinfra.com/v1",
   "keyPage": "https://deepinfra.com/dash/keys",
+  "manage": "https://deepinfra.com/dash",
+  "usage": [{
+    "get": "/payment/usage?from=current",
+    "money": [{ "each": "months", "sum": true, "kind": "spent", "last": "month", "amount": "total_cost", "per": 100, "in": "=USD" }]
+  }],
   "count": true
 }

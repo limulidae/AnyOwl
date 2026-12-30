@@ -18,5 +18,6 @@
   },
   "address": "https://api.sambanova.ai/v1",
   "keyPage": "https://cloud.sambanova.ai/apis",
+  "manage": "https://cloud.sambanova.ai/plans/billing",
   "count": true
 }

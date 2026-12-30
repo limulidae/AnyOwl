@@ -18,5 +18,7 @@
   },
   "address": "https://api.moonshot.ai/v1",
   "keyPage": "https://platform.kimi.ai/console/api-keys",
+  "manage": "https://platform.kimi.ai/console",
+  "usage": [{ "get": "/v1/users/me/balance", "money": [{ "kind": "balance", "amount": "data.available_balance", "in": "=USD" }] }],
   "count": true
 }

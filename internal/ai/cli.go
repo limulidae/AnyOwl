@@ -403,50 +403,6 @@ func (c *CLI) models(command, env []string, m *Models) (out []Model, usual strin
 	return out, usual
 }
 
-// Usage asks a program how much of the person's plan is used. No AI is asked, and nothing is used up. Empty when it does not say: the
-// person may be signed in with a key.
-func (c *CLI) Usage(ctx context.Context, specs []Spec, set Set) []Plan {
-	out := []Plan{}
-	all := c.real(specs, set)
-	if len(all) == 0 {
-		return out
-	}
-	h := c.hold(ctx, specs, set, all[0])
-	if h.trouble != nil || h.spec.Usage == nil || h.spec.Usage.From != "" && Compare(h.version, h.spec.Usage.From) < 0 {
-		return out
-	}
-	u := h.spec.Usage
-	listen(h.command, c.environmentOf(h.spec, set, ""), Probe{Run: u.Args, Say: u.Say, When: u.When}, nil, func(v any) {
-		for _, m := range u.Read {
-			list := []any{v}
-			if m.Each != "" {
-				list, _ = at(v, m.Each).([]any)
-			}
-			for _, e := range list {
-				used, ok := at(e, m.Used).(float64)
-				if !ok || !fits(e, m.Where) {
-					continue
-				}
-				p := Plan{Kind: words(at(e, m.Kind)), Used: max(0, min(1, used/100))}
-				if m.Model != "" {
-					p.Model = words(at(e, m.Model))
-				}
-				if k := m.Kinds[p.Kind]; k != "" {
-					p.Kind = k
-				}
-				switch t := at(e, m.Resets).(type) {
-				case float64:
-					p.Resets = time.Unix(int64(t), 0)
-				case string:
-					p.Resets, _ = time.Parse(time.RFC3339, t)
-				}
-				out = append(out, p)
-			}
-		}
-	})
-	return out
-}
-
 // listen starts a program for something it says without asking an AI: it is told what to do, and the first line that fits is heard.
 func listen(command, env []string, ask Probe, values map[string]any, hear func(any)) {
 	p, in, from, err := begin(command, ask.Run, env, os.TempDir(), "", nil)

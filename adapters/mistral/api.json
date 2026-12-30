@@ -17,5 +17,6 @@
     "continue": true
   },
   "address": "https://api.mistral.ai/v1",
-  "keyPage": "https://console.mistral.ai/api-keys"
+  "keyPage": "https://console.mistral.ai/api-keys",
+  "manage": "https://admin.mistral.ai/organization/usage"
 }

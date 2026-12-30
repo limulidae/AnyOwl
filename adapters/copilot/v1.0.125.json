@@ -36,6 +36,13 @@
     "who": "result.authInfo.login", "of": "result.authInfo.copilotUser.organization_list.0.name|result.authInfo.copilotUser.organization_list.0.login", "plan": "result.authInfo.copilotUser.copilot_plan",
     "plans": { "free": "Free", "individual": "Pro", "individual_pro": "Pro+", "business": "Business", "enterprise": "Enterprise" }
   }],
+  "usage": [{
+    "run": ["--headless", "--stdio", "--no-auto-update"], "framed": true,
+    "say": [{ "jsonrpc": "2.0", "id": 1, "method": "account.getQuota", "params": {} }],
+    "when": { "id": 1 },
+    "limits": [{ "each": "result.quotaSnapshots", "where": { "isUnlimitedEntitlement": false }, "kind": "=month", "name": "@", "names": { "premium_interactions": "Premium requests", "chat": "Chat", "completions": "Suggestions" }, "left": "remainingPercentage", "part": "usedRequests", "whole": "entitlementRequests", "resets": "resetDate" }],
+    "money": [{ "each": "result.quotaSnapshots", "where": { "overage": { "not": [0] } }, "kind": "beyond", "last": "month", "amount": "overage", "in": "=requests" }]
+  }],
   "signIn": "copilot login",
   "signedIn": {
     "run": ["--acp"],

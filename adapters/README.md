@@ -124,8 +124,9 @@ AnyOwl replaces `{{name}}` in `args`, `files`, `input` and `reply`. If a text is
 | `signIn` | What a person types to sign in |
 | `signedIn` | How the program says whether somebody is signed in: `run`, and `has` (words), `not` (words that must be missing) or `json` (values). For a program that is spoken to in lines of JSON: `say` (the lines; a line with an `id` is answered before the next one is sent), `back` (where an answer holds what the next lines need, as `{{back}}`) and `when` (the line to look at). It must never ask a model. AnyOwl does this in the background, so choose the way that contacts the company least. |
 | `install` | The owner's own install command for each system, from the owner's own https address. If the owner has none for a system, leave that system out. |
-| `account` | How the program says who is signed in: `run`, with `say` and `when` as in `signedIn`. `who`, `of` (the organization) and `plan` are where that stands in the JSON, and `a\|b` is a, or else b. `plans` gives the company's own names. Only the program itself is asked, never a file with a sign-in. |
-| `manage` | The company's own page on the plan |
+| `account` | How the program says whose plan it uses. See [Plan, account and money](#plan-account-and-money). |
+| `manage` | The company's own page on the plan, or on the balance of a key |
+| `together` | `true` if the program gives one number for what the company's page shows for each kind of model. The AnyOwl page then says so. |
 | `update` | `run` brings the program up to date by itself. `winget` is its id there. `newest` says who knows which version is the newest: `from`, the owner's own address, or `run`, a command of the program that only looks. `at` is where the version stands in the JSON. `channel` reads from the program's settings which versions the person chose to get. For a copy from npm, Homebrew or WinGet, AnyOwl asks there. |
 | `own` | For a program that adds the person's own files to every question even when it is told not to: `env` (the variable that names its folder), `usual` (the normal location of that folder, in the person's home folder), `adds` (those files). If one of those files exists, the program gets its own folder inside AnyOwl's folder, and the person signs in there once more. `skills` and `sign`: where the program keeps texts that a question can call by name (`$name`), so that no app can call them. `program`: where a launcher from npm unpacks the program in that folder; AnyOwl then starts the program itself. `takes`: small files that the program makes slowly when its folder is new, and that say nothing about the person; a question that gets a new folder begins with them. |
 | `connected` | Where the program keeps the list of tools that the person connected to it: `file` (in the person's home folder, or in the folder that the variable `env` names) and `has` (the name of the list in this file). AnyOwl looks only whether the list is there, and gives the program the path. `tools` is how the names of these tools begin. `called` is a pattern and its replacement, to show such a name to people. |
@@ -141,9 +142,27 @@ AnyOwl replaces `{{name}}` in `args`, `files`, `input` and `reply`. If a text is
 | `mentions` | For a program that replaces `@name` in a question with the contents of that file. AnyOwl then puts an invisible character after each `@`. |
 | `env` | Variables that are set for the program with every question. `{{…}}` works here too. A variable whose value comes out empty is not set. They are not set for `check`, `signedIn`, `models` and `usage`. |
 | `models` | How the program lists its models without asking a model: `args`, `say`, `when`, `each`, `id`, `title`, and, if the program says which model it uses when none is chosen, `usual` (its `id`) and `real` (the path to the full name). `called` is a pattern and its replacement, to show a full name in the way people say it |
-| `usage` | How the program says how much of the plan is used, without asking a model: `args`, `say` (lines), `when`, and `from`, the first version that can. In `read`: `each`, `where`, `kind`, `kinds` (the program's names, and `five_hour` or `seven_day`), `used` (in percent), `resets`, and `model` where a limit is for one model only. Without it, people cannot limit an app to a part of their plan. |
+| `usage` | How the program says how much of the plan is used. See [Plan, account and money](#plan-account-and-money). Without `limits`, people cannot limit an app to a part of their plan. |
 | `kinds` | The program's tools, grouped by what they do: `read`, `file` (changes a file), `command`, `web` |
 | `reply` | For a program that asks for permission: `yes`, `no`, `else` (the answer to any other request), `stop` |
+
+### Plan, account and money
+
+`account` is asked about once an hour, `usage` every few minutes while the page is open. Both are lists of questions that ask no model and cost nothing. Use only what the company offers for this: a command of its program, or an address in its API documentation. Never read a file with a sign-in.
+
+Everything that the company's own page shows and that its program or API can say belongs on the AnyOwl page.
+
+| Field | What it means |
+| --- | --- |
+| `run`, `say`, `when` | What to ask a program, as in `signedIn`. `framed` is for a program that puts the length before each message. `from` is the first version that can. |
+| `get` | What to ask a company with the person's key: a path at the host of `address`, or a full address of the same company. `post` sends it as POST. `{{month}}`, `{{since}}` and `{{now}}` are this month, its beginning and now, in seconds; `{{since_day}}` and `{{now_day}}` are the same as dates. |
+| `who`, `of`, `plan`, `ends` | Where the account, the organization, the plan and the end of what is paid for stand. `plans` gives the company's own names for the plans. |
+| `limits` | One entry for each kind of limit. How much is used: `used` or `left` in percent, or else `part` or `rest`, with `whole` and `in` (the currency). How long it lasts: `kind`, with `kinds` for words that do not say it. `resets`, `model` (a limit for one model only) and `name` (what the company calls it). |
+| `money` | One entry for each amount: `amount`, `less` (taken from it), `whole`, `in`, `resets`. `kind` is `balance`, `beyond` (used beyond the plan), `included` (left of what the plan includes), `resets` (times a limit can start again), `spent`, `tokens` or `worth`. `last` says over how long: `day`, `week`, `month`, `30 days`. `sum` adds up all members. |
+
+`each` goes through a list, or through the members of an object: `a > b` is every `b` in every `a`, and `[a]` is `a` alone. `where` selects some of them. `a|b` is `a`, or else `b`. `=words` are those words themselves. `per` is how many make one: 100 for cents.
+
+If the answer has another shape than you know, AnyOwl writes the names of its fields into `answers.json` in its folder, and never a value. Add every shape that you know to `internal/ai/tell_test.go`, with made-up people and numbers.
 
 ### Reading the program's output
 

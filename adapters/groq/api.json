@@ -18,5 +18,6 @@
   },
   "address": "https://api.groq.com/openai/v1",
   "keyPage": "https://console.groq.com/keys",
+  "manage": "https://console.groq.com/settings/billing",
   "count": true
 }
