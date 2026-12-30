@@ -27,7 +27,7 @@
     $true
   }
   function Close-It {
-    if (-not (Running)) { return }
+    if (-not (Running)) { for ($i = 0; $i -lt 40 -and -not (Free); $i++) { Start-Sleep -Milliseconds 250 }; return }
     Say 'Closing the AnyOwl that runs...'
     # First it is asked, so that it ends what it does. What does not listen is ended.
     try { $p = Start-Process $owl stop -PassThru -WindowStyle Hidden; $null = $p.WaitForExit(15000) } catch { }
