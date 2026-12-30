@@ -106,6 +106,9 @@ func Languages() []string {
 	return out
 }
 
+// Icon is the owl as this system shows it for a whole program.
+func Icon() []byte { return owl }
+
 // ShowApps is for Windows.
 func ShowApps() error { return errors.New("only on Windows") }
 

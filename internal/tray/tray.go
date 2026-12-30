@@ -31,6 +31,9 @@ const Open = "open"
 // Quit is what the end of the program is called, where the system asks for it by way of the owl.
 const Quit = "quit"
 
+// Icon is the owl as a Mac shows it for a whole program, in a list of them.
+var Icon []byte
+
 var place atomic.Bool
 
 // Place tells whether this desktop has a place for the owl, so that it makes sense to speak of it.

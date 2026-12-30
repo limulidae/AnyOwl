@@ -30,6 +30,7 @@ const high = 18 // How high the owl is in the menu bar.
 // Run shows the owl until ctx is over.
 func Run(ctx context.Context, dir string, views <-chan View, press func(string)) {
 	place.Store(true)
+	defer os.RemoveAll(filepath.Join(dir, "AnyOwl.app")) // See bundle.
 	l := follow(ctx, views)
 	wait := 2 * time.Second
 	for ctx.Err() == nil {
@@ -71,6 +72,8 @@ func bundle(dir, self string) string {
 </dict></plist>
 `
 	_ = os.Remove(program)
+	_ = os.MkdirAll(filepath.Join(at, "Resources"), 0o700)
+	_ = os.WriteFile(filepath.Join(at, "Resources", "owl.icns"), Icon, 0o600)
 	if os.WriteFile(filepath.Join(at, "Info.plist"), []byte(plist), 0o600) != nil || os.Link(self, program) != nil {
 		return self
 	}

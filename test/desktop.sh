@@ -7,15 +7,16 @@ set -eu
 system=$1 at=$(mktemp -d) out=${PICTURES:-/tmp/pictures}
 mkdir -p "$out"
 sudo chmod 666 /dev/kvm
-sudo apt-get update -qq >/dev/null; sudo apt-get install -y -qq --no-install-recommends rpm createrepo-c qemu-system-x86 qemu-utils ovmf cloud-image-utils socat imagemagick >/dev/null 2>&1
+sudo apt-get update -qq >/dev/null; sudo apt-get install -y -qq --no-install-recommends rpm createrepo-c qemu-system-x86 qemu-utils ovmf cloud-image-utils socat imagemagick >/dev/null
 bad=0
+trap 'echo "stopped at line $LINENO: $BASH_COMMAND"' ERR
 ok() { echo "ok   $system: $*"; }
 no() { echo "NOT  $system: $*"; bad=1; }
 
 go=$(go env GOARCH)
 for v in 0.1.1 0.1.2; do
   TARGETS=linux/$go sh pack/build.sh $v >/dev/null
-  SIGNING_KEY=$(seq 40 | sha256sum | head -c 48) sh -c "sh pack/linux/apt/make.sh $v && sh pack/linux/rpm/make.sh $v" >/dev/null 2>&1
+  SIGNING_KEY=$(seq 40 | sha256sum | head -c 48) sh -c "sh pack/linux/apt/make.sh $v && sh pack/linux/rpm/make.sh $v" >/dev/null
   rm -rf lists
   mv dist "$at/$v"
 done

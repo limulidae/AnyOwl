@@ -13,7 +13,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 if (!process.env.CI) throw new Error('this is for a computer that may be thrown away')
 const win = process.platform === 'win32', mac = process.platform === 'darwin', brew = process.argv[2] === 'brew', no = process.argv[2] === 'no', everyone = no || process.argv[2] === 'everyone'
 const os = win ? 'windows' : process.platform, arch = process.arch === 'x64' ? 'amd64' : 'arm64'
-const env = { ...process.env, ANYOWL_FROM: resolve('dist'), ANYOWL_NO_BROWSER: '1', SIGNING_KEY: 'made up for this test, 0123456789 abcdefghijklmnopqrstuvwxyz' }
+const env = { ...process.env, ANYOWL_FROM: resolve('dist'), ANYOWL_NO_BROWSER: '1', ANYOWL_OWL: '1', SIGNING_KEY: 'made up for this test, 0123456789 abcdefghijklmnopqrstuvwxyz' }
 const run = (c, a, more) => execFileSync(c, a, { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], timeout: 300_000, maxBuffer: 1 << 26, ...more })
 const exe = everyone ? join(process.env.ProgramFiles, 'AnyOwl', 'anyowl.exe') : win ? join(process.env.LOCALAPPDATA, 'Programs', 'AnyOwl', 'anyowl.exe') : join(homedir(), '.local', 'bin', 'anyowl')
 const until = async (what, f, seconds = 60) => {
@@ -83,6 +83,9 @@ const settled = (also = () => true) => until('it says what became of it', async 
 // Windows asks for an administrator, and gets a No. AnyOwl runs as it does for a person: without the rights of one.
 const uac = 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System'
 const ps = line => run('pwsh', ['-NoProfile', '-Command', line]).trim()
+const shot = name => process.env.PRINT_PICTURES && console.log(`PICTURE ${name}.png ${ps("Add-Type -AssemblyName System.Drawing, System.Windows.Forms; $b = [Windows.Forms.SystemInformation]::VirtualScreen; $i = New-Object Drawing.Bitmap $b.Width, $b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size); $m = New-Object IO.MemoryStream; $i.Save($m, 'png'); [Convert]::ToBase64String($m.ToArray())")}`)
+// owl does something with the one beside the clock.
+const owl = what => run('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'test/tray.ps1', what])
 async function saidNo() {
   ps(`Set-ItemProperty ${uac} ConsentPromptBehaviorAdmin 2 -Type DWord; Set-ItemProperty ${uac} PromptOnSecureDesktop 0 -Type DWord`)
   run(exe, ['stop'])
@@ -92,7 +95,7 @@ async function saidNo() {
   await press()
   await until('Windows asks', () => ps("@(Get-Process consent -ErrorAction SilentlyContinue).Count") !== '0', 90)
   await wait(3000)
-  if (process.env.PRINT_PICTURES) console.log(`PICTURE asks.png ${ps("Add-Type -AssemblyName System.Drawing, System.Windows.Forms; $b = [Windows.Forms.SystemInformation]::VirtualScreen; $i = New-Object Drawing.Bitmap $b.Width, $b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size); $m = New-Object IO.MemoryStream; $i.Save($m, 'png'); [Convert]::ToBase64String($m.ToArray())")}`)
+  shot('asks')
   // No program may press a button of that window. It ends here with the number that a press on No gives.
   console.log('     ' + ps(`Add-Type -Namespace T -Name T -MemberDefinition '[DllImport("kernel32.dll", SetLastError = true)] public static extern IntPtr OpenProcess(uint a, bool b, int c); [DllImport("kernel32.dll", SetLastError = true)] public static extern bool TerminateProcess(IntPtr h, uint c);'; [Diagnostics.Process]::EnterDebugMode(); Get-Process consent | ForEach-Object { [T.T]::TerminateProcess([T.T]::OpenProcess(1, $false, $_.Id), 1223) }`))
   const s = await settled(s => s.renew?.code !== 'cut')
@@ -123,6 +126,13 @@ await wait(1500)
 assert.equal(asked.filter(q => q.url !== '/news.json' && q.url !== '/adapters.json').length, 0)
 assert.equal((await state()).version, was)
 ok('says that there is a newer one, and downloads nothing by itself')
+if (win && process.env.PRINT_PICTURES) {
+  ps('(New-Object -ComObject Shell.Application).MinimizeAll()')
+  owl('menu')
+  await wait(1500)
+  shot('newer')
+  ps("Add-Type -AssemblyName System.Windows.Forms; [Windows.Forms.SendKeys]::SendWait('{ESC}{ESC}')")
+}
 for (const q of asked) assert.deepEqual([q.headers['user-agent'], Object.keys(q.headers).filter(h => !['host', 'user-agent', 'accept-encoding', 'connection'].includes(h))], ['anyowl/' + was, []])
 ok('tells nothing about the person: ' + JSON.stringify(asked.at(-1).headers))
 
@@ -201,6 +211,11 @@ if (win) { // What stood in its way, also when a second try went well.
 }
 assert.deepEqual([now.version, now.renewed, now.renew], [next, next, null])
 assert.equal(version(), 'anyowl ' + next)
+if (win || mac) { // The owl beside the clock came along, and the old one did not stay.
+  const owls = () => win ? owl('count').split(/\r?\n/)[0] : run('sh', ['-c', 'pgrep -f "AnyOwl owl" | wc -l']).trim()
+  await until('there is one owl', () => owls() === '1', 20)
+  ok('shows one owl, that of the new one')
+}
 ok(`is updated by one press, in ${Math.round((Date.now() - began) / 1000)} s, and says that ${next} runs`)
 assert.deepEqual([now.settings.moveOn, now.settings.noWords, now.ai.find(a => a.id === 'claude').model, now.apps.map(a => a.name)], [true, true, 'sonnet', ['Notes']])
 await until('the AI is ready again', async () => (await state()).ai.find(a => a.id === 'ollama').ready)

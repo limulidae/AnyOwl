@@ -183,9 +183,7 @@ func (w *owlWindow) menu(x, y int16) {
 				flags = 0x800
 			case i.Sub != nil:
 				number, flags = fill(i.Sub), 0x10
-			case i.ID == "":
-				flags = 0x2 | 0x1 // It is gray, and cannot be chosen.
-			}
+			} // Words that do nothing are not gray: on a dark menu nobody could read them.
 			_, _, _ = appendMenu.Call(m, flags, number, uintptr(unsafe.Pointer(text)))
 			if i.Main {
 				_, _, _ = setDefault.Call(m, number, 0)

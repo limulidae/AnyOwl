@@ -7,7 +7,7 @@ END
 owls() { in_ 'gdbus call --session --dest org.kde.StatusNotifierWatcher --object-path /StatusNotifierWatcher --method org.freedesktop.DBus.Properties.Get org.kde.StatusNotifierWatcher RegisteredStatusNotifierItems; for n in $(gdbus call --session --dest org.freedesktop.DBus --object-path / --method org.freedesktop.DBus.ListNames | grep -o "org.kde.StatusNotifierItem-[0-9]*-1"); do gdbus call --session --dest $n --object-path /StatusNotifierItem --method org.freedesktop.DBus.Properties.Get org.kde.StatusNotifierItem Id; done' | tee "$at/owls" | grep -c "'anyowl'"; }
 many() { [ "$(owls)" = "$1" ]; }
 see() { sleep 3; picture "$1"; convert "$at/p.ppm" -crop 420x34+860+0 +repage -filter point -resize 300% -quality 90 "$out/$system-$1-bar.jpg"; }
-menu() { click "${CLICK:-1130,14}"; sleep 2; picture "$1"; [ -z "${2:-}" ] || { click ${2/,/ }; sleep 2; picture "$1-2"; }; say "sendkey esc"; sleep 1; say "sendkey esc"; }
+menu() { click "${OWL_AT:-1157,14}"; sleep 2; picture "$1"; [ -z "${2:-}" ] || { click ${2/,/ }; sleep 2; picture "$1-2"; }; say "sendkey esc"; sleep 1; say "sendkey esc"; }
 click_=$(declare -f click); eval "${click_/click ()/press_ ()}"; click() { [ $# -gt 1 ] || set -- ${1/,/ }; press_ "$@"; }
 in_ 'if [ -e /usr/bin/dpkg ]; then sudo apt-get install -y -q ~/Downloads/anyowl-linux-amd64.deb fonts-noto-cjk curl; else sudo dnf install -y -q ~/Downloads/anyowl-linux-x86_64.rpm google-noto-sans-cjk-fonts curl; fi' >/dev/null 2>&1 || no "the system does not install it"
 in_ 'cat > ask.sh' < "$at/ask.sh"

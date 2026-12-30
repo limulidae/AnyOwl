@@ -53,6 +53,7 @@ func (s *Server) Owl(ctx context.Context) {
 			}
 		}
 	}()
+	tray.Icon = boot.Icon()
 	tray.Run(ctx, s.k.Dir, views, s.pressed)
 }
 

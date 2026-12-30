@@ -70,6 +70,9 @@ func read(root syscall.Handle, key, name string) string {
 	return syscall.UTF16ToString(b)
 }
 
+// Icon is for a Mac. On Windows it is a part of the program.
+func Icon() []byte { return nil }
+
 // Languages are those in which this person has Windows, the first one first.
 func Languages() []string {
 	ask := kernel.NewProc("GetUserPreferredUILanguages")

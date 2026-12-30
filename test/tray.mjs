@@ -3,7 +3,7 @@
 // node test/tray.mjs. With PRINT_PICTURES, what is on the screen is written into the log.
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -35,9 +35,9 @@ function run([what, name]) {
   if (what === 'menu') press(x + w / 2, y + h / 2, [5, 3, 4], 1)
   if (what === 'choose') {
     const all = it.menus[0].menuItems, names = all.name()
-    const i = names.indexOf(name)
+    const i = names.indexOf(name), said = names.map((n, k) => '[' + n + '] ' + all[k].enabled()).join('\\n')
     if (i >= 0) { const [ix, iy] = all[i].position(), [iw, ih] = all[i].size(); press(ix + iw / 2, iy + ih / 2, all[i].menus.length ? [5] : [5, 1, 2], 0) }
-    return names.map((n, k) => '[' + n + '] ' + all[k].enabled()).join('\\n')
+    return said
   }
 }`
 const mac = (...what) => run('osascript', ['-l', 'JavaScript', '-e', script, ...what]).trim()
@@ -50,9 +50,8 @@ async function picture(name) {
   for (const part of b.match(/.{1,60000}/g)) await new Promise(r => process.stdout.write(`PICTURE ${name}.png ${part}\n`, r))
 }
 
-// A newer version, to see how the owl says so. Nothing of it is ever installed.
-const github = createServer((q, r) => { r.writeHead(q.url === '/news.json' && news ? 200 : 404); r.end(news) })
-let news = ''
+// It asks nobody outside.
+const github = createServer((q, r) => { r.writeHead(404); r.end() })
 await new Promise(go => github.listen(0, '127.0.0.1', go))
 github.unref()
 const at = `http://127.0.0.1:${github.address().port}`, own = 'github.com/limulidae/AnyOwl/internal/'
@@ -95,7 +94,7 @@ async function menu(name, choose) {
   hand('menu')
   await wait(1200)
   if (name) await picture(name)
-  const all = hand('choose', choose ?? '-').split(/\r?\n/)
+  const all = hand('choose', choose ?? 'nothing').split(/\r?\n/)
   await wait(700)
   return all
 }
@@ -106,7 +105,7 @@ const dark = on => {
 }
 // see shows the owl in every state it can have.
 async function see(name) {
-  const at = async (what, tip) => { await step(`${name}: ${what}`, async () => { if (win) await until('it says so', () => owls().say.some(s => s.includes(tip)), 12); else await wait(2500) }); if (win) hand('move'); await wait(800); await picture(`${name}-${what}`) }
+  const at = async (what, tip) => { await step(`${name}: ${what}`, async () => { if (win) await until('it says so', () => owls().say.some(s => s.includes(tip) || s.startsWith('(older')), 12); else await wait(2500) }); if (win) hand('move'); await wait(800); await picture(`${name}-${what}`) }
   await at('here', say('tray.here'))
   await ask('PATCH', '/ui/settings', { paused: true })
   await at('paused', say('home.paused'))
@@ -121,7 +120,7 @@ async function see(name) {
 }
 
 console.log(win ? ps('(Get-CimInstance Win32_OperatingSystem).Caption') : run('sw_vers', []).trim().replace(/\s+/g, ' '))
-if (win) { console.log(bar('names')); dark(false) }
+if (win) { console.log(bar('screen', '1920 1080 0')); await wait(4000); console.log(bar('names')); dark(false); ps("Get-Process | Where-Object MainWindowTitle -eq 'System Control Panel Applet' | Stop-Process -Force; (New-Object -ComObject Shell.Application).MinimizeAll()") }
 await start()
 await step('there is an owl while AnyOwl runs', () => one())
 const app = await ask('POST', '/ui/apps', { name: 'Notes' }), its = { Authorization: 'Bearer ' + app.token }
@@ -148,6 +147,18 @@ if (win) {
     return one()
   })
 }
+if (win) {
+  await step('it is sharp when all is bigger', async () => {
+    const said = bar('screen', '1920 1080 3')
+    await wait(6000)
+    const at = await one()
+    hand('move'); await wait(1500)
+    await picture('4-bigger')
+    await menu('4-bigger-menu'); await shut()
+    bar('screen', '1920 1080 0'); await wait(6000)
+    return said + '; ' + at
+  })
+}
 await stop()
 await step('it goes with AnyOwl', () => one(0))
 await picture('5-stopped')
@@ -160,8 +171,20 @@ await step('there is one after AnyOwl was ended by force', () => one())
 await step('it can be switched off, and on again', async () => { await ask('PATCH', '/ui/settings', { noOwl: true }); await one(0); await ask('PATCH', '/ui/settings', { noOwl: false }); return one() })
 await stop()
 
+if (!win) { // A Mac tells of a newer version however AnyOwl came there. On Windows, test/update.mjs sees it.
+  const files = join(root, 'newer'), said = readFileSync('pack/new.json', 'utf8')
+  mkdirSync(files)
+  writeFileSync(join(files, 'anyowl.tar.gz'), 'only for a picture')
+  writeFileSync('pack/new.json', JSON.stringify({ version: '0.0.9', en: 'It is better.' }))
+  try { writeFileSync(join(home, 'news.json'), run('go', ['run', './pack/sign', 'news', '0.0.9', files])) } finally { writeFileSync('pack/new.json', said) }
+  await start()
+  await step('it says that there is a newer version', async () => { await one(); await wait(2500); const all = await menu('5-en-dark-newer'); await shut(); return all.join(' ') })
+  await stop()
+  rmSync(join(home, 'news.json'))
+}
+
 // The owl speaks the language of the computer. A press on it opens the page, in a browser that is let in.
-if (win) ps("New-ItemProperty 'HKCU:\\Control Panel\\Desktop' PreferredUILanguages -PropertyType MultiString -Value 'zh-TW','en-US' -Force | Out-Null")
+if (win) ps("New-ItemProperty 'HKCU:\\Control Panel\\Desktop' PreferredUILanguages -PropertyType MultiString -Value 'zh-TW','en-US' -Force | Out-Null"), console.log(bar('languages')), ps("Set-WinUserLanguageList zh-TW, en-US -Force"), console.log(bar('languages'))
 else run('defaults', ['write', '-g', 'AppleLanguages', '-array', 'zh-Hant-TW', 'en-US'])
 say = words('zh-TW')
 delete env.ANYOWL_NO_BROWSER
@@ -178,6 +201,11 @@ await step('a press opens the page', async () => {
   await wait(7000)
   await picture('7-zh-light-page')
 })
+if (!win) { // What else the system says of it.
+  run('sh', ['-c', 'open "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension"; sleep 8'])
+  await picture('8-settings')
+  run('sh', ['-c', 'pkill -x "System Settings"; pkill -x Safari; sleep 2'])
+}
 await step('Quit now ends AnyOwl', async () => {
   // The menu below another one: by its own keys, as a person without a mouse does.
   hand('menu')
