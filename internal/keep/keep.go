@@ -111,6 +111,7 @@ type App struct {
 	Since   time.Time `json:"since"`
 	Site    string    `json:"site,omitempty"`   // The address of the site's door.
 	Secret  string    `json:"secret,omitempty"` // What the site gave us to come back with; sites only.
+	Shade   int       `json:"shade,omitempty"`  // Which colour it has on the person's page while it asks, from 1 to Shades.
 	Token   string    `json:"token,omitempty"`  // Digest of the token we gave; local apps only.
 	Used    Used      `json:"used"`
 }
@@ -225,6 +226,11 @@ func Open(dir string) (*Keeper, error) {
 	left, _ := filepath.Glob(filepath.Join(dir, ".new-*"))
 	for _, f := range left {
 		_ = os.Remove(f)
+	}
+	for _, a := range k.now.Apps {
+		if a.Shade == 0 {
+			a.Shade = k.shade() // It was connected before apps had one.
+		}
 	}
 	k.readLog()
 	k.readUsage()
@@ -373,11 +379,25 @@ func (k *Keeper) ByToken(token string) (App, bool) {
 	return App{}, false
 }
 
+// Shades is how many colours the page has for apps.
+const Shades = 10
+
+// shade is the colour that the fewest apps have, so that an app keeps its own and the first ten all differ.
+func (k *Keeper) shade() int {
+	has := make([]int, Shades)
+	for _, a := range k.now.Apps {
+		if a.Shade > 0 {
+			has[(a.Shade-1)%Shades]++
+		}
+	}
+	return slices.Index(has, slices.Min(has)) + 1
+}
+
 // Add links an app and, for one on this computer, gives the token that is shown once.
 func (k *Keeper) Add(a App) (App, string, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	a.ID, a.Since = Random(9), time.Now()
+	a.ID, a.Since, a.Shade = Random(9), time.Now(), k.shade()
 	token := ""
 	if a.Kind == Local {
 		token = "owl_" + Random(32)

@@ -195,7 +195,11 @@ func (s *Server) mood(say says) (tray.Look, string) {
 		if going[0].AI != "" {
 			who = s.d.Shelf.Name(going[0].AI)
 		}
-		return tray.Asking, say("home.asked", "ai", who, "app", name(going[0].App))
+		words := "home.asked"
+		if going[0].Writing {
+			words = "home.answers"
+		}
+		return tray.Asking, say(words, "ai", who, "app", name(going[0].App))
 	default:
 		if words := s.lacks(say, apps); words != "" {
 			return tray.Needs, words

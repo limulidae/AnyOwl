@@ -95,7 +95,7 @@ function takeRow(x, only, byTokens, size, most, all) {
   const { app, name } = whoIs(x.id)
   const each = [...groups(x.list, y => y.ai)].map(([id, list]) => [id, sum(list)]).sort(([, a], [, b]) => b.count - a.count)
   return h('li', { class: 'row', key: x.id }, h('button', { class: 'head take', onclick: () => { chosenDay = ''; sheet(() => useSheet(x.id)) } },
-    h('span', { class: 'face' }, [...name][0]?.toUpperCase()),
+    face(name),
     h('span', { class: 'what' },
       h('span', { class: 'line' }, h('b', {}, name), !app && h('small', {}, t('usage.gone')), nearLimit(app), h('strong', {}, byTokens ? tokensOf(x) : questionsOf(x.count))),
       h('span', { class: 'bar', fill: (100 * size / most).toFixed(1) + '%', 'aria-hidden': 'true' }),

@@ -56,7 +56,7 @@ const alone_ = () => S.installed.filter(i => !S.apps.some(a => installedOf(a) ==
 // A card for one that is installed and has not asked for anything yet.
 const installedCard = i => h('article', { class: 'thing app none', key: 'installed ' + i.id },
   h('button', { class: 'open', onclick: () => sheet(() => installedSheet(i.id)) },
-    h('span', { class: 'face' }, [...i.name][0]?.toUpperCase()), h('span', { class: 'who' }, h('b', {}, i.name), h('small', {}, i.repo)), light('off', t('install.here'))),
+    face(i.name), h('span', { class: 'who' }, h('b', {}, i.name), h('small', {}, i.repo)), light('off', t('install.here'))),
   h('div', { class: 'next' }, h('div', {}, button(t('install.open'), () => openApp(i.id), 'small'))))
 
 function installedSheet(id) {

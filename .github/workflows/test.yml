@@ -203,6 +203,7 @@ jobs:
       - run: node test/page.mjs
         env:
           PRINT_PICTURES: ${{ inputs.pictures && '1' || '' }}
+      - run: node test/flow.mjs
       - run: node test/usage.mjs
         if: ${{ !cancelled() }}
         env:

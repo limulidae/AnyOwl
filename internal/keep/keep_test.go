@@ -64,3 +64,23 @@ func TestKeysAreNotLostWhenTheirFileCannotBeRead(t *testing.T) {
 		t.Error("a key was written although the others could not be read")
 	}
 }
+
+// An app keeps its colour, and the first ten differ: one that is added takes the place of one that was removed.
+func TestShades(t *testing.T) {
+	k := open(t, t.TempDir())
+	var ids []string
+	for range 3 {
+		a, _, err := k.Add(App{Kind: Local, Name: "An app"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, a.ID)
+	}
+	if err := k.Drop(ids[0]); err != nil {
+		t.Fatal(err)
+	}
+	a, _, _ := k.Add(App{Kind: Local, Name: "Another"})
+	if b, _ := k.App(ids[1]); a.Shade != 1 || b.Shade != 2 {
+		t.Errorf("%d and %d", a.Shade, b.Shade)
+	}
+}

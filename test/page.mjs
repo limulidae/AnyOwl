@@ -87,7 +87,7 @@ try {
     await p.emulateMedia({ colorScheme: 'light' })
   }
   const tab = name => page.locator('nav').getByRole('button', { name }).click()
-  const card = (name, p = page) => p.locator('.thing', { hasText: name })
+  const card = (name, p = page) => p.locator('.thing', { has: p.locator('.who b', { hasText: name }) })
   const press = (name, p = page) => p.getByRole('button', { name, exact: true }).click()
 
   // Which version of Claude Code is the newest is not asked of its maker here: this says it.
@@ -400,7 +400,7 @@ try {
 
   // All of it at work, as it is shown in docs/use.md.
   await ask(site, 'Which seeds go into the ground in March, how deep, and how far apart?')
-  await card('Recipe box').getByText(say('state.asking')).waitFor()
+  await card('Recipe box').locator('.light.busy').waitFor()
   await shot('18-working', page, true)
   await card('Recipe box').getByRole('button', { name: say('stop') }).click().catch(() => {}) // It may be answered by now.
   await site.locator('.answer:not(.wait)').waitFor()

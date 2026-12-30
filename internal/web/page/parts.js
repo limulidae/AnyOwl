@@ -27,6 +27,7 @@ const icon = (name, solid) => h('svg', { viewBox: '0 0 24 24', class: 'icon' + (
 const button = (label, onclick, kind, more) => h('button', { type: 'button', class: kind || 'plain', onclick, ...more }, label)
 const pressing = (name, label, f, kind, off) => button(busy.has(name) ? [h('span', { class: 'spin', 'aria-hidden': 'true' }), label] : label, () => act(name, f), kind, { disabled: off || busy.has(name) })
 const away_ = (text, url) => h('a', { href: url, target: '_blank', rel: 'noreferrer' }, text)
+const face = name => h('span', { class: 'face', 'aria-hidden': 'true' }, [...name][0]?.toUpperCase())
 const dot = kind => h('span', { class: 'dot ' + kind, 'aria-hidden': 'true' })
 const sw = (label, on, onchange, note) => h('label', { class: 'switch' }, h('input', { type: 'checkbox', role: 'switch', checked: !!on, onchange: e => onchange(e.target.checked) }), h('span', { class: 'track', 'aria-hidden': 'true' }), h('span', { class: 'words' }, label, note && h('small', {}, note)))
 const pick = (value, list, onchange, label) => h('select', { value, 'aria-label': label, onchange: e => onchange(e.target.value) }, list.map(([v, words]) => h('option', { value: v }, words)))

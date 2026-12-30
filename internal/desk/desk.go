@@ -461,6 +461,21 @@ func (d *Desk) Going() []Now {
 	return out
 }
 
+// Answered gives the questions that were answered in the last seconds, so that the page can show an answer that came in one piece on its way.
+func (d *Desk) Answered() []string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	out := []string{}
+	for _, r := range d.runs {
+		r.mu.Lock()
+		if n := len(r.events); !r.ended.IsZero() && time.Since(r.ended) < 5*time.Second && n > 0 && r.events[n-1].Type == "done" {
+			out = append(out, r.Q.ID)
+		}
+		r.mu.Unlock()
+	}
+	return out
+}
+
 func (r *Run) title() string {
 	t := r.Q.Title
 	if t == "" && !r.Q.Private {

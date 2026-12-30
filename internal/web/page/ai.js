@@ -72,10 +72,12 @@ function newer(a) {
 
 function aiCard(a) {
   const [kind, words] = aiState(a), id = 'ai ' + a.id
-  return h('article', { class: 'thing' + (isFresh(id) ? ' fresh' : '') + (ready(a) ? '' : ' none'), key: a.id, 'data-at': id },
+  const now = S.going.filter(g => g.ai === a.id && appName(g.app)), by = (now.length ? now : [...flows.values()].filter(f => f.ai === a.id)).map(g => S.apps.find(x => x.id === g.app)), one = by[0] && by.every(x => x === by[0]) ? ' ' + shadeOf(by[0]) : ''
+  return h('article', { class: 'thing' + (isFresh(id) ? ' fresh' : '') + (ready(a) ? '' : ' none') + (now.length || began[a.id] || arriving('ai', a.id) ? ' talk' + one : ''), key: a.id, 'data-at': id },
     h('button', { class: 'open', onclick: () => sheet(() => aiSheet(a.id)) },
       h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, a.way === 'local' ? t('uses.free') : uses(a), ready(a) && modelName(a, a.model) && h('span', { class: 'whole-word' }, '\u00a0· ' + modelName(a, a.model)))),
       light(kind, words)),
+    now.length > 0 && h('ul', { class: 'with' }, now.map(g => h('li', { key: g.id, class: shadeOf(S.apps.find(x => x.id === g.app)) }, face(appName(g.app)), h('span', {}, t(g.writing ? 'ai.answers' : 'ai.asked', { app: appName(g.app) }))))),
     ready(a) && a.plans.length > 0 && h('div', { class: 'meters' }, a.plans.map(p => meter(p))),
     next(a))
 }
