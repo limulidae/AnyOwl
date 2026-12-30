@@ -302,7 +302,7 @@ func Install(self string) (string, error) {
 	if err := errors.Join(run("systemctl", "--user", "daemon-reload"), run("systemctl", "--user", "restart", keep.Name)); err != nil {
 		return "", err
 	}
-	if HasScreen() {
+	if HasScreen() && !Afar() {
 		return "is running, and starts when you sign in", nil
 	}
 	if linger() {
