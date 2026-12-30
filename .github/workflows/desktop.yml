@@ -37,7 +37,8 @@ jobs:
           SYSTEM: ${{ matrix.system }}
           CLICK: ${{ inputs.click }}
       - if: always() && inputs.print
-        run: for f in /tmp/pictures/*.jpg; do base64 -w 60000 "$f" | sed "s#^#PICTURE $(basename "$f") #"; done
+        run: |
+          for f in /tmp/pictures/*.jpg; do base64 -w 60000 "$f" | sed "s#^#PICTURE $(basename "$f") #"; done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

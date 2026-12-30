@@ -81,6 +81,7 @@ desktop || { no "no desktop"; tail -30 "$at/serial"; picture 0-no-desktop; exit 
 in_ 'gsettings set org.gnome.desktop.session idle-delay 0; gsettings set org.gnome.desktop.screensaver lock-enabled false; . /etc/os-release; echo "$PRETTY_NAME"; gnome-shell --version; getenforce 2>/dev/null || true'
 scp -q -i "$at/key" -P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$at/files.tgz" sam@127.0.0.1:
 in_ 'tar -xzf files.tgz; [ ! -e /usr/bin/dpkg ] || cp 0.1.2/anyowl-linux-amd64.deb Downloads/'
+set +e # From here on every step says itself what is wrong.
 say "sendkey esc"
 picture 1-desktop
 
@@ -94,7 +95,7 @@ if [ "$system" != fedora ]; then
     type_ owl; say "sendkey ret"; sleep 25; picture 2b-installed
     if in_ test -x /usr/bin/anyowl; then ok "the software centre installs it"; else no "the software centre does not install it"; fi
   fi
-  in_ 'pkill -f gnome-software; pkill -f snap-store; true'
+  in_ 'pkill -f "[g]nome-software"; pkill -f "[s]nap-store"; true'
   in_ 'sudo apt-get install -y -q ~/Downloads/anyowl-linux-amd64.deb' >/dev/null 2>&1 || no "apt does not install it"
   say "sendkey esc"; say "sendkey meta_l"; sleep 3; type_ anyowl; sleep 4; picture 3-menu
   say "sendkey ret"
@@ -106,7 +107,7 @@ if until_ 30 runs 0.1; then ok "is opened and runs"; else no "does not run after
 sleep 20
 picture 4-page
 
-say "system_reset"; sleep 5
+in_ sudo systemctl reboot; sleep 8
 desktop || no "no desktop after it was started again"
 if until_ 20 runs 0.1; then ok "starts when the person signs in"; else no "does not start when the person signs in"; fi
 in_ 'systemctl --user is-active anyowl; echo "the desktop is $(tr "\0" "\n" < /proc/$(pgrep -x anyowl | head -1)/environ | grep -c DISPLAY=) times in what it was started with"' || true
