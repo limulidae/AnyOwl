@@ -23,7 +23,7 @@ if [ "${1:-}" = in ]; then
     remove() { dnf remove -y anyowl >/tmp/said 2>&1; }
     asks() { dnf repolist 2>&1 | grep -i anyowl; }
   fi
-  mkdir -p /run/user && systemctl start user@1000
+  mkdir -p /run/user /var/lib/systemd/linger && touch /var/lib/systemd/linger/sam && systemctl start user@1000 # Signed in, all the time.
   cpu=$(uname -m)
 
   newest 0.1.1
