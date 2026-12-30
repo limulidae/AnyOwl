@@ -429,7 +429,7 @@
     "version.code": "程式碼 {when}",
     "version.latest": "已是最新",
     "version.new": "這一版的新東西",
-    "version.newer": "有新版 {version}",
+    "version.newer": "新版 {version}",
     "version.try": "{version} 試用版",
     "version.unknown": "查不到有沒有新版。",
     "why.admin": "Windows 問可不可以更改 AnyOwl，但沒有人按「是」。",
