@@ -90,13 +90,19 @@ try() {
     *) needs=$rpm ;;
   esac
   case $image in alpine* | *void*) first='sleep infinity' box=--init ;; *) box=--cgroupns=private first='/usr/lib/systemd/systemd' ;; esac
-  docker build -q -t "$name" - >"$at/$name.log" 2>&1 <<END || { cat "$at/$name.log"; echo "NOT  $image: the system itself could not be made"; return 1; }
+  cat >"$at/$name.made" <<END
 FROM $image
 RUN $needs
 RUN userdel -r ubuntu 2>/dev/null; rm -f /etc/systemd/system/systemd-logind.service; (useradd -m -u 1000 sam || adduser -D -u 1000 sam) && rm -f /etc/nologin /run/nologin
 STOPSIGNAL SIGRTMIN+3
 CMD exec $first
 END
+  # What the system comes from has its bad moments.
+  for wait in 10 30 no; do
+    docker build -q -t "$name" - <"$at/$name.made" >"$at/$name.log" 2>&1 && break
+    [ $wait != no ] || { cat "$at/$name.log"; echo "NOT  $image: the system itself could not be made"; return 1; }
+    sleep $wait
+  done
   docker rm -f "$name" >/dev/null 2>&1
   docker run -d --name "$name" --privileged $box --tmpfs /run --tmpfs /tmp -v "$at:/files:ro" -e one -e two -e PUBLIC "$name" >/dev/null || return 1
   sleep 3
