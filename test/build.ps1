@@ -54,6 +54,15 @@ if ($what -eq 'all') {
   }
   Step 'again, after a change' { Change main.go '// one more'; Line; Is (Newest) 1 }
   Step 'again, from the folder with the code' { Change main.go '// two more'; powershell -NoProfile -ExecutionPolicy Bypass -File "$code\build.ps1"; if ($LASTEXITCODE) { throw 'it did not work' }; Is (Newest) 1 }
+  Step 'the line that installs brings back the version that is out' {
+    [IO.File]::WriteAllText("$PWD\dist\SHA256SUMS", "$((Get-FileHash "dist\AnyOwl-$as.msi").Hash.ToLower())  AnyOwl-$as.msi`n")
+    $env:ANYOWL_FROM = "$PWD\dist"
+    $said = powershell -NoProfile -ExecutionPolicy Bypass -Command 'Get-Content -Raw install.ps1 | iex' 2>&1 | ForEach-Object { "$_".Trim() } | Where-Object { $_ }
+    Remove-Item Env:ANYOWL_FROM
+    if ($LASTEXITCODE) { throw ($said -join "`n") }
+    Is '0.1.1' 1; $said
+    $null = Line; Is (Newest) 1
+  }
   Step 'with changes of their own that do not stand in the way, they stay' { Add-Content "$code\README.md" 'mine'; Change main.go '// three more'; Line; Is "$(Newest)+" 1; if ((Get-Content "$code\README.md")[-1] -ne 'mine') { throw 'they are gone' } }
   Step 'with changes of their own that stand in the way, it stops, and they stay' {
     $was = Ask-It version; Change README.md 'theirs'

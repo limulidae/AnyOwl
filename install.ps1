@@ -107,10 +107,14 @@ public static string[] Held(string[] files) {
     $held = ''
     foreach ($try in 1, 2) {
       # Only the installer is waited for, and not the AnyOwl that it starts.
-      $p = Start-Process msiexec.exe -PassThru -ArgumentList "/i `"$msi`" $how /norestart /l*v `"$log`""
-      $null = $p.Handle # Without this, there is no exit code.
-      $p.WaitForExit()
-      $code = $p.ExitCode
+      # Where build.ps1 put one from the code in the place of this very version, only the second way brings the files back.
+      foreach ($again in '', 'REINSTALL=ALL REINSTALLMODE=amus') {
+        if ($again) { if ($code -or (Version) -notlike 'code-*') { break }; Close-It }
+        $p = Start-Process msiexec.exe -PassThru -ArgumentList "/i `"$msi`" $how $again /norestart /l*v `"$log`""
+        $null = $p.Handle # Without this, there is no exit code.
+        $p.WaitForExit()
+        $code = $p.ExitCode
+      }
       if ($code -notin 1603, 1618) { break }
       # Something held a file, or Windows was installing something else.
       $held = @(Holders) -join ', '
@@ -136,7 +140,8 @@ public static string[] Held(string[] files) {
     Done $(if (-not $now) { 'AnyOwl is installed.' } elseif (-not $was) { "AnyOwl $now is installed." } elseif ($was -eq $now) { "AnyOwl $now was here already. It is the newest version." } else { "AnyOwl $was is now AnyOwl $now." })
     if (($env:Path -split ';') -notcontains "$to\") { $env:Path += ";$to\" }
     # The installer starts it. Where this very version was here already, it changes nothing, and starts nothing.
-    if ($now -and $was -eq $now) { try { Start-Process (Join-Path $to 'anyowlw.exe') run } catch { } }
+    if ($now -and -not (Running)) { Start-Sleep 1 }
+    if ($now -and ($was -eq $now -or -not (Running))) { try { Start-Process (Join-Path $to 'anyowlw.exe') run } catch { } }
     for ($i = 0; $i -lt 60 -and (Ask-It status) -notmatch ' runs at '; $i++) { Start-Sleep -Milliseconds 500 }
     if ((Ask-It status) -notmatch ' runs at ') {
       Write-Host ''
