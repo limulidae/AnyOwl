@@ -4,6 +4,9 @@ if (-not $env:CI) { throw 'this is for a computer that may be thrown away' }
 $env:ANYOWL_NO_BROWSER = '1'
 $env:ANYOWL_OWL = '1'
 $failed = $false
+# GitHub's Windows 11 on ARM still asks its first questions, over the taskbar.
+New-Item -Force HKLM:\Software\Policies\Microsoft\Windows\OOBE | New-ItemProperty -Name DisablePrivacyExperience -Value 1 | Out-Null
+Get-Process WWAHost, UserOOBEBroker, CloudExperienceHost* -ErrorAction SilentlyContinue | Stop-Process -Force
 # How many owls are beside the clock.
 function Owls { [int]@(powershell -NoProfile -ExecutionPolicy Bypass -File test\tray.ps1 count)[0] }
 function Step($name, $do) {
