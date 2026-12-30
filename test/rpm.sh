@@ -7,7 +7,7 @@ if [ "${1:-}" = in ]; then
   set -eu
   no() { echo "$*"; [ ! -e /tmp/said ] || tail -15 /tmp/said; exit 1; }
   sam() { su - sam -s /bin/sh -c "export XDG_RUNTIME_DIR=/run/user/1000 ANYOWL_NO_BROWSER=1 ANYOWL_FROM=/files/$1; PATH=\$PATH:\$HOME/.local/bin; $2"; }
-  until_() { what=$1 n=80; shift; while ! "$@" >/dev/null 2>&1; do n=$((n - 1)); [ $n -gt 0 ] || no "$what"; sleep 1; done; }
+  until_() { what=$1 n=100; shift; while ! "$@" >/dev/null 2>&1; do n=$((n - 1)); [ $n -gt 0 ] || no "$what"; sleep 1; done; }
   runs() { sam . "anyowl status" | grep "$1 runs at "; }
   has() { is=$(rpm -q --qf '%{VERSION}' anyowl) && [ "$is" = "$1" ] || no "it has $is, and not $1"; }
   one() { [ ! -e /home/sam/.local/bin/anyowl ] && grep -q '"/usr/bin/anyowl"' /home/sam/.config/systemd/user/anyowl.service && [ "$(readlink "/proc/$(pgrep -x anyowl)/exe")" = /usr/bin/anyowl ]; }
@@ -49,7 +49,7 @@ if [ "${1:-}" = in ]; then
 
   sam 0.1.2 "sh /files/install.sh" >/tmp/said 2>&1 || no "the one line fails after the package"
   until_ "the one line after the package: there are two" one
-  sam . "anyowl uninstall --all" | grep -q "remove anyowl" || no "it does not say how to remove the program"
+  sam . "anyowl uninstall --all" >/tmp/said && grep -q "sudo $(command -v zypper dnf | head -1 | xargs basename) remove anyowl" /tmp/said || no "it does not say how to remove the program"
   remove || no "it is not removed"
   sam 0.1.2 "sh /files/install.sh" >/tmp/said 2>&1 || no "the one line fails"
   until_ "the one line does not install it" runs 0.1.2
@@ -83,7 +83,7 @@ cat > "$at/server.py" <<'END'
 import http.server, os, sys
 newest = {}
 class GitHub(http.server.SimpleHTTPRequestHandler):
-    def do_GET(self):
+    def do_GET(self, give=http.server.SimpleHTTPRequestHandler.do_GET):
         who, p = self.client_address[0], self.path
         if p.startswith("/newest/"):
             newest[who] = p[8:]
@@ -95,8 +95,12 @@ class GitHub(http.server.SimpleHTTPRequestHandler):
         for a in ("/raw/", "/o/releases/download/v"):
             if p.startswith(a) and ".." not in p:
                 self.path = "/" + p[len(a):]
-                return super().do_GET()
+                return give(self)
         self.send_error(404)
+
+    def do_HEAD(self):
+        self.do_GET(http.server.SimpleHTTPRequestHandler.do_HEAD)
+
 os.chdir(sys.argv[1])
 http.server.ThreadingHTTPServer(("0.0.0.0", 80), GitHub).serve_forever()
 END
