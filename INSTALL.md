@@ -114,16 +114,13 @@ AnyOwl starts when you sign in to your computer. [How to use it](docs/use.md)
 irm https://raw.githubusercontent.com/limulidae/AnyOwl/main/build.ps1 | iex
 ```
 
-It gets the newest code, builds it, and puts it in the place of your AnyOwl. Your apps and settings stay. What it needs, [Git](https://git-scm.com) and [Go](https://go.dev/dl/), it installs with WinGet if you do not have it. The same line brings you the newest code again. The code is in the folder `AnyOwl` of your own folder.
-
-**Mac and Linux:** you need [Git](https://git-scm.com) and [Go](https://go.dev/dl/) 1.24 or newer.
+**Mac and Linux:** paste this line in a terminal:
 
 ```sh
-git clone https://github.com/limulidae/AnyOwl
-cd AnyOwl
-go build -o anyowl .
-./anyowl install && ./anyowl open
+curl -fsSL https://raw.githubusercontent.com/limulidae/AnyOwl/main/build.sh | sh
 ```
+
+It gets the newest code, builds it, and puts it in the place of your AnyOwl. Your apps and settings stay. What it needs, [Git](https://git-scm.com) and [Go](https://go.dev/dl/), it gets if you do not have it. The same line brings you the newest code again. The code is in the folder `AnyOwl` of your own folder.
 
 ## A newer version
 

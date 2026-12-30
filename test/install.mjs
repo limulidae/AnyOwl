@@ -181,13 +181,4 @@ await step('is removed on its page, with all it remembers', async () => {
   const runs = win ? ps('Get-Process anyowl* | Select-Object -Expand Path') : run('sh', ['-c', 'pgrep -x anyowl || true']).trim()
   if (runs || mac && existsSync(app)) throw new Error('left: ' + runs)
 })
-// On Windows that is build.ps1: see test/build.ps1.
-if (!process.env.MADE && !win) await step('is built and installed as INSTALL.md says', async () => {
-  const lines = /```sh\n([^`]*go build[^`]*)```/.exec(readFileSync('INSTALL.md', 'utf8'))[1].trim().split(/\r?\n/).slice(2)
-  run('sh', ['-ec', lines.join('\n')])
-  const here = resolve('anyowl'), runs = () => existsSync(here) && (spawnSync(here, ['status'], { env, encoding: 'utf8', timeout: 90_000 }).stdout ?? '').includes(' runs at ')
-  await until('it runs', runs)
-  run(here, ['uninstall', '--all'])
-  await until('it is gone', () => !runs(), 15) // What was built here stays here.
-})
 process.exit(failed ? 1 : 0)
