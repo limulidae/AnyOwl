@@ -49,6 +49,7 @@ runcmd:
     $needs
     d=/etc/gdm3; [ -d \$d ] || d=/etc/gdm; f=\$d/custom.conf; [ ! -e \$d/daemon.conf ] || f=\$d/daemon.conf
     printf '[daemon]\nAutomaticLoginEnable=true\nAutomaticLogin=sam\n' > \$f
+    usermod -aG sudo sam || usermod -aG wheel sam
     install -d -o sam -g sam /home/sam/.config /home/sam/Downloads
     echo yes > /home/sam/.config/gnome-initial-setup-done
     systemctl set-default graphical.target
