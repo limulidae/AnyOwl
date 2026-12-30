@@ -3,6 +3,7 @@ package tray
 import (
 	"errors"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 )
@@ -25,8 +26,10 @@ func Folder(title string) (string, error) {
 	if _, err := b.call(theBus, "/org/freedesktop/DBus", theBus, "AddMatch", "s", "type='signal',interface='"+portal+"Request',member='Response'"); err != nil {
 		return "", err
 	}
+	home, _ := os.UserHomeDir() // Else it may begin with what was used last, which is empty.
 	got, err := b.call(portal+"Desktop", "/org/freedesktop/portal/desktop", portal+"FileChooser", "OpenFile", "ssa{sv}", "", title,
-		[]any{[2]any{"directory", variant{"b", true}}, [2]any{"modal", variant{"b", false}}})
+		[]any{[2]any{"directory", variant{"b", true}}, [2]any{"modal", variant{"b", false}},
+			[2]any{"current_folder", variant{"ay", append([]byte(home), 0)}}})
 	if err != nil || len(got) != 1 {
 		return "", errors.Join(err, errors.New("no window for a folder"))
 	}
