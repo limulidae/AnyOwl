@@ -1,9 +1,10 @@
 // A computer as a person has it, with Visual Studio Code and its Copilot parts: what lies there under the name of an AI's program is not that
 // program. For a computer that is thrown away after: node test/person.mjs [insiders]
-import { spawn, spawnSync } from 'node:child_process'
+import assert from 'node:assert/strict'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 
 const win = process.platform === 'win32', mac = process.platform === 'darwin', insiders = process.argv[2] === 'insiders'
@@ -36,21 +37,50 @@ const run = win || mac ? spawn(code, ['--disable-workspace-trust', temp], { env,
 run.unref()
 await wait(90_000)
 const found = []
-const walk = (d, deep = 0) => { if (existsSync(d) && deep < 6) for (const f of readdirSync(d)) { const p = join(d, f); let s; try { s = statSync(p) } catch { continue } if (s.isDirectory()) walk(p, deep + 1); else if (/copilot/i.test(p)) { console.log('FILE', p, s.size); if (/^copilot(\.|$)/i.test(f)) found.push(p) } } }
-places.forEach(p => { console.log('IN', p, existsSync(p) ? readdirSync(p).join(' ') : 'is not there'); walk(p) })
-if (win) sh("[Environment]::GetEnvironmentVariable('Path','User') -split ';'", true)
-for (const f of found) {
-  if (statSync(f).size < 20_000) console.log(`TEXT ${f}\n${readFileSync(f, 'utf8')}\nEND`)
-  for (const stdin of ['ignore', 'pipe']) {
-    const began = Date.now()
-    const line = f.endsWith('.ps1') ? ['pwsh', ['-NoProfile', '-File', f, '--version']] : f.endsWith('.bat') ? ['cmd', ['/c', f, '--version']] : [f, ['--version']]
-    const r = await new Promise(go => {
-      const p = spawn(line[0], line[1], { stdio: [stdin, 'pipe', 'pipe'] })
-      let out = ''; p.stdout.on('data', d => { out += d }); p.stderr.on('data', d => { out += d })
-      const late = setTimeout(() => { out += '\n(still waiting after 20 s)'; p.kill() }, 20_000)
-      p.on('error', e => go({ out: String(e) })); p.on('close', c => { clearTimeout(late); go({ out, code: c }) })
-    })
-    console.log(`RAN ${f} --version, stdin ${stdin}: code ${r.code}, ${Date.now() - began} ms\n${r.out}\nEND`)
+const walk = (d, deep = 0) => {
+  if (existsSync(d) && deep < 6) for (const f of readdirSync(d)) {
+    const p = join(d, f)
+    let is
+    try { is = statSync(p) } catch { continue }
+    if (is.isDirectory()) walk(p, deep + 1)
+    else if (/^copilot(\.|$)/i.test(f)) found.push(p)
   }
 }
+places.forEach(p => walk(p))
+assert.ok(found.length, 'Visual Studio Code brings no copilot any more: this test is not needed then')
+for (const f of found) {
+  if (win && !f.endsWith('.exe')) continue
+  const r = spawnSync(f, ['--version'], { encoding: 'utf8', input: '', timeout: 20_000 })
+  console.log(`     ${f} says (${r.status}): ${(r.stdout + r.stderr).trim()}`)
+}
+
+// AnyOwl with these first on PATH, as in a terminal of Visual Studio Code.
+const exe = join(temp, 'anyowl.exe')
+execFileSync('go', ['build', '-o', exe, '.'], { stdio: 'inherit' })
+const own = { ...process.env, ANYOWL_HOME: join(temp, 'home'), ANYOWL_NO_BROWSER: '1' }
+const name_ = Object.keys(own).find(k => k.toUpperCase() === 'PATH')
+own[name_] = [...new Set(found.map(dirname)), own[name_]].join(delimiter)
+async function copilot() {
+  execFileSync(exe, ['start'], { env: own, stdio: 'inherit' })
+  try {
+    const at = 'http://127.0.0.1:' + JSON.parse(readFileSync(join(temp, 'home', 'daemon.json'))).port
+    const ticket = /ticket=([^&\s]+)/.exec(execFileSync(exe, ['page'], { env: own, encoding: 'utf8' }))[1]
+    const { key } = await (await fetch(at + '/ui/enter', { method: 'POST', body: JSON.stringify({ ticket }) })).json()
+    for (let i = 0; i < 90; i++, await wait(1000)) {
+      const a = (await (await fetch(at + '/ui/state?rev=-1', { headers: { 'X-Page-Key': key } })).json()).ai.find(a => a.id === 'copilot')
+      if (a.looked && !a.looking) return a.state
+    }
+    throw new Error('it looks for too long')
+  } finally { execFileSync(exe, ['stop'], { env: own, stdio: 'inherit' }) }
+}
+let st = await copilot()
+console.log('     AnyOwl sees', JSON.stringify(st))
+assert.equal(st.found, false, 'AnyOwl takes the stand-in of Visual Studio Code for GitHub Copilot')
+console.log('ok   the stand-in alone is not GitHub Copilot')
+sh('npm install --global --silent --no-fund --no-audit @github/copilot')
+st = await copilot()
+console.log('     AnyOwl sees', JSON.stringify(st))
+assert.ok(st.found && /^\d+\.\d+\.\d+$/.test(st.version) && !st.trouble, 'the real one is there, and is not used')
+assert.ok(!found.includes(st.path), 'the stand-in is started in place of the real one')
+console.log(`ok   the real one is used, ${st.version}, though the stand-in comes first`)
 process.exit(0)

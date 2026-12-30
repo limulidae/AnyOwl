@@ -65,14 +65,22 @@ const programs = {
       sh(sys === 'windows' ? 'irm https://lmstudio.ai/install.ps1 | iex' : 'curl -fsSL https://lmstudio.ai/install.sh | bash')
       sh('lms --version', true)
       sh('lms daemon up')
-      for (const m of ['qwen2.5-0.5b-instruct', 'https://huggingface.co/ggml-org/SmolVLM-256M-Instruct-GGUF']) sh(`lms get ${m} --yes`, true)
+      for (const m of ['Qwen/Qwen2.5-0.5B-Instruct-GGUF', 'ggml-org/SmolVLM-256M-Instruct-GGUF']) sh(`lms get https://huggingface.co/${m} --yes`)
       sh('lms server start')
       await until('LM Studio', async () => (await get(base + '/models')).data)
-      sh('lms load qwen2.5-0.5b-instruct --yes', true)
+      sh('lms load qwen2.5-0.5b-instruct --yes')
     },
     async lists() {
       keep('api-v0', await get(root + '/api/v0/models')); keep('api-v1', await get(root + '/api/v1/models'))
       keep('lms-ls', sh('lms ls', true)); keep('lms-ls-json', JSON.parse(sh('lms ls --json', true) || 'null')); keep('lms-ps-json', JSON.parse(sh('lms ps --json', true) || 'null'))
+      if (sys === 'linux') {
+        sh('ls -la ~/.lmstudio/models/*/*; cat ~/.lmstudio/settings.json || true; ls ~/.lmstudio ~/.lmstudio/.internal', true)
+        sh('mv ~/.lmstudio/models/Qwen ~/gone', true)
+        await wait(8000)
+        for (const v of ['v0', 'v1']) keep('without-file-' + v, await get(root + `/api/${v}/models`))
+        keep('without-file-openai', await get(base + '/models')); keep('without-file-ls', sh('lms ls', true)); keep('without-file-ps', sh('lms ps', true))
+        sh('mv ~/gone ~/.lmstudio/models/Qwen'); await wait(8000)
+      }
       return (raw['api-v1'].models || []).filter(m => m.type === 'llm').map(m => m.key)
     },
   },
@@ -97,11 +105,36 @@ const programs = {
   },
   'docker-model-runner': {
     async start() {
-      sh('sudo apt-get update -q && sudo apt-get install -y -q docker-model-plugin')
+      sh('sudo install -m 0755 -d /etc/apt/keyrings && sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc && . /etc/os-release && echo "deb [signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $VERSION_CODENAME stable" | sudo tee /etc/apt/sources.list.d/docker.list && sudo apt-get update -q && sudo apt-get install -y -q docker-model-plugin')
       for (const m of ['ai/smollm2:135M-Q4_K_M', 'ai/all-minilm']) sh('docker model pull ' + m, true)
       await until('Docker Model Runner', async () => (await get(base + '/models')).data)
     },
     async lists() { keep('models-api', await get(root + '/models')); keep('list-json', sh('docker model list --json', true)); keep('list', sh('docker model list', true)); keep('ps', sh('docker model ps', true)); return null },
+  },
+  vllm: {
+    async start() {
+      sh('docker run -d --name vllm -p 8000:8000 --ipc=host -e VLLM_CPU_KVCACHE_SPACE=1 vllm/vllm-openai-cpu:latest --model HuggingFaceTB/SmolLM2-135M-Instruct --dtype float32 --max-model-len 2048')
+      await until('vLLM', async () => (await get(base + '/models')).data, 900).catch(e => { sh('docker logs --tail 60 vllm 2>&1', true); throw e })
+    },
+    async lists() { return null },
+  },
+  'mlx-lm': {
+    async start() {
+      sh('python3 -m venv ~/mlx && ~/mlx/bin/pip install -q mlx-lm')
+      serve(join(homedir(), 'mlx/bin/mlx_lm.server'), '--model', 'mlx-community/SmolLM2-135M-Instruct', '--port', '8080')
+      await until('MLX LM', async () => (await get(base + '/models')).data, 300)
+    },
+    async lists() { return null },
+  },
+  lemonade: {
+    async start() {
+      sh('sudo add-apt-repository -y ppa:lemonade-team/stable && sudo apt-get install -y -q lemonade-server')
+      sh('dpkg -L lemonade-server | grep bin/; lemonade --help; systemctl status lemonade-server --no-pager | head -5', true)
+      await until('Lemonade', async () => (await get(base + '/models')).data).catch(async () => { serve('lemond'); await until('Lemonade', async () => (await get(base + '/models')).data) })
+      keep('all', ((await get(base + '/models?show_all=true')).data || []).map(m => [m.id, m.size, m.labels, m.recipe]))
+      for (const m of ['Qwen3-0.6B-GGUF', 'nomic-embed-text-v1-GGUF']) sh('lemonade pull ' + m, true)
+    },
+    async lists() { keep('health', await get(root + '/v1/health')); keep('list', sh('lemonade list --downloaded', true)); return null },
   },
 }
 

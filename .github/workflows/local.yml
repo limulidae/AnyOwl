@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        it: ${{ fromJSON(inputs.what || '[{"id":"ollama","os":"ubuntu-latest"},{"id":"ollama","os":"windows-latest"},{"id":"ollama","os":"macos-latest"},{"id":"lmstudio","os":"ubuntu-latest"},{"id":"lmstudio","os":"windows-latest"},{"id":"lmstudio","os":"macos-latest"},{"id":"llamacpp","os":"ubuntu-latest"},{"id":"llamacpp","os":"windows-latest"},{"id":"llamacpp","os":"macos-latest"},{"id":"localai","os":"ubuntu-latest"},{"id":"docker-model-runner","os":"ubuntu-latest"}]') }}
+        it: ${{ fromJSON(inputs.what || '[{"id":"ollama","os":"ubuntu-latest"},{"id":"ollama","os":"windows-latest"},{"id":"ollama","os":"macos-latest"},{"id":"lmstudio","os":"ubuntu-latest"},{"id":"lmstudio","os":"windows-latest"},{"id":"lmstudio","os":"macos-latest"},{"id":"llamacpp","os":"ubuntu-latest"},{"id":"llamacpp","os":"windows-latest"},{"id":"llamacpp","os":"macos-latest"},{"id":"localai","os":"ubuntu-latest"},{"id":"docker-model-runner","os":"ubuntu-latest"},{"id":"vllm","os":"ubuntu-latest"},{"id":"lemonade","os":"ubuntu-latest"},{"id":"mlx-lm","os":"macos-latest"}]') }}
     name: ${{ matrix.it.id }}, ${{ matrix.it.os }}
     runs-on: ${{ matrix.it.os }}
     timeout-minutes: 40
