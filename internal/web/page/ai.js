@@ -71,7 +71,7 @@ function aiCard(a) {
       h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, a.way === 'local' ? t('uses.free') : uses(a), ready(a) && modelName(a, a.model) && h('span', { class: 'whole-word' }, '\u00a0· ' + modelName(a, a.model)))),
       light(kind, words)),
     ready(a) && a.plans.length > 0 && h('div', { class: 'meters' }, a.plans.map(p => meter(p))),
-    ready(a) ? h('div', { class: 'does' }, testButton(a), testSaid(a)) : next(a))
+    next(a))
 }
 
 const meter = (p, whole) => h('span', { class: 'meter' + (whole ? ' whole' : '') }, h('small', {}, planOf(p)), h('span', { class: 'bar' + (p.used >= .9 ? ' full' : ''), fill: Math.min(100, p.used * 100) + '%' }), h('small', {}, t('plan.used', { n: Math.round(p.used * 100) })),

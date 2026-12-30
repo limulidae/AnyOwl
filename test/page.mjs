@@ -122,13 +122,35 @@ try {
   await beat()
   await shot('03-ready')
   const first = win ? 'Ollama' : 'Claude'
-  await card(first).getByRole('button', { name: say('ai.try') }).click()
-  await card(first).getByText(say('ai.trying')).or(card(first).getByText(/^Answered in \d/)).first().waitFor() // A quick one has answered already.
-  await card(first).getByText(/^Answered in \d/).waitFor()
+  // A card says how its AI is, and has a button only when there is something to do. The frame that shows where the keyboard is goes round
+  // the whole card, and covers none of its rows.
+  const dialog = page.locator('dialog'), close = () => page.locator('dialog .shut').click()
+  assert.equal(await page.locator('.ais .thing').getByRole('button', { name: say('ai.try'), exact: true }).count(), 0)
+  if (!record) {
+    const wide = page.viewportSize()
+    for (const width of [1280, 700, 360]) {
+      await page.setViewportSize({ width, height: wide.height })
+      await card(first).locator('.open').focus()
+      await page.keyboard.press('Shift+Tab')
+      await page.keyboard.press('Tab')
+      const over = await card(first).evaluate(c => {
+        const head = c.querySelector('.open'), s = getComputedStyle(head), round = getComputedStyle(c), end = head.getBoundingClientRect().bottom + (s.outlineStyle === 'none' ? 0 : parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset))
+        return { at: document.activeElement === head, round: round.outlineStyle, covered: [...c.children].filter(x => x !== head && x.getBoundingClientRect().top < end).map(x => x.className) }
+      })
+      assert.deepEqual(over, { at: true, round: 'solid', covered: [] }, `at ${width}`)
+    }
+    await shot('03-focus')
+    await page.setViewportSize(wide)
+    await page.evaluate(() => document.activeElement.blur())
+  }
+  await card(first).locator('.open').click()
+  await dialog.getByRole('button', { name: say('ai.try') }).click()
+  await dialog.getByText(say('ai.trying')).or(dialog.getByText(/^Answered in \d/)).first().waitFor() // A quick one has answered already.
+  await dialog.getByText(/^Answered in \d/).waitFor()
   await shot('04-tested')
+  await close()
 
   // Adding an AI: what does the person have already?
-  const dialog = page.locator('dialog'), close = () => page.locator('dialog .shut').click()
   if (!record) {
     await press(say('add.title'))
     await shot('05-add-ai')
