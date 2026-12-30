@@ -896,7 +896,7 @@ func thrown(ctx context.Context, leave func(all bool)) {
 		case <-ctx.Done():
 			return
 		}
-		if _, err := os.Stat(filepath.Join(home(), "installed")); err != nil && !boot.Packaged() || !boot.Gone() {
+		if _, err := os.Stat(filepath.Join(home(), "installed")); err != nil && !boot.Packaged() && !boot.Managed() || !boot.Gone() {
 			missed = -1
 		}
 	}
