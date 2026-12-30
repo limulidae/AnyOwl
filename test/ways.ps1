@@ -213,7 +213,7 @@ if ($what -eq 'held') {
   function Line($script, $shell) { $env:ANYOWL_FROM = "$PWD\dist\new"; "--- $script in $shell"; & $shell -NoProfile -ExecutionPolicy Bypass -Command "Get-Content -Raw $script | iex" 2>&1 | Out-String; "ended with $LASTEXITCODE"; State 'then' }
   # Holds a file as a virus scanner or a backup does: nobody may write, move or delete it.
   function Hold($file, $share, $seconds) { Start-Process pwsh -WindowStyle Hidden -ArgumentList "-NoProfile -Command `"`$f = [IO.File]::Open('$file', 'Open', 'Read', '$share'); Start-Sleep $seconds`"" }
-  foreach ($script in 'install.ps1', 'test\install-new.ps1') {
+  foreach ($script in 'install.ps1') {
     foreach ($share in 'Read', 'Read,Delete', 'None') {
       "#### $script, held by another program that shares $share, for 12 s"
       Msi /i "`"$old`"" /qn
@@ -231,7 +231,7 @@ if ($what -eq 'line') { # The line for PowerShell in a window, from the address 
   Remove-Item Env:ANYOWL_NO_BROWSER
   Msi /i "`"$old`"" /qn; Start-Sleep 3
   foreach ($shell in 'powershell', 'pwsh') {
-    Start-Process cmd -ArgumentList "/c start `"$shell`" /max $shell -NoProfile -NoExit -ExecutionPolicy Bypass -Command `"Get-Content -Raw test\install-new.ps1 | iex`""
+    Start-Process cmd -ArgumentList "/c start `"$shell`" /max $shell -NoProfile -NoExit -ExecutionPolicy Bypass -Command `"Get-Content -Raw install.ps1 | iex`""
     foreach ($i in 1..12) { Start-Sleep -Milliseconds 700; if ($i -in 3, 5) { Picture "$shell-$i" } }
     for ($i = 0; $i -lt 50 -and -not (Get-Process msedge -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 500 }
     Start-Sleep 3; Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1; Picture "$shell-end"

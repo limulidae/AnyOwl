@@ -1,37 +1,114 @@
-# Installs AnyOwl on Windows, only for you. It does not need an administrator.
+# Installs AnyOwl on Windows, only for you. It does not need an administrator. The same line brings it up to date.
 #   irm https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.ps1 | iex
-# It downloads the same .msi that a person can open, installs it in silence, and opens the AnyOwl page. To remove AnyOwl: Settings, Apps.
+# It downloads the same .msi that a person can open, closes the AnyOwl that runs, installs the new one, and opens the AnyOwl page. It says
+# each step, and when something goes wrong, what and where the full log is. To remove AnyOwl: Settings, Apps.
 & {
   $ErrorActionPreference = 'Stop'
   $ProgressPreference = 'SilentlyContinue' # Without this, a download takes much longer.
+  function Say($words, $color = 'Gray') { Write-Host "  $words" -ForegroundColor $color }
+  function Done($words) { Say "ok  $words" Green }
   $from = if ($env:ANYOWL_FROM) { $env:ANYOWL_FROM } else { 'https://github.com/limulidae/AnyOwl/releases/latest/download' }
   $machine = [Environment]::GetEnvironmentVariable('PROCESSOR_ARCHITECTURE', 'Machine')
   $file = switch ($machine) { 'AMD64' { 'AnyOwl-x64.msi' } 'ARM64' { 'AnyOwl-arm64.msi' } default { throw "AnyOwl: there is no version for $machine" } }
+  $all = Test-Path HKLM:\Software\AnyOwl # It is here for everyone, and stays so. Then Windows asks for an administrator.
+  $to = if ($all) { Join-Path $env:ProgramW6432 'AnyOwl' } else { Join-Path $env:LOCALAPPDATA 'Programs\AnyOwl' }
+  $owl = Join-Path $to 'anyowl.exe'
+  $kept = Join-Path ([IO.Path]::GetTempPath()) 'AnyOwl-install.log'
+  # What it says on the way for mistakes is no mistake of this script.
+  function Ask-It { $ErrorActionPreference = 'Continue'; if (Test-Path $owl) { "$(& $owl @args 2>&1)" } }
+  function Version { (Ask-It version) -replace '^anyowl ' }
+  function Running { @(Get-Process anyowl, anyowlw -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith("$to\", 'OrdinalIgnoreCase') }) }
+  # Windows cannot replace a program that runs, and one that has just ended is in use for a moment longer.
+  function Free {
+    foreach ($f in 'anyowl.exe', 'anyowlw.exe') {
+      $f = Join-Path $to $f
+      if (Test-Path $f) { try { [IO.File]::Open($f, 'Open', 'ReadWrite', 'None').Close() } catch { return $false } }
+    }
+    $true
+  }
+  function Close-It {
+    if (-not (Running)) { for ($i = 0; $i -lt 40 -and -not (Free); $i++) { Start-Sleep -Milliseconds 250 }; return }
+    Say 'Closing the AnyOwl that runs...'
+    # First it is asked, so that it ends what it does. What does not listen is ended.
+    try { $p = Start-Process $owl stop -PassThru -WindowStyle Hidden; $null = $p.WaitForExit(15000) } catch { }
+    for ($i = 0; $i -lt 12 -and (Running); $i++) { Start-Sleep -Milliseconds 250 }
+    Running | Stop-Process -Force -ErrorAction SilentlyContinue
+    for ($i = 0; $i -lt 80 -and ((Running) -or -not (Free)); $i++) { Start-Sleep -Milliseconds 250 }
+    if (Running) { Say 'It does not close. Windows may still install the new one.' Yellow } else { Done 'It is closed. Your settings and connections stay.' }
+  }
+  function Get-File($name, $at) {
+    if ($from -notlike 'https://*') { Copy-Item (Join-Path $from $name) $at; return }
+    $r = [Net.WebRequest]::Create("$from/$name").GetResponse()
+    try {
+      $in = $r.GetResponseStream(); $out = [IO.File]::Create($at); $b = New-Object byte[] 262144; $has = 0; $was = -1
+      try {
+        while (($n = $in.Read($b, 0, $b.Length)) -gt 0) {
+          $out.Write($b, 0, $n); $has += $n
+          if ($r.ContentLength -gt 1mb -and -not [Console]::IsOutputRedirected) {
+            $now = [int][math]::Floor(100 * $has / $r.ContentLength)
+            if ($now -ne $was) { Write-Host "`r  $now % of $([math]::Round($r.ContentLength / 1mb, 1)) MB   " -NoNewline; $was = $now }
+          }
+        }
+      } finally { $out.Close() }
+      if ($was -ge 0) { Write-Host "`r                              `r" -NoNewline }
+    } finally { $r.Close() }
+  }
+  [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 # An older Windows does not try TLS 1.2 by itself.
+
+  Write-Host ''
+  Write-Host '  AnyOwl' -ForegroundColor Cyan
+  Write-Host ''
+  $was = Version
+  if ($was) { Say "AnyOwl $was is on this computer. The newest version comes in its place." }
   $tmp = Join-Path ([IO.Path]::GetTempPath()) ('AnyOwl-' + [Guid]::NewGuid())
   New-Item -ItemType Directory $tmp | Out-Null
   try {
-    foreach ($f in $file, 'SHA256SUMS') {
-      if ($from -like 'https://*') { Invoke-WebRequest -UseBasicParsing "$from/$f" -OutFile (Join-Path $tmp $f) } else { Copy-Item (Join-Path $from $f) $tmp }
-    }
+    Say 'Downloading AnyOwl...'
     $msi = Join-Path $tmp $file
+    try { Get-File $file $msi; Get-File 'SHA256SUMS' (Join-Path $tmp 'SHA256SUMS') } catch { throw "AnyOwl could not be downloaded, and nothing was changed: $($_.Exception.GetBaseException().Message)" }
     $want = (Get-Content (Join-Path $tmp 'SHA256SUMS') | Where-Object { $_ -match "\s\*?$([regex]::Escape($file))$" }) -replace '\s.*'
     # Not with Get-FileHash: a PowerShell 5 that was started from a newer one does not find it.
     $have = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes($msi))) -replace '-'
     if (-not $want -or $want -ne $have) { throw 'AnyOwl: the downloaded file does not match the published checksum. Nothing was installed.' }
-    # Only the installer is waited for, and not the AnyOwl that it starts.
+    Done 'It is here, and it is the file that was published.'
+
+    Close-It
+    Say $(if ($all) { 'Installing it for everyone on this computer. Windows asks for an administrator...' } else { 'Installing it for you...' })
     $log = Join-Path $tmp 'log.txt'
-    $all = Test-Path HKLM:\Software\AnyOwl # It is here for everyone, and stays so. Then Windows asks for an administrator.
     $how = if ($all) { 'ALLUSERS=1 /qb-!' } else { '/qn' }
-    $p = Start-Process msiexec.exe -PassThru -ArgumentList "/i `"$msi`" $how /norestart /l*v `"$log`""
-    $null = $p.Handle # Without this, there is no exit code.
-    $p.WaitForExit()
-    if ($p.ExitCode -notin 0, 3010) {
-      $why = (New-Object ComponentModel.Win32Exception $p.ExitCode).Message
-      $more = if (Test-Path $log) { Get-Content $log | Where-Object { $_ -match '-- (Error \d+\..*|.*already installed.*)$' } | ForEach-Object { $Matches[1] } | Select-Object -First 1 }
-      throw "AnyOwl was not installed. Windows says: $why ($($p.ExitCode)) $more".Trim()
+    foreach ($try in 1, 2) {
+      # Only the installer is waited for, and not the AnyOwl that it starts.
+      $p = Start-Process msiexec.exe -PassThru -ArgumentList "/i `"$msi`" $how /norestart /l*v `"$log`""
+      $null = $p.Handle # Without this, there is no exit code.
+      $p.WaitForExit()
+      $code = $p.ExitCode
+      if ($code -notin 1603, 1618 -or $try -eq 2) { break }
+      # Something held a file, or Windows was installing something else.
+      Say 'Something was in the way. Trying once more...' Yellow
+      Start-Sleep 5; Close-It
     }
-    $to = if ($all) { Join-Path $env:ProgramW6432 'AnyOwl' } else { Join-Path $env:LOCALAPPDATA 'Programs\AnyOwl' }
+    if ($code -notin 0, 3010) {
+      $why = (New-Object ComponentModel.Win32Exception $code).Message
+      $more = if (Test-Path $log) { Copy-Item $log $kept -Force; Get-Content $log | Where-Object { $_ -match '-- (Error \d+\..*|.*already installed.*)$' } | ForEach-Object { $Matches[1] } | Select-Object -First 1 }
+      if ((Test-Path $owl) -and -not (Running)) { Start-Process (Join-Path $to 'anyowlw.exe') run }
+      $still = Version
+      Write-Host ''
+      Say 'AnyOwl was not installed.' Red
+      Say "Windows says: $why ($code) $more".TrimEnd()
+      if ($still) { Say "AnyOwl $still is still here and works as before." }
+      if (Test-Path $kept) { Say "The full log: $kept" }
+      Say 'Please tell us, with that log: https://github.com/limulidae/AnyOwl/issues'
+      throw "AnyOwl was not installed ($code)."
+    }
+    $now = Version
+    Done $(if (-not $was) { "AnyOwl $now is installed." } elseif ($was -eq $now) { "AnyOwl $now was here already. It is the newest version." } else { "AnyOwl $was is now AnyOwl $now." })
     if (($env:Path -split ';') -notcontains "$to\") { $env:Path += ";$to\" }
-    if (-not $env:ANYOWL_NO_BROWSER) { & (Join-Path $to 'anyowl.exe') open }
+    # The installer starts it. Where this very version was here already, it changes nothing, and starts nothing.
+    if ($was -eq $now) { Start-Process (Join-Path $to 'anyowlw.exe') run }
+    for ($i = 0; $i -lt 60 -and (Ask-It status) -notmatch ' runs at '; $i++) { Start-Sleep -Milliseconds 500 }
+    if ((Ask-It status) -notmatch ' runs at ') { throw "AnyOwl $now is installed, but it does not start. To see why, run: anyowl run" }
+    Done 'It runs, and starts when you sign in.'
+    if (-not $env:ANYOWL_NO_BROWSER) { $null = Ask-It open; Done 'Its page is open in your browser. Later you find it in the Start menu.' }
+    Write-Host ''
   } finally { Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue }
 }

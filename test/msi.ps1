@@ -103,6 +103,24 @@ if ($newer) {
     Is $mine HKCU HKLM '0.1.1'
   }
 }
+if ($newer) {
+  Step 'the line for PowerShell brings it up to date, though it does not listen and another program holds its files, and says each step' {
+    Msi /x @(Listed)[0].PSChildName /qn; Msi /i $file /qn; Until 'it runs' { Running $mine }
+    Set-Content dist\newer\SHA256SUMS "$((Get-FileHash "dist\newer\AnyOwl-$as.msi").Hash.ToLower())  AnyOwl-$as.msi"
+    Add-Type -Namespace Win -Name Nt -MemberDefinition '[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr h);'
+    Get-Process anyowlw | ForEach-Object { [Win.Nt]::NtSuspendProcess($_.Handle) | Out-Null }
+    # As a virus scanner or a backup does.
+    Start-Process pwsh -WindowStyle Hidden -ArgumentList "-NoProfile -Command `"`$f = [IO.File]::Open('$mine\anyowl.exe', 'Open', 'Read', 'Read'); Start-Sleep 25`""
+    Start-Sleep 2
+    $env:ANYOWL_FROM = "$PWD\dist\newer"
+    $said = powershell -NoProfile -ExecutionPolicy Bypass -Command 'Get-Content -Raw install.ps1 | iex' 2>&1 | ForEach-Object { "$_".Trim() } | Where-Object { $_ }
+    Remove-Item Env:ANYOWL_FROM
+    if ($LASTEXITCODE -or $said -notcontains "ok  AnyOwl $version is now AnyOwl 0.1.1.") { throw ($said -join "`n") }
+    Until 'it runs' { Running $mine }
+    Is $mine HKCU HKLM '0.1.1'
+    $said
+  }
+}
 Step 'is removed under Apps while it runs, and keeps what the person chose' {
   $line = @(Listed)[0].UninstallString -replace '^MsiExec.exe\s*' -replace '/I', '/X'
   Msi $line /qn
