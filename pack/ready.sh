@@ -1,11 +1,12 @@
 #!/bin/sh
 # Whether the commit that is checked out may be released: sh pack/ready.sh
-# The version is the first one in CHANGELOG.md. It must be the next one after pack/VERSION, which is the newest that is out.
+# The version is the first one in CHANGELOG.md, where it stands once the owner has asked for a version. It must be the next one after pack/VERSION, which is the newest that is out.
 set -eu
 bad= was=$(cat pack/VERSION) version=$(sed -n 's/^## //p' CHANGELOG.md | head -1)
 no() { echo "NOT  $*"; bad=1; }
 
-if ! echo "$version" | grep -qxE '(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'; then no "CHANGELOG.md begins with \"$version\", and not with a version"
+if [ "$version" = Unreleased ]; then echo "NOT  the owner has not asked for a version yet: CHANGELOG.md begins with Unreleased"; exit 1
+elif ! echo "$version" | grep -qxE '(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'; then no "CHANGELOG.md begins with \"$version\", and not with a version"
 elif [ "$version" = "$was" ]; then no "nothing is new since $was: CHANGELOG.md begins with it"
 elif [ "$was" != none ]; then
   next=$(echo "$was" | awk -F. '{ print $1 "." $2 "." $3 + 1 "|" $1 "." $2 + 1 ".0|" $1 + 1 ".0.0" }')

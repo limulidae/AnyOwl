@@ -147,7 +147,8 @@ func news(version, dir string, k ed25519.PrivateKey) ([]byte, error) {
 		return nil, err
 	}
 	number, _, _ := strings.Cut(version, "-")
-	if n.New["version"] != number || n.New["en"] == "" {
+	// What is only tried out may have no number of its own yet.
+	if is := n.New["version"]; is != number && !(is == "" && number != version) || n.New["en"] == "" {
 		return nil, errors.New("pack/new.json does not say what is new in " + number)
 	}
 	delete(n.New, "version")

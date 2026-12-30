@@ -48,7 +48,7 @@ jobs:
   # What an installed AnyOwl reads once a day, and downloads when "Update" is pressed.
   news:
     needs: version
-    if: needs.version.outputs.version != '0.1.1' # Before 0.2.0 there was none.
+    if: needs.version.outputs.version != '0.1.1' # That one had none yet.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

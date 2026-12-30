@@ -46,9 +46,10 @@ If you change the protocol, change `spec/README.md`, the schemas, both packages 
 
 Before a release, whoever changes something for the people who use AnyOwl writes it down:
 
-1. `CHANGELOG.md` begins with the next version. Under it stands what is new since the last one, in words for the people who use AnyOwl. If the first version there is already out (`pack/VERSION` says which one that is), begin a new one above it.
-2. **The number:** if there are only fixes, the last digit goes up (0.1.0, 0.1.1). If something new came, the middle one goes up and the last one begins again (0.1.1, 0.2.0). The first digit is the owner's decision.
-3. `pack/new.json` says in one line what is new, in each language of the page. Everybody who has an older AnyOwl sees this line on the page, beside the button **Update**.
+1. `CHANGELOG.md` begins with **Unreleased**. Under it stands what is new since the last version, in words for the people who use AnyOwl. If it begins with a version, begin a new **Unreleased** above that.
+2. `pack/new.json` says in one line what is new, in each language of the page. Everybody who has an older AnyOwl sees this line on the page, beside the button **Update**.
+
+**The next version has no number until the owner asks for it.** Until then no number stands anywhere, and nobody proposes one. When the owner asks, the number takes the place of **Unreleased** in `CHANGELOG.md`, and goes into `pack/new.json`. If there are only fixes, the last digit goes up. If something new came, the middle one goes up and the last one begins again at 0. The first digit is the owner's decision.
 
 GitHub does everything else:
 
