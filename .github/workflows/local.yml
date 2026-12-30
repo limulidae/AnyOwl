@@ -1,0 +1,63 @@
+# The programs for models on one's own computer, installed for real, with small models in them: AnyOwl shows the same models as each program
+# does. Once a week, and by hand: they are large downloads.
+name: local
+
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: 'Which: {"id":"ollama","os":"ubuntu-latest"}, in a list. Empty for all.'
+      person:
+        description: Only the computer with Visual Studio Code
+        type: boolean
+  schedule:
+    - cron: "23 4 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  local:
+    if: ${{ !inputs.person }}
+    strategy:
+      fail-fast: false
+      matrix:
+        it: ${{ fromJSON(inputs.what || '[{"id":"ollama","os":"ubuntu-latest"},{"id":"ollama","os":"windows-latest"},{"id":"ollama","os":"macos-latest"},{"id":"lmstudio","os":"ubuntu-latest"},{"id":"lmstudio","os":"windows-latest"},{"id":"lmstudio","os":"macos-latest"},{"id":"llamacpp","os":"ubuntu-latest"},{"id":"llamacpp","os":"windows-latest"},{"id":"llamacpp","os":"macos-latest"},{"id":"localai","os":"ubuntu-latest"},{"id":"docker-model-runner","os":"ubuntu-latest"}]') }}
+    name: ${{ matrix.it.id }}, ${{ matrix.it.os }}
+    runs-on: ${{ matrix.it.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: node test/local.mjs ${{ matrix.it.id }}
+
+  # A computer as a person has it.
+  person:
+    if: ${{ inputs.person || !inputs.what }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        which: ["", insiders]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: node test/person.mjs ${{ matrix.which }}
