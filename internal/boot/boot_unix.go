@@ -205,6 +205,7 @@ func hasSystemd() bool {
 	if at, is := fmt.Sprintf("/run/user/%d", os.Getuid()), os.Getenv("XDG_RUNTIME_DIR"); is == "" || strings.HasPrefix(is, "/run/user/") && is != at {
 		if _, err := os.Stat(filepath.Join(at, "bus")); err == nil {
 			_ = os.Setenv("XDG_RUNTIME_DIR", at)
+			_ = os.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path="+filepath.Join(at, "bus"))
 		}
 	}
 	return exec.Command("systemctl", "--user", "show-environment").Run() == nil
