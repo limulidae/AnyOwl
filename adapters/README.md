@@ -146,6 +146,26 @@ AnyOwl replaces `{{name}}` in `args`, `files`, `input` and `reply`. If a text is
 | `kinds` | The program's tools, grouped by what they do: `read`, `file` (changes a file), `command`, `web` |
 | `reply` | For a program that asks for permission: `yes`, `no`, `else` (the answer to any other request), `stop` |
 
+### Words while they are written
+
+Some programs give the whole answer in one piece when they are asked in the simple way, but offer another way that gives each word at once: the person's program is spoken to in lines of JSON-RPC, as an editor does. `live` describes that way. `args`, `read`, `reply` and `forget` in it are used in place of those outside. The rest of the adapter counts for both ways.
+
+| | |
+| --- | --- |
+| `official` | The page where the owner documents this way |
+| `if` | When it can be used. Everything that is promised for the usual way must be true here too: the same question with the same settings, and no tool more. |
+| `extra` | Which of the person's own arguments also work here, each with a value. With any other argument the question goes the usual way. |
+| `talk` | The lines to say, in order. A line with an `id` is answered before the next one is said. What comes to nothing in a line is left out. One line has `ask`: it is the question. |
+| `look` | For a program that cannot be told to leave out the person's own settings. `at` is where the answer lists the settings, `from` is who set each one, and `not` names those who are not the person. `may` lists the settings that do no harm here. If the person set anything else, the question goes the usual way, and the page says which setting it was. `marks` are conditions for the lines that follow, true if one of these settings is there. `closed` makes a value that switches off every member of a list, for example every connected tool. |
+| `find` | Takes values from the answer, for the lines that follow |
+| `after` | A command for a new conversation that is kept, for example to put it into the program's archive |
+
+Rules for `read` can say three more things here. `used` gives the tokens as they are counted. If it has a `name`, and the program used tokens for this answer without writing a word, the AI tried to use a tool that is not there, and AnyOwl ends the question. `asks` and `sums` tell when that counts: `asks` from here on, `sums` not while the program sums up a long conversation.
+
+Until the question itself was said, nothing is lost. If the program says something unexpected before that, or takes longer than 20 seconds, AnyOwl ends it and asks in the usual way. An AnyOwl that does not know `live` always uses the usual way.
+
+`internal/ai/live_test.go` tests this with the real program. The most important test compares what the model receives in both ways: it must be the same, whatever the person set for themselves.
+
 ### Plan, account and money
 
 `account` is asked about once an hour, `usage` every few minutes while the page is open. Both are lists of questions that ask no model and cost nothing. Use only what the company offers for this: a command of its program, or an address in its API documentation. Never read a file with a sign-in.

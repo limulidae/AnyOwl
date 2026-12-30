@@ -5,6 +5,7 @@
   "list": {
     "en": [
       "Install an app from its address on GitHub.",
+      "Codex and OpenCode show their words while they are written.",
       "Each AI shows your plan, every limit, and when it starts again.",
       "With an API key you see your balance, where the company tells it.",
       "You see which app talks to which AI, and which way it goes.",
@@ -17,6 +18,7 @@
     ],
     "zh-TW": [
       "輸入 GitHub 網址，就能安裝 App。",
+      "Codex 和 OpenCode 會邊寫邊顯示，不用等整段寫完。",
       "每個 AI 都看得到方案、每一條用量，和什麼時候重新開始。",
       "用 API key 時，看得到餘額（公司有提供的話）。",
       "看得出哪個 App 正在跟哪個 AI 溝通，往哪邊走。",

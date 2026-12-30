@@ -532,6 +532,19 @@ func (s *Shelf) noteTold(id string, said ai.Told) {
 	s.changed()
 }
 
+// noteWhole remembers whether an answer in words could come as it was written.
+func (s *Shelf) noteWhole(id string, why *ai.Whole) {
+	s.mu.Lock()
+	st := s.states[id]
+	same := st.Whole == nil && why == nil || st.Whole != nil && why != nil && *st.Whole == *why
+	st.Whole = why
+	s.states[id] = st
+	s.mu.Unlock()
+	if !same {
+		s.changed()
+	}
+}
+
 // noteOut remembers that an AI said nobody is signed in, so that the page shows it.
 func (s *Shelf) noteOut(id string) {
 	s.mu.Lock()
@@ -566,6 +579,7 @@ func (s *Shelf) For(a keep.App) []About {
 			continue
 		}
 		can := spec.Can
+		can.Stream = spec.Flows(false) && st.Whole == nil
 		can.Web = can.Web && a.Rights.Web
 		can.Folders = can.Folders && len(a.Rights.Folders) > 0
 		if !can.Folders {

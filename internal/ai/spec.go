@@ -47,6 +47,7 @@ type Spec struct {
 	Args      []Part            `json:"args,omitempty"`
 	Input     *Input            `json:"input,omitempty"`
 	Read      []Rule            `json:"read,omitempty"`
+	Live      *Live             `json:"live,omitempty"`     // A second way to ask it, taken where it can be: words come as they are written.
 	Report    *Report           `json:"report,omitempty"`   // Where a program writes how many tokens an answer took, when its lines do not say.
 	Mentions  bool              `json:"mentions,omitempty"` // It puts a file in the place of "@name" anywhere in a question, so no @ reaches it as one.
 	Forget    *Probe            `json:"forget,omitempty"`   // Run after a question whose conversation is not kept, where the program keeps it anyway.
@@ -71,7 +72,8 @@ type Spec struct {
 	Catalogs []Catalog `json:"catalogs,omitempty"`
 	Count    bool      `json:"count,omitempty"` // It is asked to say how many tokens an answer took. Some refuse to be asked.
 
-	sum string // Of the bytes it was read from: another one for the same versions is another adapter.
+	sum   string // Of the bytes it was read from: another one for the same versions is another adapter.
+	after *Probe // Of its live way, while that is taken.
 }
 
 // Catalog is a program's own list of its models.
@@ -204,6 +206,55 @@ type Input struct {
 	Open  bool              `json:"open,omitempty"`  // Stays open, for answers to what the program asks.
 }
 
+// Live is another way that the same program offers, in which it is spoken to in lines of JSON-RPC and gives its words as it writes them.
+// Until the question itself was said nothing is lost: when anything is not as expected by then, the question goes the usual way. An AnyOwl
+// that does not know this word goes the usual way always.
+type Live struct {
+	Official string   `json:"official"` // Where the owner documents it.
+	If       string   `json:"if,omitempty"`
+	Args     []Part   `json:"args"`
+	Extra    []string `json:"extra,omitempty"` // Which of the person's own arguments it takes, each with a value after it. With another one it is not taken.
+	Talk     []Line   `json:"talk"`
+	Read     []Rule   `json:"read"`
+	Reply    *Reply   `json:"reply,omitempty"`
+	// Forget and After are run when the question is over: the first where nothing is kept, the second where the conversation began and is.
+	Forget *Probe `json:"forget,omitempty"`
+	After  *Probe `json:"after,omitempty"`
+}
+
+// Line is said to the program. One with an id is answered before the next is said. What comes to nothing in it is left out.
+type Line struct {
+	If   string          `json:"if,omitempty"`
+	Say  json.RawMessage `json:"say"`
+	Ask  bool            `json:"ask,omitempty"` // This is the question.
+	Look *Look           `json:"look,omitempty"`
+	Find []Find          `json:"find,omitempty"`
+}
+
+// Look is held against what the program says of its own settings. Only their names are looked at. Where the person set one that is not in
+// May, their settings would count for an app's question, and the question goes the usual way.
+type Look struct {
+	At     string              `json:"at"`              // Where each setting stands by its name.
+	From   string              `json:"from"`            // Where one says who set it.
+	Not    []string            `json:"not"`             // Those who are not the person.
+	May    []string            `json:"may"`             // Names, with * for the rest of one.
+	Marks  map[string][]string `json:"marks,omitempty"` // A condition for the lines after this one, true when one of these is set.
+	Closed map[string]Closed   `json:"closed,omitempty"`
+}
+
+// Closed makes a value that says the same of each member of a list the person keeps: that it is off.
+type Closed struct {
+	Each string          `json:"each"`
+	As   json.RawMessage `json:"as"`
+}
+
+// Find takes values out of an answer, for the lines after it. One that is there already stays. When nothing fits, the question goes the usual way.
+type Find struct {
+	Each  string            `json:"each"`
+	Where map[string]any    `json:"where,omitempty"`
+	Get   map[string]string `json:"get"`
+}
+
 // Rule says what a line of the program's output means.
 type Rule struct {
 	When  map[string]any    `json:"when,omitempty"`
@@ -253,7 +304,7 @@ const (
 )
 
 // The meanings a Rule can have.
-var meanings = []string{"ask", "delta", "done", "fail", "model", "result", "session", "text", "tool", "tools", "unknown"}
+var meanings = []string{"ask", "asks", "delta", "done", "fail", "model", "result", "session", "sums", "text", "tool", "tools", "unknown", "used"}
 
 var (
 	idShape    = regexp.MustCompile(`^[a-z][a-z0-9-]{1,30}$`)
@@ -370,6 +421,9 @@ func (s Spec) Valid() error {
 		}
 		for _, a := range s.Args {
 			check("args", a.If)
+		}
+		if s.Live != nil {
+			s.Live.valid(no, check)
 		}
 		for n, l := range s.Lists {
 			for _, a := range l {
@@ -537,6 +591,11 @@ func Parse(b []byte) (Spec, error) {
 	return s, s.Valid()
 }
 
+// Flows tells whether its words come as they are written, when all is well.
+func (s Spec) Flows(folder bool) bool {
+	return s.Can.Stream || s.Live != nil && holds(s.Live.If, map[string]bool{"folder": folder})
+}
+
 func holds(cond string, on map[string]bool) bool {
 	for _, c := range strings.Fields(cond) {
 		if n, not := strings.CutPrefix(c, "!"); on[n] == not {
@@ -569,10 +628,10 @@ func System() string {
 // question alone. It is a word in "get" and no field of its own, so that an AnyOwl which does not know it can still read the adapter.
 const sinceConversation = "conversation"
 
-// done gives what the rule for the end of an answer says under a name.
+// done gives what the rule for the end of an answer, or for what it took, says under a name.
 func (s Spec) done(name string) string {
 	for _, r := range s.Read {
-		if v := r.Get[name]; r.Is == "done" && v != "" {
+		if v := r.Get[name]; (r.Is == "done" || r.Is == "used") && v != "" {
 			return v
 		}
 	}

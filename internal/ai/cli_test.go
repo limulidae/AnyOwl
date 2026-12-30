@@ -26,6 +26,7 @@ type bench struct {
 	t      *testing.T
 	ai     string
 	c      *CLI
+	all    []Spec
 	specs  []Spec
 	set    Set
 	srv    *standin.Server
@@ -63,12 +64,14 @@ func (b *told) hooks(yes bool) Hooks {
 	}
 }
 
+// newBench makes one for an AI. "codex usual" is Codex asked in the usual way, though it has another.
 func newBench(t *testing.T, name string) *bench {
 	t.Helper()
 	all, bad := Load(adapters.Files)
 	if len(bad) > 0 {
 		t.Fatal(bad)
 	}
+	name, usual := strings.CutSuffix(name, " usual")
 	real := func(d string) string {
 		r, err := filepath.EvalSymlinks(d)
 		if err != nil {
@@ -95,7 +98,7 @@ func newBench(t *testing.T, name string) *bench {
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(base) })
 	root := real(base)
-	b := &bench{t: t, ai: name, specs: all[name], srv: &standin.Server{}, folder: filepath.Join(root, "work")}
+	b := &bench{t: t, ai: name, all: all[name], srv: &standin.Server{}, folder: filepath.Join(root, "work")}
 	home := filepath.Join(root, "home")
 	for _, d := range []string{b.folder, home, filepath.Join(root, "out"), filepath.Join(root, "room"), filepath.Join(root, "scratch")} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
@@ -107,6 +110,7 @@ func newBench(t *testing.T, name string) *bench {
 	b.put(filepath.Join(b.folder, "in.txt"), "inside-42")
 	web := httptest.NewServer(b.srv)
 	t.Cleanup(web.Close)
+	b.usual(usual)
 	b.c = &CLI{Finder: Finder{Paths: func() []string { return filepath.SplitList(os.Getenv("ANYOWL_TEST_PATH")) }}}
 	if b.c.copies(b.specs, Set{}) == nil {
 		t.Skip(name + " is not here")
@@ -119,7 +123,7 @@ func newBench(t *testing.T, name string) *bench {
 		b.set.Env["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] = "1"
 	case "codex":
 		b.set.Env["STAND_IN_KEY"] = "stand-in"
-		b.set.Extra = []string{"-c", `model_provider="stand"`, "-c", `model_providers.stand={name="stand",base_url="` + web.URL + `/v1",wire_api="responses",env_key="STAND_IN_KEY"}`, "--model", "gpt-5.5"}
+		b.set.Extra = []string{"-c", `model_provider="stand"`, "-c", `model_providers.stand={name="stand",base_url="` + web.URL + `/v1",wire_api="responses",env_key="STAND_IN_KEY"}`, "-c", `model="gpt-5.5"`}
 	case "opencode":
 		b.set.Env["XDG_CONFIG_HOME"], b.set.Env["XDG_DATA_HOME"] = filepath.Join(home, ".config"), filepath.Join(home, ".local", "share")
 		b.set.Env["OPENCODE_DISABLE_MODELS_FETCH"] = "1"
@@ -178,7 +182,13 @@ func (b *bench) run(job Job, h Hooks) (Result, *Trouble) {
 	b.t.Helper()
 	ctx, end := context.WithTimeout(context.Background(), 60*time.Second)
 	defer end()
-	return b.c.Run(ctx, b.specs, b.set, job, h)
+	got, bad := b.c.Run(ctx, b.specs, b.set, job, h)
+	for _, held := range b.c.known {
+		if held.whole != nil {
+			b.t.Errorf("its words came in one piece: %+v", *held.whole)
+		}
+	}
+	return got, bad
 }
 
 type step struct {
@@ -192,7 +202,7 @@ func do(steps ...step) string {
 }
 
 func each(t *testing.T, f func(*testing.T, *bench)) {
-	for _, n := range []string{"claude", "codex", "copilot", "grok-build", "opencode"} {
+	for _, n := range []string{"claude", "codex", "codex usual", "copilot", "grok-build", "opencode", "opencode usual"} {
 		t.Run(n, func(t *testing.T) { t.Parallel(); f(t, newBench(t, n)) })
 	}
 }

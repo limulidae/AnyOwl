@@ -85,7 +85,14 @@ type Result struct {
 	Text    string
 	Used    Tokens
 	Counted Tokens // What the program has counted since the conversation began, for one that counts so.
-	whole   bool   // The last word was heard; what may still come is the count.
+	Whole   *Whole
+	whole   bool // The last word was heard; what may still come is the count.
+}
+
+// Whole says why an answer came in one piece from a program that can give its words as it writes them.
+type Whole struct {
+	Setting string `json:"setting,omitempty"` // One of the person's own, which would have counted for the app's question.
+	Words   string `json:"words,omitempty"`
 }
 
 // Tokens is how much an answer took, where the AI says so.
@@ -144,6 +151,7 @@ type State struct {
 	Path     string    `json:"path,omitempty"`
 	SignedIn bool      `json:"signedIn"`
 	Trouble  *Trouble  `json:"trouble,omitempty"`
+	Whole    *Whole    `json:"whole,omitempty"`  // Why its answers come whole for now, where they could come as they are written.
 	Usual    string    `json:"usual,omitempty"`  // The model that is taken when nobody chose one, where that is known.
 	Called   string    `json:"called,omitempty"` // What people call it.
 	Version  string    `json:"version,omitempty"`

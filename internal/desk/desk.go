@@ -1107,6 +1107,9 @@ func (d *Desk) ask(r *Run, a keep.App, id, folder string, talk *keep.Talk) (ai.R
 		May: func(ctx context.Context, tool, what string) bool { return d.wish(ctx, r, tool, what) },
 	})
 	if bad == nil {
+		if folder == "" {
+			d.Shelf.noteWhole(id, got.Whole)
+		}
 		begin(got.Model)
 		if got.Model == "" {
 			got.Model = model

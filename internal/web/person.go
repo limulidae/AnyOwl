@@ -285,6 +285,7 @@ type AIView struct {
 	Money    []ai.Money `json:"money"`
 	Silent   bool       `json:"silent,omitempty"` // It was asked how much is used, and did not say.
 	Mute     bool       `json:"mute,omitempty"`   // It has no way to say it.
+	Whole    string     `json:"whole,omitempty"`  // Where its answers come whole and not word by word: "always" or in a "folder".
 	Together bool       `json:"together,omitempty"`
 	Measured time.Time  `json:"measured"`
 	Tells    Tells      `json:"tells"`
@@ -340,6 +341,11 @@ func (s *Server) everything() map[string]any {
 		v := AIView{Address: set.Address, Can: spec.Can, Company: spec.Company, HasKey: s.k.Key(id) != "", ID: id, Install: spec.Install[ai.System()], KeyPage: spec.KeyPage, Model: set.Model, Place: spec.Place, Looked: s.d.Shelf.Looked(id), Name: s.d.Shelf.Name(id), Program: spec.Name, Off: set.Off, Official: spec.Official, Ready: s.d.Shelf.Ready(id), State: st, Terms: spec.Terms, Way: spec.Way}
 		if v.Address == "" {
 			v.Address = spec.Address
+		}
+		if !spec.Flows(false) || st.Whole != nil {
+			v.Whole = "always"
+		} else if spec.Can.Folders && !spec.Flows(true) {
+			v.Whole = "folder"
 		}
 		if spec.Program != nil {
 			v.Reads = spec.Program.Box[ai.System()].Reads

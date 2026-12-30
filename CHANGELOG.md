@@ -14,6 +14,7 @@
 - **Every page shows which AnyOwl runs,** and so does the menu of the owl by the clock. Press it to see what this version brought. If there is a newer one, it stands beside it.
 - **The page of each AI shows your plan as the company's own page does.** Its own program tells it: the account, every limit with how much is used and when it starts again, and what you used beyond the plan. Grok 2, GitHub Copilot, OpenCode and Ollama tell it now too. What only the company's page shows is said in a sentence, with a link. Only you see all that. No app gets it.
 - **With an API key you see your balance and what you spent,** where the company tells it: OpenRouter, DeepSeek, Moonshot, SiliconFlow, Novita, Vercel, Venice, Ollama Cloud, MiniMax, Together, DeepInfra and Baseten.
+- **Codex and OpenCode show their words while they are written.** Before, their answers appeared in one piece at the end. In a folder they still do. If one of your own Codex settings is in the way, the page says which.
 - If the limit of your plan is reached, the page says so, and when the AI can answer again.
 - "Everything works" is on the page only when it is true for every AI that you see there.
 - If a key for Gemini is wrong, AnyOwl asks for another one, instead of saying that Gemini does not work.

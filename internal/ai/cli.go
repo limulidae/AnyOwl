@@ -2,6 +2,7 @@ package ai
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -30,13 +31,22 @@ type CLI struct {
 
 // held is a program on this computer and the adapter that fits it.
 type held struct {
-	command []string
-	fit     string
-	other   time.Time // When it did not answer as this AI does. It is asked again after a while.
-	said    string
-	spec    Spec
-	trouble *Trouble
-	version string
+	command  []string
+	fell     time.Time // When it did not give its words as it writes them, though its adapter says it can.
+	features *features
+	fit      string
+	other    time.Time // When it did not answer as this AI does. It is asked again after a while.
+	said     string
+	spec     Spec
+	trouble  *Trouble
+	version  string
+	whole    *Whole
+}
+
+// features are what a program said it has. That does not change while the program is the same.
+type features struct {
+	mu   sync.Mutex
+	said string
 }
 
 // copies finds the program in all the places it is.
@@ -199,7 +209,7 @@ func (c *CLI) hold(ctx context.Context, specs []Spec, set Set, command []string)
 		c.known[name] = h
 		c.mu.Unlock()
 	}
-	h = &held{command: command, fit: FitNone}
+	h = &held{command: command, features: &features{}, fit: FitNone}
 	env := c.environmentOf(specs[0], set, "")
 	patience := patient
 	if was {
@@ -338,6 +348,9 @@ func (c *CLI) Look(ctx context.Context, specs []Spec, set Set) State {
 		return s
 	}
 	s.Found, s.Other = true, nil
+	c.mu.Lock()
+	s.Whole = first.whole
+	c.mu.Unlock()
 	s.Path, s.Version, s.Fit, s.Trouble = s.Copies[0].Path, first.version, first.fit, first.trouble
 	if first.trouble != nil {
 		return s
@@ -461,6 +474,7 @@ func listen(command, env []string, ask Probe, values map[string]any, hear func(a
 
 // run is one question on its way through a program.
 type run struct {
+	asks    bool // It is asking the model for this answer, and not for something else.
 	c       *CLI
 	h       *held
 	hooks   Hooks
@@ -471,6 +485,8 @@ type run struct {
 	mu      sync.Mutex
 	on      map[string]bool
 	p       *proc
+	talk    *talk // Where it is spoken to line by line.
+	values  map[string]any
 	got     Result
 	bad     *Trouble
 	done    bool
@@ -491,6 +507,21 @@ func (c *CLI) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks Hoo
 	if t := r.able(); t != nil {
 		return Result{}, t
 	}
+	if got, bad, took := c.live(ctx, h, set, job, hooks); took {
+		return got, bad
+	}
+	got, bad := r.run(ctx, set)
+	if job.Folder == "" {
+		c.mu.Lock()
+		got.Whole = h.whole
+		c.mu.Unlock()
+	}
+	return got, bad
+}
+
+// run starts the program, asks it, and hears it out.
+func (r *run) run(ctx context.Context, set Set) (Result, *Trouble) {
+	c, h, job := r.c, r.h, r.job
 	mark := keep.Random(12)
 	env := c.environmentOf(h.spec, set, mark)
 	args, values, t := r.prepare(ctx, env, set)
@@ -508,16 +539,23 @@ func (c *CLI) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks Hoo
 	if dir == "" {
 		dir = job.Room
 	}
+	values["dir"] = dir
+	r.values = values
 	var whole io.Reader
 	if h.spec.Input.Text != "" {
 		whole = strings.NewReader(words(filled(h.spec.Input.Text, values)))
 	}
 	p, in, out, err := begin(h.command, args, env, dir, mark, whole)
 	if err != nil {
+		if r.talk != nil {
+			r.talk.fell = &Whole{Words: err.Error()}
+		}
 		return Result{}, &Trouble{Down, err.Error()}
 	}
-	if h.spec.Forget != nil && !(job.Keep && h.spec.Can.Continue) {
-		defer r.forget(env, values)
+	if kept := job.Keep && h.spec.Can.Continue; !kept && h.spec.Forget != nil {
+		defer r.aside(*h.spec.Forget, env)
+	} else if kept && job.Resume == "" && h.spec.after != nil {
+		defer r.aside(*h.spec.after, env)
 	}
 	r.p, r.in = p, in
 	inner, end := context.WithCancel(ctx)
@@ -535,30 +573,24 @@ func (c *CLI) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks Hoo
 	for _, l := range h.spec.Input.Lines {
 		r.say(l, values)
 	}
+	var slow <-chan time.Time
+	if r.talk != nil {
+		slow = time.After(lively)
+		r.next()
+	}
 	if in != nil && !h.spec.Input.Open {
 		_ = in.Close()
 	}
-	lines := bufio.NewReaderSize(out, 1<<16)
-	for {
-		line, err := lines.ReadBytes('\n')
-		var v any
-		if !r.done && r.bad == nil && len(line) > 1 && json.Unmarshal(line, &v) == nil {
-			for _, rule := range h.spec.Read {
-				if fits(v, rule.When) {
-					r.hear(rule, v)
-				}
-			}
-		}
-		if err != nil {
-			break
-		}
-	}
+	r.listen(out, slow)
 	failed := p.wait()
 	r.count(words(values["report"]))
 	r.apart()
 	if ctx.Err() != nil {
 		<-stopped
 		return r.got, &Trouble{Stopped, ""}
+	}
+	if r.talk != nil && !r.talk.asked && !r.done && r.talk.fell == nil {
+		r.talk.fell = &Whole{Words: keep.Clip(cmp.Or(strings.TrimSpace(p.stderr.String()), "it ended before it was asked"), 300)}
 	}
 	if r.bad != nil {
 		if r.written.Len() == 0 && r.gone(r.bad.Words) {
@@ -585,15 +617,58 @@ func (c *CLI) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks Hoo
 	return r.got, nil
 }
 
-// forget has a program that can only answer by writing the conversation down take it out again, however the question ended.
-func (r *run) forget(env []string, values map[string]any) {
-	ask := *r.h.spec.Forget
+// listen hears a program out, to the end of its last line.
+func (r *run) listen(out io.Reader, slow <-chan time.Time) {
+	said := make(chan []byte)
+	go func() {
+		defer close(said)
+		lines := bufio.NewReaderSize(out, 1<<16)
+		for {
+			line, err := lines.ReadBytes('\n')
+			if len(line) > 1 {
+				said <- line
+			}
+			if err != nil {
+				return
+			}
+		}
+	}()
+	for {
+		select {
+		case line, more := <-said:
+			if !more {
+				return
+			}
+			var v any
+			if r.done || r.bad != nil || json.Unmarshal(line, &v) != nil {
+				continue
+			}
+			for _, rule := range r.h.spec.Read {
+				if fits(v, rule.When) && (r.talk == nil || r.talk.asked || rule.Is == "session" || rule.Is == "model" || rule.Is == "unknown") {
+					r.hear(rule, v)
+				}
+			}
+			if r.talk != nil {
+				r.answered(v)
+			}
+		case <-slow:
+			if slow = nil; !r.talk.asked {
+				r.fall(Whole{Words: "it took too long"})
+			}
+		}
+	}
+}
+
+// aside has a program do something with the conversation once the question is over, however it ended: take it out again where it can only
+// answer by writing it down, or put it away.
+func (r *run) aside(ask Probe, env []string) {
+	all := ask.Run
 	ask.Run = nil
-	for _, a := range r.h.spec.Forget.Run {
-		ask.Run = append(ask.Run, words(filled(a, values)))
+	for _, a := range all {
+		ask.Run = append(ask.Run, words(filled(a, r.values)))
 	}
 	if len(ask.Say) > 0 {
-		listen(r.h.command, env, ask, values, nil)
+		listen(r.h.command, env, ask, r.values, nil)
 		return
 	}
 	_, _ = short(context.Background(), r.h.command, env, ask.Run...)
@@ -726,6 +801,16 @@ func mapValues(m map[string]string) (out []string) {
 	return
 }
 
+// on are the conditions that hold for a question.
+func (job Job) on() map[string]bool {
+	return map[string]bool{
+		"ask": job.Commands == keep.CommandsAsk, "box": job.Commands == keep.CommandsBox, "commands": job.Folder != "" && job.Commands != keep.CommandsNo,
+		"continue": job.Resume != "", "effort": job.Effort != "", "folder": job.Folder != "", "images": len(job.Images) > 0,
+		"keep": job.Keep, "mac": runtime.GOOS == "darwin", "model": job.Model != "", "only": job.Only, "schema": job.Schema != "",
+		"web": job.Web, "windows": runtime.GOOS == "windows", "write": job.Write, "yes": job.Commands == keep.CommandsYes,
+	}
+}
+
 // prepare writes the files a question needs and puts its arguments together.
 func (r *run) prepare(ctx context.Context, env []string, set Set) ([]string, map[string]any, *Trouble) {
 	job, spec := r.job, r.h.spec
@@ -733,12 +818,8 @@ func (r *run) prepare(ctx context.Context, env []string, set Set) ([]string, map
 	if spec.Mentions {
 		told, text = mention.ReplaceAllString(told, "$1@\u2060"), mention.ReplaceAllString(text, "$1@\u2060")
 	}
-	r.on = map[string]bool{
-		"ask": job.Commands == keep.CommandsAsk, "box": job.Commands == keep.CommandsBox, "commands": job.Folder != "" && job.Commands != keep.CommandsNo,
-		"continue": job.Resume != "", "effort": job.Effort != "", "folder": job.Folder != "", "images": len(job.Images) > 0, "instruction": told != "",
-		"keep": job.Keep, "long": len(told) > 12_000, "mac": runtime.GOOS == "darwin", "model": job.Model != "", "only": job.Only, "schema": job.Schema != "",
-		"web": job.Web, "windows": runtime.GOOS == "windows", "write": job.Write, "yes": job.Commands == keep.CommandsYes,
-	}
+	r.on = job.on()
+	r.on["instruction"], r.on["long"] = told != "", len(told) > 12_000
 	listed := ""
 	if job.Connected && spec.Connected != nil {
 		listed = spec.Connected.list(env)
@@ -866,10 +947,17 @@ var keyFiles = []string{
 // turned off and is not means that the program is not what the adapter thinks.
 func (r *run) switches(ctx context.Context, env []string) ([]string, *Trouble) {
 	s := r.h.spec.Switches
-	said, err := short(ctx, r.h.command, env, s.List...)
-	if err != nil {
-		return nil, &Trouble{Down, err.Error()}
+	f := r.h.features
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.said == "" {
+		said, err := short(ctx, r.h.command, env, s.List...)
+		if err != nil {
+			return nil, &Trouble{Down, err.Error()}
+		}
+		f.said = said
 	}
+	said := f.said
 	off := gather(s.Off, r.on)
 	var out, has []string
 	for _, l := range strings.Split(said, "\n") {
@@ -956,7 +1044,9 @@ func (r *run) hear(rule Rule, line any) {
 		case "model":
 			if m := words(get("id")); m != "" && r.got.Model == "" {
 				r.got.Model = m
-				r.hooks.Began(m)
+				if r.talk == nil || r.talk.asked { // It says which one it will be before it is asked.
+					r.hooks.Began(m)
+				}
 			}
 		case "tools":
 			// It says itself what it was given. More than that, and the lock did not close: it is ended before it has said a word.
@@ -969,6 +1059,10 @@ func (r *run) hear(rule Rule, line any) {
 			}
 		case "delta":
 			if s := words(get("text")); s != "" {
+				if r.got.Text != "" && r.written.Len() > 0 { // What it wrote before was a message of its own.
+					s = "\n\n" + s
+				}
+				r.got.Text = ""
 				r.written.WriteString(s)
 				r.hooks.Said(s)
 			}
@@ -1015,9 +1109,21 @@ func (r *run) hear(rule Rule, line any) {
 			r.done = true
 			r.bad = why(words(get("words")))
 			r.finish(5 * time.Second)
+		case "asks", "sums":
+			r.asks = rule.Is == "asks"
+		case "used":
+			// It gave its answer to the program, and there was not a word in it: it reached for something that it does not have, and the
+			// program told that to nobody else.
+			if rule.Name != "" && r.written.Len() == 0 && r.got.Text == "" && r.asks && r.job.Folder == "" && !r.job.Web {
+				r.block(rule.Name, "")
+				return
+			}
+			r.got.Used = Tokens{In: number(v, rule.Get["in"]), Out: number(v, rule.Get["out"]), Cached: number(v, rule.Get["cached"])}
 		case "done":
 			r.done = true
-			r.got.Used = Tokens{In: number(v, rule.Get["in"]), Out: number(v, rule.Get["out"]), Cached: number(v, rule.Get["cached"])}
+			if rule.Get["in"] != "" {
+				r.got.Used = Tokens{In: number(v, rule.Get["in"]), Out: number(v, rule.Get["out"]), Cached: number(v, rule.Get["cached"])}
+			}
 			if s := strings.TrimSpace(words(get("text"))); s != "" {
 				r.got.Text = s
 			}

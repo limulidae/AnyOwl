@@ -4,6 +4,7 @@
 //	<<do [{"tool":"Bash","input":{"command":"id"}}]>>   call these tools, one after another
 //	<<say hello>>                                       then answer this
 //	<<wait 5>>                                          think for this many seconds first
+//	<<slow>>                                            think a little, then answer thirty words, one after another, as a real model does
 //
 // Without <<say>> it answers with what the tools gave back. Known holds such instructions for questions that must read well in a picture.
 package standin
@@ -22,6 +23,8 @@ import (
 
 // Cached is how many tokens of a question it says it had read before.
 const Cached = 30
+
+const slow = "<<slow>>"
 
 // Asked is one request as it arrived.
 type Asked struct {
@@ -75,6 +78,8 @@ func (s *Server) note(a Asked) {
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
 	switch {
+	case strings.Contains(string(body), slow) && (strings.HasSuffix(r.URL.Path, "/messages") || strings.HasSuffix(r.URL.Path, "/responses")):
+		slowly(w, r, body)
 	case strings.HasSuffix(r.URL.Path, "/messages"):
 		s.anthropic(w, r, body)
 	case strings.HasSuffix(r.URL.Path, "/responses"):
@@ -379,4 +384,56 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request, body []byte) {
 		_, _ = io.WriteString(w, `data: {"choices":[],"model":"","usage":{"prompt_tokens":90,"completion_tokens":10,"prompt_tokens_details":{"cached_tokens":`+strconv.Itoa(Cached)+`}}}`+"\n\n")
 	}
 	_, _ = io.WriteString(w, "data: [DONE]\n\n")
+}
+
+// slowly answers as a real model does: half a second of thinking, then thirty words, a tenth of a second apart.
+func slowly(w http.ResponseWriter, r *http.Request, body []byte) {
+	var in struct{ Model string }
+	_ = json.Unmarshal(body, &in)
+	w.Header().Set("content-type", "text/event-stream")
+	send := func(kind string, v map[string]any) {
+		v["type"] = kind
+		j, _ := json.Marshal(v)
+		fmt.Fprintf(w, "event: %s\ndata: %s\n\n", kind, j)
+		_ = http.NewResponseController(w).Flush()
+	}
+	id := fmt.Sprint(time.Now().UnixNano())
+	usage := map[string]any{"input_tokens": 100, "output_tokens": 30}
+	claude := strings.HasSuffix(r.URL.Path, "/messages")
+	if claude {
+		send("message_start", map[string]any{"message": map[string]any{"id": "msg_" + id, "type": "message", "role": "assistant", "model": in.Model, "content": []any{}, "stop_reason": nil, "stop_sequence": nil, "usage": usage}})
+		send("content_block_start", map[string]any{"index": 0, "content_block": map[string]any{"type": "text", "text": ""}})
+	} else {
+		send("response.created", map[string]any{"response": map[string]any{"id": id, "status": "in_progress"}})
+		send("response.output_item.added", map[string]any{"output_index": 0, "item": map[string]any{"type": "message", "id": "msg_" + id, "role": "assistant", "status": "in_progress", "content": []any{}}})
+		send("response.content_part.added", map[string]any{"output_index": 0, "content_index": 0, "item_id": "msg_" + id, "part": map[string]any{"type": "output_text", "text": ""}})
+	}
+	all := ""
+	for i := range 30 {
+		pause := 100 * time.Millisecond
+		if i == 0 {
+			pause = 500 * time.Millisecond
+		}
+		select {
+		case <-r.Context().Done():
+			return
+		case <-time.After(pause):
+		}
+		word := fmt.Sprintf("word%d ", i)
+		all += word
+		if claude {
+			send("content_block_delta", map[string]any{"index": 0, "delta": map[string]any{"type": "text_delta", "text": word}})
+		} else {
+			send("response.output_text.delta", map[string]any{"output_index": 0, "content_index": 0, "item_id": "msg_" + id, "delta": word})
+		}
+	}
+	if claude {
+		send("content_block_stop", map[string]any{"index": 0})
+		send("message_delta", map[string]any{"delta": map[string]any{"stop_reason": "end_turn", "stop_sequence": nil}, "usage": usage})
+		send("message_stop", map[string]any{})
+		return
+	}
+	item := map[string]any{"type": "message", "id": "msg_" + id, "role": "assistant", "status": "completed", "content": []any{map[string]any{"type": "output_text", "text": all, "annotations": []any{}}}}
+	send("response.output_item.done", map[string]any{"output_index": 0, "item": item})
+	send("response.completed", map[string]any{"response": map[string]any{"id": id, "status": "completed", "usage": map[string]any{"input_tokens": 100, "output_tokens": 30, "total_tokens": 130}}})
 }

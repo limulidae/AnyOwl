@@ -4,7 +4,7 @@ AnyOwl makes one promise: an app gets only the answers, and nothing else.
 
 ## How AnyOwl keeps this promise
 
-- **If an app may only get text, the AI cannot do anything on your computer.** AnyOwl starts the company's program without any tool that reads, writes or runs something. We test this with the real programs. The test answers try everything that a text from a stranger could make an AI try. If an AI still tries to use a tool, AnyOwl ends the question and deletes the answer.
+- **If an app may only get text, the AI cannot do anything on your computer.** AnyOwl starts the company's program without any tool that reads, writes or runs something. We test this with the real programs. The test answers try everything that a text from a stranger could make an AI try. If an AI still tries to use a tool, there is none. As soon as AnyOwl sees such a try, it ends the question and deletes the answer.
 - **Websites never get folders or commands.** They cannot even ask for them.
 - **Keys in a folder stay unread.** In a folder that you give to an app, the AI cannot read files that usually hold keys or passwords, such as `.env` or `id_rsa`. It can do so only with a command that you allow, or if you let the app run every command without asking.
 - **All questions go through the same check.** Every question meets the same permissions and the same limits, no matter how it reaches AnyOwl.

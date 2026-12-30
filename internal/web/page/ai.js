@@ -163,6 +163,7 @@ function aiSheet(id) {
       h('dl', {},
         a.plan && [h('dt', {}, t('ai.program')), h('dd', {}, a.program)],
         s.version && [h('dt', {}, t('ai.version')), h('dd', {}, s.version, a.newer.state === 'latest' ? h('small', {}, ' · ' + t('ai.newer_latest')) : a.newer.state === 'unknown' && h('small', {}, ' · ' + t('ai.newer_unknown')), s.fit === 'checked' && h('small', {}, ' · ' + t('ai.newer')))],
+        a.whole && [h('dt', {}, t('ai.writes')), h('dd', {}, s.whole && s.whole.setting ? t('ai.writes_setting', { name: a.program, setting: s.whole.setting }) : t(a.whole === 'folder' ? 'ai.writes_folder' : 'ai.writes_always'))],
         s.path && [h('dt', {}, t('ai.where')), h('dd', {}, (s.copies || []).length > 1 ? pick(s.path, s.copies.map(c => [c.path, `${c.path}  ${c.version}`]), p => change('path', { path: p }), t('ai.which')) : h('code', {}, s.path))],
         a.setup && a.setup.code === 'failed' && a.setup.said && [h('dt', {}, t('ai.last_said')), h('dd', {}, h('code', {}, a.setup.said))],
         s.trouble && s.trouble.words && [h('dt', {}, t('ai.trouble')), h('dd', {}, s.trouble.words)],

@@ -28,6 +28,7 @@ type role struct {
 	Else   string
 	Code   int
 	By     map[string]string // What it answers to a line with this method.
+	Of     string            // Only where this is its first argument.
 	Framed bool
 	Waits  string // For what is said to it ("stdin"), or for nothing at all ("forever").
 }
@@ -56,7 +57,7 @@ func playing() bool {
 	if !ok {
 		said = r.Else
 	}
-	if r.By != nil && !ok {
+	if r.By != nil && !ok && (r.Of == "" || r.Of == os.Args[1]) {
 		in := bufio.NewReader(os.Stdin)
 		for {
 			line, err := in.ReadString('\n')
