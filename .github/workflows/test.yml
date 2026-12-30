@@ -108,12 +108,12 @@ jobs:
   update:
     uses: ./.github/workflows/update.yml
 
-  # What stands in examples/ works, in every language.
-  examples:
+  # The documentation, the code in it, and the packages.
+  docs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
-      group: examples-${{ github.ref }}-${{ github.event_name }}
+      group: docs-${{ github.ref }}-${{ github.event_name }}
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -127,16 +127,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - name: Java 21
-        run: echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
-      - run: java -version && php -v && dotnet --version
-      - name: What the Python site and the documentation need
+      - name: What the documentation needs
         run: python3 -m venv /tmp/py && /tmp/py/bin/pip install --quiet uvicorn websockets starlette && echo /tmp/py/bin >> "$GITHUB_PATH"
-      - run: sh test/examples.sh
-      - run: node test/programs.mjs
-        if: always()
       - name: The documentation, and the code in it
-        if: always()
         run: |
           node docs/build.mjs && node docs/images/how.mjs && node docs/images/buttons.mjs && git diff --exit-code docs README.md
           node pack/icons/draw.mjs check
@@ -175,7 +168,7 @@ jobs:
           ollama pull qwen2.5:1.5b
       - run: node test/model.mjs
 
-  # The person's page and the demo site in a real browser, with pictures of every step.
+  # The person's page and a website in a real browser, with pictures of every step.
   page:
     strategy:
       fail-fast: false

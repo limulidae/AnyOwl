@@ -2,8 +2,10 @@ package web
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -12,7 +14,6 @@ import (
 
 	"github.com/limulidae/AnyOwl/internal/ai"
 	"github.com/limulidae/AnyOwl/internal/boot"
-	"github.com/limulidae/AnyOwl/internal/demo"
 	"github.com/limulidae/AnyOwl/internal/keep"
 	"github.com/limulidae/AnyOwl/internal/line"
 	"github.com/limulidae/AnyOwl/internal/tray"
@@ -63,18 +64,6 @@ func (s *Server) page(m *http.ServeMux) {
 			time.Sleep(100 * time.Millisecond)
 		}
 		give(w, 200, s.everything())
-	})
-	m.HandleFunc("POST /command/demo", func(w http.ResponseWriter, r *http.Request) {
-		if !s.command(r) {
-			http.Error(w, "no", http.StatusForbidden)
-			return
-		}
-		d, err := s.startDemo()
-		if err != nil {
-			bad(w, "demo")
-			return
-		}
-		give(w, 200, map[string]any{"open": d.Open()})
 	})
 	m.HandleFunc("POST /command/check/{ai}", func(w http.ResponseWriter, r *http.Request) {
 		if !s.command(r) {
@@ -129,7 +118,6 @@ func (s *Server) page(m *http.ServeMux) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	m.HandleFunc("POST /ui/knock", mine(s.knock))
-	m.HandleFunc("POST /ui/demo", mine(s.tryDemo))
 	m.HandleFunc("POST /ui/look", mine(func(w http.ResponseWriter, _ *http.Request) {
 		go s.d.Shelf.LookAll(context.Background())
 		w.WriteHeader(http.StatusNoContent)
@@ -237,48 +225,19 @@ func (s *Server) Seen() bool {
 	return time.Since(s.seen) < 30*time.Second
 }
 
-func (s *Server) demoFile() string { return filepath.Join(s.k.Dir, "demo.json") }
-
-func (s *Server) startDemo() (*demo.Running, error) {
-	s.demoing.Lock()
-	defer s.demoing.Unlock()
-	if s.demo == nil {
-		d, err := demo.Start("http://127.0.0.1:"+strconv.Itoa(s.port), s.demoFile(), chatWords)
-		if err != nil {
-			return nil, err
-		}
-		s.demo = d
-	}
-	return s.demo, nil
-}
-
-// DemoAgain runs the small chat again when the person had it connected before AnyOwl stopped.
-func (s *Server) DemoAgain() {
+// DropSmallTalk takes away the small chat that came with AnyOwl until 0.1.1: its connection, and the file by which it knew it. Another app
+// of that name has a secret that is not in the file, and stays.
+func (s *Server) DropSmallTalk() {
+	file := filepath.Join(s.k.Dir, "demo.json")
+	b, _ := os.ReadFile(file)
+	var gave map[string]string
+	_ = json.Unmarshal(b, &gave)
 	for _, a := range s.k.Apps() {
-		if a.Kind == keep.Site && a.Secret != "" && demo.Knows(s.demoFile(), a.Secret) {
-			_, _ = s.startDemo()
+		if a.Kind == keep.Site && strings.HasPrefix(a.Site, "ws://127.0.0.1:") && (gave[digest(a.Secret)] != "" || a.About == "A small chat that comes with AnyOwl. It runs on this computer.") {
+			_ = s.cut(a.ID)
 		}
 	}
-}
-
-// tryDemo starts the small chat and has it ask to be connected, the way any website does. When it is connected already, it only says
-// where it is.
-func (s *Server) tryDemo(w http.ResponseWriter, r *http.Request) {
-	d, err := s.startDemo()
-	if err != nil {
-		bad(w, "demo")
-		return
-	}
-	if d.Linked(demo.Me) {
-		give(w, 200, map[string]any{"open": d.Open()})
-		return
-	}
-	id, code := s.arrive(r.Context(), d.Door(), d.Code(demo.Me), true)
-	if code != "" {
-		bad(w, code)
-		return
-	}
-	give(w, 200, map[string]any{"id": id, "open": d.Open()})
+	_ = os.Remove(file)
 }
 
 // UseAdapters puts those in use that are there now.
@@ -295,7 +254,6 @@ type AppView struct {
 	keep.App
 	Last   time.Time   `json:"last"`
 	Line   *line.State `json:"line,omitempty"`
-	Open   string      `json:"open,omitempty"` // Where the small chat is, for that one alone.
 	Today  int         `json:"today"`
 	Tokens int64       `json:"tokensToday"`
 }
@@ -341,15 +299,9 @@ type Tells struct {
 
 func (s *Server) everything() map[string]any {
 	apps := []AppView{}
-	s.demoing.Lock()
-	running := s.demo
-	s.demoing.Unlock()
 	for _, a := range s.k.Apps() {
 		v := AppView{App: a, Today: a.UsedToday(), Tokens: a.TokensToday()}
 		v.Last = s.k.Last(a.ID)
-		if running != nil && a.Kind == keep.Site && a.Site == strings.Replace(running.Door(), "http://", "ws://", 1) {
-			v.Open = running.Open()
-		}
 		v.Token, v.Secret = "", ""
 		if v.Rights.Commands == "" {
 			v.Rights.Commands = keep.CommandsNo
@@ -458,7 +410,7 @@ func (s *Server) knock(w http.ResponseWriter, r *http.Request) {
 		bad(w, "request")
 		return
 	}
-	id, code := s.arrive(r.Context(), in.Site, in.Code, false)
+	id, code := s.arrive(r.Context(), in.Site, in.Code)
 	if code != "" {
 		bad(w, code)
 		return
@@ -467,15 +419,13 @@ func (s *Server) knock(w http.ResponseWriter, r *http.Request) {
 }
 
 // arrive takes a code to a website, and puts what it asks for before the person.
-func (s *Server) arrive(ctx context.Context, site, code string, own bool) (id, wrong string) {
+func (s *Server) arrive(ctx context.Context, site, code string) (id, wrong string) {
 	wait, err := s.l.Knock(ctx, site, code)
 	if err != nil {
 		return "", err.Error()
 	}
-	k := &Link{About: wait.About, Account: wait.Account, App: wait.App, Kind: keep.Site, Needs: wait.Needs, Own: own, Site: wait.Site, wait: wait}
-	if !own {
-		k.Check = strings.ToUpper(string([]rune(code + "    ")[:4]))
-	}
+	k := &Link{About: wait.About, Account: wait.Account, App: wait.App, Kind: keep.Site, Needs: wait.Needs, Site: wait.Site, wait: wait}
+	k.Check = strings.ToUpper(string([]rune(code + "    ")[:4]))
 	if !s.addLink(k) {
 		wait.No()
 		return "", "links_many"

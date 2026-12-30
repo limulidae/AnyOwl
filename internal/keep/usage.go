@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"time"
 )
 
@@ -36,8 +35,7 @@ type Took struct {
 // Who is an app that has numbers. It stays when the app is removed: whose they were would be lost otherwise.
 type Who struct {
 	Name string `json:"name"`
-	Own  bool   `json:"own,omitempty"` // The small chat that comes with AnyOwl, which has a name in every language.
-	Same string `json:"same"`          // The digest of what makes it the same one when it is connected again.
+	Same string `json:"same"` // The digest of what makes it the same one when it is connected again.
 }
 
 type usage struct {
@@ -52,7 +50,6 @@ func Today() string { return today() }
 func who(a App) Who {
 	return Who{
 		Name: a.Name,
-		Own:  a.Name == "Small talk" && strings.HasPrefix(a.Site, "ws://127.0.0.1:"),
 		Same: digest(a.Kind + "\x00" + a.Site + "\x00" + a.Account + "\x00" + a.Name),
 	}
 }

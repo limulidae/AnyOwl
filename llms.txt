@@ -44,19 +44,19 @@ Rules for a website:
 
 Websites. All of them do the same:
 
-- [Node, with the package](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/chat-site/server.js)
-- [Python with Starlette, with the package and an SQL store](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/python-site/server.py)
-- [Node, without a package, as short as possible](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/smallest-site/server.js)
-- [PHP](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/php-site/server.php)
-- [C#](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/csharp-site/Program.cs)
-- [Java](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/java-site/Server.java)
-- [Go](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/go-site/main.go)
+- [Node, with the package](https://raw.githubusercontent.com/limulidae/anyowl-sample-apps/main/small-talk-site/node/server.js)
+- [Python with Starlette, with the package and an SQL store](https://raw.githubusercontent.com/limulidae/anyowl-sample-apps/main/small-talk-site/python/server.py)
+- [Node, without a package, as short as possible](https://raw.githubusercontent.com/limulidae/anyowl-sample-apps/main/smallest-site/server.js)
+- [PHP](https://raw.githubusercontent.com/limulidae/anyowl-sample-apps/main/small-talk-site/php/server.php)
+- [C#](https://raw.githubusercontent.com/limulidae/anyowl-sample-apps/main/small-talk-site/csharp/Program.cs)
+- [Java](https://raw.githubusercontent.com/limulidae/anyowl-sample-apps/main/small-talk-site/java/Server.java)
+- [Go](https://raw.githubusercontent.com/limulidae/anyowl-sample-apps/main/small-talk-site/go/main.go)
 
 Programs:
 
-- [JavaScript, with the package](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/program/sum-up.mjs)
-- [Python, with the package](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/program/sum-up.py)
-- [PHP](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/program/sum-up.php)
-- [C#](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/program/csharp/Program.cs)
-- [Java](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/program/SumUp.java)
-- [Go](https://raw.githubusercontent.com/limulidae/AnyOwl/main/examples/program/sum-up.go)
+- [JavaScript, with the package](https://raw.githubusercontent.com/limulidae/anyowl-sample-apps/main/sum-up/sum-up.mjs)
+- [Python, with the package](https://raw.githubusercontent.com/limulidae/anyowl-sample-apps/main/sum-up/sum-up.py)
+- [PHP](https://raw.githubusercontent.com/limulidae/anyowl-sample-apps/main/sum-up/sum-up.php)
+- [C#](https://raw.githubusercontent.com/limulidae/anyowl-sample-apps/main/sum-up/csharp/Program.cs)
+- [Java](https://raw.githubusercontent.com/limulidae/anyowl-sample-apps/main/sum-up/SumUp.java)
+- [Go](https://raw.githubusercontent.com/limulidae/anyowl-sample-apps/main/sum-up/go/main.go)

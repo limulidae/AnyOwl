@@ -13,4 +13,4 @@ Conversations that every website's door must get right, as data. Each file is a 
 
 `$name` in what the site says is kept, and is put in where it comes up again. `$code` is a fresh code from the site.
 
-`anyowl check-site <address> <code>` plays them against your site while you do the person's part. The tests of AnyOwl play them against the built-in demo.
+`anyowl check-site <address> <code>` plays them against your site while you do the person's part. The tests of AnyOwl play them against a small website that is made for this, and the [sample apps](https://github.com/limulidae/anyowl-sample-apps) are tested with them too.

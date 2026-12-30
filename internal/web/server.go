@@ -25,7 +25,6 @@ import (
 	"time"
 
 	"github.com/limulidae/AnyOwl/internal/boot"
-	"github.com/limulidae/AnyOwl/internal/demo"
 	"github.com/limulidae/AnyOwl/internal/desk"
 	"github.com/limulidae/AnyOwl/internal/keep"
 	"github.com/limulidae/AnyOwl/internal/line"
@@ -55,7 +54,6 @@ type Link struct {
 	More    string     `json:"more,omitempty"` // The app that is linked already and asks for more.
 	Needs   line.Needs `json:"needs"`
 	Same    string     `json:"same,omitempty"` // A program of the same name that is linked already.
-	Own     bool       `json:"own,omitempty"`  // The chat that comes with AnyOwl.
 	Site    string     `json:"site,omitempty"`
 
 	answer string // "", "yes" or "no"
@@ -71,8 +69,6 @@ type Server struct {
 	shown    time.Time // When it last opened the page by itself.
 	showed   bool      // Whether that worked.
 	d        *desk.Desk
-	demo     *demo.Running
-	demoing  sync.Mutex
 	k        *keep.Keeper
 	l        *line.Lines
 	mu       sync.Mutex
@@ -582,31 +578,6 @@ func languages() []map[string]string {
 		}
 	}
 	return out
-}
-
-// chatWords is what the small chat says in a language of words/ that is not English, which it speaks by itself. "zh" and "zh-HK" get what
-// there is for "zh-TW".
-func chatWords(lang string) map[string]string {
-	short := func(l string) string { l, _, _ = strings.Cut(strings.ToLower(l), "-"); return l }
-	for _, one := range languages() {
-		if short(one["code"]) != short(lang) || short(lang) == "en" {
-			continue
-		}
-		var w struct{ Page map[string]string }
-		if b, err := fs.ReadFile(files, "page/words/"+one["code"]+".json"); err != nil || json.Unmarshal(b, &w) != nil {
-			return nil
-		}
-		out := map[string]string{"app": w.Page["demo.name"]}
-		for key, text := range w.Page {
-			if part, is := strings.CutPrefix(key, "chat."); is {
-				out[part] = text
-			} else if strings.HasPrefix(key, "failed.") {
-				out[key] = text
-			}
-		}
-		return out
-	}
-	return nil
 }
 
 func (s *Server) static(w http.ResponseWriter, r *http.Request) {

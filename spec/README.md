@@ -191,7 +191,7 @@ line.on('message', data => {
 })
 ```
 
-You can run this code in `examples/smallest-site`. A real site must also keep its data when it restarts, and continue after a lost connection. The rest of this section explains how.
+This code is [a sample that you can run](https://github.com/limulidae/anyowl-sample-apps/blob/main/smallest-site). A real site must also keep its data when it restarts, and continue after a lost connection. The rest of this section explains how.
 
 ### 1. Connect the site, once
 

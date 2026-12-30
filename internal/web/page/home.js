@@ -85,8 +85,8 @@ function home() {
       h('div', { class: 'middle', 'data-at': 'owl' }, h('div', { class: 'nest ' + mood }, owl(mood)), h('b', {}, 'AnyOwl'), h('small', {}, t('home.here'))),
       h('div', { class: 'side apps' }, (good.length > 0 || S.apps.length > 0) && h('h2', {}, t('home.your_apps')),
         S.apps.map(appCard),
-        !S.apps.length && good.length > 0 && h('div', { class: 'slot', key: 'slot' }, h('p', {}, t('slot.words')), pressing('demo', t('demo.try'), tryDemo, 'main')),
-        (good.length > 0 || S.apps.length > 0) && h('button', { class: 'quiet small add', key: 'add', onclick: addApp }, icon('plus'), t('new.title')))),
+        !S.apps.length && good.length > 0 && h('div', { class: 'slot', key: 'slot' }, h('p', {}, t('new.words')), button([icon('plus'), t('new.title')], addApp, 'main')),
+        S.apps.length > 0 && h('button', { class: 'quiet small add', key: 'add', onclick: addApp }, icon('plus'), t('new.title')))),
     h('p', { class: 'foot promise' }, icon('shield'), t('home.promise')))
 }
 
@@ -145,10 +145,7 @@ function appState(a) {
   if (a.kind !== 'site' || l.on) return ['good', t('state.connected')]
   return l.trouble === 'site_cut' ? ['bad', t('state.cut')] : ['wait', t('state.connecting')]
 }
-const whereOf = a => a.kind !== 'site' || a.open ? t('app.local') : [host(a.site), h('span', { class: 'account' }, a.account)]
-
-// chatAt opens the small chat in the language of this page.
-const chatAt = open => open + '&lang=' + lang
+const whereOf = a => a.kind !== 'site' ? t('app.local') : [host(a.site), h('span', { class: 'account' }, a.account)]
 
 function appCard(a, i) {
   const id = 'app ' + a.id, now = S.going.filter(g => g.app === a.id), l = a.line || {}
@@ -164,7 +161,6 @@ function appCard(a, i) {
     down && h('div', { class: 'next' }, h('p', {}, cut ? t('app.cut') : wrong(l.trouble)), h('div', {}, cut ? button(t('remove'), () => removeApp(a), 'small') : button(t('state.again'), () => act('again ' + a.id, () => call('POST', `/ui/apps/${a.id}/again`)), 'small'))),
     a.paused && h('div', { class: 'next' }, h('div', {}, button(t('go_on'), () => pauseApp(a), 'main small'))),
     !down && !a.paused && !now.length && h('div', { class: 'does' },
-      a.open && l.on && h('a', { class: 'button small plain', href: chatAt(a.open), target: 'small-talk' }, t('demo.open')),
       h('small', {}, new Date(a.last).getFullYear() > 2000 ? t('app.last', { ago: ago(a.last) }) : t('app.never'))))
 }
 
@@ -203,15 +199,6 @@ async function keepRights(id, r) {
   }
 }
 
-// The small chat: connected with one press and a yes.
-const tryDemo = async () => {
-  const v = await call('POST', '/ui/demo')
-  dialog = null
-  if (!v.id) return window.open(chatAt(v.open), 'small-talk')
-  view = 'home'
-  scrollTo(0, 0)
-}
-
 // wonCard is the moment after the yes. It says "connected" only when it is.
 function wonCard() {
   const a = S.apps.find(x => x.id === won)
@@ -220,9 +207,9 @@ function wonCard() {
   return h('section', { class: 'card won' + (on ? ' on' : ''), key: 'won' },
     h('span', { class: 'seal' }, on ? icon('check') : h('span', { class: 'spin' })),
     h('div', {}, h('h1', {}, on ? t('link.done', { app: a.name }) : t('won.wait', { app: a.name })),
-      h('p', {}, a.open ? t('won.demo') : a.kind === 'site' ? t('won.site', { site: host(a.site) }) : t('won.local')),
+      h('p', {}, a.kind === 'site' ? t('won.site', { site: host(a.site) }) : t('won.local')),
       h('p', { class: 'note' }, answers({ ...a.rights, ai: a.ai, model: a.model }))),
-    h('div', { class: 'actions' }, a.open && on && h('a', { class: 'button main', href: chatAt(a.open), target: 'small-talk', onclick: () => { won = null; setTimeout(draw) } }, t('demo.open')), button(t('done'), () => { won = null; draw() }, a.open && on ? 'quiet' : 'main')))
+    h('div', { class: 'actions' }, button(t('done'), () => { won = null; draw() }, 'main')))
 }
 
 // addApp waits for an app to ask. The other ways are for what cannot.
@@ -235,7 +222,6 @@ function addAppSheet() {
   return h('div', { key: 'app' }, h('h2', {}, t('new.title')),
     h('p', {}, t('new.words')),
     h('p', { class: 'waiting', role: 'status' }, light('look', t('new.wait'))),
-    !S.apps.some(a => a.open) && S.ai.some(ready) && h('div', { class: 'ways' }, way('chat', t('demo.try'), t('demo.words'), () => act('demo', tryDemo), { disabled: busy.has('demo') })),
     h('details', {}, h('summary', {}, t('new.others')),
       h('form', { class: 'two', onsubmit: e => { e.preventDefault(); const f = e.target.elements; knock(f.site.value, f.code.value) } },
         h('label', {}, h('span', {}, t('new.site_address')), h('input', { name: 'site', type: 'text', required: true, spellcheck: 'false', autocapitalize: 'off', placeholder: 'your.site' })),

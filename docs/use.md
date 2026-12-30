@@ -34,8 +34,6 @@ Press **Test** to see that it answers. If the AI needs an update, press **Update
 
 ## Add an app
 
-To see it work first, press **Try Small talk**. It is a small chat that comes with AnyOwl.
-
 - **A website or a program:** press its AnyOwl button. Its request appears on the AnyOwl page. If the page shows a code with four characters, the app must show the same code. Then press **Allow**.
 - **A program that asks for an OpenAI address and key:** press **Add an app**, then **Other ways**. Copy the address and the key into the program.
 
@@ -80,7 +78,6 @@ anyowl                       open the page (and start AnyOwl if it is not runnin
 anyowl status                show if AnyOwl runs, your AIs and your apps
 anyowl check claude          test an AI with three short questions
 anyowl link SITE CODE        connect a website with the code it shows
-anyowl demo                  open Small talk, a small chat to try AnyOwl
 anyowl page                  print an address that opens the page in another browser
 anyowl check-site SITE CODE  for developers: test the AnyOwl connection of a website
 anyowl start | restart | stop

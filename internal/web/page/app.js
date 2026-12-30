@@ -174,8 +174,6 @@ function go(to) {
 function draw() {
   const from = Date.now()
   document.documentElement.lang = lang
-  // The small chat that comes with AnyOwl is the only app whose name is ours to say.
-  if (S) { for (const a of S.apps) if (a.open) a.name = t('demo.name'); for (const l of S.links) if (l.own) l.app = t('demo.name') }
   put(document.getElementById('page'), [whole()])
   const d = document.querySelector('dialog')
   if (d && dialog && !d.open) d.showModal()

@@ -41,7 +41,6 @@ const help = `AnyOwl lets your apps use the AI you already have. You decide what
 
   anyowl                    open the AnyOwl page (and start AnyOwl if it is not running)
   anyowl link <site> <code> connect a website with the code it shows you
-  anyowl demo               open the small chat, to try AnyOwl
   anyowl status             show if AnyOwl runs, which AIs it found and which apps are connected
   anyowl check <ai>         test an AI with three short questions; the report contains nothing private
   anyowl check-site <address> <code>
@@ -75,7 +74,7 @@ func command(args []string) error {
 	if len(args) > 0 {
 		name, args = args[0], args[1:]
 	}
-	if len(args) > 0 && slices.Contains([]string{"", "open", "run", "start", "page", "demo", "status", "stop", "restart", "install", "version"}, name) {
+	if len(args) > 0 && slices.Contains([]string{"", "open", "run", "start", "page", "status", "stop", "restart", "install", "version"}, name) {
 		return errors.New("anyowl " + name + " takes no arguments; see: anyowl help")
 	}
 	switch name {
@@ -135,8 +134,6 @@ func command(args []string) error {
 		fmt.Println(at)
 		fmt.Printf("\nThis address works once, within five minutes. To open it on another computer, first run this there:\n  ssh -L %s:127.0.0.1:%s <this computer>\n", port(), port())
 		return nil
-	case "demo":
-		return demonstrate()
 	case "check":
 		if len(args) != 1 {
 			return errors.New("use: anyowl check <ai>, for example: anyowl check claude")
@@ -378,20 +375,6 @@ func show(site, code string) error {
 		return nil
 	}
 	fmt.Println("The AnyOwl page is open in your browser: http://127.0.0.1:" + port())
-	return nil
-}
-
-// demonstrate opens the small chat that comes with AnyOwl.
-func demonstrate() error {
-	if err := ensure(); err != nil {
-		return err
-	}
-	var v struct{ Open string }
-	if err := call("POST", "/command/demo", nil, &v); err != nil {
-		return err
-	}
-	fmt.Println("The small chat is at " + v.Open + "\nIt ends when AnyOwl stops.")
-	_ = boot.Open(v.Open)
 	return nil
 }
 
@@ -903,7 +886,7 @@ func run() error {
 		return err
 	}
 	s.Proof = keep.Random(32)
-	s.DemoAgain()
+	s.DropSmallTalk()
 	b, _ := json.Marshal(here{PID: os.Getpid(), Port: at, Secret: s.Proof, Version: keep.Version})
 	if err := keep.WriteFile(filepath.Join(dir, "daemon.json"), b); err != nil {
 		return err

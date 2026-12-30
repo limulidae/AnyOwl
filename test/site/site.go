@@ -1,6 +1,6 @@
-// Package demo is a small chat site with the door a site needs. `anyowl demo` starts it on this computer, so that anyone can see
-// the whole way without a site of their own; the tests use the same one. examples/chat-site is the same thing written for others to copy.
-package demo
+// Package site plays a website for the tests: only the door that a site needs, with ways to send odd things. server.js beside it is one
+// with a page, for the test in a browser. What others may copy is in github.com/limulidae/anyowl-sample-apps.
+package site
 
 import (
 	"context"
@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -23,8 +22,6 @@ import (
 type Site struct {
 	App, About string
 	Web        bool
-	Words      func(lang string) map[string]string // What the page says in a language, for those that are not English.
-	File       string                              // Where the links are kept; empty to forget them at the end.
 	mu         sync.Mutex
 	codes      map[string]pass
 	refused    map[string]bool   // Who said no when their AnyOwl asked, until they get a new code.
@@ -56,29 +53,13 @@ type Asked struct {
 	user   string
 }
 
-func NewSite(app string) *Site {
+func New(app string) *Site {
 	return &Site{App: app, came: make(chan struct{}), codes: map[string]pass{}, open: map[string]*Asked{}, refused: map[string]bool{}, tokens: map[string]string{}}
 }
 
 func hash(s string) string {
 	d := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(d[:])
-}
-
-// Read takes up the links that were kept.
-func (s *Site) Read() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if b, err := os.ReadFile(s.File); err == nil {
-		_ = json.Unmarshal(b, &s.tokens)
-	}
-}
-
-func (s *Site) write() {
-	if s.File != "" {
-		b, _ := json.Marshal(s.tokens)
-		_ = keep.WriteFile(s.File, b)
-	}
 }
 
 // Linked tells whether a person linked a computer, on or off.
@@ -151,7 +132,6 @@ func (s *Site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		token := keep.Random(32)
 		s.mu.Lock()
 		s.tokens[hash(token)] = p.user
-		s.write()
 		s.mu.Unlock()
 		_ = say(map[string]any{"type": "linked", "token": token})
 		return
@@ -201,7 +181,6 @@ func (s *Site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		if e["type"] == "bye" {
 			delete(s.tokens, me.key)
-			s.write()
 			s.mu.Unlock()
 			return
 		}

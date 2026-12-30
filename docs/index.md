@@ -31,7 +31,7 @@ AnyOwl is a small program on the person's computer. It runs the AI companies' ow
 
 Your code is the same for every AI. You can stream an answer, stop it, continue a conversation, get JSON that follows a schema, send images, and work in a folder if the person allowed it.
 
-- **You can use any language.** A program uses plain HTTP and JSON. A website uses a WebSocket on your own server. There are packages for JavaScript and Python, and [complete examples](https://github.com/limulidae/AnyOwl/tree/main/examples) in PHP, C#, Java and Go that need no package.
+- **You can use any language.** A program uses plain HTTP and JSON. A website uses a WebSocket on your own server. There are packages for JavaScript and Python, and [complete examples](https://github.com/limulidae/anyowl-sample-apps) in PHP, C#, Java and Go that need no package.
 - **A program that already uses the OpenAI format** needs only an address and a key.
 - **The [protocol](../spec/README.md) is fully documented** and has test conversations. You can build either side without our code.
 

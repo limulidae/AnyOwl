@@ -1,4 +1,4 @@
-// The person's page and the small chat, in a real browser, from a computer without any AI to apps that are answered. A program that plays
+// The person's page and a website, in a real browser, from a computer without any AI to apps that are answered. A program that plays
 // Claude Code and a stand-in for Ollama take the place of the AIs. Pictures of every state go to test/pictures. With RECORD=1 the first
 // part is recorded instead, at a pace that a person can follow. Run: npm install --no-save playwright-core && node test/page.mjs
 import { spawn, execFileSync } from 'node:child_process'
@@ -51,7 +51,7 @@ try {
     await stranger.close()
   }
 
-  let chat_ = null, site_ = null
+  let site_ = null
   // foreign is what a page in Chinese says in English though there is Chinese for it. Names, and what apps and AIs say, are not among the words.
   const foreign = ([en, zh]) => {
     const own = Object.keys(en).filter(k => zh[k] !== en[k] && /[a-z]/.test(en[k].replace(/\{\w+\}/g, ''))).map(k => new RegExp('^' + en[k].replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '.+') + '$'))
@@ -65,7 +65,7 @@ try {
     await wait(350)
     await p.mouse.move(2, 400)
     await wait(500) // A yes can be pressed only after it could be read.
-    for (const l of p === chat_ || p === site_ || quick ? [''] : ['', 'zh-']) {
+    for (const l of p === site_ || quick ? [''] : ['', 'zh-']) {
     if (l) {
       await p.evaluate(() => speak('zh-TW').then(draw))
       for (const one of await p.evaluate(foreign, [english.page, chinese.page])) wrong.push(`${name} says in Chinese: ${one}`)
@@ -177,65 +177,7 @@ try {
     await close()
   }
 
-  // The small chat, with one press and a yes.
-  await press(say('demo.try'))
-  const wants = page.locator('.ask', { hasText: 'Small talk' })
-  await wants.waitFor()
-  await shot('07-chat-asks')
-  await beat()
-  await wants.getByRole('button', { name: say('link.allow'), exact: true }).click()
-  await page.locator('.won.on').getByText(say('link.done', { app: 'Small talk' })).waitFor()
-  await shot('08-connected')
-  await beat(1800)
-  const [chat] = await Promise.all([context.waitForEvent('page'), page.locator('.won').getByRole('link', { name: say('demo.open') }).click()])
-  watch(chat)
-  chat_ = chat
-  open_(chat)
-  if (record) await chat.setViewportSize({ width: 590, height: 860 })
-  await chat.getByRole('heading', { name: 'Connected to your computer' }).waitFor()
-  await shot('09-chat', chat)
   const ask = async (p, text) => { await p.locator('#text').fill(text); await p.keyboard.press('Enter'); await p.locator('.answer.wait').last().waitFor() }
-  await ask(chat, 'What is good about tea in the afternoon?')
-  await chat.locator('.answer:not(.wait)').getByText(first, { exact: false }).waitFor()
-  await ask(chat, 'Which seeds go into the ground in March, how deep, how far apart, and what should stand beside them? My garden is small and faces west.')
-  await page.getByRole('heading', { name: say('home.asked', { ai: first, app: 'Small talk' }) }).waitFor()
-  await shot('10-answering', page, true)
-  if (record) await wait(7000)
-  else if (await chat.locator('.answer.wait').count()) {
-    await card('Small talk').getByRole('button', { name: say('stop') }).click()
-    await chat.getByText('The question was stopped.').waitFor()
-  }
-  await shot('11-chat-answers', chat)
-  // The chat that comes with AnyOwl speaks the language of the page that opens it.
-  if (!record) {
-    const at = await page.evaluate(() => S.apps.find(a => a.open).open), again = await context.newPage()
-    await again.goto(at + '&lang=zh-TW')
-    await again.getByRole('heading', { name: chinese.page['chat.hello'] }).waitFor()
-    assert.equal(await again.title(), chinese.page['demo.name'])
-    chat_ = again
-    await shot('09-chat-zh', again)
-    await ask(again, 'What is good about tea in the afternoon?')
-    await again.locator('.answer:not(.wait)').getByText(first, { exact: false }).waitFor()
-    await shot('11-chat-answers-zh', again)
-    for (const one of await again.evaluate(foreign, [english.page, chinese.page])) wrong.push('the chat says in Chinese: ' + one)
-    await again.goto(at + '&lang=en')
-    await again.close()
-    chat_ = chat
-    // Taken out and connected again while the chat is open: it goes on by itself, and so does one that AnyOwl has forgotten.
-    await card('Small talk').locator('button.open').click()
-    await dialog.getByRole('button', { name: say('remove') }).click()
-    await dialog.getByRole('button', { name: say('remove') }).click()
-    await chat.locator('#check').getByText(/^[A-Z2-9]{4}$/).waitFor()
-    await press(say('demo.try'))
-    await wants.getByRole('button', { name: say('link.allow'), exact: true }).click()
-    await page.locator('.won').getByRole('button', { name: say('done') }).click()
-    await chat.getByRole('heading', { name: 'Connected to your computer' }).waitFor()
-    for (const n of [1, 2]) {
-      await ask(chat, 'What is good about tea in the afternoon?')
-      await chat.locator('.answer:not(.wait):not(.bad)').getByText(first, { exact: false }).nth(n - 1).waitFor()
-      await chat.evaluate(() => { after = 'c_forgotten' })
-    }
-  }
 
   // A program on this computer asks, and gets a folder less than it asked for.
   const post = (path, body, token) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) }, body: JSON.stringify(body) }).then(r => r.json())
@@ -256,8 +198,7 @@ try {
   assert.equal((await post('/v1/ask', { text: 'What changed today?', ai: 'ollama' }, token)).text, 'Two files, both about the login.')
 
   // A website, connected from its own button. Its line goes through a gate that can be shut, as when a site is down for a moment.
-  if (!existsSync('examples/chat-site/node_modules')) execFileSync(win ? 'npm.cmd' : 'npm', ['install', '--silent', '--no-fund', '--no-audit'], { cwd: 'examples/chat-site', shell: win })
-  run.push(spawn(process.execPath, ['server.js'], { cwd: 'examples/chat-site', stdio: 'inherit', env: { ...process.env, PORT: 7791, NAME: 'Recipe box', OWL_URL: 'http://localhost:7790/owl' } }))
+  run.push(spawn(process.execPath, ['test/site/server.js'], { stdio: 'inherit', env: { ...process.env, PORT: 7791, NAME: 'Recipe box', OWL_URL: 'http://localhost:7790/owl' } }))
   const through = new Set()
   const gate = () => { const g = net.createServer(a => { const b = net.connect(7791, '127.0.0.1'); for (const [x, y] of [[a, b], [b, a]]) { through.add(x); x.on('error', () => y.destroy()); x.on('close', () => { through.delete(x); y.destroy() }); x.pipe(y) } }); return new Promise(go => g.listen(7790, '127.0.0.1', () => go(g))) }
   let open = await gate()
@@ -307,7 +248,7 @@ try {
     await context.close()
     const paths = await Promise.all(files.map(v => v.path())), side = i => `[${i}:v]crop=590:860:0:0,setpts=PTS+${from[i]}/TB[s${i}]`
     execFileSync('ffmpeg', ['-loglevel', 'error', '-y', ...paths.flatMap(f => ['-i', f]), '-filter_complex',
-      `[0:v]pad=1770:860:0:0:color=0xE4E8E5[p];${side(1)};${side(2)};[p][s1]overlay=1180:0:eof_action=pass:enable='gte(t,${from[1]})'[q];[q][s2]overlay=1180:0:eof_action=pass:enable='gte(t,${from[2]})'[o]`,
+      `[0:v]pad=1770:860:0:0:color=0xE4E8E5[p];${side(1)};[p][s1]overlay=1180:0:eof_action=pass:enable='gte(t,${from[1]})'[o]`,
       '-map', '[o]', '-r', '25', '-c:v', 'libx264', '-crf', '26', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', join(pictures, 'recording.mp4')], { stdio: 'inherit' })
     for (const f of paths) rmSync(f)
     throw null
@@ -319,6 +260,8 @@ try {
   await shot('18-working', page, true)
   await card('Recipe box').getByRole('button', { name: say('stop') }).click().catch(() => {}) // It may be answered by now.
   await site.locator('.answer:not(.wait)').waitFor()
+  await ask(site, 'What is good about tea in the afternoon?')
+  await site.locator('.answer:not(.wait)', { hasText: 'It is warm' }).waitFor()
 
   // Everything about one AI and one app is behind its card.
   await card(first).locator('button.open').click()
@@ -489,7 +432,7 @@ try {
     await shot('28-stopped')
   }
   assert.deepEqual(wrong, [])
-  console.log('The page and the small chat work.')
+  console.log('The page works.')
 } catch (e) {
   if (e) failed = e
   if (e) console.error(e, wrong)

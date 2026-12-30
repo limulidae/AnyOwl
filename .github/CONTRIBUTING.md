@@ -21,7 +21,6 @@ go build -o anyowl . && ANYOWL_HOME=/tmp/owl ./anyowl run     # runs beside the 
 go vet ./... && go test ./...
 node --test                                  # in clients/js
 python -m unittest discover -s tests         # in clients/python
-sh test/examples.sh && node test/programs.mjs
 node docs/build.mjs                          # builds the documentation into site/
 sh test/keys.sh                              # before you push: no key or password in the code
 ```
@@ -36,7 +35,7 @@ Some tests try to attack through an AI. They use the real Claude Code and Codex 
 | `internal/desk` | every question goes through here: permissions, limits, order, stopping |
 | `internal/line`, `internal/web` | websites; programs on the same computer, and the AnyOwl page |
 | `internal/keep`, `internal/boot`, `internal/update` | stored data; starting and installing; newer adapters |
-| `clients`, `examples` | packages, and complete programs to copy |
+| `clients` | the packages for developers. Complete apps to copy are in [their own repository](https://github.com/limulidae/anyowl-sample-apps) |
 
 If you change the protocol, change `spec/README.md`, the schemas, both packages and `docs` in the same pull request.
 

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A website</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: light dark }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 34rem; margin: 3rem auto; padding: 0 1rem }
+  .answer, .mine { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 12px; padding: 8px 12px; margin: 8px 0; background: color-mix(in srgb, currentColor 8%, transparent) }
+  .mine { margin-left: 20% } #check { letter-spacing: .2em } input { width: 100%; font: inherit; padding: 8px; box-sizing: border-box }
+</style>
+<h1 id="how">A website</h1>
+<p id="link" hidden><a id="open">Use my own AI</a>, code <b id="check"></b></p>
+<div id="talk"></div>
+<input id="text" aria-label="Question" hidden>
+<script type="module">
+  const $ = id => document.getElementById(id), post = (at, v) => fetch(at, { method: 'POST', body: JSON.stringify(v ?? {}) })
+  const add = (kind, text) => { const p = document.createElement('div'); p.className = kind; p.textContent = text; $('talk').append(p); return p }
+  $('text').onkeydown = async e => {
+    if (e.key !== 'Enter' || !e.target.value) return
+    const text = e.target.value, answer = (e.target.value = '', add('mine', text), add('answer wait', ''))
+    for (const from = (await post('/api/ask', { text })).body.pipeThrough(new TextDecoderStream()).getReader(); ;) {
+      const { value, done } = await from.read()
+      if (done) break
+      answer.append(value)
+    }
+    answer.classList.remove('wait')
+  }
+  for (let link; ; await new Promise(go => setTimeout(go, 500))) {
+    const me = await (await fetch('/api/me')).json()
+    document.title = me.app
+    $('how').textContent = !me.linked ? me.app : me.on ? 'Connected to your computer' : 'Connection lost'
+    $('link').hidden = me.linked
+    $('text').hidden = !me.linked
+    if (me.linked) link = null
+    else if (!link) { link = await (await post('/api/link')).json(); $('open').href = link.open; $('check').textContent = link.check }
+  }
+</script>
+</html>

@@ -42,7 +42,7 @@ const { open, check } = await owl.link('mei')       // use `open` for a button, 
 const text = await owl.ai('mei').ask('Hello')       // mei's AI answers, on mei's computer
 ```
 
-`owlSite` keeps connected computers in memory until you give it a `store`. It works in one process until you give it a `bus`. `site.d.ts` describes what each of them needs. There is a complete website in [examples/chat-site](../../examples/chat-site).
+`owlSite` keeps connected computers in memory until you give it a `store`. It works in one process until you give it a `bus`. `site.d.ts` describes what each of them needs. There is a [complete website](https://github.com/limulidae/anyowl-sample-apps/blob/main/small-talk-site/node/server.js) to copy.
 
 ## Errors
 

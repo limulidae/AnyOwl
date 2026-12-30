@@ -10,10 +10,10 @@ import (
 	"maps"
 	"net"
 	"net/http"
-	"net/http/cookiejar"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -21,11 +21,11 @@ import (
 
 	"github.com/limulidae/AnyOwl/adapters"
 	"github.com/limulidae/AnyOwl/internal/ai"
-	"github.com/limulidae/AnyOwl/internal/demo"
 	"github.com/limulidae/AnyOwl/internal/desk"
 	"github.com/limulidae/AnyOwl/internal/keep"
 	"github.com/limulidae/AnyOwl/internal/line"
 	"github.com/limulidae/AnyOwl/internal/standin"
+	door "github.com/limulidae/AnyOwl/test/site"
 )
 
 // house is the whole of AnyOwl with a stand-in for the AI.
@@ -438,7 +438,7 @@ func TestOpenAIFormat(t *testing.T) {
 
 func TestSite(t *testing.T) {
 	h := newHouse(t)
-	site := demo.NewSite("Tea house")
+	site := door.New("Tea house")
 	site.Web = true
 	web := httptest.NewServer(site)
 	defer web.Close()
@@ -465,7 +465,7 @@ func TestSite(t *testing.T) {
 	}
 	ctx, end := context.WithTimeout(context.Background(), 20*time.Second)
 	defer end()
-	all := func(a *demo.Asked) (words string, last map[string]any) {
+	all := func(a *door.Asked) (words string, last map[string]any) {
 		for {
 			select {
 			case e := <-a.Events:
@@ -516,8 +516,8 @@ func TestManySites(t *testing.T) {
 	const few, each, many = 3, 12, 100
 	ctx, end := context.WithTimeout(context.Background(), 60*time.Second)
 	defer end()
-	link := func(n int) *demo.Site {
-		site := demo.NewSite(fmt.Sprintf("Site %d", n))
+	link := func(n int) *door.Site {
+		site := door.New(fmt.Sprintf("Site %d", n))
 		web := httptest.NewServer(site)
 		t.Cleanup(web.Close)
 		_, v := h.json("POST", "/ui/knock", `{"site":"`+web.URL+`/owl","code":"`+site.Code("mei")+`"}`, "")
@@ -527,7 +527,7 @@ func TestManySites(t *testing.T) {
 		}
 		return site
 	}
-	ask := func(site *demo.Site, said string) error {
+	ask := func(site *door.Site, said string) error {
 		a, err := site.Ask(ctx, "mei", map[string]any{"text": "<<say " + said + ">>"})
 		if err != nil {
 			return err
@@ -552,7 +552,7 @@ func TestManySites(t *testing.T) {
 			}
 		}
 	}
-	var sites []*demo.Site
+	var sites []*door.Site
 	for n := range many {
 		sites = append(sites, link(n))
 	}
@@ -595,7 +595,7 @@ func TestEveryDoorHasTheSameGate(t *testing.T) {
 	h := newHouse(t)
 	dir := t.TempDir()
 	token := h.app(`{}`, `{"most":5}`)
-	site := demo.NewSite("Tea house")
+	site := door.New("Tea house")
 	web := httptest.NewServer(site)
 	defer web.Close()
 	_, v := h.json("POST", "/ui/knock", `{"site":"`+web.URL+`/owl","code":"`+site.Code("mei")+`"}`, "")
@@ -687,7 +687,7 @@ func TestANameIsNoKey(t *testing.T) {
 
 func TestOddWordsFromASite(t *testing.T) {
 	h := newHouse(t)
-	site := demo.NewSite("Tea house")
+	site := door.New("Tea house")
 	web := httptest.NewServer(site)
 	defer web.Close()
 	_, v := h.json("POST", "/ui/knock", `{"site":"`+web.URL+`/owl","code":"`+site.Code("mei")+`"}`, "")
@@ -717,7 +717,7 @@ func TestOddWordsFromASite(t *testing.T) {
 // What an AI's company says goes to the person, not to a site: it may name an account, a plan or an address.
 func TestASiteHearsNoStrangersWords(t *testing.T) {
 	h := newHouse(t)
-	site := demo.NewSite("Tea house")
+	site := door.New("Tea house")
 	web := httptest.NewServer(site)
 	defer web.Close()
 	_, v := h.json("POST", "/ui/knock", `{"site":"`+web.URL+`/owl","code":"`+site.Code("mei")+`"}`, "")
@@ -817,7 +817,7 @@ func TestDoorAddress(t *testing.T) {
 // Linked again, a site takes its own old place: the person is not left with rows that nothing uses.
 func TestASiteTakesItsOldPlace(t *testing.T) {
 	h := newHouse(t)
-	site := demo.NewSite("Tea house")
+	site := door.New("Tea house")
 	web := httptest.NewServer(site)
 	defer web.Close()
 	for _, who := range []string{"mei", "mei", "tom"} {
@@ -850,49 +850,33 @@ func TestWhatIsWrongIsNamed(t *testing.T) {
 	}
 }
 
-// The small chat is connected with one press and a yes, answers only who came from the page, and is there again after a restart.
-func TestDemo(t *testing.T) {
+// The small chat that came with AnyOwl goes with its connection. An app of the same name that somebody runs stays, and so does all else.
+func TestDropSmallTalk(t *testing.T) {
 	h := newHouse(t)
-	_, v := h.json("POST", "/ui/demo", "", "")
-	open, id := fmt.Sprint(v["open"]), fmt.Sprint(v["id"])
-	if code, v := h.json("POST", "/ui/links/"+id, `{"yes":true,"rights":{"most":9}}`, ""); code != 204 {
-		t.Fatal(code, v)
-	}
-	for i := 0; !h.s.l.State(h.k.Apps()[0].ID).On; i++ {
-		if i > 100 {
-			t.Fatal("it is not connected")
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	if _, v := h.json("POST", "/ui/demo", "", ""); v["open"] != open || v["id"] != nil {
-		t.Error("connected already, it asks again:", v)
-	}
-	_, state := h.json("GET", "/ui/state?rev=-1", "", "")
-	if a := state["apps"].([]any)[0].(map[string]any); a["open"] != open || a["secret"] != nil {
-		t.Error(a)
-	}
-	at := strings.SplitN(open, "/?", 2)[0]
-	jar, _ := cookiejar.New(nil)
-	person := &http.Client{Jar: jar}
-	get := func(c *http.Client, path string) int {
-		r, err := c.Get(at + path)
+	add := func(name, about, site, secret string) string {
+		a, _, err := h.k.Add(keep.App{About: about, Kind: keep.Site, Name: name, Secret: secret, Site: site})
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer r.Body.Close()
-		return r.StatusCode
+		return a.ID
 	}
-	if c := get(person, "/api/me"); c != 403 {
-		t.Error("the chat answers anybody", c)
+	add("Small talk", "", "ws://127.0.0.1:7788/owl", "ours")
+	add("Small talk", "A small chat that comes with AnyOwl. It runs on this computer.", "ws://127.0.0.1:50123/owl", "lost")
+	stays := []string{add("Small talk", "A small chat, to show how it is done.", "ws://127.0.0.1:7789/owl", "theirs"), add("Tea house", "", "wss://tea.example/owl", "ours")}
+	file := filepath.Join(h.k.Dir, "demo.json")
+	if err := os.WriteFile(file, []byte(`{"`+digest("ours")+`":"you@demo"}`), 0o600); err != nil {
+		t.Fatal(err)
 	}
-	if c := get(person, "/?key=wrong"); c != 403 {
-		t.Error(c)
+	h.s.DropSmallTalk()
+	h.s.DropSmallTalk()
+	var left []string
+	for _, a := range h.k.Apps() {
+		left = append(left, a.ID)
 	}
-	get(person, strings.TrimPrefix(open, at))
-	if c := get(person, "/api/me"); c != 200 {
-		t.Error("the person is not let in", c)
+	if slices.Sort(left); !slices.Equal(left, slices.Sorted(slices.Values(stays))) {
+		t.Error(left, stays)
 	}
-	if !demo.Knows(h.s.demoFile(), h.k.Apps()[0].Secret) && strings.HasSuffix(at, ":7788") {
-		t.Error("after a restart it would be lost")
+	if _, err := os.Stat(file); err == nil {
+		t.Error("demo.json is still there")
 	}
 }

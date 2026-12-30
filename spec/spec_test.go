@@ -14,10 +14,10 @@ import (
 	"time"
 
 	"github.com/limulidae/AnyOwl/internal/ai"
-	"github.com/limulidae/AnyOwl/internal/demo"
 	"github.com/limulidae/AnyOwl/internal/desk"
 	"github.com/limulidae/AnyOwl/internal/line"
 	"github.com/limulidae/AnyOwl/spec"
+	door "github.com/limulidae/AnyOwl/test/site"
 )
 
 var update = flag.Bool("update", false, "write errors.json anew")
@@ -80,13 +80,13 @@ func TestSchemaNamesWhatIsSent(t *testing.T) {
 }
 
 func TestCasesAgainstTheDemo(t *testing.T) {
-	site := demo.NewSite("Tea house")
+	site := door.New("Tea house")
 	web := httptest.NewServer(site)
 	defer web.Close()
 	ctx, end := context.WithTimeout(context.Background(), 30*time.Second)
 	defer end()
-	asking := make(chan *demo.Asked, 1)
-	now := func() *demo.Asked { a := <-asking; asking <- a; return a }
+	asking := make(chan *door.Asked, 1)
+	now := func() *door.Asked { a := <-asking; asking <- a; return a }
 	person := spec.Person{
 		Ask: func() {
 			select {

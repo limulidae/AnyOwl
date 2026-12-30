@@ -20,8 +20,9 @@ from starlette.routing import WebSocketRoute
 owl = OwlSite(app="Your site", url="https://your.site/owl")
 app.router.routes.append(WebSocketRoute("/owl", owl))  # FastAPI, Starlette; owl is a plain ASGI app
 ```
-- [Complete example without a package](../examples/smallest-site/server.js)
 <!-- /tabs -->
+
+Without a package, [this is the least that a server needs](https://github.com/limulidae/anyowl-sample-apps/blob/main/smallest-site/server.js).
 
 ## 2. Show a button
 
@@ -47,7 +48,7 @@ import { getAnyOwl } from 'anyowl/get'            // in the page of your website
 get.href = getAnyOwl()                            // AnyOwl-x64.msi, AnyOwl-Mac.zip, or the page for Linux; empty on a phone
 ```
 
-The file is always the newest one, and the code stays valid for ten minutes. If installing took longer, make a new one. [The small chat](https://github.com/limulidae/AnyOwl/blob/main/examples/chat-site/public/chat.js) shows how to do this without a package. It also notices when nothing opened.
+The file is always the newest one, and the code stays valid for ten minutes. If installing took longer, make a new one. [The small chat](https://github.com/limulidae/anyowl-sample-apps/blob/main/small-talk-site/page/chat.js) shows how to do this without a package. It also notices when nothing opened.
 
 ## 3. Ask
 
@@ -76,20 +77,18 @@ show = "look at AnyOwl" if s["asking"] else "button, and: you said no" if s["ref
 ```
 <!-- /tabs -->
 
-You can try this before you write any code. On the AnyOwl page, press **Try Small talk**. It is a small website that comes with AnyOwl, and it is connected the same way as yours will be.
+You can see this before you write any code: run one of the websites below on your computer and connect it.
 
 ## A complete website to copy
 
 This is one small chat, the same in each language. It is complete: the button, the stream, stopping, and continuing after the connection breaks.
 
-<!-- tabs -->
-- [Node](../examples/chat-site/server.js)
-- [Python](../examples/python-site/server.py)
-- [PHP](../examples/php-site/server.php)
-- [C#](../examples/csharp-site/Program.cs)
-- [Java](../examples/java-site/Server.java)
-- [Go](../examples/go-site/main.go)
-<!-- /tabs -->
+- [Node](https://github.com/limulidae/anyowl-sample-apps/blob/main/small-talk-site/node/server.js)
+- [Python](https://github.com/limulidae/anyowl-sample-apps/blob/main/small-talk-site/python/server.py)
+- [PHP](https://github.com/limulidae/anyowl-sample-apps/blob/main/small-talk-site/php/server.php)
+- [C#](https://github.com/limulidae/anyowl-sample-apps/blob/main/small-talk-site/csharp/Program.cs)
+- [Java](https://github.com/limulidae/anyowl-sample-apps/blob/main/small-talk-site/java/Server.java)
+- [Go](https://github.com/limulidae/anyowl-sample-apps/blob/main/small-talk-site/go/main.go)
 
 ## Before you go live
 

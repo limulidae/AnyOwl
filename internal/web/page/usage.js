@@ -41,8 +41,7 @@ const share = (n, of) => { const p = of ? 100 * n / of : 0; return p > 0 && p < 
 
 function whoIs(id) {
   const a = S.apps.find(x => x.id === id), was = counted.by[id] || {}
-  // The small chat is called what this page calls it, also when it is gone.
-  return { app: a, name: a ? a.name : was.own ? t('demo.name') : was.name || '' }
+  return { app: a, name: a ? a.name : was.name || '' }
 }
 
 // nearLimit says how far an app is with what it may take today, once that is worth knowing.

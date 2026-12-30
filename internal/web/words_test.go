@@ -65,18 +65,6 @@ func TestWords(t *testing.T) {
 			}
 		}
 	}
-	// The small chat has its English in its own file, since that is one for others to copy.
-	chat, err := os.ReadFile(filepath.Join("..", "..", "examples", "chat-site", "public", "chat.js"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	own, _, _ := strings.Cut(string(chat), "\n}\n")
-	for _, m := range regexp.MustCompile(`(?m)^  (\w+): '(.*)',$`).FindAllStringSubmatch(own, -1) {
-		used["chat."+m[1]] = true
-		if en.Page["chat."+m[1]] != m[2] {
-			t.Errorf("chat.%s is %q in chat.js and %q in en.json", m[1], m[2], en.Page["chat."+m[1]])
-		}
-	}
 	for key := range en.Page {
 		if first, _, _ := strings.Cut(key, "."); !used[strings.TrimSuffix(key, "_one")] && !strings.Contains(string(page), "'"+first+".'") {
 			t.Errorf("nothing uses %s", key)
@@ -108,7 +96,7 @@ func TestWords(t *testing.T) {
 
 // The code and the documents are in English. One file holds the page's Chinese; a few tests ask in other languages on purpose.
 func TestEnglishOnly(t *testing.T) {
-	allowed := []string{"pack/new.json", "internal/web/page/words/zh-TW.json", "internal/ai/cli_test.go", "internal/ws/ws_test.go", "test/programs.mjs", "test/ways.ps1", "test/msi.ps1"}
+	allowed := []string{"pack/new.json", "internal/web/page/words/zh-TW.json", "internal/ai/cli_test.go", "internal/ws/ws_test.go", "test/ways.ps1", "test/msi.ps1"}
 	root := filepath.Join("..", "..")
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {

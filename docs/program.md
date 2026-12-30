@@ -81,12 +81,10 @@ except anyowl.OwlError as e:
 
 AnyOwl uses plain HTTP and JSON. These are complete programs without a package. Each one summarizes a text file.
 
-<!-- tabs -->
-- [PHP](../examples/program/sum-up.php)
-- [C#](../examples/program/csharp/Program.cs)
-- [Java](../examples/program/SumUp.java)
-- [Go](../examples/program/sum-up.go)
-<!-- /tabs -->
+- [PHP](https://github.com/limulidae/anyowl-sample-apps/blob/main/sum-up/sum-up.php)
+- [C#](https://github.com/limulidae/anyowl-sample-apps/blob/main/sum-up/csharp/Program.cs)
+- [Java](https://github.com/limulidae/anyowl-sample-apps/blob/main/sum-up/SumUp.java)
+- [Go](https://github.com/limulidae/anyowl-sample-apps/blob/main/sum-up/go/main.go)
 
 Do you use another language? These are all the steps:
 
