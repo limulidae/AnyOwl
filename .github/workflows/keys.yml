@@ -1,4 +1,4 @@
-# Fails when a key or a password stands anywhere in the code or its history. What a release needs stands in the environment "release".
+# Fails when a key or a password stands anywhere in the code or its history, or a file that does not belong into it. What a release needs stands in the environment "release".
 name: keys
 
 on:
@@ -23,4 +23,5 @@ jobs:
         with:
           go-version: stable
           cache: false
+      - run: sh test/tree.sh
       - run: sh test/keys.sh

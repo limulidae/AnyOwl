@@ -4,7 +4,8 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, write
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..'), out = process.argv[2] || join(root, 'site')
+const root = join(dirname(fileURLToPath(import.meta.url)), '..'), [folder, ...more] = process.argv.slice(2), out = folder || join(root, 'site')
+if (more.length || folder?.startsWith('-')) { console.error('use: node docs/build.mjs [folder]'); process.exit(1) }
 const read = f => readFileSync(join(root, f), 'utf8')
 const repo = 'https://github.com/limulidae/AnyOwl'
 const nav = [
