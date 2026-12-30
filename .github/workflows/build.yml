@@ -17,6 +17,7 @@ jobs:
       matrix:
         include:
           - { os: windows-latest, what: all }
+          - { os: windows-2022, what: all }
           - { os: windows-11-arm, what: all }
           - { os: windows-latest, what: bare }
           - { os: windows-2022, what: none }

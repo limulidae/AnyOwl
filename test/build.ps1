@@ -49,7 +49,7 @@ if ($what -eq 'all') {
     if (-not $s.settings.paused) { throw 'what the person chose is gone' }
     Invoke-RestMethod "$base/ui/adapters" -Method Post -Headers $head -Body '{}' | Out-Null; Start-Sleep 5
     $s = Invoke-RestMethod "$base/ui/state?rev=-1" -Headers $head
-    if ($s.owl.version) { throw "it offers $($s.owl | ConvertTo-Json)" }
+    if ($s.renew) { throw "it offers $($s.renew | ConvertTo-Json)" }
     $s.version
   }
   Step 'again, after a change' { Change main.go '// one more'; Line; Is (Newest) 1 }
