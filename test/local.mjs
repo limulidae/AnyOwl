@@ -11,7 +11,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 const id = process.argv[2], sys = { win32: 'windows', darwin: 'mac', linux: 'linux' }[process.platform]
 const adapter = JSON.parse(readFileSync(`adapters/${id}/api.json`)), base = adapter.address, root = base.replace(/(\/engines)?\/v1$/, '')
 const temp = mkdtempSync(join(tmpdir(), 'owl-local-')), log = join(temp, 'server.log')
-process.env.PATH = [join(homedir(), '.lmstudio', 'bin'), join(homedir(), '.local', 'bin'), '/opt/homebrew/bin', process.env.PATH].join(delimiter)
+process.env.PATH = [...(sys === 'windows' ? [join(process.env.LOCALAPPDATA, 'Programs', 'Ollama')] : []), join(homedir(), '.lmstudio', 'bin'), join(homedir(), '.local', 'bin'), '/opt/homebrew/bin', process.env.PATH].join(delimiter)
 
 // One line for the system's own shell, in full view.
 function sh(line, fails) {
@@ -42,11 +42,14 @@ async function until(what, is, seconds = 120) {
 const raw = {}
 const keep = (name, v) => { raw[name] = v; console.log(`RAW ${id}-${sys} ${name} ${typeof v === 'string' ? JSON.stringify(v) : JSON.stringify(v)}`) }
 
+// Where a program does not say what a model is for, its name does.
+const byName = () => raw['v1-models'].data.map(m => m.id).filter(m => !/embed/i.test(m))
 const install = adapter.install?.[sys]
 const programs = {
   ollama: {
     async start() {
       sh(install)
+      for (let i = 0; i < 10 && (await get(root + '/api/version')).failed; i++) await wait(1000)
       if ((await get(root + '/api/version')).failed) serve('ollama', 'serve')
       await until('Ollama', async () => (await get(root + '/api/version')).version)
       for (const m of ['qwen2.5:0.5b', 'all-minilm']) sh('ollama pull ' + m)
@@ -73,15 +76,15 @@ const programs = {
     async lists() {
       keep('api-v0', await get(root + '/api/v0/models')); keep('api-v1', await get(root + '/api/v1/models'))
       keep('lms-ls', sh('lms ls', true)); keep('lms-ls-json', JSON.parse(sh('lms ls --json', true) || 'null')); keep('lms-ps-json', JSON.parse(sh('lms ps --json', true) || 'null'))
-      if (sys === 'linux') {
-        sh('ls -la ~/.lmstudio/models/*/*; cat ~/.lmstudio/settings.json || true; ls ~/.lmstudio ~/.lmstudio/.internal', true)
-        sh('mv ~/.lmstudio/models/Qwen ~/gone', true)
-        await wait(8000)
-        for (const v of ['v0', 'v1']) keep('without-file-' + v, await get(root + `/api/${v}/models`))
-        keep('without-file-openai', await get(base + '/models')); keep('without-file-ls', sh('lms ls', true)); keep('without-file-ps', sh('lms ps', true))
-        sh('mv ~/gone ~/.lmstudio/models/Qwen'); await wait(8000)
+      if (sys !== 'windows') {
+        // A model that is in use, though its file is not in LM Studio's folder any more. The program for its window (lms ls, My Models) does not show it.
+        sh('mv ~/.lmstudio/models/Qwen ~/gone')
+        await until('LM Studio to see that it is gone', async () => (await get(root + '/api/v1/models')).models.length < raw['api-v1'].models.length)
+        for (const v of ['v0', 'v1']) keep('without-file-api-' + v, await get(root + `/api/${v}/models`))
+        keep('without-file-v1-models', await get(base + '/models')); keep('without-file-lms-ls-json', JSON.parse(sh('lms ls --json')))
+        raw['lms-ls-json'] = raw['without-file-lms-ls-json']
       }
-      return (raw['api-v1'].models || []).filter(m => m.type === 'llm').map(m => m.key)
+      return raw['lms-ls-json'].filter(m => m.type === 'llm').map(m => m.modelKey)
     },
   },
   llamacpp: {
@@ -93,7 +96,7 @@ const programs = {
       serve('llama', 'serve')
       await until('llama.cpp', async () => (await get(base + '/models')).data)
     },
-    async lists() { keep('props', await get(root + '/props')); keep('models', await get(root + '/models')); return null },
+    async lists() { keep('props', await get(root + '/props')); keep('models', await get(root + '/models')); return byName() },
   },
   localai: {
     async start() {
@@ -101,22 +104,22 @@ const programs = {
       serve('local-ai', 'run', 'qwen3-0.6b', 'nomic-embed-text-v1.5')
       await until('LocalAI', async () => ((await get(base + '/models')).data || []).length > 1, 600)
     },
-    async lists() { keep('capabilities', await get(root + '/api/models/capabilities')); keep('models-api', await get(root + '/models')); keep('swagger', ((await get(root + '/swagger/doc.json')).paths || {}) && Object.keys((await get(root + '/swagger/doc.json')).paths || {})); keep('list', sh('local-ai models list | grep -i installed', true)); return null },
+    async lists() { keep('capabilities', await get(root + '/api/models/capabilities')); keep('models-api', await get(root + '/models')); keep('swagger', ((await get(root + '/swagger/doc.json')).paths || {}) && Object.keys((await get(root + '/swagger/doc.json')).paths || {})); keep('list', sh('local-ai models list | grep -i installed', true)); return byName() },
   },
   'docker-model-runner': {
     async start() {
       sh('sudo install -m 0755 -d /etc/apt/keyrings && sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc && . /etc/os-release && echo "deb [signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $VERSION_CODENAME stable" | sudo tee /etc/apt/sources.list.d/docker.list && sudo apt-get update -q && sudo apt-get install -y -q docker-model-plugin')
-      for (const m of ['ai/smollm2:135M-Q4_K_M', 'ai/all-minilm']) sh('docker model pull ' + m, true)
+      for (const m of ['ai/smollm2:135M-Q4_K_M', 'ai/embeddinggemma']) sh('docker model pull ' + m, true)
       await until('Docker Model Runner', async () => (await get(base + '/models')).data)
     },
-    async lists() { keep('models-api', await get(root + '/models')); keep('list-json', sh('docker model list --json', true)); keep('list', sh('docker model list', true)); keep('ps', sh('docker model ps', true)); return null },
+    async lists() { keep('models-api', await get(root + '/models')); keep('list-json', sh('docker model list --json', true)); keep('list', sh('docker model list', true)); keep('ps', sh('docker model ps', true)); return byName() },
   },
   vllm: {
     async start() {
       sh('docker run -d --name vllm -p 8000:8000 --ipc=host -e VLLM_CPU_KVCACHE_SPACE=1 vllm/vllm-openai-cpu:latest --model HuggingFaceTB/SmolLM2-135M-Instruct --dtype float32 --max-model-len 2048')
       await until('vLLM', async () => (await get(base + '/models')).data, 900).catch(e => { sh('docker logs --tail 60 vllm 2>&1', true); throw e })
     },
-    async lists() { return null },
+    async lists() { return byName() },
   },
   'mlx-lm': {
     async start() {
@@ -124,7 +127,16 @@ const programs = {
       serve(join(homedir(), 'mlx/bin/mlx_lm.server'), '--model', 'mlx-community/SmolLM2-135M-Instruct', '--port', '8080')
       await until('MLX LM', async () => (await get(base + '/models')).data, 300)
     },
-    async lists() { return null },
+    async lists() { return byName() },
+  },
+  textgen: {
+    async start() {
+      sh("mkdir -p ~/textgen && cd ~/textgen && at=$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/oobabooga/textgen/releases/latest) && v=${at##*/v} && curl -fsSL https://github.com/oobabooga/textgen/releases/download/v$v/textgen-portable-$v-linux-cpu.tar.gz | tar -xz --strip-components=1 && ls && ls user_data")
+      for (const at of ['ggml-org/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_0.gguf', 'nomic-ai/nomic-embed-text-v1.5-GGUF/resolve/main/nomic-embed-text-v1.5.Q4_K_M.gguf']) sh('cd ~/textgen/user_data/models && curl -fsSLO https://huggingface.co/' + at)
+      serve('bash', '-c', 'cd ~/textgen && ./start_linux.sh --nowebui --api --model Qwen3-0.6B-Q4_0.gguf --ctx-size 4096')
+      await until('TextGen', async () => (await get(base + '/models')).data, 240)
+    },
+    async lists() { keep('internal', await get(base + '/internal/model/list')); keep('info', await get(base + '/internal/model/info')); return byName() },
   },
   lemonade: {
     async start() {
@@ -134,7 +146,7 @@ const programs = {
       keep('all', ((await get(base + '/models?show_all=true')).data || []).map(m => [m.id, m.size, m.labels, m.recipe]))
       for (const m of ['Qwen3-0.6B-GGUF', 'nomic-embed-text-v1-GGUF']) sh('lemonade pull ' + m, true)
     },
-    async lists() { keep('health', await get(root + '/v1/health')); keep('list', sh('lemonade list --downloaded', true)); return null },
+    async lists() { keep('health', await get(root + '/v1/health')); keep('list', sh('lemonade list --downloaded', true)); return raw['v1-models'].data.filter(m => !m.labels.includes('embeddings')).map(m => m.id) },
   },
 }
 
@@ -160,12 +172,14 @@ try {
   keep('anyowl', { models: ai.state.models, usual: ai.state.usual, ready: ai.ready, app: app.data })
   const chat = await (await fetch(at + '/openai/v1/chat/completions', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: JSON.stringify({ model: 'default', messages: [{ role: 'user', content: 'Say hello.' }] }) })).json()
   keep('answer', chat)
-  if (own) {
-    assert.deepEqual(ai.state.models.map(m => m.id).sort(), own.sort(), 'the page shows other models than the program')
-    console.log('ok   the same models: ' + own.join(', '))
-  }
   assert.ok(chat.choices?.[0]?.message?.content, 'it gives no answer')
   console.log('ok   it answers')
+  assert.deepEqual(ai.state.models.map(m => m.id).sort(), own.sort(), 'the page shows other models than the program')
+  assert.deepEqual(app.data.map(m => m.id).filter(m => m.startsWith(id + '/')).sort(), own.map(m => `${id}/${m}`).sort(), 'apps are given other models than the program has')
+  assert.ok(own.includes(ai.state.usual), 'the default is none of them')
+  console.log('ok   the same models: ' + own.join(', '))
+  const others = (await (await page('GET', '/ui/state?rev=-1')).json()).ai.filter(a => a.way === 'local' && a.state.found && a.id !== id).map(a => a.name)
+  assert.deepEqual(others.filter(n => n !== 'Ollama'), [], `${adapter.name} is taken for these too`)
 } finally {
   execFileSync(exe, ['stop'], { stdio: 'inherit' })
 }
