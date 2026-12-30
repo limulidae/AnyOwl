@@ -15,7 +15,7 @@ sudo systemctl start ssh
 server pat@127.0.0.1 true || { sudo journalctl -u ssh -n 20 --no-pager -o cat; sudo sshd -T | grep -i "allow\|deny\|pubkey\|authorizedkeys"; no "the server lets nobody in"; }
 
 server pat@127.0.0.1 "ANYOWL_FROM=$at/files sh $at/files/install.sh" > "$at/said"
-grep -q 'goes on when you sign out' "$at/said" || no "it does not say that it goes on"
+grep -q 'goes on when you sign out' "$at/said" || { server pat@127.0.0.1 'env | grep -i "xdg\|dbus"; ls -la /run/user/$(id -u); systemctl --user status | head -5; loginctl --no-ask-password enable-linger; loginctl user-status | head -5' || true; no "it does not say that it goes on"; }
 sleep 15 # systemd ends what a person started ten seconds after the last sign-out.
 pgrep -u pat -x anyowl >/dev/null || no "it stops when the person signs out"
 echo "ok   goes on when the person signs out"

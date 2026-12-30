@@ -287,6 +287,18 @@ func Install(self string) (string, error) {
 		return "", err
 	}
 	forgetOther()
+	stays := false
+	if _, err := os.Stat("/run/systemd/system"); err == nil && (Afar() || !HasScreen()) {
+		// It comes first: for a person who is not signed in, or whose way of signing in does not tell systemd, this is what starts their part of it.
+		if stays = linger(); stays {
+			for range 30 {
+				if hasSystemd() {
+					break
+				}
+				time.Sleep(100 * time.Millisecond)
+			}
+		}
+	}
 	if !hasSystemd() {
 		if err := Detach(self, "run"); err != nil {
 			return "", err
@@ -305,7 +317,7 @@ func Install(self string) (string, error) {
 	if HasScreen() && !Afar() {
 		return "is running, and starts when you sign in", nil
 	}
-	if linger() {
+	if stays {
 		return "is running. It goes on when you sign out, and starts with this computer", nil
 	}
 	return "is running, and starts when you sign in\nIt stops when you sign out. To prevent this, type once: sudo loginctl enable-linger " + strconv.Itoa(os.Getuid()), nil
@@ -326,7 +338,7 @@ func linger() bool {
 	if is() {
 		return true
 	}
-	if exec.Command("loginctl", "--no-ask-password", "enable-linger").Run() != nil || !is() {
+	if exec.Command("loginctl", "--no-ask-password", "enable-linger", strconv.Itoa(os.Getuid())).Run() != nil || !is() {
 		return false
 	}
 	_ = keep.WriteFile(lingers(), nil)
@@ -339,7 +351,7 @@ func unlinger() {
 		return
 	}
 	if others, err := filepath.Glob(filepath.Join(filepath.Dir(unit()), "*.wants", "*")); err == nil && len(others) == 0 {
-		_ = run("loginctl", "--no-ask-password", "disable-linger")
+		_ = run("loginctl", "--no-ask-password", "disable-linger", strconv.Itoa(os.Getuid()))
 	}
 }
 
