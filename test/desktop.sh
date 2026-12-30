@@ -21,9 +21,9 @@ tar -C "$at" -czf "$at/files.tgz" 0.1.1 0.1.2 -C "$PWD" install.sh
 
 case $system in
   ubuntu) image=https://cloud-images.ubuntu.com/releases/26.04/release/ubuntu-26.04-server-cloudimg-amd64.img
-    needs='DEBIAN_FRONTEND=noninteractive apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q ubuntu-desktop-minimal linux-image-generic gir1.2-atspi-2.0' ;;
+    needs='DEBIAN_FRONTEND=noninteractive apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q ubuntu-desktop-minimal linux-image-generic && snap install snap-store' ;;
   ubuntu24) image=https://cloud-images.ubuntu.com/releases/24.04/release/ubuntu-24.04-server-cloudimg-amd64.img
-    needs='DEBIAN_FRONTEND=noninteractive apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q ubuntu-desktop-minimal linux-image-generic' ;;
+    needs='DEBIAN_FRONTEND=noninteractive apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q ubuntu-desktop-minimal linux-image-generic && snap install snap-store' ;;
   debian) image=https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-amd64.qcow2
     needs='DEBIAN_FRONTEND=noninteractive apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q gnome-core gdm3 firefox-esr' ;;
   fedora) from=https://dl.fedoraproject.org/pub/fedora/linux/releases/
@@ -82,6 +82,7 @@ in_ 'gsettings set org.gnome.desktop.session idle-delay 0; gsettings set org.gno
 scp -q -i "$at/key" -P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$at/files.tgz" sam@127.0.0.1:
 in_ 'tar -xzf files.tgz; [ ! -e /usr/bin/dpkg ] || cp 0.1.2/anyowl-linux-amd64.deb Downloads/'
 set +e # From here on every step says itself what is wrong.
+in_ 'pkill -f "[g]nome-initial-setup"; pkill -f "[c]heck-new-release"; true' # Windows that greet a person the first time.
 say "sendkey esc"
 picture 1-desktop
 
