@@ -99,8 +99,9 @@ if [ "$system" != fedora ]; then
   sleep 60
   picture 2-software-centre
   in_ 'ps -u sam -o args= | grep -iE "snap-store|gnome-software|app-center" | grep -v grep | head -3' || true
-  if [ -n "${CLICK:-}" ]; then # x,y of its button for installing, seen on the picture before.
-    click "${CLICK%,*}" "${CLICK#*,}"; sleep 8; picture 2a-pressed
+  if [ -n "${CLICK:-}" ]; then # Its buttons for installing, as x,y x,y, seen on the picture before.
+    n=0
+    for c in $CLICK; do n=$((n + 1)); click "${c%,*}" "${c#*,}"; sleep 8; picture "2a-pressed-$n"; done
     type_ owl; say "sendkey ret"; sleep 25; picture 2b-installed
     if in_ test -x /usr/bin/anyowl; then ok "the software centre installs it"; else no "the software centre does not install it"; fi
   fi

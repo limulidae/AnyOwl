@@ -8,7 +8,7 @@ on:
         description: Which ones
         default: '["ubuntu", "ubuntu24", "debian", "fedora"]'
       click:
-        description: Where the software centre has its button, as x,y
+        description: Where the software centre has its buttons, as x,y x,y
       print:
         description: Write the pictures into the log
         type: boolean
