@@ -21,9 +21,9 @@ tar -C "$at" -czf "$at/files.tgz" 0.1.1 0.1.2 -C "$PWD" install.sh
 
 case $system in
   ubuntu) image=https://cloud-images.ubuntu.com/releases/26.04/release/ubuntu-26.04-server-cloudimg-amd64.img
-    needs='DEBIAN_FRONTEND=noninteractive apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q ubuntu-desktop-minimal linux-image-generic && snap install snap-store' ;;
+    needs='DEBIAN_FRONTEND=noninteractive apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q ubuntu-desktop-minimal linux-image-generic' ;;
   ubuntu24) image=https://cloud-images.ubuntu.com/releases/24.04/release/ubuntu-24.04-server-cloudimg-amd64.img
-    needs='DEBIAN_FRONTEND=noninteractive apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q ubuntu-desktop-minimal linux-image-generic && snap install snap-store' ;;
+    needs='DEBIAN_FRONTEND=noninteractive apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q ubuntu-desktop-minimal linux-image-generic' ;;
   debian) image=https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-amd64.qcow2
     needs='DEBIAN_FRONTEND=noninteractive apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q gnome-core gdm3 firefox-esr' ;;
   fedora) from=https://dl.fedoraproject.org/pub/fedora/linux/releases/
@@ -92,6 +92,8 @@ say "sendkey esc"
 picture 1-desktop
 
 if [ "$system" != fedora ]; then
+  # Ubuntu's own computers come with it.
+  case $system in ubuntu*) in_ 'sudo snap wait system seed.loaded; snap list snap-store >/dev/null 2>&1 || sudo snap install snap-store' 2>&1 | tail -2; sleep 5 ;; esac
   in_ 'snap list snap-store 2>/dev/null; xdg-mime query default application/vnd.debian.binary-package'
   there xdg-open /home/sam/Downloads/anyowl-linux-amd64.deb
   sleep 60
