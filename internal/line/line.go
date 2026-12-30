@@ -439,6 +439,11 @@ func (l *Lines) Serve(ctx context.Context, c Wire, id string) error {
 				continue
 			}
 			go func() { defer done(); l.answer(it, c, now, q) }()
+		case "soon":
+			var q desk.Question
+			if now, ok := l.k.App(id); ok && json.Unmarshal(raw, &q) == nil {
+				l.d.Soon(now, q)
+			}
 		case "stop":
 			if _, done, ok := w.begin(over, "stop "+m.ID); ok {
 				go func() { defer done(); l.d.Stop(id, m.ID) }()

@@ -97,6 +97,10 @@ class Program(unittest.TestCase):
         self.assertEqual("".join(words), "one two three four")
         self.assertEqual(ai.ask('<<say {"a": [1, 2]} >>', schema={"type": "object"}), {"a": [1, 2]})
         talk = ai.talk(system="Be kind")
+        left = ai.status()["left"]
+        talk.soon()
+        ai.soon(ai="ollama")
+        self.assertEqual(ai.status()["left"], left)
         talk.ask("I am Mei <<say Hi.>>")
         self.assertEqual("".join(talk.stream("Who am I? <<say Mei.>>")), "Mei.")
         self.assertTrue(talk.id.startswith("c_"))
@@ -176,6 +180,7 @@ class Site(unittest.IsolatedAsyncioTestCase):
         self.assertFalse((await site.status("mei"))["linked"])
         await self.link(site, "mei")
         ai = site.ai("mei")
+        await ai.soon()
         self.assertEqual(await ai.ask("<<say Green or black?>>"), "Green or black?")
         with self.assertRaises(OwlError) as e:
             await ai.ask("x", folder="/tmp")

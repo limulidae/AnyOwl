@@ -78,9 +78,22 @@ export class Answer {
 /** The part that is the same for a program and for a site. `send(question)` gives { events, stop }. */
 export class AI {
   #send
-  constructor(send) { this.#send = send }
+  #soon
+  #said = 0
+  constructor(send, soon) { this.#send = send; this.#soon = soon }
+
+  /** Say that the person began to write a question, with what you will ask it with, but for the text. The answer then begins sooner.
+   *  Nothing is asked or counted. Call it on every key if you like. */
+  soon(more = {}) {
+    if (Date.now() - this.#said < 5000) return
+    this.#said = Date.now()
+    const { signal, text, images, ...question } = more
+    // It is only a hint: an AnyOwl that does not know it, or does not run, is no reason to fail.
+    Promise.resolve(this.#soon?.(question)).catch(() => {})
+  }
 
   ask(text, more = {}) {
+    this.#said = 0
     const q = typeof text === 'string' ? { ...more, text } : { ...text }
     const { signal, ...question } = q
     const { events, stop } = this.#send(question)
@@ -97,6 +110,7 @@ export class AI {
   talk({ id, ...always } = {}) {
     const talk = {
       id,
+      soon: (more = {}) => this.soon({ ...always, ...more, ...(talk.id ? { after: talk.id } : { remember: true }) }),
       ask: (text, more = {}) => {
         const answer = this.ask(text, { ...always, ...more, ...(talk.id ? { after: talk.id } : { remember: true }) })
         answer.whole.then(e => { talk.id = e.conversation || talk.id }, e => { if (e.code === 'not_found') talk.id = undefined })

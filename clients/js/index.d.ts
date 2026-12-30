@@ -65,6 +65,8 @@ export interface Talk {
   /** The id of the conversation. It is set after the first answer. To continue the conversation later, use talk({ id }). */
   id?: string
   ask(text: string, more?: Question): Answer
+  /** Say that the person began to write. See AI.soon. */
+  soon(more?: Question): void
 }
 
 export interface AI {
@@ -72,6 +74,9 @@ export interface AI {
   ask(text: string, more?: Question): Answer
   ask(question: Question & { text: string }): Answer
   talk(always?: Question): Talk
+  /** Say that the person began to write a question, with the same fields that you will ask it with. Leave out the text. The answer then
+   *  begins sooner. Nothing is asked or counted, and you can call it on every key. */
+  soon(more?: Question): void
 }
 
 export interface Can { stream?: boolean; images?: boolean; web?: boolean; continue?: boolean; folders?: boolean; commands?: string[]; connected?: boolean }

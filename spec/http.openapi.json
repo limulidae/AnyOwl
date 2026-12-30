@@ -448,6 +448,36 @@
         }
       }
     },
+    "/v1/soon": {
+      "post": {
+        "operationId": "soon",
+        "summary": "Say that a question comes soon, so that its answer begins sooner. Nothing is asked or counted",
+        "security": [
+          {
+            "app": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "The fields of the question, without id, text and images"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Heard"
+          },
+          "default": {
+            "$ref": "#/components/responses/error"
+          }
+        }
+      }
+    },
     "/v1/stop": {
       "post": {
         "operationId": "stopAll",

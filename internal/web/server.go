@@ -124,6 +124,15 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /v1/status", s.app(s.status))
 	m.HandleFunc("POST /v1/ask", s.app(s.ask))
 	m.HandleFunc("GET /v1/ask/{id}", s.app(s.asked))
+	m.HandleFunc("POST /v1/soon", s.app(func(w http.ResponseWriter, r *http.Request, a keep.App) {
+		var q desk.Question
+		if err := read(w, r, bodyMost, &q); err != nil {
+			refuse(w, r, desk.BadRequest, err.Error())
+			return
+		}
+		s.d.Soon(a, q)
+		w.WriteHeader(http.StatusNoContent)
+	}))
 	m.HandleFunc("DELETE /v1/ask/{id}", s.app(func(w http.ResponseWriter, r *http.Request, a keep.App) {
 		give(w, 200, map[string]any{"stopped": s.d.Stop(a.ID, r.PathValue("id"))})
 	}))

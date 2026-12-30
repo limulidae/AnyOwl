@@ -113,6 +113,7 @@
         { "type": "object", "required": ["type", "token"], "properties": { "type": { "const": "linked" }, "token": { "type": "string", "minLength": 16, "maxLength": 500 } } },
         { "type": "object", "required": ["type"], "properties": { "type": { "enum": ["refused", "welcome", "ping", "bye"] } } },
         { "allOf": [{ "$ref": "#/$defs/question" }, { "type": "object", "required": ["type", "id"], "properties": { "type": { "const": "ask" } } }] },
+        { "type": "object", "required": ["type"], "properties": { "type": { "const": "soon" } } },
         { "type": "object", "required": ["type", "id"], "properties": { "type": { "enum": ["stop", "forget"] }, "id": { "type": "string" } } }
       ]
     }

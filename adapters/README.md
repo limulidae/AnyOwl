@@ -166,6 +166,14 @@ Until the question itself was said, nothing is lost. If the program says somethi
 
 `internal/ai/live_test.go` tests this with the real program. The most important test compares what the model receives in both ways: it must be the same, whatever the person set for themselves.
 
+### Opened before the question
+
+With `ahead`, AnyOwl opens the program a little before a question is likely: when an app says that the person began to write, and after an answer in a conversation. The program then waits at the point where it is given the question. It is one program to one question, as always, and is told nothing until then. At most two wait at a time, each for two minutes at most. If anything about the question is another than expected, that program is closed and a new one is opened.
+
+`read` lists the files that the program reads when it begins, in which a person signs in or changes a setting. If one of them changed since, the program is not used. `env` names the variable for the program's folder, `usual` is where it is under the person's folder, and `at` is a part of a JSON file that alone counts.
+
+Give it only to a program that asks no AI and no company for anything that counts before it has the question, and that begins its answer sooner this way. `internal/ai/ahead_test.go` tests both. An AnyOwl that does not know `ahead` opens the program when the question comes.
+
 ### Plan, account and money
 
 `account` is asked about once an hour, `usage` every few minutes while the page is open. Both are lists of questions that ask no model and cost nothing. Use only what the company offers for this: a command of its program, or an address in its API documentation. Never read a file with a sign-in.

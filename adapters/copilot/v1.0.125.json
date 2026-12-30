@@ -112,5 +112,8 @@
     { "when": { "type": "session.error" }, "is": "fail", "get": { "words": "data.message" } },
     { "when": { "type": "result", "exitCode": 0 }, "is": "done", "get": { "cached": "metrics.usage.cacheReadTokens", "since": "conversation" } }
   ],
+  "ahead": { "read": [
+    { "env": "COPILOT_HOME", "usual": ".copilot", "file": "config.json" }, { "env": "COPILOT_HOME", "usual": ".copilot", "file": "settings.json" }
+  ] },
   "kinds": { "view": "read", "glob": "read", "grep": "read", "create": "file", "edit": "file", "apply_patch": "file", "bash": "command", "powershell": "command", "web_fetch": "web", "web_search": "web" }
 }

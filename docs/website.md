@@ -62,6 +62,8 @@ async for words in owl.ai("mei").stream("Hello"):
 ```
 <!-- /tabs -->
 
+When a person begins to type, tell your server, and call `owl.ai('mei').soon()`, in Python `await owl.ai("mei").soon()`. Give it the same settings as the question. Then the AI's program is already open when the question comes, and the first word is there sooner. No AI is asked, and nothing is counted.
+
 ## 4. Show if the person's computer is ready
 
 `status` tells you what to show: the button, the chat, or "your computer is off". If you ask while the computer is off, the question waits for 75 seconds and then fails with `computer_off`.

@@ -130,6 +130,9 @@
     "else": { "type": "control_response", "response": { "subtype": "error", "request_id": "{{id}}", "error": "not supported" } },
     "stop": { "type": "control_request", "request_id": "stop", "request": { "subtype": "interrupt" } }
   },
+  "ahead": { "read": [
+    { "env": "CLAUDE_CONFIG_DIR", "usual": ".claude", "file": ".credentials.json" }, { "env": "CLAUDE_CONFIG_DIR", "usual": "", "file": ".claude.json", "at": "oauthAccount" }
+  ] },
   "kinds": {
     "Read": "read", "Grep": "read", "Glob": "read",
     "Edit": "file", "Write": "file", "NotebookEdit": "file",

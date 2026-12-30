@@ -48,6 +48,7 @@ type Spec struct {
 	Input     *Input            `json:"input,omitempty"`
 	Read      []Rule            `json:"read,omitempty"`
 	Live      *Live             `json:"live,omitempty"`     // A second way to ask it, taken where it can be: words come as they are written.
+	Ahead     *Ahead            `json:"ahead,omitempty"`    // It is worth opening before there is a question.
 	Report    *Report           `json:"report,omitempty"`   // Where a program writes how many tokens an answer took, when its lines do not say.
 	Mentions  bool              `json:"mentions,omitempty"` // It puts a file in the place of "@name" anywhere in a question, so no @ reaches it as one.
 	Forget    *Probe            `json:"forget,omitempty"`   // Run after a question whose conversation is not kept, where the program keeps it anyway.
@@ -424,6 +425,9 @@ func (s Spec) Valid() error {
 		}
 		if s.Live != nil {
 			s.Live.valid(no, check)
+		}
+		if s.Ahead != nil && slices.ContainsFunc(s.Ahead.Read, func(k Kept) bool { return k.Env == "" || k.File == "" }) {
+			no("ahead.read needs env and file")
 		}
 		for n, l := range s.Lists {
 			for _, a := range l {

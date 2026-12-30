@@ -423,6 +423,16 @@ class SiteAI:
         finally:
             await off()
 
+    async def soon(self, **more) -> None:
+        """Say that the person began to write a question, with what you will ask it with, but for the text. The answer then begins sooner.
+        Nothing is asked or counted."""
+        async with _Follow(self._site, self._account) as f:
+            if not f.now():
+                await f.news(max(0.05, self._site.delay))
+            here = f.now()
+            if here and here["status"].get("ready"):
+                await self._site._tell("to:" + here["key"], {**{k: v for k, v in more.items() if k not in ("text", "images")}, "type": "soon"})
+
     async def ask(self, text: str, **more) -> Any:
         """The whole answer: its text, or the value itself where a `schema` was given."""
         e: dict = {}

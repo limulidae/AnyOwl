@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -158,6 +159,8 @@ type Desk struct {
 	halted bool
 	queue  []chan struct{}
 	runs   map[string]*Run
+	setUp  map[string]bool      // The AIs whose program is being changed.
+	soon   map[string]time.Time // When an app last said that it will ask.
 	stops  map[string]time.Time // Stops that came before their question did.
 	total  int
 	wishes map[string]*Wish
@@ -168,7 +171,7 @@ type Desk struct {
 }
 
 func New(k *keep.Keeper, specs map[string][]ai.Spec) *Desk {
-	d := &Desk{k: k, busy: map[string]int{}, revs: make(chan struct{}), runs: map[string]*Run{}, stops: map[string]time.Time{}, wishes: map[string]*Wish{}}
+	d := &Desk{k: k, busy: map[string]int{}, revs: make(chan struct{}), runs: map[string]*Run{}, setUp: map[string]bool{}, soon: map[string]time.Time{}, stops: map[string]time.Time{}, wishes: map[string]*Wish{}}
 	d.Shelf = NewShelf(k, specs, d.Changed)
 	return d
 }
@@ -355,6 +358,7 @@ func (d *Desk) StopApp(app string) int {
 		r.mu.Unlock()
 	}
 	d.mu.Unlock()
+	d.shut(app, "")
 	for _, r := range mine {
 		r.cancel()
 	}
@@ -370,10 +374,8 @@ func (d *Desk) Halt() {
 	d.halted = true
 	d.mu.Unlock()
 	d.StopApp("")
-	for _, l := range d.Shelf.drivers {
-		if c, ok := l.(*ai.CLI); ok {
-			c.Rest(10 * time.Second)
-		}
+	if c := d.cli(); c != nil {
+		c.End(10 * time.Second)
 	}
 }
 
@@ -935,6 +937,7 @@ func (d *Desk) run(r *Run) Event {
 		got, bad = d.ask(r, now, id, folder, talk)
 		if bad != nil && bad.Code == ai.SignedOut {
 			d.Shelf.noteOut(id)
+			d.shut("", id)
 		}
 		if bad != nil && bad.Code == ai.Down && d.Shelf.spec(id).Way != "subscription" {
 			go d.Shelf.Look(context.WithoutCancel(r.ctx), id) // It may be gone. Asking it costs nothing.
@@ -994,7 +997,14 @@ func (d *Desk) run(r *Run) Event {
 	}
 	// Only a turn that was finished can be gone on from.
 	if q.Remember || talk != nil {
-		e.Conversation = d.remember(r, id, folder, got, talk)
+		if e.Conversation = d.remember(r, id, folder, got, talk); e.Conversation != "" {
+			// Windows removes no folder that a program is open in, and what works there may be done with it.
+			if folder == "" || runtime.GOOS != "windows" {
+				next := q
+				next.After = e.Conversation
+				go d.ready(now, next)
+			}
+		}
 	}
 	return e
 }
@@ -1037,27 +1047,21 @@ func (d *Desk) model(a keep.App, q Question, id string) string {
 	return model
 }
 
-func (d *Desk) ask(r *Run, a keep.App, id, folder string, talk *keep.Talk) (ai.Result, *ai.Trouble) {
-	q, spec, model := r.Q, d.Shelf.spec(id), d.model(a, r.Q, id)
+// job is a question as an AI is given it, and what puts its folders away.
+func (d *Desk) job(a keep.App, q Question, id, folder string, talk *keep.Talk) (ai.Job, func(), error) {
 	room, err := os.MkdirTemp(d.scratch(), "q-")
 	if err != nil {
-		return ai.Result{}, &ai.Trouble{Code: ai.Down, Words: err.Error()}
+		return ai.Job{}, nil, err
 	}
-	var gone <-chan struct{}
-	defer func() {
-		go func() {
-			if gone != nil {
-				<-gone
-			}
-			_ = os.RemoveAll(room)
-		}()
-	}()
+	clean := func() { _ = os.RemoveAll(room) }
 	empty, scratch := filepath.Join(room, "empty"), filepath.Join(room, "files")
 	if err := errors.Join(os.Mkdir(empty, 0o700), os.Mkdir(scratch, 0o700)); err != nil {
-		return ai.Result{}, &ai.Trouble{Code: ai.Down, Words: err.Error()}
+		clean()
+		return ai.Job{}, nil, err
 	}
 	job := ai.Job{
-		Commands: keep.CommandsNo, Effort: q.Effort, Folder: folder, Images: q.Images, Keep: q.Remember || talk != nil, Model: model,
+		App:      a.ID,
+		Commands: keep.CommandsNo, Effort: q.Effort, Folder: folder, Images: q.Images, Keep: q.Remember || talk != nil, Model: d.model(a, q, id),
 		Only: q.Only && q.Model != "",
 		Room: empty, Schema: string(q.Schema), Scratch: scratch, System: q.System, Text: q.Text, Web: q.Web, Write: q.Write,
 	}
@@ -1083,6 +1087,24 @@ func (d *Desk) ask(r *Run, a keep.App, id, folder string, talk *keep.Talk) (ai.R
 			job.System = talk.System
 		}
 	}
+	return job, clean, nil
+}
+
+func (d *Desk) ask(r *Run, a keep.App, id, folder string, talk *keep.Talk) (ai.Result, *ai.Trouble) {
+	q, spec, model := r.Q, d.Shelf.spec(id), d.model(a, r.Q, id)
+	job, clean, err := d.job(a, q, id, folder, talk)
+	if err != nil {
+		return ai.Result{}, &ai.Trouble{Code: ai.Down, Words: err.Error()}
+	}
+	var gone <-chan struct{}
+	defer func() {
+		go func() {
+			if gone != nil {
+				<-gone
+			}
+			clean()
+		}()
+	}()
 	began := false
 	begin := func(model string) {
 		if began {
@@ -1168,6 +1190,7 @@ func (d *Desk) small(ctx context.Context, id string, q Question, talk *keep.Talk
 	if bad != nil {
 		if bad.Code == ai.SignedOut {
 			d.Shelf.noteOut(id)
+			d.shut("", id)
 		}
 		if bad != nil && bad.Code == ai.Down && d.Shelf.spec(id).Way != "subscription" {
 			go d.Shelf.Look(context.WithoutCancel(r.ctx), id) // It may be gone. Asking it costs nothing.

@@ -107,5 +107,8 @@
     "forget": { "run": ["session", "delete", "--standalone", "{{session}}"] },
     "after": { "run": ["api", "session.update", "--standalone", "--param", "sessionID={{session}}", "--data", "{\"title\":\"{{name}}\",\"archived\":true}"] }
   },
+  "ahead": { "read": [
+    { "env": "XDG_DATA_HOME", "usual": ".local/share", "file": "opencode/auth.json" }, { "env": "XDG_CONFIG_HOME", "usual": ".config", "file": "opencode/opencode.json" }, { "env": "XDG_CONFIG_HOME", "usual": ".config", "file": "opencode/opencode.jsonc" }
+  ] },
   "kinds": { "read": "read", "glob": "read", "grep": "read", "edit": "file", "write": "file", "patch": "file", "shell": "command", "webfetch": "web", "websearch": "web" }
 }

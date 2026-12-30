@@ -15,6 +15,8 @@
 - **The page of each AI shows your plan as the company's own page does.** Its own program tells it: the account, every limit with how much is used and when it starts again, and what you used beyond the plan. Grok 2, GitHub Copilot, OpenCode and Ollama tell it now too. What only the company's page shows is said in a sentence, with a link. Only you see all that. No app gets it.
 - **With an API key you see your balance and what you spent,** where the company tells it: OpenRouter, DeepSeek, Moonshot, SiliconFlow, Novita, Vercel, Venice, Ollama Cloud, MiniMax, Together, DeepInfra and Baseten.
 - **Codex and OpenCode show their words while they are written.** Before, their answers appeared in one piece at the end. In a folder they still do. If one of your own Codex settings is in the way, the page says which.
+- **Answers begin sooner.** AnyOwl opens the AI's program while you still write, if the app says that you do, and after each answer in a conversation. The AI is not asked before you send your question, and nothing is counted. On battery, or when memory is short, it does not do so. For makers of apps: [`soon`](docs/program.md#a-quicker-first-word).
+- If you gave Codex an API key, AnyOwl no longer says that you are not signed in.
 - An answer is done at its last word. Before, it waited until the AI's program had closed.
 - A conversation with Copilot remembers everything, also after the second question.
 - If the limit of your plan is reached, the page says so, and when the AI can answer again.

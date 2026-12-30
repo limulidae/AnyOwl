@@ -2,7 +2,6 @@ package ai
 
 import (
 	"cmp"
-	"context"
 	"encoding/json"
 	"regexp"
 	"slices"
@@ -23,6 +22,7 @@ const again = 10 * time.Minute
 // talk is where the lines to a program are.
 type talk struct {
 	asked bool // From here on there is no other way.
+	ready bool // All that comes before the question was said.
 	fell  *Whole
 	left  []Line
 	line  Line
@@ -40,30 +40,26 @@ func (l Live) spec(s Spec) Spec {
 	return s
 }
 
-// live asks in that way, when the question, the program and the person's settings allow it. Without an answer the usual way is still open.
-func (c *CLI) live(ctx context.Context, h *held, set Set, job Job, hooks Hooks) (Result, *Trouble, bool) {
+// lives gives that way, when the question, the program and the person's settings allow it.
+func (c *CLI) lives(h *held, set Set, job Job) *Live {
 	l := h.spec.Live
 	if l == nil || !holds(l.If, job.on()) || !takes(l.Extra, set.Extra) {
-		return Result{}, nil, false
+		return nil
 	}
-	c.mu.Lock()
-	wait := time.Since(h.fell) < again
-	c.mu.Unlock()
-	if wait {
-		return Result{}, nil, false
-	}
-	now := *h
-	now.spec = l.spec(h.spec)
-	r := &run{c: c, h: &now, hooks: hooks, job: job, talk: &talk{left: l.Talk}, tried: map[string][2]string{}}
-	got, bad := r.run(ctx, set)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if r.talk.fell == nil || ctx.Err() != nil {
-		h.whole = nil
-		return got, bad, true
+	if time.Since(h.fell) < again {
+		return nil
 	}
-	h.fell, h.whole = time.Now(), r.talk.fell
-	return Result{}, nil, false
+	return l
+}
+
+// with has a question go that way.
+func (l *Live) with(r *run) *run {
+	now := *r.h
+	now.spec = l.spec(r.h.spec)
+	r.h, r.talk = &now, &talk{left: l.Talk}
+	return r
 }
 
 // takes tells whether all that the person added to the arguments is known there too.
@@ -80,6 +76,9 @@ func takes(known, extra []string) bool {
 func (r *run) next() {
 	t := r.talk
 	for t.open = nil; t.open == nil && len(t.left) > 0; {
+		if t.ready = t.left[0].Ask; t.ready && !r.given {
+			return
+		}
 		t.line, t.left = t.left[0], t.left[1:]
 		if !holds(t.line.If, r.on) {
 			continue
@@ -87,9 +86,7 @@ func (r *run) next() {
 		r.values["session"], r.values["answering"] = cmp.Or(r.got.Session, r.job.Resume), r.got.Model
 		if t.line.Ask {
 			t.asked = true
-			if r.got.Model != "" {
-				r.hooks.Began(r.got.Model)
-			}
+			r.began()
 		}
 		var v any
 		_ = json.Unmarshal(t.line.Say, &v)

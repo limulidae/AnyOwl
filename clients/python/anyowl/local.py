@@ -129,6 +129,7 @@ class AI:
             self._token = at.read_text("utf-8").strip() or None
         except OSError:
             self._token = None
+        self._said = -5.0
 
     def _call(self, method: str, path: str, body: Any = None, stream: bool = False, timeout: float | None = 60):
         c = http.client.HTTPConnection("127.0.0.1", self._port, timeout=timeout)
@@ -168,6 +169,7 @@ class AI:
 
     def events(self, text: str, **more) -> Iterator[dict]:
         """Everything that happens on the way to an answer. Leaving the loop early stops the question."""
+        self._said = -5.0
         q = {"id": str(uuid.uuid4()), **more, "text": text, "stream": True}
         seen, tries, over = 0, 0, False
         try:
@@ -204,6 +206,17 @@ class AI:
                     self.stop(q["id"])
                 except OwlError:
                     pass
+
+    def soon(self, **more) -> None:
+        """Say that the person began to write a question, with what you will ask it with, but for the text. The answer then begins sooner.
+        Nothing is asked or counted. Call it on every key if you like."""
+        if time.monotonic() - self._said < 5:
+            return
+        self._said = time.monotonic()
+        try:
+            self._call("POST", "/v1/soon", {k: v for k, v in more.items() if k not in ("text", "images")}, timeout=5)
+        except (OwlError, ValueError):
+            pass  # It is only a hint: an AnyOwl that does not know it, or does not run, is no reason to fail.
 
     def ask(self, text: str, **more) -> Any:
         """The whole answer: its text, or the value itself where a `schema` was given."""
@@ -257,6 +270,10 @@ class Talk:
             if e.code == "not_found":  # AnyOwl has forgotten it. The next question begins a new conversation.
                 self.id = None
             raise
+
+    def soon(self, **more) -> None:
+        """Say that the person began to write. See AI.soon."""
+        self._ai.soon(**self._more(more))
 
     def ask(self, text: str, **more) -> Any:
         for e in self._events(text, more):

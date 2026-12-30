@@ -253,6 +253,14 @@ export function owlSite({ app, about, needs, url, store = memoryStore(), bus = m
           } finally { off(); f.off(); ended() }
         })(),
       }
+    }, async question => {
+      const f = follow(account)
+      try {
+        await f.ask()
+        if (!f.now()) await f.news(Math.max(20, delay))
+        const l = f.now()
+        if (l?.status.ready) tell('to:' + l.key, { ...question, type: 'soon' })
+      } finally { f.off() }
     }),
 
     /** Stops a question by the `id` it was asked with, from anywhere: another request, or after this server was started anew. */

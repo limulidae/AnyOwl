@@ -156,6 +156,8 @@ var (
 )
 
 func (s *Server) runSetup(id string, c *exec.Cmd, what string, was ai.State) {
+	s.d.Changing(id, true)
+	defer s.d.Changing(id, false)
 	from, to := io.Pipe()
 	c.Stdout, c.Stderr = to, to
 	in, _ := c.StdinPipe() // Left open: a sign-in ends when it hears no more.
@@ -268,7 +270,9 @@ func (s *Server) window(w http.ResponseWriter, r *http.Request) {
 		bad(w, "request")
 		return
 	}
+	s.d.Changing(id, true)
 	if err := boot.Terminal(asLine(command), s.d.Shelf.Folders()); err != nil {
+		s.d.Changing(id, false)
 		bad(w, "no_screen")
 		return
 	}
@@ -278,6 +282,7 @@ func (s *Server) window(w http.ResponseWriter, r *http.Request) {
 	was := s.d.Shelf.State(id)
 	// The person is at it now. Look again for a while, so that the page follows by itself.
 	go func() {
+		defer s.d.Changing(id, false)
 		for range 100 {
 			time.Sleep(3 * time.Second)
 			if st := s.d.Shelf.Look(context.Background(), id); become(in.What, "", nil, was, st) == "" {

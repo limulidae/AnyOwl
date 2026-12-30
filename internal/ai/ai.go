@@ -17,6 +17,7 @@ import (
 
 // Job is one question as an AI is given it. The rights in it were decided by AnyOwl, not by the app.
 type Job struct {
+	App       string // Whose question it is.
 	Commands  string // One of keep.Commands*.
 	Connected bool   // Whether it may use the tools that the person connected to the AI, each use asked for.
 	Effort    string

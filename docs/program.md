@@ -77,6 +77,19 @@ except anyowl.OwlError as e:
 ```
 <!-- /tabs -->
 
+## A quicker first word
+
+An AI's program needs a moment to open. If a person types the question in your app, say so when they begin. AnyOwl then opens the program while they write. It asks no AI and counts nothing. Give the same settings as for the question. Within a `talk`, AnyOwl is ready for the next question by itself, so only the first one needs it.
+
+<!-- tabs -->
+```js Node
+input.addEventListener('input', () => talk.soon())         // on every key if you like
+```
+```python Python
+talk.soon()                                                # on every key if you like
+```
+<!-- /tabs -->
+
 ## Any other language
 
 AnyOwl uses plain HTTP and JSON. These are complete programs without a package. Each one summarizes a text file.

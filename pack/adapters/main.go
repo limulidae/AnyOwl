@@ -42,7 +42,7 @@ func main() {
 }
 
 // Words that AnyOwl 0.1.1 does not know, and can do without: it then does what it always did. Never put a word here that keeps an app from something.
-var extra = [][]string{{"account"}, {"catalogs"}, {"is"}, {"live"}, {"manage"}, {"program", "is"}, {"together"}, {"update", "newest"}}
+var extra = [][]string{{"account"}, {"ahead"}, {"catalogs"}, {"is"}, {"live"}, {"manage"}, {"program", "is"}, {"together"}, {"update", "newest"}}
 
 // AnyOwl 0.1.1 asks how much of a plan is used in a form of its own. It gets what it had.
 //

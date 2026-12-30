@@ -123,7 +123,7 @@ export async function connect({ app, about, needs, exe, keep = file(app), onAsk 
         }
       })(),
     }
-  })
+  }, question => call('POST', '/v1/soon', question, token))
   return Object.assign(ai, {
     /** What this app may do, and which AIs can answer it. */
     status: () => json('GET', '/v1/status', undefined, token),

@@ -465,6 +465,14 @@ func (a App) TokensToday() int64 {
 	return 0
 }
 
+// CountToday is how many questions it asked since then.
+func (a App) CountToday() int {
+	if a.Used.Day == today() {
+		return a.Used.Count
+	}
+	return 0
+}
+
 // Spend adds what an answer took.
 func (k *Keeper) Spend(id string, tokens int64) {
 	if tokens <= 0 {

@@ -28,7 +28,10 @@ type CLI struct {
 	mu    sync.Mutex
 	going map[string]<-chan struct{} // The conversations whose last program is still there.
 	known map[string]*held
-	still int // How many programs are.
+	over  bool           // Nothing more is opened ahead.
+	still int            // How many programs are.
+	waits []*waiting     // Those that have no question yet.
+	vain  map[string]int // How many were opened for an app since its last question.
 }
 
 // held is a program on this computer and the adapter that fits it.
@@ -478,7 +481,12 @@ func listen(command, env []string, ask Probe, values map[string]any, hear func(a
 type run struct {
 	asks    bool // It is asking the model for this answer, and not for something else.
 	c       *CLI
+	end     func()    // Ends it.
+	failed  error     // How the program ended.
+	give    chan gift // The question, for a program that is open.
+	given   bool
 	h       *held
+	heard   bool // It said something after it was given the question.
 	hooks   Hooks
 	in      io.WriteCloser
 	inner   context.Context
@@ -487,7 +495,10 @@ type run struct {
 	mu      sync.Mutex
 	on      map[string]bool
 	once    sync.Once
+	opened  chan struct{} // Closed when it was tried to open it.
 	p       *proc
+	set     Set
+	stopped chan struct{} // Closed when the program is gone, or nobody will end it.
 	told    chan struct{} // Closed when the answer is there.
 	talk    *talk         // Where it is spoken to line by line.
 	values  map[string]any
@@ -507,14 +518,21 @@ func (c *CLI) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks Hoo
 	if h.trouble != nil {
 		return Result{}, h.trouble
 	}
-	r := &run{c: c, h: h, hooks: hooks, job: job, tried: map[string][2]string{}}
+	r := c.new(h, job)
 	if t := r.able(); t != nil {
 		return Result{}, t
 	}
-	if got, bad, took := c.live(ctx, h, set, job, hooks); took {
-		return got, bad
+	if early := c.take(ctx, h, set, job); early != nil {
+		if got, bad, took := early.whole(ctx, h, set, job, hooks); took {
+			return got, bad
+		}
 	}
-	got, bad := r.run(ctx, set)
+	if l := c.lives(h, set, job); l != nil {
+		if got, bad, took := l.with(c.new(h, job)).whole(ctx, h, set, job, hooks); took {
+			return got, bad
+		}
+	}
+	got, bad, _ := r.whole(ctx, h, set, job, hooks)
 	if job.Folder == "" {
 		c.mu.Lock()
 		got.Whole = h.whole
@@ -523,32 +541,95 @@ func (c *CLI) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks Hoo
 	return got, bad
 }
 
-// run starts the program, asks it, and hears it out.
-func (r *run) run(ctx context.Context, set Set) (Result, *Trouble) {
-	c, h, job := r.c, r.h, r.job
-	r.told = make(chan struct{})
+func (c *CLI) new(h *held, job Job) *run {
+	none := Hooks{Began: func(string) {}, Did: func(string, string, bool) {}, May: func(context.Context, string, string) bool { return false }, Said: func(string) {}}
+	return &run{c: c, give: make(chan gift), h: h, hooks: none, job: job, opened: make(chan struct{}), told: make(chan struct{}), tried: map[string][2]string{}}
+}
+
+// whole opens the program, unless it is open, and asks it. Where the question never reached it, another way is still open.
+func (r *run) whole(ctx context.Context, h *held, set Set, job Job, hooks Hooks) (Result, *Trouble, bool) {
+	early := r.p != nil
+	if !early {
+		life, end := context.WithCancel(ctx)
+		r.end = end
+		if bad := r.open(life, set); bad != nil {
+			end()
+			if r.talk != nil && r.talk.fell != nil && ctx.Err() == nil {
+				r.c.fell(h, r.talk.fell)
+				return Result{}, nil, false
+			}
+			if ctx.Err() != nil {
+				bad = &Trouble{Stopped, ""}
+			}
+			return Result{}, bad, true
+		}
+	}
+	got, bad := r.ask(ctx, job, hooks)
+	switch {
+	case ctx.Err() != nil:
+	case r.talk != nil && r.talk.fell != nil:
+		r.c.fell(h, r.talk.fell)
+		return Result{}, nil, false
+	case early && bad != nil && !r.heard && bad.Code != Forgot:
+		return Result{}, nil, false // It had ended while it waited.
+	case r.talk != nil:
+		r.c.fell(h, nil)
+	}
+	return got, bad, true
+}
+
+// fell notes why a program had to be asked in the usual way, or that it did not.
+func (c *CLI) fell(h *held, why *Whole) {
 	c.mu.Lock()
-	before := c.going[h.spec.AI+" "+job.Resume]
+	defer c.mu.Unlock()
+	if h.whole = why; why != nil {
+		h.fell = time.Now()
+	}
+}
+
+// gift is the question, for a program that is open.
+type gift struct {
+	hooks Hooks
+	job   Job
+}
+
+// open starts the program, and says to it all that comes before the question. It lives until ctx ends, or by itself once it has answered.
+func (r *run) open(ctx context.Context, set Set) (bad *Trouble) {
+	c, h, job := r.c, r.h, r.job
+	defer close(r.opened)
+	gone, talk := make(chan struct{}), h.spec.AI+" "+job.Resume
+	c.mu.Lock()
+	before := c.going[talk]
+	c.still++
+	if job.Resume != "" {
+		c.goes(talk, gone)
+	} else {
+		before = nil
+	}
 	c.mu.Unlock()
-	if job.Resume != "" && before != nil { // Two programs at once would write into the same conversation.
+	r.got.Gone = gone
+	defer func() {
+		if bad != nil {
+			c.left(gone)
+		}
+	}()
+	if before != nil { // Two programs at once would write into the same conversation.
 		select {
 		case <-before:
 		case <-ctx.Done():
-			return Result{}, &Trouble{Stopped, ""}
+			return &Trouble{Stopped, ""}
 		}
 	}
 	mark := keep.Random(12)
 	env := c.environmentOf(h.spec, set, mark)
+	r.set = set
 	args, values, t := r.prepare(ctx, env, set)
 	if t != nil {
-		if ctx.Err() != nil {
-			t = &Trouble{Stopped, ""}
-		}
-		return Result{}, t
+		return t
 	}
 	env = append(env, h.spec.env(values)...)
 	if !r.look(ctx, env, values) {
-		return Result{}, &Trouble{Forgot, h.spec.Name + " no longer has this conversation"}
+		return &Trouble{Forgot, h.spec.Name + " no longer has this conversation"}
 	}
 	dir := job.Folder
 	if dir == "" {
@@ -556,26 +637,20 @@ func (r *run) run(ctx context.Context, set Set) (Result, *Trouble) {
 	}
 	values["dir"] = dir
 	r.values = values
-	var whole io.Reader
-	if h.spec.Input.Text != "" {
-		whole = strings.NewReader(words(filled(h.spec.Input.Text, values)))
-	}
-	p, in, out, err := begin(h.command, args, env, dir, mark, whole)
+	p, in, out, err := begin(h.command, args, env, dir, mark, nil)
 	if err != nil {
 		if r.talk != nil {
 			r.talk.fell = &Whole{Words: err.Error()}
 		}
-		return Result{}, &Trouble{Down, err.Error()}
+		return &Trouble{Down, err.Error()}
 	}
 	r.p, r.in = p, in
-	inner, end := context.WithCancel(ctx)
-	defer end()
-	r.inner = inner
-	stopped := make(chan struct{})
+	r.inner = ctx
+	r.stopped = make(chan struct{})
 	go func() {
-		defer close(stopped)
+		defer close(r.stopped)
 		select {
-		case <-inner.Done():
+		case <-ctx.Done():
 		case <-r.told:
 		case <-p.done:
 		}
@@ -585,39 +660,39 @@ func (r *run) run(ctx context.Context, set Set) (Result, *Trouble) {
 			r.quit()
 		}
 	}()
-	for _, l := range h.spec.Input.Lines {
-		r.say(l, values)
-	}
-	var slow <-chan time.Time
-	if r.talk != nil {
-		slow = time.After(lively)
-		r.next()
-	}
-	if in != nil && !h.spec.Input.Open {
-		_ = in.Close()
-	}
-	gone := c.leave()
-	r.got.Gone = gone
-	var failed error
 	go func() {
-		r.listen(out, slow)
-		failed = p.wait()
+		r.listen(out)
+		r.failed = p.wait()
 		r.count(words(values["report"]))
 		r.tell()
-		if kept := job.Keep && h.spec.Can.Continue; !kept && h.spec.Forget != nil {
+		kept := job.Keep && h.spec.Can.Continue
+		switch {
+		case !r.given && job.Resume != "": // Nothing was added to it.
+		case h.spec.Forget != nil && (!kept || !r.given):
 			r.aside(*h.spec.Forget, env)
-		} else if kept && job.Resume == "" && h.spec.after != nil {
+		case kept && job.Resume == "" && h.spec.after != nil:
 			r.aside(*h.spec.after, env)
 		}
 		c.left(gone)
 	}()
+	return nil
+}
+
+// ask gives an open program its question, and waits for the answer.
+func (r *run) ask(ctx context.Context, job Job, hooks Hooks) (Result, *Trouble) {
+	defer context.AfterFunc(ctx, r.end)()
+	select {
+	case r.give <- gift{hooks, job}:
+	case <-r.told:
+	}
 	<-r.told
+	defer r.end()
 	if ctx.Err() != nil {
-		<-stopped
+		<-r.stopped
 		return r.got, &Trouble{Stopped, ""}
 	}
 	if r.talk != nil && !r.talk.asked && !r.done && r.talk.fell == nil {
-		r.talk.fell = &Whole{Words: keep.Clip(cmp.Or(strings.TrimSpace(p.stderr.String()), "it ended before it was asked"), 300)}
+		r.talk.fell = &Whole{Words: keep.Clip(cmp.Or(strings.TrimSpace(r.p.stderr.String()), "it ended before it was asked"), 300)}
 	}
 	if r.bad != nil {
 		if r.written.Len() == 0 && r.gone(r.bad.Words) {
@@ -626,9 +701,9 @@ func (r *run) run(ctx context.Context, set Set) (Result, *Trouble) {
 		return r.got, r.bad
 	}
 	if !r.done {
-		said := strings.TrimSpace(p.stderr.String())
-		if said == "" && failed != nil {
-			said = failed.Error()
+		said := strings.TrimSpace(r.p.stderr.String())
+		if said == "" && r.failed != nil {
+			said = r.failed.Error()
 		}
 		if r.gone(said) {
 			return r.got, &Trouble{Forgot, keep.Clip(strings.Join(strings.Fields(said), " "), 300)}
@@ -644,6 +719,47 @@ func (r *run) run(ctx context.Context, set Set) (Result, *Trouble) {
 	return r.got, nil
 }
 
+// asked gives the question to the program, all but what was said before.
+func (r *run) asked(g gift) {
+	r.given, r.hooks = true, g.hooks
+	r.job.Before, r.job.Images, r.job.Text = g.job.Before, g.job.Images, g.job.Text
+	r.values["text"], r.values["images"] = r.text(), r.images()
+	if r.talk != nil {
+		if r.talk.ready {
+			r.next()
+		}
+		return
+	}
+	r.began()
+	for _, l := range r.h.spec.Input.Lines {
+		r.say(l, r.values)
+	}
+	whole := words(filled(r.h.spec.Input.Text, r.values))
+	go func() { // It may say much before it reads, and then nobody would hear it.
+		if whole != "" {
+			_, _ = io.WriteString(r.in, whole)
+		}
+		if !r.h.spec.Input.Open {
+			_ = r.in.Close()
+		}
+	}()
+}
+
+// began tells which model took the question, once it has it.
+func (r *run) began() {
+	if r.got.Model != "" && r.given && (r.talk == nil || r.talk.asked) {
+		r.hooks.Began(r.got.Model)
+	}
+}
+
+// goes notes the program that is with a conversation. The next one waits for its end.
+func (c *CLI) goes(talk string, gone <-chan struct{}) {
+	if c.going == nil {
+		c.going = map[string]<-chan struct{}{}
+	}
+	c.going[talk] = gone
+}
+
 // tell ends the wait for the answer, once: at its last word, or when the program is gone without one. From then on nothing of it changes.
 func (r *run) tell() {
 	r.once.Do(func() {
@@ -653,24 +769,14 @@ func (r *run) tell() {
 		}
 		if r.got.Session != "" {
 			r.c.mu.Lock()
-			if r.c.going == nil {
-				r.c.going = map[string]<-chan struct{}{}
-			}
-			r.c.going[r.h.spec.AI+" "+r.got.Session] = r.got.Gone
+			r.c.goes(r.h.spec.AI+" "+r.got.Session, r.got.Gone)
 			r.c.mu.Unlock()
 		}
 		close(r.told)
 	})
 }
 
-// leave notes that a program is still there, or that what it left is.
-func (c *CLI) leave() chan struct{} {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.still++
-	return make(chan struct{})
-}
-
+// left notes that a program is gone, and all that it left is put away.
 func (c *CLI) left(gone chan struct{}) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -696,7 +802,12 @@ func (c *CLI) Rest(most time.Duration) {
 }
 
 // listen hears a program out, to the end of its last line.
-func (r *run) listen(out io.Reader, slow <-chan time.Time) {
+func (r *run) listen(out io.Reader) {
+	var slow <-chan time.Time
+	if r.talk != nil {
+		slow = time.After(lively)
+		r.next()
+	}
 	said := make(chan []byte)
 	go func() {
 		defer close(said)
@@ -718,6 +829,7 @@ func (r *run) listen(out io.Reader, slow <-chan time.Time) {
 				return
 			}
 			var v any
+			r.heard = r.heard || r.given
 			if r.done || r.bad != nil || json.Unmarshal(line, &v) != nil {
 				continue
 			}
@@ -732,8 +844,10 @@ func (r *run) listen(out io.Reader, slow <-chan time.Time) {
 			if r.done && r.bad == nil && r.h.spec.Report == nil {
 				r.tell()
 			}
+		case g := <-r.give:
+			r.asked(g)
 		case <-slow:
-			if slow = nil; !r.talk.asked {
+			if slow = nil; !r.talk.asked && !r.talk.ready {
 				r.fall(Whole{Words: "it took too long"})
 			}
 		}
@@ -895,9 +1009,9 @@ func (job Job) on() map[string]bool {
 // prepare writes the files a question needs and puts its arguments together.
 func (r *run) prepare(ctx context.Context, env []string, set Set) ([]string, map[string]any, *Trouble) {
 	job, spec := r.job, r.h.spec
-	told, text := plain(instruction(job)), plain(job.Text)
+	told := plain(instruction(job))
 	if spec.Mentions {
-		told, text = mention.ReplaceAllString(told, "$1@\u2060"), mention.ReplaceAllString(text, "$1@\u2060")
+		told = mention.ReplaceAllString(told, "$1@\u2060")
 	}
 	r.on = job.on()
 	r.on["instruction"], r.on["long"] = told != "", len(told) > 12_000
@@ -906,25 +1020,13 @@ func (r *run) prepare(ctx context.Context, env []string, set Set) ([]string, map
 		listed = spec.Connected.list(env)
 	}
 	r.on["connected"], r.on["listed"] = job.Connected, listed != ""
-	images := []any{}
-	for _, i := range job.Images {
-		if spec.Input.Image != nil {
-			b, err := fill(spec.Input.Image, map[string]any{"data": i.Data, "type": i.Type})
-			if err != nil {
-				return nil, nil, &Trouble{Down, err.Error()}
-			}
-			var v any
-			_ = json.Unmarshal(b, &v)
-			images = append(images, v)
-		}
-	}
 	shut := []any{}
 	for _, s := range job.Shut {
 		shut = append(shut, s)
 	}
 	values := map[string]any{
-		"closing": closing, "effort": job.Effort, "folder": job.Folder, "images": images, "instruction": told, "instructionToml": toml(told),
-		"model": job.Model, "name": keep.Name, "random": keep.Random(24), "report": filepath.Join(job.Scratch, "report.json"), "scratch": job.Scratch, "session": job.Resume, "shut": shut, "text": r.c.uncalled(text, spec, set), "uuid": keep.UUID(),
+		"closing": closing, "effort": job.Effort, "folder": job.Folder, "instruction": told, "instructionToml": toml(told),
+		"model": job.Model, "name": keep.Name, "random": keep.Random(24), "report": filepath.Join(job.Scratch, "report.json"), "scratch": job.Scratch, "session": job.Resume, "shut": shut, "uuid": keep.UUID(),
 	}
 	real := r.h.command[len(r.h.command)-1]
 	if p, err := filepath.EvalSymlinks(real); err == nil {
@@ -994,6 +1096,30 @@ func (r *run) prepare(ctx context.Context, env []string, set Set) ([]string, map
 		}
 	}
 	return args, values, nil
+}
+
+// text is what the person wrote, as this program may be given it.
+func (r *run) text() string {
+	text := plain(r.job.Text)
+	if r.h.spec.Mentions {
+		text = mention.ReplaceAllString(text, "$1@\u2060")
+	}
+	return r.c.uncalled(text, r.h.spec, r.set)
+}
+
+func (r *run) images() []any {
+	out := []any{}
+	for _, i := range r.job.Images {
+		if r.h.spec.Input.Image == nil {
+			break
+		}
+		if b, err := fill(r.h.spec.Input.Image, map[string]any{"data": i.Data, "type": i.Type}); err == nil {
+			var v any
+			_ = json.Unmarshal(b, &v)
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 func flat(l []any) (out []string) {
@@ -1130,9 +1256,7 @@ func (r *run) hear(rule Rule, line any) {
 		case "model":
 			if m := words(get("id")); m != "" && r.got.Model == "" {
 				r.got.Model = m
-				if r.talk == nil || r.talk.asked { // It says which one it will be before it is asked.
-					r.hooks.Began(m)
-				}
+				r.began()
 			}
 		case "tools":
 			// It says itself what it was given. More than that, and the lock did not close: it is ended before it has said a word.

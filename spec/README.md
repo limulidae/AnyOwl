@@ -67,6 +67,18 @@ The lower one of the two counts: what the person allowed the app, and what the q
 
 In a folder, the AI cannot read files that usually hold keys or passwords, such as `.env`, `*.pem`, `id_rsa` and `credentials.json`. This is always so, and an app cannot change it. There are two exceptions: a command that the person allows after `ask`, and `yes`, where commands can read everything.
 
+## Saying that a question comes
+
+An AI's program needs a moment to open, from a third of a second to two seconds. If your app says a little earlier that a question comes, that moment is over when the person has written it. Send `POST /v1/soon`, or `soon` over the WebSocket, when the person begins to write. Give the same fields that you will ask with, such as `system`, `after` or `remember`, but no `text`.
+
+- It is only a hint. There is no answer to it: HTTP gives 204, and the WebSocket nothing. An owl that does not know it answers 404 or stays silent, and every question works without it.
+- No AI is asked. It does not count as a question, and the person does not see it as one.
+- The owl decides whether it opens a program. It keeps few of them, and for two minutes at most. On a battery, or if the computer is short of memory, it opens none.
+- If the question then has other fields, the opened program is not used.
+- You can send it again while the person writes. Every five seconds is enough.
+- After an answer in a conversation you do not need it. The owl then expects the next question by itself. Only for a conversation in a folder on Windows it waits for your hint, because Windows does not remove a folder in which a program is open.
+- `POST /v1/stop` also closes what was opened.
+
 ## Being answered
 
 The owl sends events. Each event has the question's `id` and a number `n` that goes up by one. The last event is always `done` or `error`.
@@ -158,6 +170,7 @@ With `"stream": true`, you get one event per line (`application/x-ndjson`), as t
 | | |
 | --- | --- |
 | `GET /v1/status` | `ready`, `paused`, `left` (questions left today), `rights` (the permissions; with `share`, the percentage of the plan this app may use, and `tokens`, the number of tokens per day, if the person set them), `ai` |
+| `POST /v1/soon` | Say that a question comes soon: see [Saying that a question comes](#saying-that-a-question-comes) |
 | `GET /v1/ask/{id}?stream=1&seen=4` | Get a question that was asked before |
 | `DELETE /v1/ask/{id}` | Stop the question. The response comes when nothing of it runs any more. A stop that arrives before its question also works. |
 | `POST /v1/stop` | Stop all questions of this app |
@@ -245,6 +258,7 @@ owl    ▶ { "type": "done", "id": "q1", "n": 3, "text": "Hello!", … }
 | The site sends | |
 | --- | --- |
 | `ask` | A question. `id` is required. |
+| `soon` | A question comes soon. The fields of `ask`, without `id` and `text`: see [Saying that a question comes](#saying-that-a-question-comes). |
 | `stop` | `{ "id" }` Stop the question. Its last event is `error` with `stopped`. If the connection is lost at that moment, send `stop` after the next `welcome`. You do not need to ask again before that. A `stop` for a question that never came gets no answer. If the question comes later, it is stopped. |
 | `forget` | `{ "id" }` Delete a conversation |
 | `ping` | The owl answers with `pong` |

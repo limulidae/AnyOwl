@@ -70,6 +70,13 @@ test('a program brings AnyOwl along, asks the person once, and is answered', asy
   assert.deepEqual(whole.used, { in: 90, out: 10 })
 
   const talk = ai.talk({ system: 'Be kind' })
+  // That a question comes is no question. An AnyOwl that does not know it is no reason to fail, and nor is one that is gone.
+  const left = (await ai.status()).left
+  talk.soon()
+  talk.soon({ model: 'x' })
+  assert.equal((await fetch(base + '/v1/soon', { method: 'POST', headers: { Authorization: 'Bearer ' + await keep.get() }, body: '{"ai":"ollama"}' })).status, 204)
+  assert.equal((await fetch(base + '/v1/soon', { method: 'POST', body: '{}' })).status, 401)
+  assert.equal((await ai.status()).left, left)
   await talk.ask('I am Mei <<say Hi.>>')
   await talk.ask('Who am I? <<say Mei.>>')
   assert.match(talk.id, /^c_/)
@@ -146,6 +153,7 @@ test('a site is answered by the person\'s own computer, through a broken line to
   const l = await link(s, 'mei')
   await assert.rejects(person('POST', '/ui/knock', { site: l.site, code: l.code }), /site_code/)
   const ai = s.ai('mei')
+  ai.soon()
   assert.equal(await ai.ask('<<say Green or black?>>'), 'Green or black?')
   await assert.rejects(ai.ask('x', { folder: '/tmp' }), { code: 'not_allowed' })
   let words = ''

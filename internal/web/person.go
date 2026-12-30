@@ -778,6 +778,7 @@ func (s *Server) changeAI(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	s.d.Changing(id, false)
 	s.d.Shelf.Look(r.Context(), id)
 	w.WriteHeader(http.StatusNoContent)
 }
