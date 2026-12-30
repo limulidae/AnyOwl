@@ -759,7 +759,7 @@ func renew(way, program, version string, by []string) error {
 			r.Code = web.RenewAdmin
 		}
 	} else if err == nil && way == boot.ByBrew {
-		r.Code = web.RenewSame
+		r.Code, r.Said = web.RenewSame, ""
 	}
 	return p.Note(r)
 }
