@@ -7,6 +7,7 @@ no() { echo "NOT  $*"; [ ! -e "$at/said" ] || cat "$at/said"; exit 1; }
 at=$(mktemp -d)
 TARGETS=linux/$(go env GOARCH) sh pack/build.sh 0.1.2 >/dev/null; mv dist "$at/files"; cp install.sh "$at/files/"; chmod -R a+rX "$at"
 server() { ssh -o LogLevel=ERROR -i "$at/key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$@"; }
+sudo sed -i "\|/home/runner|d" /etc/environment # GitHub gives everyone there its own folder.
 sudo useradd -m -s /bin/bash pat
 ssh-keygen -q -t ed25519 -N '' -f "$at/key"
 sudo install -d -o pat -m 700 /home/pat/.ssh; sudo install -o pat -m 600 "$at/key.pub" /home/pat/.ssh/authorized_keys
