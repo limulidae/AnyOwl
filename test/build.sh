@@ -31,7 +31,6 @@ if line; then no "it does not start"; fi
 is "$was"; echo "ok   code that does not start: the one from before goes on"
 git -C "$ANYOWL_REPO" revert --no-edit HEAD >/dev/null
 # Without Go on the PATH it gets one of its own.
-none=$(echo "$PATH" | tr ':' '\n' | while read -r p; do [ -x "$p/go" ] || printf '%s:' "$p"; done)
-if [ -d /usr/local/go ]; then sudo mv /usr/local/go /usr/local/go-away; fi
-PATH=${none%:} line; is "$(newest)"; [ -x "${XDG_CACHE_HOME:-$HOME/.cache}/anyowl-build/go/bin/go" ] || no "Go was there"; echo "ok   without Go"
+for g in $(echo "$PATH" | tr ':' '\n' | sed 's/$/\/go/') /usr/local/go/bin/go; do if [ -x "$g" ] && [ ! -d "$g" ]; then sudo mv "$g" "$g-away"; fi; done
+line; is "$(newest)"; [ -x "${XDG_CACHE_HOME:-$HOME/.cache}/anyowl-build/go/bin/go" ] || no "Go was there"; echo "ok   without Go"
 sh install.sh; is "$(curl -fsSL https://api.github.com/repos/limulidae/AnyOwl/releases/latest | sed -n 's/.*"tag_name": "v\(.*\)".*/\1/p')"; echo "ok   and back to the version that is out"
