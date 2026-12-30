@@ -8,7 +8,7 @@ set -u
 if [ "${1:-}" = in ]; then
   set -eu
   step=$2
-  sam() { su - sam -s /bin/sh -c "export XDG_RUNTIME_DIR=$run ANYOWL_NO_BROWSER=1 ANYOWL_FROM=${from:-}; PATH=\$PATH:~/.local/bin; $1"; }
+  sam() { su - sam -s /bin/sh -c "export XDG_RUNTIME_DIR=$run ANYOWL_NO_BROWSER=1 ANYOWL_FROM=${from:-}; PATH=\$PATH:\$HOME/.local/bin; $1"; }
   systemd() { [ -d /run/systemd/system ]; }
   until_() { what=$1 n=60; shift; while ! "$@" >/dev/null 2>&1; do n=$((n - 1)); [ $n -gt 0 ] || { echo "$what"; exit 1; }; sleep 0.5; done; }
   runs() { sam "anyowl status" | grep "$1 runs at "; }
@@ -93,7 +93,7 @@ try() {
   docker build -q -t "$name" - >"$at/$name.log" 2>&1 <<END || { cat "$at/$name.log"; echo "NOT  $image: the system itself could not be made"; return 1; }
 FROM $image
 RUN $needs
-RUN (useradd -m -u 1000 sam || adduser -D -u 1000 sam) && rm -f /etc/nologin /run/nologin
+RUN userdel -r ubuntu 2>/dev/null; rm -f /etc/systemd/system/systemd-logind.service; (useradd -m -u 1000 sam || adduser -D -u 1000 sam) && rm -f /etc/nologin /run/nologin
 STOPSIGNAL SIGRTMIN+3
 CMD exec $first
 END

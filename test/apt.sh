@@ -20,7 +20,7 @@ done
 newest() { rm -rf $at/latest/download && cp -r "$at/download/v$1" $at/latest/download; }
 newest 0.1.1
 (cd $at && exec python3 -m http.server 8124 --bind 127.0.0.1 >/dev/null 2>&1) &
-trap 'kill $!' EXIT
+trap "kill $!" EXIT
 
 # The package as 0.1.0 and 0.1.1 brought it out: another address, and a source that stays.
 arch=$(dpkg --print-architecture)
@@ -30,7 +30,8 @@ echo /etc/apt/sources.list.d/anyowl.sources > /tmp/older/DEBIAN/conffiles
 sed -i 's/^Version: .*/Version: 0.1.0/' /tmp/older/DEBIAN/control
 dpkg-deb --root-owner-group --build /tmp/older $at/older.deb >/dev/null
 
-for system in ubuntu:22.04 ubuntu:24.04 ubuntu:26.04 debian:12 debian:13 debian:testing; do
+takes() {
+  system=$1
   docker run --rm --network host -v $at:/apt:ro $system sh -euc '
     quiet() { apt-get update 2>&1 | tee /tmp/said | grep -q 127.0.0.1:8124; if grep -E "^(W|E|N):" /tmp/said; then exit 1; fi; }
     get() { apt-get install -y -qq --no-install-recommends "$@" >/tmp/said 2>&1 || { cat /tmp/said; exit 1; }; }
@@ -46,7 +47,10 @@ for system in ubuntu:22.04 ubuntu:24.04 ubuntu:26.04 debian:12 debian:13 debian:
     [ ! -e /etc/apt/sources.list.d/anyowl.sources ]
     if apt-get update 2>&1 | tee /tmp/said | grep -E "^(W|E|N):|127.0.0.1"; then exit 1; fi' || no "$system: from an older package to this one, or removing it"
   ok "$system takes it, trusts its list, goes from an older package to this one, and is quiet after it was removed"
-done
+}
+pids=
+for system in ubuntu:22.04 ubuntu:24.04 ubuntu:26.04 debian:12 debian:13 debian:testing; do takes $system & pids="$pids $!"; done
+for p in $pids; do wait "$p"; done
 
 mkdir -p "$HOME/.local/share"
 sudo -E apt-get install -y -qq "$at/download/v0.1.1/anyowl-linux-$arch.deb" >/dev/null
