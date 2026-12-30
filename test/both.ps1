@@ -47,7 +47,7 @@ function Page($exe) {
 }
 function Pause($exe) { Page $exe; Invoke-RestMethod "$base/ui/settings" -Method Patch -Headers $head -Body '{"paused":true}' | Out-Null }
 function Kept($exe) { Page $exe; if (-not (Invoke-RestMethod "$base/ui/state?rev=-1" -Headers $head).settings.paused) { throw 'what the person chose is gone' } }
-function Clean {
+function Sweep {
   Listed | ForEach-Object { Msi /x $_.PSChildName /qn }
   Get-AppxPackage AnyOwl.Test | ForEach-Object { Remove-AppxPackage $_.PackageFullName }
   Get-Process anyowl* -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1
@@ -67,7 +67,7 @@ Step 'only for me, and then a company gives it out for everyone: at the next sig
   Kept "$all\anyowl.exe"; Button
 }
 Step 'for everyone, and then in silence without saying for whom, as WinGet does: it says so, and puts no second one there' {
-  Clean
+  Sweep
   Msi /i $old ALLUSERS=1 /qb-!
   try { Msi /i $new /qn; $did = $true } catch { if ("$_" -notmatch 'already installed for everyone') { throw } }
   if ($did) { throw 'it was installed' }
@@ -76,7 +76,7 @@ Step 'for everyone, and then in silence without saying for whom, as WinGet does:
   if (@(Listed).Count -ne 1 -or @(Listed)[0].DisplayVersion -ne '0.1.1') { throw 'there is not one' }
 }
 Step 'only for me, and then from the Microsoft Store: when that one is opened, it is the only one, with what I chose' {
-  Clean
+  Sweep
   Msi /i $old /qn; Until 'it runs' { (Status "$mine\anyowl.exe") -match ' runs at ' }; Pause "$mine\anyowl.exe"
   Store dist\newer; Open-Store
   Until 'the one from the Store runs' { "$(Runs)" -match 'WindowsApps' -and "$(Runs)" -notmatch 'Programs' -and (Status $alias) -match 'AnyOwl 0\.1\.1 runs at ' }
@@ -95,7 +95,7 @@ Step 'and so does the line for PowerShell' {
   Gone-Mine
 }
 Step 'an older one from the Store and a newer one for everyone: the newer one runs' {
-  Clean
+  Sweep
   Store dist; Open-Store; Until 'the old one runs' { (Status $alias) -match 'AnyOwl 0\.1\.0 runs at ' }
   Msi /i $new ALLUSERS=1 /qn
   Start-Process "$all\anyowlw.exe" run
@@ -108,6 +108,6 @@ Step 'when the one from the Store goes, websites open the other' {
   if (Test-Path "$env:LOCALAPPDATA\Microsoft\WindowsApps\$family") { throw 'the folder by which the .msi knows it is left' }
   Button
 }
-Clean
+Sweep
 if ((Runs) -or (Test-Path $all) -or @(Listed).Count) { $failed = $true; 'NOT  nothing is left'; State }
 if ($failed) { exit 1 }

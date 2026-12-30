@@ -50,7 +50,11 @@ function Listed { @('HKCU', 'HKLM' | ForEach-Object { Get-ItemProperty "${_}:\$l
 Add-Type -Namespace Win -Name Nt -MemberDefinition '[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr h);'
 function Hang { Get-Process anyowlw | ForEach-Object { [Win.Nt]::NtSuspendProcess($_.Handle) | Out-Null } }
 # As a virus scanner or a backup does: with Read others may still read the file, with None they may not.
-function Hold($file, $share, $seconds) { Start-Process pwsh -WindowStyle Hidden -ArgumentList "-NoProfile -Command `"`$f = [IO.File]::Open('$file', 'Open', 'Read', '$share'); Start-Sleep $seconds`""; Start-Sleep 2 }
+function Hold($file, $share, $seconds) {
+  $held = "$env:TEMP\held"; Remove-Item $held -ErrorAction SilentlyContinue
+  Start-Process pwsh -WindowStyle Hidden -ArgumentList "-NoProfile -Command `"`$f = [IO.File]::Open('$file', 'Open', 'Read', '$share'); Set-Content '$held' 1; Start-Sleep $seconds`""
+  Until 'the file is held' { Test-Path $held }
+}
 function Running($here) { "$(& "$here\anyowl.exe" status 2>&1)" -match ' runs at ' -and (Get-Process anyowlw -ErrorAction SilentlyContinue | Where-Object Path -eq "$here\anyowlw.exe") }
 function AtSignIn($root) { $k = Get-Item "${root}:\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue; if ($k) { $k.GetValue('anyowl') } }
 function Is($here, $root, $other, $is) {
