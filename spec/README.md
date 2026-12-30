@@ -6,6 +6,7 @@ With this protocol, any app can get answers from the AI that a person already ha
 - `http.openapi.json`: the local HTTP interface, for code generators
 - `messages.schema.json`: every message and event, as JSON Schema
 - `errors.json`: every error, what it means and what to do
+- `apps.md`: the list with which a repository offers its apps for installation
 - `cases/`: test conversations that every implementation must handle correctly
 
 There are two sides. The **owl** is a program on a person's computer, such as AnyOwl. It runs the person's AIs and makes sure that each app does only what the person allowed. The **app** asks questions. It never learns which account, key or sign-in is behind an answer.
