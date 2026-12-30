@@ -52,6 +52,12 @@ pids=
 for system in ubuntu:22.04 ubuntu:24.04 ubuntu:26.04 debian:12 debian:13 debian:testing; do takes $system & pids="$pids $!"; done
 for p in $pids; do wait "$p"; done
 
+sudo apt-get install -y -qq --no-install-recommends appstream desktop-file-utils >/dev/null 2>&1
+dpkg-deb -x $at/download/v0.1.1/anyowl-linux-$arch.deb /tmp/looked
+appstreamcli validate --no-net /tmp/looked/usr/share/metainfo/*.xml || no "the software centre does not understand what it is"
+desktop-file-validate /tmp/looked/usr/share/applications/anyowl.desktop || no "the desktop does not understand what it is"
+ok "the software centre and the desktop understand what it is"
+
 mkdir -p "$HOME/.local/share"
 sudo -E apt-get install -y -qq "$at/download/v0.1.1/anyowl-linux-$arch.deb" >/dev/null
 [ "$(command -v anyowl)" = /usr/bin/anyowl ] || no "is not where APT puts programs"
