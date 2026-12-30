@@ -66,12 +66,14 @@ Step 'only for me, and then a company gives it out for everyone: at the next sig
   if (@(Listed).Count -ne 1) { throw 'Windows lists it twice' }
   Kept "$all\anyowl.exe"; Button
 }
-Step 'for everyone, and then in silence without saying for whom, as WinGet does: it stays for everyone' {
+Step 'for everyone, and then in silence without saying for whom, as WinGet does: it says so, and puts no second one there' {
   Clean
-  Msi /i $old ALLUSERS=1 /qb-!; Msi /i $new /qn
+  Msi /i $old ALLUSERS=1 /qb-!
+  try { Msi /i $new /qn; $did = $true } catch { if ("$_" -notmatch 'already installed for everyone') { throw } }
+  if ($did) { throw 'it was installed' }
   Gone-Mine
+  Msi /i $new ALLUSERS=1 /qn
   if (@(Listed).Count -ne 1 -or @(Listed)[0].DisplayVersion -ne '0.1.1') { throw 'there is not one' }
-  if (-not (Test-Path "$all\anyowl.exe")) { throw 'it is not for everyone' }
 }
 Step 'only for me, and then from the Microsoft Store: when that one is opened, it is the only one, with what I chose' {
   Clean

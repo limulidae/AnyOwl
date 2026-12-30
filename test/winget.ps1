@@ -62,12 +62,12 @@ try {
     Offer dist/winget-was
     Ask source add --name test --arg https://localhost:8443/api --type Microsoft.Rest --accept-source-agreements | Out-Null
     $yes = '--accept-package-agreements', '--accept-source-agreements'
-    foreach ($way in 'WinGet', 'the .msi', 'the .msi for everyone') {
+    foreach ($way in 'WinGet', 'the .msi') {
       Step "installed by $way, it is brought up to date by WinGet, and stays the only one" {
-        $at = if ($way -match 'everyone') { "$env:ProgramFiles\AnyOwl" } else { "$env:LOCALAPPDATA\Programs\AnyOwl" }
+        $at = "$env:LOCALAPPDATA\Programs\AnyOwl"
         Offer dist/winget-was
         if ($way -eq 'WinGet') { Ask install limulidae.AnyOwl @yes | Out-Null } else {
-          $p = Start-Process msiexec -PassThru -ArgumentList "/i `"$PWD\dist\AnyOwl-x64.msi`" /qb-! $(if ($way -match 'everyone') { 'ALLUSERS=1' })"; $null = $p.Handle; if (-not $p.WaitForExit(120000) -or $p.ExitCode) { throw "msiexec: $($p.ExitCode)" }
+          $p = Start-Process msiexec -PassThru -ArgumentList "/i `"$PWD\dist\AnyOwl-x64.msi`" /qn"; $null = $p.Handle; if (-not $p.WaitForExit(120000) -or $p.ExitCode) { throw "msiexec: $($p.ExitCode)" }
         }
         Offer dist/winget-was dist/winget
         if ("$(Ask upgrade)" -notmatch 'limulidae\.AnyOwl\s+0\.1\.0\s+0\.1\.1') { throw 'WinGet does not see that there is a newer one' }
@@ -76,6 +76,13 @@ try {
         Ask uninstall limulidae.AnyOwl | Out-Null
         if (Test-Path "$at\anyowl.exe") { throw 'it is not taken out' }
       }
+    }
+    Step 'where it is for everyone, WinGet does not put a second one beside it' {
+      $p = Start-Process msiexec -PassThru -ArgumentList "/i `"$PWD\dist\AnyOwl-x64.msi`" /qb-! ALLUSERS=1"; $null = $p.Handle; if (-not $p.WaitForExit(120000) -or $p.ExitCode) { throw "msiexec: $($p.ExitCode)" }
+      try { Ask upgrade --all @yes | Out-Null; $did = $true } catch { }
+      if ($did -or (Test-Path "$env:LOCALAPPDATA\Programs\AnyOwl")) { throw 'it put one there' }
+      if ("$(& "$env:ProgramFiles\AnyOwl\anyowl.exe" status 2>&1)" -notmatch ' runs at ') { throw 'the one for everyone no longer runs' }
+      Ask uninstall limulidae.AnyOwl | Out-Null
     }
     Stop-Process $source -Force; Ask source reset --force | Out-Null
   }

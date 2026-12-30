@@ -74,7 +74,6 @@
     <CustomAction Id="Open" FileRef="quiet" ExeCommand="open" Impersonate="yes" Return="asyncNoWait" />
     <CustomAction Id="Start" FileRef="quiet" ExeCommand="run" Impersonate="yes" Return="asyncNoWait" />
     <InstallExecuteSequence>
-      <FindRelatedProducts After="SetALLUSERS" />
       <Custom Action="Close" Before="InstallInitialize" Condition="NOT Installed" />
       <Custom Action="Again" OnExit="error" Condition="WIX_UPGRADE_DETECTED" />
       <Custom Action="Stop" After="InstallInitialize" Condition="REMOVE = &quot;ALL&quot;" />
@@ -83,12 +82,13 @@
       <Custom Action="Start" After="InstallFinalize" Condition="NOT Installed AND UILevel &lt; 4 AND (ALLUSERS &lt;&gt; 1 OR UILevel &gt;= 3)" />
     </InstallExecuteSequence>
 
-    <!-- An update goes where the last version is, without asking again, and also in silence. WinGet cannot tell the two apart: Windows lists
-         your own copy where it lists everyone's. -->
+    <!-- An update goes where the last version is, without asking again. In silence the one who asks for it has to say so: Windows settles the
+         folder before this file has a word, and a copy for everyone must not lie in the folder of one person. -->
     <Property Id="EVERYONES">
       <RegistrySearch Root="HKLM" Key="Software\AnyOwl" Name="Product" Type="raw" />
     </Property>
-    <SetProperty Id="ALLUSERS" Value="1" After="AppSearch" Sequence="both" Condition="EVERYONES" />
+    <SetProperty Id="ALLUSERS" Value="1" After="AppSearch" Sequence="ui" Condition="EVERYONES" />
+    <Launch Condition="Installed OR ALLUSERS = 1 OR NOT EVERYONES" Message="AnyOwl is already installed for everyone on this computer. Press Update on its page, or open the newer file yourself." />
 
     <!-- The AnyOwl from the Microsoft Store is brought up to date by Windows. A copy of your own beside it would only be in its way. -->
     <Property Id="STORES">
