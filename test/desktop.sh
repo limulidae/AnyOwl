@@ -111,6 +111,10 @@ if [ "$system" != line ]; then
   there sh -c 'xdg-open /home/sam/Downloads/anyowl-linux-*'
   sleep 60
   picture 2-software-centre
+  if [ "${PRINT:-}" = true ]; then # When it does not come: what is there for such a file, and what does it say?
+    in_ 'grep -l "x-rpm\|debian.binary" /usr/share/applications/*.desktop; rpm -qa 2>/dev/null | grep -i "discover\|packagekit\|gnome-software\|dnf5daemon"; journalctl --user --no-pager -o cat -n 40; sudo journalctl --no-pager -o cat -n 25 -u packagekit -u dnf5daemon-server; sudo ausearch -m avc -ts recent 2>/dev/null | tail -5'
+    sleep 100; picture 2-later
+  fi
   in_ 'ps -u sam -o args= | grep -iE "snap-store|gnome-software|app-center|discover" | grep -v grep | head -3' || true
   if [ -n "${CLICK:-}" ]; then # Its buttons for installing, as x,y x,y, seen on the picture before.
     n=0

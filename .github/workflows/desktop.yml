@@ -36,6 +36,7 @@ jobs:
         env:
           SYSTEM: ${{ matrix.system }}
           CLICK: ${{ inputs.click }}
+          PRINT: ${{ inputs.print }}
       - if: always() && inputs.print
         run: |
           for f in /tmp/pictures/*.jpg; do base64 -w 60000 "$f" | sed "s#^#PICTURE $(basename "$f") #"; done
