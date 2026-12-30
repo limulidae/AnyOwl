@@ -62,8 +62,9 @@
          folder; the one from the Microsoft Store is another. No window shows. -->
     <SetProperty Id="WixQuietExecCmdLine" Before="Close" Sequence="execute" Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command &quot;function Owls { Get-Process anyowl, anyowlw -ErrorAction SilentlyContinue | Where-Object { $_.Path -match '\\(Programs|Program Files)\\AnyOwl\\anyowlw?.exe$' } }; Owls | Select-Object -First 1 | ForEach-Object { $p = Start-Process $_.Path stop -PassThru -WindowStyle Hidden; $null = $p.WaitForExit(15000) }; for ($i = 0; $i -lt 12 -and (Owls); $i++) { Start-Sleep -Milliseconds 250 }; Owls | Stop-Process -Force -ErrorAction SilentlyContinue; for ($i = 0; $i -lt 40 -and (Owls); $i++) { Start-Sleep -Milliseconds 250 }&quot;" />
     <CustomAction Id="Close" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec" Execute="immediate" Return="ignore" />
-    <!-- When it does not work, Windows puts the old AnyOwl back, and this lets it go on. -->
-    <CustomAction Id="Again" Directory="Here" ExeCommand="&quot;[Here]anyowlw.exe&quot; start" Execute="rollback" Impersonate="yes" Return="ignore" />
+    <!-- When it does not work, Windows puts the old AnyOwl back. Once that is done, it goes on. -->
+    <CustomAction Id="Again" Directory="System64Folder" Impersonate="yes" Return="asyncNoWait"
+      ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;for ($i = 0; $i -lt 240 -and (Test-Path HKLM:\Software\Microsoft\Windows\CurrentVersion\Installer\InProgress); $i++) { Start-Sleep -Milliseconds 500 }; $env:LOCALAPPDATA + '\Programs\AnyOwl\anyowlw.exe', ($env:ProgramW6432 + '\AnyOwl\anyowlw.exe') | Where-Object { Test-Path $_ } | Select-Object -Last 1 | ForEach-Object { Start-Process $_ start }&quot;" />
     <!-- Before the files go, AnyOwl ends: your own copy when it is told to, and everyone's for all who are signed in. -->
     <CustomAction Id="Stop" FileRef="quiet" ExeCommand="stop" Execute="deferred" Impersonate="yes" Return="ignore" />
     <CustomAction Id="StopAll" Directory="System64Folder" Execute="deferred" Impersonate="no" Return="ignore"
@@ -74,7 +75,7 @@
     <CustomAction Id="Start" FileRef="quiet" ExeCommand="run" Impersonate="yes" Return="asyncNoWait" />
     <InstallExecuteSequence>
       <Custom Action="Close" Before="InstallInitialize" Condition="NOT Installed" />
-      <Custom Action="Again" Before="RemoveExistingProducts" Condition="WIX_UPGRADE_DETECTED" />
+      <Custom Action="Again" OnExit="error" Condition="WIX_UPGRADE_DETECTED" />
       <Custom Action="Stop" After="InstallInitialize" Condition="REMOVE = &quot;ALL&quot;" />
       <Custom Action="StopAll" After="Stop" Condition="ALLUSERS = 1" />
       <Custom Action="Open" After="InstallFinalize" Condition="NOT Installed AND UILevel &gt;= 4" />

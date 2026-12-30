@@ -37,6 +37,27 @@
     for ($i = 0; $i -lt 80 -and ((Running) -or -not (Free)); $i++) { Start-Sleep -Milliseconds 250 }
     if (Running) { Say 'It does not close. Windows may still install the new one.' Yellow } else { Done 'It is closed. Your settings and connections stay.' }
   }
+  # Which programs have a file of AnyOwl open, by Windows' own list.
+  function Holders {
+    try {
+      Add-Type -Namespace AnyOwl -Name Files -ErrorAction Stop -MemberDefinition @'
+[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct Info { public int Id; public long Began; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)] public string Name; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)] public string Service; public int Kind; public uint State; public uint Session; [MarshalAs(UnmanagedType.Bool)] public bool Restart; }
+[DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)] static extern int RmStartSession(out uint s, int zero, System.Text.StringBuilder key);
+[DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)] static extern int RmRegisterResources(uint s, uint n, string[] files, uint a, IntPtr b, uint c, IntPtr d);
+[DllImport("rstrtmgr.dll")] static extern int RmGetList(uint s, out uint all, ref uint n, [In, Out] Info[] list, ref uint why);
+[DllImport("rstrtmgr.dll")] static extern int RmEndSession(uint s);
+public static string[] Held(string[] files) {
+  uint s, all, n = 20, why = 0; var list = new Info[20]; var names = new System.Collections.Generic.List<string>();
+  if (RmStartSession(out s, 0, new System.Text.StringBuilder(64)) != 0) return names.ToArray();
+  try { if (RmRegisterResources(s, (uint)files.Length, files, 0, IntPtr.Zero, 0, IntPtr.Zero) == 0 && RmGetList(s, out all, ref n, list, ref why) == 0) for (int i = 0; i < n; i++) names.Add(list[i].Name + " (" + list[i].Id + ")"); }
+  finally { RmEndSession(s); }
+  return names.ToArray();
+}
+'@
+    } catch { if (-not ('AnyOwl.Files' -as [type])) { return } }
+    $files = @(Get-ChildItem $to -File -ErrorAction SilentlyContinue | ForEach-Object FullName)
+    if ($files) { [AnyOwl.Files]::Held([string[]]$files) }
+  }
   function Get-File($name, $at) {
     if ($from -notlike 'https://*') { Copy-Item (Join-Path $from $name) $at; return }
     $r = [Net.WebRequest]::Create("$from/$name").GetResponse()
@@ -83,15 +104,18 @@
     Say $(if ($all) { 'Installing it for everyone on this computer. Windows asks for an administrator...' } else { 'Installing it for you...' })
     $log = Join-Path $tmp 'log.txt'
     $how = if ($all) { 'ALLUSERS=1 /qb-!' } else { '/qn' }
+    $held = ''
     foreach ($try in 1, 2) {
       # Only the installer is waited for, and not the AnyOwl that it starts.
       $p = Start-Process msiexec.exe -PassThru -ArgumentList "/i `"$msi`" $how /norestart /l*v `"$log`""
       $null = $p.Handle # Without this, there is no exit code.
       $p.WaitForExit()
       $code = $p.ExitCode
-      if ($code -notin 1603, 1618 -or $try -eq 2) { break }
+      if ($code -notin 1603, 1618) { break }
       # Something held a file, or Windows was installing something else.
-      Say 'Something was in the way. Trying once more...' Yellow
+      $held = @(Holders) -join ', '
+      if ($try -eq 2) { break }
+      Say "$(if ($held) { "$held uses a file of AnyOwl." } else { 'Something was in the way.' }) Trying once more..." Yellow
       Start-Sleep 5; Close-It
     }
     if ($code -notin 0, 3010) {
@@ -103,7 +127,8 @@
       Say 'AnyOwl was not installed.' Red
       Say "Windows says: $why ($code) $more".TrimEnd()
       if ($still) { Say "AnyOwl $still is still here and works as before." }
-      if (Test-Path $kept) { Say "The full log: $kept" }
+      if ($held) { Say "This program uses a file of AnyOwl: $held" }
+      if (Test-Path $kept) { Add-Content $kept "AnyOwl: exit code $code. Uses a file of AnyOwl: $(if ($held) { $held } else { 'nothing that Windows knows of' })"; Say "The full log: $kept" }
       Say 'Please tell us, with that log: https://github.com/limulidae/AnyOwl/issues'
       throw "AnyOwl was not installed ($code)."
     }
