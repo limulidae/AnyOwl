@@ -2,7 +2,10 @@
 $ErrorActionPreference = 'Stop'
 if (-not $env:CI) { throw 'this is for a computer that may be thrown away' }
 $env:ANYOWL_NO_BROWSER = '1'
+$env:ANYOWL_OWL = '1'
 $failed = $false
+# How many owls are beside the clock.
+function Owls { [int]@(powershell -NoProfile -ExecutionPolicy Bypass -File test\tray.ps1 count)[0] }
 function Step($name, $do) {
   try { $note = & $do; "ok   $name"; if ($note) { "     $($note -join "`n     ")" } } catch { $script:failed = $true; "NOT  ${name}: $_" }
 }
@@ -31,6 +34,7 @@ Step 'is opened from the list of apps, and runs' {
   Start-Process "shell:AppsFolder\$family!AnyOwl"
   Until 'it runs' { "$(cmd /c "`"$alias`" status 2>&1")" -match ' runs at ' }
 }
+Step 'its owl is beside the clock' { Until 'there is one' { (Owls) -eq 1 } }
 Step 'what it starts writes where the person sees it' {
   if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { return 'not tried: this Windows has no WinGet' } # GitHub's Windows 11 on ARM.
   $page = (& $alias page)[0] -split '/#ticket='
@@ -66,6 +70,7 @@ Step 'Windows starts it at sign-in' {
 Step 'is brought up to date while it runs, and goes on' {
   Add-AppxPackage (Get-ChildItem dist\newer\*.msixbundle).FullName -ForceUpdateFromAnyVersion -DeferRegistrationWhenPackagesAreInUse:$false
   Until 'the new one runs' { "$(cmd /c "`"$alias`" status 2>&1")" -match 'AnyOwl 0\.1\.1 runs at ' } 90
+  Until 'there is one owl, that of the new one' { (Owls) -eq 1 }
 }
 Step 'is removed by Windows, while it runs' {
   Get-AppxPackage AnyOwl.Test | Remove-AppxPackage
@@ -73,4 +78,5 @@ Step 'is removed by Windows, while it runs' {
     throw "$_`nalias: $(Test-Path $alias), package: $((Get-AppxPackage AnyOwl.Test).PackageFullName), $(Get-Process anyowl* | ForEach-Object { "$($_.Id) $($_.Path) there: $(Test-Path $_.Path)" })"
   }
 }
+Step 'its owl went with it' { Until 'there is none' { (Owls) -eq 0 } }
 if ($failed) { exit 1 }
