@@ -113,6 +113,7 @@ Step 'when the one from the Store goes, websites open the other' {
 # The setup that AnyOwl had before the .msi put this into the same folder, and wrote its own line into Windows' list.
 function Former {
   Start-Process msiexec -Wait -ArgumentList "/a $old TARGETDIR=`"$env:TEMP\former`" /qn"
+  if (Test-Path "$mine\anyowl.exe") { & "$mine\anyowl.exe" stop | Out-Null; Until 'it has ended' { -not (Runs) } }
   New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\Programs\anyowl" | Out-Null
   Get-ChildItem -Recurse "$env:TEMP\former" -Include anyowl.exe, anyowlw.exe | Copy-Item -Destination "$env:LOCALAPPDATA\Programs\anyowl"
   & "$env:LOCALAPPDATA\Programs\anyowl\anyowl.exe" install | Out-Null

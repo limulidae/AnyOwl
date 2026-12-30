@@ -24,6 +24,8 @@
         <!-- HKMU is this person's part of the registry, or everyone's. The folder goes the same way by itself. -->
         <Component>
           <File Id="quiet" Source="$(Files)\anyowlw.exe" KeyPath="yes" />
+          <!-- Also when the folder was there before: AnyOwl's former setup made it. Only an empty one goes. -->
+          <RemoveFolder Id="Here" On="uninstall" />
           <RegistryValue Root="HKMU" Key="Software\AnyOwl" Name="Product" Type="string" Value="[ProductCode]" />
           <RegistryValue Root="HKMU" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="anyowl" Type="string" Value="&quot;[#quiet]&quot; run" />
           <RegistryKey Root="HKMU" Key="Software\Classes\anyowl">
