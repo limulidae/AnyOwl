@@ -11,11 +11,11 @@ const press = how => () => call('POST', '/ui/renew', { seen: how === 'seen' })
 // newerCard is what there is to say, on whatever page the person is. The line without a step is only for the first page and the settings.
 function newerCard(quiet) {
   const r = S.renew
-  if (S.renewed) return h('section', { class: 'card won on', key: 'newer' }, h('span', { class: 'nest happy' }, owl('happy')),
+  if (S.renewed) return h('section', { class: 'card won on newer done', key: 'newer', role: 'status' }, h('span', { class: 'nest happy' }, owl('happy')),
     h('div', {}, h('h1', {}, t('newer.done', { version: S.renewed })), h('p', {}, t('newer.kept'))),
     h('div', { class: 'actions' }, pressing('newer', t('done'), press('seen'), 'main')))
   if (!r) return null
-  if (r.code) return h('section', { class: 'card newer', key: 'newer', role: 'status' }, h('h2', {}, t('newer.not', { version: r.version })),
+  if (r.code) return h('section', { class: 'card newer not', key: 'newer', role: 'status' }, h('h2', {}, t('newer.not', { version: r.version })),
     h('p', {}, t('newer.' + r.code), gap(), t('newer.old', { version: S.version })), r.said && h('pre', {}, r.said),
     h('div', { class: 'actions' }, pressing('newer', t('setup.again'), press(), 'main'), button(t('newer.later'), () => act('seen', press('seen')), 'quiet')))
   if (r.step) return updating(r)
@@ -29,7 +29,7 @@ function newerCard(quiet) {
 function updating(r) {
   const at = away ? 2 : r.step === 'put' ? 1 : 0
   const step = (n, words, more) => h('li', { class: at > n ? 'done' : at === n ? 'now' : '' }, h('span', { class: 'mark' }, at > n ? icon('check') : at === n ? h('span', { class: 'spin' }) : null), h('span', { class: 'words' }, words), at === n && more)
-  return h('section', { class: 'card newer', key: 'newer', role: 'status' }, h('span', { class: 'nest busy' }, owl('busy')),
+  return h('section', { class: 'card newer now', key: 'newer', role: 'status' }, h('span', { class: 'nest busy' }, owl('busy')),
     h('h1', {}, t('newer.now', { version: r.version })), h('p', { class: 'lead' }, t(r.step === 'waits' ? 'newer.waits' : 'newer.keeps')),
     h('ol', { class: 'steps' },
       r.way !== 'brew' && step(0, t('newer.get'), [h('span', { class: 'bar', fill: r.done + '%' }), h('small', {}, r.done + '%')]),

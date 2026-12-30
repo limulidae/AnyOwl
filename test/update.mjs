@@ -2,7 +2,7 @@
 // with a key that is made up, and what GitHub gives out comes from this computer. It changes the account it runs in, so it is for a computer
 // that may be thrown away. node test/update.mjs, or on a Mac: node test/update.mjs brew
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { homedir, tmpdir } from 'node:os'
@@ -44,6 +44,11 @@ const note = dir => {
 const news = note(out), file = win ? `AnyOwl-${process.arch}.msi` : `anyowl-${os}-${arch}.tar.gz`, there = `/v${next}/${file}`
 make(was)
 
+// An AI for the question that is on its way when the button is pressed.
+run('go', ['build', '-o', join(out, 'standin.exe'), './test/standin'])
+const ai = spawn(join(out, 'standin.exe'), ['127.0.0.1:11434', 'How long', '<<wait 6>> <<say Six seconds.>>'], { stdio: 'inherit', env: { ...process.env, MODELS: 'gemma-small' } })
+process.on('exit', () => ai.kill())
+
 const tap = 'anyowl/newer'
 const cask = (version, zip) => {
   const f = join(run('brew', ['--repository', tap]).trim(), 'Casks', 'anyowl.rb')
@@ -79,9 +84,10 @@ const [address, ticket] = run(exe, ['page']).split('\n')[0].split('/#ticket=')
 base = address
 key = (await ask('POST', '/ui/enter', { ticket }, {})).key
 assert.equal((await state()).version, was)
-const app = await ask('POST', '/ui/apps', { name: 'Notes' })
+const app = await ask('POST', '/ui/apps', { name: 'Notes' }), its = { Authorization: 'Bearer ' + app.token }
 await ask('PATCH', '/ui/ai/claude', { model: 'sonnet' })
-await ask('PATCH', '/ui/settings', { paused: true, noWords: true })
+await ask('PATCH', '/ui/settings', { noWords: true, moveOn: true })
+await until('the AI is ready', async () => (await state()).ai.find(a => a.id === 'ollama').ready)
 
 assert.equal((await ask('POST', '/ui/adapters', {})).owl, false)
 assert.equal((await state()).renew, null)
@@ -135,16 +141,22 @@ if (!brew) {
   cask(next, join(out, 'AnyOwl-Mac.zip'))
 }
 
+// AnyOwl runs, an app is connected, and its question is on its way.
+const answer = ask('POST', '/v1/ask', { text: 'How long does it take?', ai: 'ollama' }, its).catch(e => ({ text: e.message }))
+await until('the question is on its way', async () => (await state()).going.length)
 const began = Date.now()
 await press()
 await press() // Pressed twice, it is done once.
+assert.equal((await answer).text, 'Six seconds.')
+ok('lets the question that is on its way come to its end first')
 const now = await settled()
 assert.deepEqual([now.version, now.renewed, now.renew], [next, next, null])
 assert.equal(version(), 'anyowl ' + next)
 ok(`is updated by one press, in ${Math.round((Date.now() - began) / 1000)} s, and says that ${next} runs`)
-assert.deepEqual([now.settings.paused, now.settings.noWords, now.ai.find(a => a.id === 'claude').model, now.apps.map(a => a.name)], [true, true, 'sonnet', ['Notes']])
-assert.equal((await ask('GET', '/v1/status', null, { Authorization: 'Bearer ' + app.token })).paused, true)
-ok('keeps the settings and the app, and the page stays signed in')
+assert.deepEqual([now.settings.moveOn, now.settings.noWords, now.ai.find(a => a.id === 'claude').model, now.apps.map(a => a.name)], [true, true, 'sonnet', ['Notes']])
+await until('the AI is ready again', async () => (await state()).ai.find(a => a.id === 'ollama').ready)
+assert.equal((await ask('POST', '/v1/ask', { text: 'How long does it take?', ai: 'ollama' }, its)).text, 'Six seconds.')
+ok('keeps the settings and the app, which gets its next answer with the key that it had, and the page stays signed in')
 await press({ seen: true })
 assert.equal((await state()).renewed, '')
 if (win) {

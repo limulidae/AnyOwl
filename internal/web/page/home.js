@@ -72,6 +72,7 @@ function home() {
   const [head, lead] = headline(mine, good, news, asked, looking)
   return h('div', { class: 'home' },
     won && S.apps.some(a => a.id === won) ? wonCard() : h('div', { class: 'say', role: 'status', key: 'say' }, h('h1', {}, head), away ? wake() : lead && h('p', { class: 'lead' + (asked ? ' one' : '') }, lead)),
+    !away && !S.renewed && S.renew && !S.renew.code && newerCard(true),
     !mine.length && !searched.length && !S.apps.length && !asleep ? h('section', { class: 'hub start', key: 'start' },
       h('div', { class: 'nest ' + mood }, owl(mood)), looking ? null : addWays())
     : h('section', { class: 'hub' + (asleep ? ' asleep' : ''), key: 'hub', inert: away },
@@ -86,7 +87,6 @@ function home() {
         S.apps.map(appCard),
         !S.apps.length && good.length > 0 && h('div', { class: 'slot', key: 'slot' }, h('p', {}, t('slot.words')), pressing('demo', t('demo.try'), tryDemo, 'main')),
         (good.length > 0 || S.apps.length > 0) && h('button', { class: 'quiet small add', key: 'add', onclick: addApp }, icon('plus'), t('new.title')))),
-    !away && !S.renewed && S.renew && !S.renew.code && newerCard(true),
     h('p', { class: 'foot promise' }, icon('shield'), t('home.promise')))
 }
 
