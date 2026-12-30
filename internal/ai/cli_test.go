@@ -187,7 +187,7 @@ func (b *bench) there(path string) bool { _, err := os.Stat(path); return err ==
 
 func (b *bench) run(job Job, h Hooks) (Result, *Trouble) {
 	b.t.Helper()
-	ctx, end := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, end := context.WithTimeout(context.Background(), 2*time.Minute) // The first start of a program on a busy Windows alone can take one.
 	defer end()
 	got, bad := b.c.Run(ctx, b.specs, b.set, job, h)
 	if got.Gone != nil && !b.leaves {
