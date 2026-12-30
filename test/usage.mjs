@@ -191,6 +191,15 @@ try {
   }
   await newer('no-full', { ...no, code: 'full', said: 'Windows Installer 1603' }, say('why.full'))
   await newer('done', null, say('newer.done', { version: '0.3.0' }), { renewed: '0.3.0' })
+  // Where the owl beside the clock is. The one there is in test/tray.mjs.
+  for (const system of ['windows', 'mac', 'linux']) await newer('owl-' + system, null, say('tray.card_' + system), { owl: true, system })
+  await page.getByRole('button', { name: say('tray.seen') }).click()
+  await page.getByText(say('tray.card')).waitFor({ state: 'detached' })
+  news = { owl: true, system: 'windows' }
+  await page.reload()
+  await page.locator('nav').getByRole('button', { name: say('settings') }).click()
+  await page.getByText(say('tray.show')).waitFor()
+  await shot('30-newer-owl-switch')
   news = {}
   await page.reload()
   await page.locator('nav').getByRole('button', { name: say('usage') }).click()

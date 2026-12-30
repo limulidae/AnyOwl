@@ -70,6 +70,17 @@ func read(root syscall.Handle, key, name string) string {
 	return syscall.UTF16ToString(b)
 }
 
+// Languages are those in which this person has Windows, the first one first.
+func Languages() []string {
+	ask := kernel.NewProc("GetUserPreferredUILanguages")
+	b := make([]uint16, 1000)
+	n, all := uint32(len(b)), uint32(0)
+	if r, _, _ := ask.Call(8, uintptr(unsafe.Pointer(&all)), uintptr(unsafe.Pointer(&b[0])), uintptr(unsafe.Pointer(&n))); r == 0 || int(n) > len(b) {
+		return nil
+	}
+	return strings.FieldsFunc(string(utf16.Decode(b[:n])), func(r rune) bool { return r == 0 })
+}
+
 func fromStore() bool {
 	if packageName.Find() != nil {
 		return false

@@ -101,6 +101,8 @@ in_ 'pkill -f "[g]nome-initial-setup"; pkill -f "[c]heck-new-release"; true' # W
 say "sendkey esc"
 picture 1-desktop
 
+[ -z "${OWL:-}" ] || . test/tray.sh
+
 if [ "$system" != line ]; then
   # Ubuntu's own computers come with it.
   case $system in ubuntu*) in_ 'sudo snap wait system seed.loaded; snap list snap-store >/dev/null 2>&1 || sudo snap install snap-store' 2>&1 | tail -2; sleep 5 ;; esac

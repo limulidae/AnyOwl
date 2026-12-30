@@ -15,6 +15,7 @@ import (
 	"github.com/limulidae/AnyOwl/internal/demo"
 	"github.com/limulidae/AnyOwl/internal/keep"
 	"github.com/limulidae/AnyOwl/internal/line"
+	"github.com/limulidae/AnyOwl/internal/tray"
 )
 
 // page is what the person's own page asks for. Every call but the static files and `enter` needs the key that `enter` gave.
@@ -407,7 +408,7 @@ func (s *Server) everything() map[string]any {
 	slices.SortFunc(links, func(a, b Link) int { return a.At.Compare(b.At) })
 	_, newer := s.Newer.Now()
 	return map[string]any{
-		"adapters": newer, "ai": ais, "apps": apps, "day": keep.Today(), "going": s.d.Going(), "links": links, "mended": s.k.Mended, "name": keep.Name, "port": s.port, "renew": s.renewal(), "renewed": s.renewed(), "settings": s.k.Settings(),
+		"adapters": newer, "ai": ais, "apps": apps, "day": keep.Today(), "going": s.d.Going(), "links": links, "owl": tray.Place(), "mended": s.k.Mended, "name": keep.Name, "port": s.port, "renew": s.renewal(), "renewed": s.renewed(), "settings": s.k.Settings(),
 		"screen": boot.HasScreen(), "system": ai.System(), "version": keep.Version, "managed": boot.Manager(), "wishes": s.d.Wishes(),
 	}
 }
@@ -693,7 +694,9 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		MoveOn  *bool     `json:"moveOn"`
 		NoFetch *bool     `json:"noFetch"`
+		NoOwl   *bool     `json:"noOwl"`
 		NoWords *bool     `json:"noWords"`
+		OwlSeen *bool     `json:"owlSeen"`
 		Order   *[]string `json:"order"`
 		Paused  *bool     `json:"paused"`
 	}
@@ -707,6 +710,12 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.NoFetch != nil {
 		n.NoFetch = *in.NoFetch
+	}
+	if in.NoOwl != nil {
+		n.NoOwl = *in.NoOwl
+	}
+	if in.OwlSeen != nil {
+		n.OwlSeen = *in.OwlSeen
 	}
 	if in.NoWords != nil {
 		n.NoWords = *in.NoWords

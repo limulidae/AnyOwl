@@ -31,6 +31,7 @@ import (
 	"github.com/limulidae/AnyOwl/internal/desk"
 	"github.com/limulidae/AnyOwl/internal/keep"
 	"github.com/limulidae/AnyOwl/internal/line"
+	"github.com/limulidae/AnyOwl/internal/tray"
 	"github.com/limulidae/AnyOwl/internal/update"
 	"github.com/limulidae/AnyOwl/internal/web"
 	"github.com/limulidae/AnyOwl/spec"
@@ -166,6 +167,8 @@ func command(args []string) error {
 		return nil
 	case "install":
 		return install()
+	case "owl": // On a Mac, a second AnyOwl shows the owl in the menu bar. The first one starts it.
+		return tray.Child()
 	case "renew": // The page starts this, from a copy that lies elsewhere. See hand in internal/web/renew.go.
 		if len(args) < 5 {
 			return errors.New("open the AnyOwl page to update AnyOwl")
@@ -908,6 +911,8 @@ func run() error {
 	go d.Shelf.LookAll(ctx)
 	go d.Shelf.Watch(ctx, s.Seen)
 	lines.OpenAll()
+	owl := make(chan struct{})
+	go func() { s.Owl(ctx); close(owl) }()
 	fmt.Printf("AnyOwl %s at http://127.0.0.1:%d\n", keep.Version, at)
 	failed := make(chan error, 1)
 	go func() { failed <- server.Serve(l) }()
@@ -921,6 +926,10 @@ func run() error {
 	last, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	_ = server.Shutdown(last)
+	select {
+	case <-owl: // It must not stay beside the clock when nothing runs any more.
+	case <-last.Done():
+	}
 	select {
 	case all := <-left:
 		_ = os.Remove(filepath.Join(dir, "daemon.json"))

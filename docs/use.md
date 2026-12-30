@@ -10,6 +10,14 @@ AnyOwl runs in the background. It has one page in your browser, and you decide e
 - **You set the limits:** how many questions a day, and how much of your plan.
 - **You see what was asked,** and you can pause or remove an app at any time.
 
+**An owl shows that AnyOwl runs.** Press it to open the page. Its menu can pause everything, and quit AnyOwl.
+
+- **On Windows** it sits by the clock. Windows hides it behind the small arrow. Drag it onto the taskbar, and you always see it. The menu opens with the right mouse button.
+- **On a Mac** it sits in the menu bar. The menu opens with the right mouse button.
+- **On Linux** it sits in the bar of the desktop, if the desktop has a place for it. Ubuntu and KDE have one.
+
+A bubble beside the owl means that an app is getting an answer. Closed eyes mean that everything is paused. An arrow means that there is a newer AnyOwl, and a red mark means that something waits for you. You can switch the owl off in the settings.
+
 ## Install, update, remove
 
 [How to do this on Windows, Mac and Linux](../INSTALL.md)

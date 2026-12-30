@@ -296,9 +296,14 @@ func (s *Server) show(more string) bool {
 	defer s.mu.Unlock()
 	if time.Since(s.shown) > 5*time.Second {
 		s.shown = time.Now()
-		s.showed = boot.Open(fmt.Sprintf("http://127.0.0.1:%d/#ticket=%s%s", s.port, s.ticket("", ""), more)) == nil
+		s.showed = boot.Open(s.address()+more) == nil
 	}
 	return s.showed
+}
+
+// address opens the page once, in any browser. It is asked for while s.mu is held.
+func (s *Server) address() string {
+	return fmt.Sprintf("http://127.0.0.1:%d/#ticket=%s", s.port, s.ticket("", ""))
 }
 
 // left tells whether the program that asked has gone away. One that waits asks again and again; between two steps of somebody trying

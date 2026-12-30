@@ -481,6 +481,8 @@ type Settings struct {
 	NoFetch bool     `json:"noFetch"` // Do not look for newer adapters by itself.
 	MoveOn  bool     `json:"moveOn"`  // Take the next AI in Order when one's limit is used up. Off unless the person turns it on: another company sees the words.
 	NoWords bool     `json:"noWords"` // Leave the words themselves out of the log.
+	NoOwl   bool     `json:"noOwl"`   // Show no owl beside the clock.
+	OwlSeen bool     `json:"owlSeen"` // The person has been told where it is.
 	Order   []string `json:"order"`   // Which AI is taken first where the person chose none for an app.
 	Paused  bool     `json:"paused"`
 }

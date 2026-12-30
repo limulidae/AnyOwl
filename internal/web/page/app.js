@@ -130,7 +130,8 @@ function settings() {
     h('ul', { class: 'rows' },
       turn('moveOn', t('settings.move_on'), S.settings.moveOn, v => ({ moveOn: v }), t('settings.move_on_note')),
       turn('noWords', t('settings.words'), !S.settings.noWords, v => ({ noWords: !v }), t('settings.words_note')),
-      S.adapters.can && turn('noFetch', t('settings.fetch'), !S.settings.noFetch, v => ({ noFetch: !v }), t('settings.fetch_note'))),
+      S.adapters.can && turn('noFetch', t('settings.fetch'), !S.settings.noFetch, v => ({ noFetch: !v }), t('settings.fetch_note')),
+      S.owl && owlSwitch()),
     h('details', { class: 'deep' }, h('summary', {}, t('settings.advanced')),
       h('div', { class: 'actions' },
         S.adapters.can && pressing('newer', t('settings.fetch_now'), async () => { const v = await call('POST', '/ui/adapters', {}); if (!v.owl) say(v.new ? t('settings.fetched') : t('settings.newest')) }, 'small'),
@@ -201,7 +202,7 @@ function whole() {
       S.mended && h('p', { class: 'strip' }, parts('mended', { file: h('code', {}, S.mended) })),
       h('div', { class: 'waits', 'aria-live': 'polite' }, S.wishes.map(wishCard), came && cameCard(), S.links.map(linkCard)),
       mid ? newerCard() : [newerCard(view === 'settings'),
-        view === 'log' ? log() : view === 'usage' ? usagePage() : view === 'settings' ? settings() : waits ? null : home()]),
+        view === 'log' ? log() : view === 'usage' ? usagePage() : view === 'settings' ? settings() : waits ? null : [owlCard(), home()]]),
     h('dialog', { onclose: () => { if (dialog) shut() }, onclick: e => { if (e.target.tagName === 'DIALOG') shut() } }, dialog && h('div', { class: 'sheet' }, button(icon('x'), shut, 'icon-button shut', { 'aria-label': t('close') }), dialog())),
     h('div', { class: 'toast' + (toast ? ' up' : '') + (toast && toast.bad ? ' bad' : ''), role: 'status' }, toast ? toast.text : ''))
 }

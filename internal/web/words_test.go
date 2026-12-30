@@ -49,6 +49,22 @@ func TestWords(t *testing.T) {
 			t.Errorf("%s is not in en.json", m[1])
 		}
 	}
+	// The owl beside the clock speaks with the same words.
+	if b, err := os.ReadFile("owl.go"); err != nil {
+		t.Fatal(err)
+	} else {
+		for _, m := range regexp.MustCompile(`say\("([\w.]+)"`).FindAllStringSubmatch(string(b), -1) {
+			known := false
+			for key := range en.Page {
+				if key == m[1] || strings.HasPrefix(key, m[1]) && strings.HasSuffix(m[1], "_") {
+					used[key], known = true, true
+				}
+			}
+			if !known && !strings.HasSuffix(m[1], ".") {
+				t.Errorf("%s is not in en.json", m[1])
+			}
+		}
+	}
 	// The small chat has its English in its own file, since that is one for others to copy.
 	chat, err := os.ReadFile(filepath.Join("..", "..", "examples", "chat-site", "public", "chat.js"))
 	if err != nil {

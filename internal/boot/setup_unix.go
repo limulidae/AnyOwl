@@ -73,6 +73,39 @@ func Yields(int) bool { return false }
 
 func Alone() {}
 
+// Languages are those in which this person has the computer, the first one first.
+func Languages() []string {
+	if runtime.GOOS == "darwin" {
+		out, _ := exec.Command("/usr/bin/defaults", "read", "-g", "AppleLanguages").Output()
+		return strings.FieldsFunc(string(out), func(r rune) bool { return strings.ContainsRune("() \n\",", r) })
+	}
+	said := map[string]string{}
+	take := func(text string) {
+		for _, l := range strings.Split(text, "\n") {
+			if k, v, ok := strings.Cut(l, "="); ok && v != "" {
+				said[k] = strings.Trim(v, `"'`)
+			}
+		}
+	}
+	for _, f := range []string{"/etc/default/locale", "/etc/locale.conf"} {
+		b, _ := os.ReadFile(f)
+		take(string(b))
+	}
+	take(strings.Join(os.Environ(), "\n"))
+	if out, err := exec.Command("systemctl", "--user", "show-environment").Output(); err == nil {
+		take(string(out)) // What this person chose for the desktop, which may have begun after AnyOwl.
+	}
+	var out []string
+	for _, k := range []string{"LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"} {
+		for _, l := range strings.Split(said[k], ":") {
+			if l, _, _ = strings.Cut(l, "."); l != "" && l != "C" && l != "POSIX" {
+				out = append(out, strings.ReplaceAll(l, "_", "-"))
+			}
+		}
+	}
+	return out
+}
+
 // ShowApps is for Windows.
 func ShowApps() error { return errors.New("only on Windows") }
 

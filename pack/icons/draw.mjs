@@ -29,5 +29,9 @@ if (!read('internal/boot/owl.png').equals(read('pack/icons/256.png'))) wrong.pus
 const page = text('internal/web/page/home.js'), eye = { pupil: /class: 'pupil', cx: x, cy: ([\d.]+), r: ([\d.]+)/.exec(page), glint: /class: 'glint', cx: x \+ 1, cy: ([\d.]+), r: ([\d.]+)/.exec(page) }
 for (const [what, m] of Object.entries(eye)) if (!m || !owl.includes(`<circle class="${what}" cx="${what === 'glint' ? 11 : 10}" cy="${m[1]}" r="${m[2]}"`)) wrong.push('the ' + what + ' in internal/web/page/home.js')
 for (const [, d] of owl.matchAll(/<path d="([^"]+)"/g)) if (!page.includes(d)) wrong.push('internal/web/page/home.js')
+// The owl beside the clock is drawn by the program itself. It has the same head and beak, and the eyes at the same place.
+const beside = text('internal/tray/draw.go')
+for (const [, d] of owl.matchAll(/<path d="([^"]+)"/g)) if (!beside.includes(`"${d}"`)) wrong.push('internal/tray/draw.go')
+for (const [, x, y, r] of owl.matchAll(/<circle(?: class="pupil")? cx="(\d+)" cy="([\d.]+)" r="(6|2\.9)"/g)) if (!beside.includes(r === '6' ? `round(${x}, ${y}, ${r}, eye)` : `round(${x}, ${y}, pupil, dark)`)) wrong.push('an eye in internal/tray/draw.go')
 if (wrong.length) { console.error('another owl: ' + wrong.join(', ')); process.exit(1) }
 console.log('ok   one owl everywhere')
