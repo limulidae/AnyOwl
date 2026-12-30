@@ -81,6 +81,8 @@ type Server struct {
 	Leave    func(all bool) // Removes AnyOwl from this computer, with all it remembers or without.
 	Newer    update.Adapters
 	Program  update.Program
+	new      map[string][]string // What this version brought, in each language.
+	newest   string              // Whether this is the newest AnyOwl: "latest", "unknown", or "" when it was not asked. Under mu.
 	renews   renewer
 	Again    func() // Ends this AnyOwl, and goes on as the one that took its place.
 	Proof    string // By this a program knows that it is this daemon that answers, and not something else on its port.
@@ -94,6 +96,13 @@ type ticket struct {
 
 func New(k *keep.Keeper, d *desk.Desk, l *line.Lines, port int, end func()) *Server {
 	return &Server{quit: end, d: d, k: k, l: l, links: map[string]*Link{}, port: port, tickets: map[string]ticket{}}
+}
+
+// New takes what this version brought: pack/new.json.
+func (s *Server) New(b []byte) {
+	var v struct{ List map[string][]string }
+	_ = json.Unmarshal(b, &v)
+	s.new = v.List
 }
 
 func (s *Server) Handler() http.Handler {

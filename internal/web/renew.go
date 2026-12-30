@@ -71,9 +71,31 @@ func (s *Server) LookForNewer(ctx context.Context) {
 	if s.k.Settings().NoFetch {
 		return
 	}
-	if is, err := s.Program.Fetch(ctx); err == nil && is {
-		s.d.Changed()
+	s.fetchNews(ctx)
+}
+
+// fetchNews asks for the newest AnyOwl, and tells whether there is one that was not known.
+func (s *Server) fetchNews(ctx context.Context) bool {
+	is, err := s.Program.Fetch(ctx)
+	now := "latest"
+	if err != nil {
+		now = "unknown"
 	}
+	s.mu.Lock()
+	s.newest = now
+	s.mu.Unlock()
+	s.d.Changed()
+	return is && err == nil
+}
+
+// isNewest tells whether this is the newest AnyOwl, as far as is known. One that somebody built from the code is not compared.
+func (s *Server) isNewest() string {
+	if _, newer := s.Program.Newer(); newer || !update.Numbered(keep.Version) {
+		return ""
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.newest
 }
 
 // renewal is nil when there is nothing newer.

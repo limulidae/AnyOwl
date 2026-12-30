@@ -91,11 +91,12 @@ try {
   const press = (name, p = page) => p.getByRole('button', { name, exact: true }).click()
 
   // Which version of Claude Code is the newest is not asked of its maker here: this says it.
-  let newest = { state: 'latest' }, models = null
+  let newest = { state: 'latest' }, models = null, own = { version: '0.1.1', newest: 'latest' }
   await page.route('**/ui/state*', async route => {
     try {
       const got = await route.fetch({ timeout: 0 }), state = await got.json()
       for (const a of state.ai) a.newer = a.id === 'claude' ? newest : { state: '' }
+      Object.assign(state, own)
       if (models) Object.assign(state.ai.find(a => a.id === 'ollama').state, { models, usual: models.find(m => m.usual).id })
       await route.fulfill({ response: got, json: state })
     } catch { /* The page went on. */ }
@@ -181,6 +182,30 @@ try {
     newest = { state: 'latest' }
   }
   await close()
+
+  // Which version runs is on every page without a press. A press says what it brought.
+  if (!record) {
+    const version = page.locator('header .edition')
+    for (const to of ['log', 'usage', 'settings', 'home']) {
+      await tab(say(to))
+      assert.equal(await version.textContent(), '0.1.1')
+    }
+    await version.click()
+    await dialog.getByRole('heading', { name: 'AnyOwl 0.1.1' }).waitFor()
+    await dialog.getByText(say('version.latest')).waitFor()
+    assert.ok(await dialog.locator('.brought li').count() > 0)
+    await shot('04-version')
+    for (const [name, now] of [['newer', { newest: '', renew: { version: '0.1.2', way: 'msi', new: { en: 'AnyOwl does one more thing.', 'zh-TW': 'AnyOwl +1' } } }], ['code', { version: 'code-2026-12-30-1524-7160195', newest: '' }]]) {
+      own = { version: '0.1.1', ...now }
+      await page.reload()
+      await version.click()
+      await shot('04-version-' + name)
+      await close()
+      await shot('04-version-' + name + '-home')
+    }
+    own = { version: '0.1.1', newest: 'latest' }
+    await page.reload()
+  }
 
   // Each model stands in the list once, with its size, and says whether it is loaded. The one that answers when none is chosen is marked.
   if (!win && !record) {

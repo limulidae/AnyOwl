@@ -178,8 +178,7 @@ func (s *Server) page(m *http.ServeMux) {
 		}
 		owl := false
 		if !in.Back {
-			owl, _ = s.Program.Fetch(r.Context())
-			s.d.Changed()
+			owl = s.fetchNews(r.Context())
 		}
 		if err != nil && !owl {
 			give(w, 502, map[string]any{"code": "adapters", "words": err.Error()})
@@ -335,7 +334,7 @@ func (s *Server) everything() map[string]any {
 			v.Reads = spec.Program.Box[ai.System()].Reads
 		}
 		v.SignIn, _ = s.d.Shelf.SignIn(id)
-		v.Asks, v.Plan, v.Setup = spec.Asks, spec.Plan, s.setups.now(id)
+		v.Asks, v.Plan, v.Setup = spec.Asks, spec.Plan, s.setups.said(id, st)
 		if up, by := s.d.Shelf.Updater(id); up != nil {
 			v.Update, v.UpdateBy, v.Newer = strings.Join(up, " "), by, s.d.Shelf.Newer(id)
 		}
@@ -364,7 +363,7 @@ func (s *Server) everything() map[string]any {
 	_, newer := s.Newer.Now()
 	return map[string]any{
 		"adapters": newer, "ai": ais, "apps": apps, "day": keep.Today(), "going": s.d.Going(), "links": links, "owl": tray.Place(), "mended": s.k.Mended, "name": keep.Name, "port": s.port, "renew": s.renewal(), "renewed": s.renewed(), "settings": s.k.Settings(),
-		"screen": boot.HasScreen(), "system": ai.System(), "version": keep.Version, "managed": boot.Manager(), "wishes": s.d.Wishes(),
+		"screen": boot.HasScreen(), "system": ai.System(), "version": keep.Version, "new": s.new, "newest": s.isNewest(), "managed": boot.Manager(), "wishes": s.d.Wishes(),
 	}
 }
 

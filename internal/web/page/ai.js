@@ -39,17 +39,17 @@ const setButton = (a, what, words, kind) => button(words || t('ai.' + what), () 
 // next is what an AI that cannot answer needs: a sentence, and the button that does it.
 function next(a) {
   const s = a.state, code = s.trouble && s.trouble.code, now = a.setup, name = a.program
-  const drop = !s.found && button(t('cancel'), () => act('end ' + a.id, () => call('DELETE', `/ui/ai/${a.id}/setup`)), 'quiet small')
+  const drop = (!s.found || ready(a)) && button(t(s.found ? 'newer.later' : 'cancel'), () => act('end ' + a.id, () => call('DELETE', `/ui/ai/${a.id}/setup`)), 'quiet small')
   const row = (words, ...buttons) => h('div', { class: 'next', key: 'next' }, words && h('p', {}, words), h('div', {}, buttons))
   if (doing(a)) {
     const stop = button(t('cancel'), () => act('end ' + a.id, () => call('DELETE', `/ui/ai/${a.id}/setup`)), 'quiet small')
     if (now.what !== 'signin') return row(t('setup.wait'), stop)
     return row(t('setup.browser'), now.open && h('a', { class: 'button small plain', href: now.open, target: '_blank', rel: 'noreferrer' }, t('setup.open')), stop)
   }
-  if (now && now.code && (!ready(a) || now.what === 'update' && now.code !== 'same')) {
+  if (now && now.code && (code !== 'ai_failed' || now.code === 'broken') && (!ready(a) || now.what === 'update' && now.code !== 'same')) {
     const again = setButton(a, now.what, t('setup.again')), window_ = S.screen && button(t('setup.in_window'), () => inWindow(a, now.what), 'small')
     if (now.code === 'admin') return row(t('setup.admin'), S.screen ? button(t('setup.in_window'), () => inWindow(a, now.what), 'main small') : again, drop)
-    if (now.code === 'in_use') return row(t('setup.in_use', { name }), again)
+    if (now.code === 'in_use') return row(t('setup.in_use', { name }), again, drop)
     if (now.code === 'same') return row(t('setup.same', { name }), setButton(a, now.what, t('setup.again'), 'small'))
     if (now.code === 'broken') return row(t('setup.broken', { name }), a.install && setButton(a, 'install'))
     return row(t('setup.failed'), again, window_, drop)

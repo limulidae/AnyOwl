@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io/fs"
 	"os"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -126,7 +127,7 @@ func (s *Server) owl(say says) tray.View {
 	if set.Paused {
 		pause = tray.Item{ID: "resume", Text: say("go_on")}
 	}
-	items := []tray.Item{{ID: tray.Open, Text: state}, {}, {ID: tray.Open, Main: true, Text: say("home.wake")}, pause}
+	items := []tray.Item{{ID: tray.Open, Text: state}, {ID: tray.Open, Text: edition(say)}, {}, {ID: tray.Open, Main: true, Text: say("home.wake")}, pause}
 	if r := s.renewal(); r != nil && r.Step == "" {
 		items = append(items, tray.Item{ID: tray.Open, Text: say("tray.update", "version", r.Version)})
 	}
@@ -141,6 +142,21 @@ func (s *Server) owl(say says) tray.View {
 	}
 	return tray.View{Look: look, Tip: tip, Items: append(items, tray.Item{}, tray.Item{Text: say("tray.quit"), Sub: quit})}
 }
+
+// edition is the version as a person reads it: also one that was built from the code, or made to be tried out. The page does the same.
+func edition(say says) string {
+	v := keep.Version
+	if m := fromCode.FindStringSubmatch(v); m != nil {
+		return say("settings.code", "when", m[1]+" "+m[2]+":"+m[3], "commit", m[4])
+	}
+	if next, rest, ok := strings.Cut(v, "-try-"); ok {
+		_, commit, _ := strings.Cut(rest, "-")
+		return say("settings.try", "version", next, "commit", commit)
+	}
+	return keep.Title + " " + v
+}
+
+var fromCode = regexp.MustCompile(`^code-([\d-]{10})-(\d\d)(\d\d)-(.+)$`)
 
 // mood is how things are, by what matters most to the person now.
 func (s *Server) mood(say says) (tray.Look, string) {

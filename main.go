@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/hmac"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -36,6 +37,11 @@ import (
 	"github.com/limulidae/AnyOwl/internal/web"
 	"github.com/limulidae/AnyOwl/spec"
 )
+
+// whatIsNew says what this version brought, for its page.
+//
+//go:embed pack/new.json
+var whatIsNew []byte
 
 const help = `AnyOwl lets your apps use the AI you already have. You decide what each app may do.
 
@@ -852,6 +858,7 @@ func run() error {
 	d.Clean()
 	lines := line.New(ctx, k, d)
 	s := web.New(k, d, lines, at, end)
+	s.New(whatIsNew)
 	s.Newer = newer
 	s.Program = update.Program{Dir: dir}
 	left := make(chan bool, 1)

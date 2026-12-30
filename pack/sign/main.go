@@ -161,8 +161,14 @@ func news(version, dir string, k ed25519.PrivateKey) ([]byte, error) {
 		return nil, err
 	}
 	n := update.News{Version: version, Made: time.Now().UTC().Format(time.DateOnly), New: map[string]string{}}
-	if err := json.Unmarshal(b, &n.New); err != nil {
+	var all map[string]any
+	if err := json.Unmarshal(b, &all); err != nil {
 		return nil, err
+	}
+	for k, v := range all {
+		if s, ok := v.(string); ok { // "list" is for the page of that version itself.
+			n.New[k] = s
+		}
 	}
 	number, _, _ := strings.Cut(version, "-")
 	// What is only tried out may have no number of its own yet.

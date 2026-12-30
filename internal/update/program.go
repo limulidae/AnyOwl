@@ -100,6 +100,9 @@ func numbers(version string) []int {
 	return out
 }
 
+// Numbered tells whether a version can be compared with others.
+func Numbered(version string) bool { return numbers(version) != nil }
+
 // After tells whether version a is newer than b. What somebody built without a number is never too old.
 func After(a, b string) bool {
 	x, y := numbers(a), numbers(b)

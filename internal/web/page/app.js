@@ -127,6 +127,23 @@ const edition = v => {
   if (code) return t('settings.code', { when: `${day} ${hour}:${minute}`, commit: code })
   const [, next, commit] = /^(.+)-try-\d+-(.+)$/.exec(v) || []; return next ? t('settings.try', { version: next, commit }) : `AnyOwl ${v}`
 }
+// The same, short, for beside the name of the page.
+const editionShort = v => {
+  const [, day, hour, minute] = /^code-\d{4}-([\d-]{5})-(\d\d)(\d\d)-/.exec(v) || []
+  if (day) return t('version.code', { when: `${day} ${hour}:${minute}` })
+  const [, next] = /^(.+)-try-/.exec(v) || []; return next ? t('version.try', { version: next }) : v
+}
+const versionButton = () => h('button', { class: 'edition', onclick: () => sheet(versionSheet), 'aria-label': edition(S.version) }, editionShort(S.version), S.renew && !S.renew.step && h('b', {}, t('version.newer', { version: S.renew.version })))
+// versionSheet says what runs, what it brought, and whether there is something newer.
+function versionSheet() {
+  const list = S.new && (S.new[lang] || S.new.en) || [], tag = /^\d+\.\d+\.\d+$/.test(S.version)
+  return h('div', { class: 'about' }, h('h2', {}, edition(S.version)),
+    S.newest && h('p', { class: 'from' }, S.newest === 'latest' ? light('good', t('version.latest')) : t('version.unknown')),
+    S.renew && newerCard(true),
+    list.length > 0 && [h('h3', {}, t('version.new')), h('ul', { class: 'brought' }, list.map(x => h('li', {}, x)))],
+    h('div', { class: 'actions' }, S.adapters.can && pressing('newer', t('ai.look'), () => call('POST', '/ui/adapters', {}), 'small'),
+      away_(t('version.all'), 'https://github.com/limulidae/AnyOwl/' + (tag ? 'releases/tag/v' + S.version : 'blob/main/CHANGELOG.md'))))
+}
 function settings() {
   const turn = (name, words, on, body, note) => h('li', {}, sw(words, on, v => act(name, () => call('PATCH', '/ui/settings', body(v))), note))
   return h('div', {},
@@ -141,8 +158,7 @@ function settings() {
         S.adapters.can && pressing('newer', t('settings.fetch_now'), async () => { const v = await call('POST', '/ui/adapters', {}); if (!v.owl) say(v.new ? t('settings.fetched') : t('settings.newest')) }, 'small'),
         S.adapters.serial > 0 && pressing('back', t('settings.fetch_back'), () => call('POST', '/ui/adapters', { back: true }), 'small'),
         button(t('settings.others'), () => act('others', async () => { await call('DELETE', '/ui/browsers'); say(t('settings.others_done')) }), 'small'),
-        button(t('leave'), leaving, 'small danger')),
-      h('p', { class: 'note' }, edition(S.version))))
+        button(t('leave'), leaving, 'small danger'))))
 }
 
 // leaving removes AnyOwl itself.
@@ -195,7 +211,7 @@ function whole() {
   const tab = (id, words) => h('button', { class: view === id ? 'here' : '', 'aria-current': view === id ? 'page' : undefined, onclick: () => go(id) }, icon(id, id === 'home'), h('span', {}, words))
   return h('div', { class: 'whole' },
     h('header', {}, h('div', { class: 'in' },
-      h('a', { class: 'mark', href: '#', onclick: e => { e.preventDefault(); go('home') } }, h('span', { class: 'logo', 'aria-hidden': 'true' }), 'AnyOwl'),
+      h('div', { class: 'brand' }, h('a', { class: 'mark', href: '#', onclick: e => { e.preventDefault(); go('home') } }, h('span', { class: 'logo', 'aria-hidden': 'true' }), 'AnyOwl'), versionButton()),
       h('nav', {}, tab('home', t('home')), tab('log', t('log')), tab('usage', t('usage')), tab('settings', t('settings'))),
       h('div', { class: 'end' }, languages(), pressing('all', S.settings.paused ? t('go_on') : t('pause_all'), () => call('PATCH', '/ui/settings', { paused: !S.settings.paused }), S.settings.paused ? 'main small' : 'small', away)))),
     h('main', {},

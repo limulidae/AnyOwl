@@ -1,5 +1,23 @@
 {
   "version": "",
   "en": "AnyOwl tells you when there is a newer version, and updates with one press.",
-  "zh-TW": "有新版本時會告訴你，按一下就更新。"
+  "zh-TW": "有新版本時會告訴你，按一下就更新。",
+  "list": {
+    "en": [
+      "You see on every page which version runs, and update with one press.",
+      "An owl by the clock shows that AnyOwl runs. Its menu pauses everything.",
+      "An AI is listed only when its own program answers.",
+      "Update is there only when there is something newer.",
+      "Models are listed as in LM Studio and Ollama: each once, with its size.",
+      "AnyOwl holds no app of its own any more."
+    ],
+    "zh-TW": [
+      "每一頁都看得到正在執行的版本，按一下就更新。",
+      "時鐘旁邊的貓頭鷹讓你知道 AnyOwl 正在執行，也能從它的選單全部暫停。",
+      "一個 AI 自己的程式答得出來，才會出現在清單上。",
+      "有新版時，才會出現「更新」按鈕。",
+      "模型清單跟 LM Studio、Ollama 裡看到的一樣：每個只有一行，並寫出大小。",
+      "AnyOwl 不再自帶任何 App。"
+    ]
+  }
 }

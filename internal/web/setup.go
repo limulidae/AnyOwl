@@ -32,6 +32,7 @@ type Setup struct {
 
 	all string
 	end func()
+	was string // The version that was here before.
 }
 
 // What can become of it. Each has its words and its next step on the page.
@@ -56,6 +57,15 @@ func (l *setups) now(id string) *Setup {
 		return &v
 	}
 	return nil
+}
+
+// said is what became of it, as long as that still holds: what went wrong with an update is over once another version is here.
+func (l *setups) said(id string, st ai.State) *Setup {
+	s := l.now(id)
+	if s != nil && s.Over && s.What == "update" && st.Version != "" && st.Version != s.was {
+		return nil
+	}
+	return s
 }
 
 func (l *setups) change(id string, f func(*Setup)) {
@@ -113,7 +123,7 @@ func (s *Server) setUp(w http.ResponseWriter, r *http.Request) {
 	c := boot.Quiet(command...)
 	c.Env = append(c.Environ(), "PATH="+strings.Join(s.d.Shelf.Folders(), string(os.PathListSeparator)), "NO_COLOR=1", "NONINTERACTIVE=1")
 	was := s.d.Shelf.State(id)
-	now := &Setup{Began: time.Now(), By: by, What: in.What, end: func() { boot.Interrupt(c) }}
+	now := &Setup{Began: time.Now(), By: by, What: in.What, was: was.Version, end: func() { boot.Interrupt(c) }}
 	if s.setups.all == nil {
 		s.setups.all = map[string]*Setup{}
 	}
