@@ -32,6 +32,7 @@ Step 'is opened from the list of apps, and runs' {
   Until 'it runs' { "$(cmd /c "`"$alias`" status 2>&1")" -match ' runs at ' }
 }
 Step 'what it starts writes where the person sees it' {
+  if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { return 'not tried: this Windows has no WinGet' } # GitHub's Windows 11 on ARM.
   $page = (& $alias page)[0] -split '/#ticket='
   $head = @{ 'Content-Type' = 'application/json' }
   $key = (Invoke-RestMethod "$($page[0])/ui/enter" -Method Post -Headers $head -Body (@{ ticket = $page[1] } | ConvertTo-Json)).key
