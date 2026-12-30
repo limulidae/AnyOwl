@@ -15,7 +15,7 @@ import (
 	"github.com/limulidae/AnyOwl/internal/ws"
 )
 
-//go:embed cases/*.json errors.json messages.schema.json http.openapi.json
+//go:embed cases/*.json errors.json phone.json messages.schema.json http.openapi.json
 var Files embed.FS
 
 type step struct {

@@ -1,0 +1,16 @@
+{
+  // The meeting point on Cloudflare's free plan: node meet/build.mjs && npx wrangler deploy --config meet/wrangler.jsonc
+  "name": "anyowl",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Nothing is written down of who came: no logs, no traces.
+  "observability": { "enabled": false },
+  // The page to try it with. Cloudflare serves it without running the Worker, which is free and has no limit.
+  "assets": { "directory": "../dist/meet" },
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  // How often one address may come, in one place of Cloudflare's.
+  "ratelimits": [{ "name": "EACH", "namespace_id": "7717", "simple": { "limit": 120, "period": 60 } }]
+}

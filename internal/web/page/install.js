@@ -50,7 +50,7 @@ function installing(now) {
 }
 
 const openApp = id => act('open ' + id, async () => { await call('POST', `/ui/installed/${id}/open`); say(t('install.opening')) })
-const installedOf = a => a.kind === 'site' ? null : S.installed.find(i => i.name === a.name)
+const installedOf = a => a.kind !== 'local' ? null : S.installed.find(i => i.name === a.name)
 const alone_ = () => S.installed.filter(i => !S.apps.some(a => installedOf(a) === i))
 
 // A card for one that is installed and has not asked for anything yet.

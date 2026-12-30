@@ -157,6 +157,7 @@ function settings() {
       h('div', { class: 'actions' },
         S.adapters.can && pressing('newer', t('settings.fetch_now'), async () => { const v = await call('POST', '/ui/adapters', {}); if (!v.owl) say(v.new ? t('settings.fetched') : t('settings.newest')) }, 'small'),
         S.adapters.serial > 0 && pressing('back', t('settings.fetch_back'), () => call('POST', '/ui/adapters', { back: true }), 'small'),
+        phoneSettings(),
         button(t('settings.others'), () => act('others', async () => { await call('DELETE', '/ui/browsers'); say(t('settings.others_done')) }), 'small'),
         button(t('leave'), leaving, 'small danger'))))
 }
@@ -172,7 +173,7 @@ function leaving() {
 
 // The whole
 
-const shut = () => { for (const [id, r] of draft) if (r.timer) keepRights(id, r); else if (S.apps.some(a => a.id === id)) draft.delete(id); dialog = null; secret = null; adding = null; chosen = ''; draw() }
+const shut = () => { if (adding === 'phone') endCode(); for (const [id, r] of draft) if (r.timer) keepRights(id, r); else if (S.apps.some(a => a.id === id)) draft.delete(id); dialog = null; secret = null; adding = null; chosen = ''; draw() }
 // ask is one question with a yes and a no. It is made anew whenever the page is drawn, so that it speaks the language of the page.
 function ask(make) {
   dialog = () => { const q = make(); return h('div', {}, h('h2', {}, q.title), h('p', {}, q.words), h('div', { class: 'actions' }, button(q.yes, () => act('ask', async () => { await q.act(); dialog = null }), q.kind || 'main'), button(t('cancel'), shut))) }

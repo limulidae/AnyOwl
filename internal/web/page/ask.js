@@ -164,7 +164,7 @@ function linkCard(l) {
   }
   return h('section', { class: 'card ask', key: l.id, 'aria-label': l.app },
     h('h2', {}, more ? t('link.more_title', { app: l.app }) : t('link.title', { app: l.app })),
-    h('p', { class: 'from' }, site ? h('span', {}, parts('link.from_site', { site: h('b', {}, host(l.site)), account: h('b', {}, l.account) })) : t('app.local')),
+    h('p', { class: 'from' }, site ? h('span', {}, parts('link.from_site', { site: h('b', {}, host(l.site)), account: h('b', {}, l.account) })) : l.kind === 'phone' ? onPhone(l) : t('app.local')),
     l.about && h('p', { class: 'quote' }, l.about),
     l.check && same(l.check, t('link.same_code', { app: l.app })),
     h('h3', {}, t('gives.title')),

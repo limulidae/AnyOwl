@@ -96,7 +96,7 @@ func TestWords(t *testing.T) {
 
 // The code and the documents are in English. One file holds the page's Chinese; a few tests ask in other languages on purpose.
 func TestEnglishOnly(t *testing.T) {
-	allowed := []string{"pack/new.json", "internal/web/page/words/zh-TW.json", "internal/ai/cli_test.go", "internal/ws/ws_test.go", "test/ways.ps1", "test/msi.ps1"}
+	allowed := []string{"pack/new.json", "internal/web/page/words/zh-TW.json", "meet/page/words/zh-TW.json", "internal/ai/cli_test.go", "internal/ws/ws_test.go", "test/ways.ps1", "test/msi.ps1"}
 	root := filepath.Join("..", "..")
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {

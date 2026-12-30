@@ -9,8 +9,8 @@ if (more.length || folder?.startsWith('-')) { console.error('use: node docs/buil
 const read = f => readFileSync(join(root, f), 'utf8')
 const repo = 'https://github.com/limulidae/AnyOwl'
 const nav = [
-  ['Build', [['index', 'Start here'], ['website', 'A website'], ['program', 'A program'], ['agents', 'With a coding agent']]],
-  ['Look up', [['reference', 'The protocol'], ['apps', 'Apps in a repository'], ['errors', 'All errors'], ['ways', 'Supported AIs']]],
+  ['Build', [['index', 'Start here'], ['website', 'A website'], ['program', 'A program'], ['phone', 'An app on the phone'], ['agents', 'With a coding agent']]],
+  ['Look up', [['reference', 'The protocol'], ['afar', 'The protocol for phones'], ['apps', 'Apps in a repository'], ['errors', 'All errors'], ['ways', 'Supported AIs']]],
   ['Use', [['install', 'Install'], ['use', 'Use AnyOwl'], ['safety', 'Safety'], ['privacy', 'Privacy']]],
 ]
 
@@ -34,7 +34,7 @@ The number is the HTTP status that programs on the same computer get. The text a
 | --- | --- |
 ${errors.map(e => `| \`${e.code}\`<br>${e.status} | ${cell(e.message)} ${cell(e.fix)}${e.dev ? `<br>→ ${cell(e.dev)}` : ''} |`).join('\n')}
 
-The packages add three codes of their own: \`not_running\` (AnyOwl is not running on this computer), \`refused\` (the person did not allow the app) and \`computer_off\` (no computer of this person is connected to the website).
+The packages add three codes of their own: \`not_running\` (AnyOwl is not running on this computer), \`refused\` (the person did not allow the app) and \`computer_off\` (no computer of this person is connected to the website). An app on a phone [has a few more](phone.md#in-a-web-app).
 `,
   ways: () => {
     const heads = { subscription: 'With a plan the person already pays for', local: 'Open models on the person’s own computer', key: 'With an API key' }
@@ -77,7 +77,7 @@ let page, ids, wanted = []
 function link(to) {
   if (/^(https?:|#|mailto:)/.test(to)) { if (to[0] === '#') wanted.push([page, page.name, to.slice(1)]); return to }
   const [file, id] = to.split('#')
-  const name = file === '../spec/README.md' ? 'reference' : file === '../spec/apps.md' ? 'apps' : file === '../INSTALL.md' ? 'install' : file.replace(/^docs\/|\.md$/g, '')
+  const name = /^(\.\.\/spec\/)?README\.md$/.test(file) ? 'reference' : file === '../spec/phone.md' ? 'afar' : file === '../spec/apps.md' ? 'apps' : file === '../INSTALL.md' ? 'install' : file.replace(/^(\.\.\/)?docs\/|\.md$/g, '')
   if (!nav.some(([, l]) => l.some(([n]) => n === name))) throw new Error(`${page.name}: ${to} leads nowhere`)
   if (id) wanted.push([page, name, id])
   return (name === 'index' ? './' : name + '.html') + (id ? '#' + id : '')
@@ -186,7 +186,7 @@ mkdirSync(out, { recursive: true })
 const pages = {}
 let reference
 for (const [, list] of nav) for (const [name] of list) {
-  const file = name === 'reference' ? 'spec/README.md' : name === 'apps' ? 'spec/apps.md' : name === 'install' ? 'INSTALL.md' : `docs/${name}.md`
+  const file = name === 'reference' ? 'spec/README.md' : name === 'afar' ? 'spec/phone.md' : name === 'apps' ? 'spec/apps.md' : name === 'install' ? 'INSTALL.md' : `docs/${name}.md`
   if (made[name]) writeFileSync(join(root, file), made[name]())
   const text = read(file)
   if (name === 'reference') reference = text

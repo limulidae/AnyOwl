@@ -6,12 +6,13 @@ First decide what you are connecting:
 
 - **Website**: it runs on a server, and its users are somewhere else. It offers a WebSocket at `/owl`. The AnyOwl of each user connects to it from the user's computer. The website needs a server process that keeps running, not a function that ends after some seconds.
 - **Program**: it runs on the user's own computer. It asks over HTTP at 127.0.0.1. The port is in `~/.anyowl/daemon.json`.
+- **App on a phone**: it runs in the browser of the person's phone, or as a native app, and asks the AI on their computer at home from any network. It connects directly over WebRTC, once with a code from the AnyOwl page. No server is needed.
 
-Rules for both:
+Rules for all of them:
 
-- JavaScript: `anyowl` and `anyowl/site`. Python: `anyowl` and `anyowl.site`. They are not on npm or PyPI yet. Install them from a clone: `npm install ./clients/js` or `pip install ./clients/python`. In any other language, copy the example. It needs no package.
+- JavaScript: `anyowl`, `anyowl/site` and `anyowl/phone`. Python: `anyowl` and `anyowl.site`. They are not on npm or PyPI yet. Install them from a clone: `npm install ./clients/js` or `pip install ./clients/python`. In any other language, copy the example. It needs no package.
 - Show the `message` and `fix` of an error to the person without changes. They are written for the person. `said` is for you, the developer. Use `code` for decisions in your program.
-- Ask for permissions only if the app cannot work without them. Text needs no permission. A website can never get folders or commands.
+- Ask for permissions only if the app cannot work without them. Text needs no permission. A website or an app on a phone can never get folders or commands.
 - Do not set `ai` or `model` unless the user of the app chose it. Before you use images, web search or a longer conversation, read `can` in the status.
 - The `text` of `done` is the complete answer. The `text` events before it contain the same text, piece by piece. Show one or the other, not both.
 - An answer is text from the user's own computer. Show it as text, never as HTML. Do not use it to decide grades, permissions or money.
@@ -35,7 +36,9 @@ Rules for a website:
 
 - [Connect a website in five minutes](https://raw.githubusercontent.com/limulidae/AnyOwl/main/docs/website.md)
 - [Connect a program in five minutes](https://raw.githubusercontent.com/limulidae/AnyOwl/main/docs/program.md)
+- [Connect an app on the phone](https://raw.githubusercontent.com/limulidae/AnyOwl/main/docs/phone.md)
 - [The complete protocol](https://raw.githubusercontent.com/limulidae/AnyOwl/main/spec/README.md)
+- [The protocol for phones](https://raw.githubusercontent.com/limulidae/AnyOwl/main/spec/phone.md)
 - [Errors](https://raw.githubusercontent.com/limulidae/AnyOwl/main/spec/errors.json)
 - [OpenAPI file of the local API](https://raw.githubusercontent.com/limulidae/AnyOwl/main/spec/http.openapi.json)
 - [Schema of every message](https://raw.githubusercontent.com/limulidae/AnyOwl/main/spec/messages.schema.json)

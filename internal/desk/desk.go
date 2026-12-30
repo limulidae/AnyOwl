@@ -585,8 +585,8 @@ func (d *Desk) allowed(a keep.App, q Question) (folder string, code, said string
 	if q.Folder == "" {
 		return "", "", ""
 	}
-	if a.Kind == keep.Site {
-		return "", NotAllowed, "a website never gets folders"
+	if a.Kind != keep.Local {
+		return "", NotAllowed, "a " + map[string]string{keep.Site: "website", keep.Phone: "phone"}[a.Kind] + " never gets folders"
 	}
 	real, err := d.k.CheckFolder(q.Folder)
 	if err != nil {

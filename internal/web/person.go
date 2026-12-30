@@ -189,6 +189,7 @@ func (s *Server) page(m *http.ServeMux) {
 		}
 		give(w, 200, map[string]any{"new": is, "owl": s.renewal() != nil})
 	}))
+	s.phonePage(m, mine)
 	m.HandleFunc("POST /ui/renew", mine(s.renew))
 	m.HandleFunc("POST /ui/install/look", mine(s.lookApp))
 	m.HandleFunc("POST /ui/install", mine(s.installApp))
@@ -324,6 +325,10 @@ func (s *Server) everything() map[string]any {
 			st := s.l.State(a.ID)
 			v.Line = &st
 		}
+		if a.Kind == keep.Phone && s.phones != nil {
+			st := s.phones.State(a)
+			v.Line = &st
+		}
 		apps = append(apps, v)
 	}
 	ais := []AIView{}
@@ -382,7 +387,7 @@ func (s *Server) everything() map[string]any {
 	_, newer := s.Newer.Now()
 	return map[string]any{
 		"adapters": newer, "ai": ais, "apps": apps, "day": keep.Today(), "ended": s.d.Answered(), "going": s.d.Going(), "installed": s.store().All(), "installing": s.installs.show(), "store": boot.Way() == boot.ByStore, "links": links, "owl": tray.Place(), "mended": s.k.Mended, "name": keep.Name, "port": s.port, "renew": s.renewal(), "renewed": s.renewed(), "settings": s.k.Settings(),
-		"screen": boot.HasScreen(), "system": ai.System(), "version": keep.Version, "new": s.new, "newest": s.isNewest(), "managed": boot.Manager(), "wishes": s.d.Wishes(),
+		"screen": boot.HasScreen(), "system": ai.System(), "version": keep.Version, "new": s.new, "newest": s.isNewest(), "managed": boot.Manager(), "phone": s.phoneView(), "wishes": s.d.Wishes(),
 	}
 }
 
@@ -477,10 +482,10 @@ func (s *Server) rightsFrom(in keep.Rights, kind string) (keep.Rights, string) {
 			delete(in.CommandsFor, id)
 		}
 	}
-	if kind == keep.Site || len(folders) == 0 {
+	if kind != keep.Local || len(folders) == 0 {
 		in.Commands, in.CommandsFor = keep.CommandsNo, nil
 	}
-	if kind == keep.Site {
+	if kind != keep.Local {
 		in.Folders = nil
 	}
 	return in, ""
@@ -542,6 +547,18 @@ func (s *Server) answerLink(w http.ResponseWriter, r *http.Request) {
 		if old, ok := s.k.App(in.Replace); ok && old.Kind == keep.Site && old.Site == a.Site && old.Account == a.Account {
 			_ = s.cut(old.ID)
 		}
+	case k.Kind == keep.Phone:
+		a, err := k.phone.Yes(given, in.AI, in.Model)
+		if err != nil {
+			s.mu.Lock()
+			s.end(k, "no")
+			s.mu.Unlock()
+			bad(w, err.Error())
+			return
+		}
+		if old, ok := s.k.App(in.Replace); ok && old.Kind == keep.Phone && old.Name == a.Name && old.Account == a.Account {
+			_ = s.cut(old.ID)
+		}
 	default:
 		a, t, err := s.k.Add(keep.App{About: k.About, AI: in.AI, Kind: keep.Local, Model: in.Model, Name: k.App, Rights: given})
 		if err != nil {
@@ -566,7 +583,7 @@ func (s *Server) answerLink(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	k.token = token
 	s.end(k, "yes")
-	if k.Kind == keep.Site {
+	if k.Kind != keep.Local {
 		delete(s.links, k.ID)
 	}
 	s.mu.Unlock()

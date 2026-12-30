@@ -12,3 +12,4 @@ clients/python/build/
 *.egg-info/
 *.syso
 /lists/
+.wrangler/

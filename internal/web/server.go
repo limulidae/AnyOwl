@@ -28,6 +28,7 @@ import (
 	"github.com/limulidae/AnyOwl/internal/desk"
 	"github.com/limulidae/AnyOwl/internal/keep"
 	"github.com/limulidae/AnyOwl/internal/line"
+	"github.com/limulidae/AnyOwl/internal/phone"
 	"github.com/limulidae/AnyOwl/internal/update"
 )
 
@@ -62,6 +63,7 @@ type Link struct {
 	done   chan struct{}
 	token  string
 	wait   *line.Waiting
+	phone  *phone.Waiting
 }
 
 type Server struct {
@@ -71,6 +73,7 @@ type Server struct {
 	d        *desk.Desk
 	k        *keep.Keeper
 	l        *line.Lines
+	phones   *phone.Phones // Nil where none can come.
 	mu       sync.Mutex
 	seen     time.Time // When the page last asked for something.
 	links    map[string]*Link
@@ -315,6 +318,9 @@ func (s *Server) address() string {
 // left tells whether the program that asked has gone away. One that waits asks again and again; between two steps of somebody trying
 // it by hand there may be a while.
 func (k *Link) left(within time.Duration) bool {
+	if k.phone != nil {
+		return k.answer == "" && k.phone.Away() > within
+	}
 	return k.Kind == keep.Local && k.answer == "" && k.asks == 0 && time.Since(k.asked) > within
 }
 
@@ -347,6 +353,9 @@ func (s *Server) end(k *Link, answer string) {
 	close(k.done)
 	if answer == "no" && k.wait != nil {
 		go k.wait.No()
+	}
+	if answer == "no" && k.phone != nil {
+		go k.phone.No()
 	}
 }
 
@@ -400,6 +409,9 @@ func (s *Server) cut(id string) error {
 	err := s.k.Drop(id)
 	if a.Kind == keep.Site {
 		s.l.Close(id)
+	}
+	if a.Kind == keep.Phone && s.phones != nil {
+		s.phones.Close(id)
 	}
 	s.d.StopApp(id)
 	s.d.Changed()

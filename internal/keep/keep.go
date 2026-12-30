@@ -85,6 +85,7 @@ func (r Rights) For(ai string) string {
 const (
 	Local = "local"
 	Site  = "site"
+	Phone = "phone" // An app on the person's phone. It may do no more than a site.
 )
 
 // Acts tells whether the app may run commands with any AI.
@@ -100,8 +101,9 @@ func (r Rights) Acts() bool {
 // App is something the person linked: a program on this computer, or a site.
 type App struct {
 	About   string    `json:"about,omitempty"`
-	Account string    `json:"account,omitempty"` // Whose account it is at the site, as the site says.
+	Account string    `json:"account,omitempty"` // Whose account it is at the site, as the site says. For a phone, which phone.
 	AI      string    `json:"ai,omitempty"`      // The AI the person chose for it; empty for the first that can.
+	Came    time.Time `json:"came,omitzero"`     // When it last came from the phone.
 	ID      string    `json:"id"`
 	Kind    string    `json:"kind"`
 	Model   string    `json:"model,omitempty"`
@@ -109,8 +111,8 @@ type App struct {
 	Paused  bool      `json:"paused"`
 	Rights  Rights    `json:"rights"`
 	Since   time.Time `json:"since"`
-	Site    string    `json:"site,omitempty"`   // The address of the site's door.
-	Secret  string    `json:"secret,omitempty"` // What the site gave us to come back with; sites only.
+	Site    string    `json:"site,omitempty"`   // The address of the site's door. For a phone, where it finds this computer.
+	Secret  string    `json:"secret,omitempty"` // What the site gave us to come back with, or what a phone and we share.
 	Shade   int       `json:"shade,omitempty"`  // Which colour it has on the person's page while it asks, from 1 to Shades.
 	Token   string    `json:"token,omitempty"`  // Digest of the token we gave; local apps only.
 	Used    Used      `json:"used"`
@@ -503,6 +505,9 @@ type Settings struct {
 	MoveOn  bool     `json:"moveOn"`  // Take the next AI in Order when one's limit is used up. Off unless the person turns it on: another company sees the words.
 	NoWords bool     `json:"noWords"` // Leave the words themselves out of the log.
 	NoOwl   bool     `json:"noOwl"`   // Show no owl beside the clock.
+	Meet    string   `json:"meet"`    // Where phones find this computer, when it is not the usual place.
+	Relay   string   `json:"relay"`   // The person's own TURN server, for networks that let no direct line through. Its password is with the keys.
+	RelayAs string   `json:"relayAs"` // The user name there.
 	OwlSeen bool     `json:"owlSeen"` // The person has been told where it is.
 	Order   []string `json:"order"`   // Which AI is taken first where the person chose none for an app.
 	Paused  bool     `json:"paused"`

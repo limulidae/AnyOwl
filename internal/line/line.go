@@ -135,7 +135,14 @@ func dial(ctx context.Context, door string) (*ws.Conn, error) {
 	return ws.Dial(ctx, door, http.Header{"User-Agent": {keep.Name + "/" + keep.Version}})
 }
 
-func say(c *ws.Conn, v any) error {
+// Wire is what a line runs over: a WebSocket to a site, or a direct line to a phone.
+type Wire interface {
+	Send([]byte) error
+	Read() ([]byte, error)
+	Close(code int, why string)
+}
+
+func say(c Wire, v any) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -143,7 +150,7 @@ func say(c *ws.Conn, v any) error {
 	return c.Send(b)
 }
 
-func hear(c *ws.Conn) (Message, json.RawMessage, error) {
+func hear(c Wire) (Message, json.RawMessage, error) {
 	b, err := c.Read()
 	if err != nil {
 		return Message{}, nil, err
@@ -205,6 +212,11 @@ func line(s string, most int) string {
 
 // Line is `line` for the other doors.
 func Line(s string, most int) string { return line(s, most) }
+
+// Say and Hear are for what is said before Serve.
+func Say(c Wire, v any) error { return say(c, v) }
+
+func Hear(c Wire) (Message, json.RawMessage, error) { return hear(c) }
 
 // No turns a site away.
 func (w *Waiting) No() {
@@ -298,6 +310,9 @@ var (
 	errOdd  = errors.New("site_odd")
 )
 
+// Gone tells whether a line ended because the other side ended the connection for good.
+func Gone(err error) bool { return errors.Is(err, errGone) }
+
 func (l *Lines) keep(ctx context.Context, id string) {
 	l.mu.Lock()
 	soon := l.soon[id]
@@ -381,6 +396,13 @@ func (l *Lines) talk(ctx context.Context, id string) error {
 	}
 	// Green from here on: the site itself has answered, over the whole way.
 	l.set(ctx, id, State{On: true})
+	return l.Serve(over, c, id)
+}
+
+// Serve answers what an app asks over a line, until the line ends.
+func (l *Lines) Serve(ctx context.Context, c Wire, id string) error {
+	over, end := context.WithCancel(ctx)
+	defer end()
 	go l.tell(over, c, id)
 	w := work{on: map[string]*context.CancelFunc{}}
 	for {
@@ -473,7 +495,7 @@ func foreign(e desk.Event) desk.Event {
 
 // answer sends what happens to a question as it happens. When the line breaks the question goes on; asked again with the same id,
 // the site gets what it has not seen.
-func (l *Lines) answer(ctx context.Context, c *ws.Conn, a keep.App, q desk.Question) {
+func (l *Lines) answer(ctx context.Context, c Wire, a keep.App, q desk.Question) {
 	r, bad := l.d.Ask(a, q)
 	if bad != nil {
 		_ = say(c, foreign(*bad))
@@ -495,7 +517,7 @@ func (l *Lines) answer(ctx context.Context, c *ws.Conn, a keep.App, q desk.Quest
 }
 
 // tell keeps the site informed of what it can ask for.
-func (l *Lines) tell(ctx context.Context, c *ws.Conn, id string) {
+func (l *Lines) tell(ctx context.Context, c Wire, id string) {
 	last := ""
 	for {
 		_, more := l.d.Rev()

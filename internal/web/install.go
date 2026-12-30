@@ -170,7 +170,7 @@ func (s *Server) removeInstalled(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, linked := range s.k.Apps() {
-		if linked.Kind != keep.Site && linked.Name == a.Name {
+		if linked.Kind == keep.Local && linked.Name == a.Name {
 			_ = s.cut(linked.ID)
 		}
 	}

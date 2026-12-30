@@ -28,4 +28,4 @@ The number is the HTTP status that programs on the same computer get. The text a
 | `took_too_long`<br>504 | The answer took too long. Ask for less at once.<br>→ Set `minutes` to allow more time. |
 | `wrong_format`<br>502 | The answer of the AI does not have the format that this app needs. Try again, or choose another AI for this app on the AnyOwl page.<br>→ Only questions with a `schema` get this error. `said` tells programs on the same computer what is wrong. |
 
-The packages add three codes of their own: `not_running` (AnyOwl is not running on this computer), `refused` (the person did not allow the app) and `computer_off` (no computer of this person is connected to the website).
+The packages add three codes of their own: `not_running` (AnyOwl is not running on this computer), `refused` (the person did not allow the app) and `computer_off` (no computer of this person is connected to the website). An app on a phone [has a few more](phone.md#in-a-web-app).

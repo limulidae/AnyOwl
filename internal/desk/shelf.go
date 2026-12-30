@@ -566,7 +566,7 @@ type About struct {
 }
 
 // For lists the AIs an app may be answered by, the one it would get first. A program on this computer is told of those that are here and
-// not ready too, so that it can say what is missing; a site has no business knowing.
+// not ready too, so that it can say what is missing; a site or a phone has no business knowing.
 func (s *Shelf) For(a keep.App) []About {
 	out := []About{}
 	for _, id := range s.IDs() {
@@ -575,7 +575,7 @@ func (s *Shelf) For(a keep.App) []About {
 		}
 		spec, st := s.spec(id), s.State(id)
 		here := st.Found && (spec.Way != "key" || st.SignedIn) || a.AI == id
-		if ready := s.Ready(id); !ready && (a.Kind == keep.Site || !here) {
+		if ready := s.Ready(id); !ready && (a.Kind != keep.Local || !here) {
 			continue
 		}
 		can := spec.Can

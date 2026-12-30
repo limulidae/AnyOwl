@@ -44,6 +44,17 @@ const text = await owl.ai('mei').ask('Hello')       // mei's AI answers, on mei'
 
 `owlSite` keeps connected computers in memory until you give it a `store`. It works in one process until you give it a `bus`. `site.d.ts` describes what each of them needs. There is a [complete website](https://github.com/limulidae/anyowl-sample-apps/blob/main/small-talk-site/node/server.js) to copy.
 
+## An app on the phone
+
+```js
+import { connect } from 'anyowl/phone'               // in a web page
+
+const ai = await connect({ app: 'Pocket notes', code, onAsk: ({ computer }) => show(`Press Allow on ${computer}`) })
+await ai.ask('Hello')                                // the AI on the computer at home answers, from any network
+```
+
+The person gets `code` from their AnyOwl page, once. There is no server between phone and computer. [More about it](../../docs/phone.md).
+
 ## Errors
 
 Every error is an `OwlError`. It has a `code` for your program, and a `message` and a `fix` to show to the person.

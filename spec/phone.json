@@ -1,0 +1,14 @@
+{
+  "code": "K7M2PQRSTU",
+  "seed": "33b9b9ce359dd71f428125d617239957f4df5a7277ec356acda8fe6b1341733c",
+  "name": "7NAxDX6zVhFJTN291F-DfQ",
+  "opensRoom": "2BsrQZVPrKWKZKxREn_0htz_vRURcz5Z4DqczFvaFdo",
+  "room": "vhaXFj2L8rVBLHkLPfqGR5",
+  "toComputer": "5417e2157615f119b5a6d286e457d96ef7133b6a593d1cd4220035dcc7c1fe6f",
+  "toPhone": "5941645aecb4773431958ea4cfb50ebbd114a2b125f04ec3c3000d51ac84cbe6",
+  "nonce": "000102030405060708090a0b",
+  "offer": "{\"offer\":\"v=0 the phone\"}",
+  "letter": "7NAxDX6zVhFJTN291F-DfQ.AAECAwQFBgcICQoLr8z4UF7NSaVwFEAIMzxZPhubuxn99eEjVshBMwqrzxIDsYyLquB7fvI",
+  "answer": "{\"answer\":\"v=0 the computer\"}",
+  "reply": "AAECAwQFBgcICQoLvMSblpe6eqFRV0k7mndc9jYkKsbR-LYuDA5DVJNVDgJpIw4u-iBDSFPp-9c1"
+}

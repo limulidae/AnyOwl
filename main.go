@@ -32,6 +32,7 @@ import (
 	"github.com/limulidae/AnyOwl/internal/desk"
 	"github.com/limulidae/AnyOwl/internal/keep"
 	"github.com/limulidae/AnyOwl/internal/line"
+	"github.com/limulidae/AnyOwl/internal/phone"
 	"github.com/limulidae/AnyOwl/internal/tray"
 	"github.com/limulidae/AnyOwl/internal/update"
 	"github.com/limulidae/AnyOwl/internal/web"
@@ -55,7 +56,7 @@ const help = `AnyOwl lets your apps use the AI you already have. You decide what
   anyowl start | restart | stop
   anyowl install            start AnyOwl whenever you sign in, only for your user account
   anyowl uninstall [--all]  remove AnyOwl; --all also deletes your connections, API keys and history
-  anyowl version
+  anyowl version | licences
 `
 
 func main() {
@@ -80,7 +81,7 @@ func command(args []string) error {
 	if len(args) > 0 {
 		name, args = args[0], args[1:]
 	}
-	if len(args) > 0 && slices.Contains([]string{"", "open", "run", "start", "page", "status", "stop", "restart", "install", "version"}, name) {
+	if len(args) > 0 && slices.Contains([]string{"", "open", "run", "start", "page", "status", "stop", "restart", "install", "version", "licences", "licenses"}, name) {
 		return errors.New("anyowl " + name + " takes no arguments; see: anyowl help")
 	}
 	switch name {
@@ -196,12 +197,18 @@ func command(args []string) error {
 	case "version", "--version", "-v":
 		fmt.Println(keep.Name, keep.Version)
 		return nil
+	case "licences", "licenses":
+		fmt.Print(licences)
+		return nil
 	case "help", "--help", "-h":
 		fmt.Print(help)
 		return nil
 	}
 	return errors.New("unknown command: " + name + "; see: anyowl help")
 }
+
+//go:embed THIRD-PARTY.txt
+var licences string
 
 // here is the file by which the command finds the daemon.
 type here struct {
@@ -462,7 +469,9 @@ func status() error {
 	}
 	for _, a := range s.Apps {
 		how := "on this computer"
-		if a.Line != nil {
+		if a.Kind == keep.Phone {
+			how = "on your phone"
+		} else if a.Line != nil {
 			how = "connected"
 			if !a.Line.On {
 				how = "not connected"
@@ -922,6 +931,11 @@ func run() error {
 	go d.Shelf.LookAll(ctx)
 	go d.Shelf.Watch(ctx, s.Seen)
 	lines.OpenAll()
+	if p, err := phone.New(ctx, k, d, lines); err == nil {
+		s.UsePhones(p)
+	} else {
+		fmt.Fprintln(os.Stderr, "AnyOwl: phones cannot connect:", err)
+	}
 	owl := make(chan struct{})
 	go func() { s.Owl(ctx); close(owl) }()
 	fmt.Printf("AnyOwl %s at http://127.0.0.1:%d\n", keep.Version, at)

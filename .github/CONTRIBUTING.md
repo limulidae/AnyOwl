@@ -14,7 +14,7 @@ You need one JSON file and no code: [adapters/README.md](../adapters/README.md).
 
 ## Work on the program
 
-You need Go 1.24 and nothing else. The program has no dependencies. Please keep it that way.
+You need Go 1.24 and nothing else. The program has one dependency, [Pion](https://github.com/pion/webrtc): it builds the direct connection to an app on a phone. Only `internal/phone` uses it. Please add no other. After an update of it, run `go test . -run Licence -update`.
 
 ```sh
 go build -o anyowl . && ANYOWL_HOME=/tmp/owl ./anyowl run     # runs beside the AnyOwl you use
@@ -34,6 +34,7 @@ Some tests try to attack through an AI. They use the real Claude Code and Codex 
 | `internal/ai` | runs an adapter: a program, or an API |
 | `internal/desk` | every question goes through here: permissions, limits, order, stopping |
 | `internal/line`, `internal/web` | websites; programs on the same computer, and the AnyOwl page |
+| `internal/phone`, `meet` | apps on the person's phone; the meeting point where phone and computer find each other |
 | `internal/keep`, `internal/boot`, `internal/update` | stored data; starting and installing; newer adapters |
 | `clients` | the packages for developers. Complete apps to copy are in [their own repository](https://github.com/limulidae/anyowl-sample-apps) |
 

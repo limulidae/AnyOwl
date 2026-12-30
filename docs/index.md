@@ -14,6 +14,9 @@ Your server offers one WebSocket address. The person's computer connects to it.
 [I'm building a program](program.md)
 It runs on the person's own computer: a desktop app, a command line tool, a script or a local server.
 
+[I'm building an app for the phone](phone.md)
+It runs on the person's phone, and the AI on their computer at home answers it, from any network.
+
 [I use a coding agent](agents.md)
 Paste one prompt. The agent connects your app for you.
 
@@ -45,7 +48,7 @@ Your code is the same for every AI. You can stream an answer, stop it, continue 
 ## Before you begin
 
 - The answer comes from the person's computer. If it is off, there is no answer, and your app gets a clear error.
-- There is no server in between. A website needs a server that can keep a WebSocket open. [What this means for your hosting](website.md#where-your-site-runs)
+- No question and no answer goes through a server of ours. A website needs a server that can keep a WebSocket open. [What this means for your hosting](website.md#where-your-site-runs)
 - Companies have rules about their plans. Some do not want public websites to use the plans of their customers. AnyOwl shows each rule to the person. The [table of supported AIs](ways.md) shows what each company writes. If people other than you and your friends will use your app, read it first, and ask the company.
 - [What AnyOwl protects, and what it cannot protect](safety.md)
 - [What AnyOwl keeps, and what leaves the computer](privacy.md)

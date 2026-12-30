@@ -159,10 +159,11 @@ function appState(a) {
   if (a.paused || S.settings.paused) return ['off', t('state.paused')]
   const run = S.going.filter(g => g.app === a.id)
   if (run.length) return ['busy', t(run.every(g => g.writing) ? 'state.answered' : 'state.asking')]
+  if (a.kind === 'phone') return phoneState(a)
   if (a.kind !== 'site' || l.on) return ['good', t('state.connected')]
   return l.trouble === 'site_cut' ? ['bad', t('state.cut')] : ['wait', t('state.connecting')]
 }
-const whereOf = a => a.kind !== 'site' ? t('app.local') : [host(a.site), h('span', { class: 'account' }, a.account)]
+const whereOf = a => a.kind === 'phone' ? onPhone(a) : a.kind !== 'site' ? t('app.local') : [host(a.site), h('span', { class: 'account' }, a.account)]
 
 function appCard(a, i) {
   const id = 'app ' + a.id, now = S.going.filter(g => g.app === a.id), l = a.line || {}
@@ -176,6 +177,7 @@ function appCard(a, i) {
       light(...appState(a))),
     now.map(g => h('div', { class: 'asking', key: g.id }, h('span', { class: 'title' }, g.ai && h('b', {}, nameOf(g.ai) + ' '), g.title || t('log.private')), button(t('stop'), () => act(g.id, () => call('POST', '/ui/stop', { app: a.id, id: g.id })), 'small'))),
     down && h('div', { class: 'next' }, h('p', {}, cut ? t('app.cut') : wrong(l.trouble)), h('div', {}, cut ? button(t('remove'), () => removeApp(a), 'small') : button(t('state.again'), () => act('again ' + a.id, () => call('POST', `/ui/apps/${a.id}/again`)), 'small'))),
+    phoneNext(a),
     a.paused && h('div', { class: 'next' }, h('div', {}, button(t('go_on'), () => pauseApp(a), 'main small'))),
     !down && !a.paused && !now.length && h('div', { class: 'does' },
       h('small', {}, new Date(a.last).getFullYear() > 2000 ? t('app.last', { ago: ago(a.last) }) : t('app.never'))))
@@ -199,6 +201,7 @@ function appSheet(id) {
     h('h3', {}, t('gives.title')),
     allowed(id, r, a.kind),
     installedOf(a) && installedRow(installedOf(a)),
+    a.kind === 'phone' && a.came && h('p', { class: 'note' }, t('phone.came', { ago: ago(a.came) })),
     h('p', { class: 'note' }, t('app.today', { n: a.today }), ' ', button(t('usage.see'), async () => { view = 'usage'; chosenDay = ''; await loadUsage(); sheet(() => useSheet(a.id)) }, 'link')),
     h('div', { class: 'actions' }, button(a.paused ? t('go_on') : t('pause'), () => pauseApp(a), a.paused ? 'main' : 'plain'), button(t('remove'), () => removeApp(a), 'danger')))
 }
@@ -225,7 +228,7 @@ function wonCard() {
   return h('section', { class: 'card won' + (on ? ' on' : ''), key: 'won' },
     h('span', { class: 'seal' }, on ? icon('check') : h('span', { class: 'spin' })),
     h('div', {}, h('h1', {}, on ? t('link.done', { app: a.name }) : t('won.wait', { app: a.name })),
-      h('p', {}, a.kind === 'site' ? t('won.site', { site: host(a.site) }) : t('won.local')),
+      h('p', {}, a.kind === 'site' ? t('won.site', { site: host(a.site) }) : t(a.kind === 'phone' ? 'won.phone' : 'won.local')),
       h('p', { class: 'note' }, answers({ ...a.rights, ai: a.ai, model: a.model }))),
     h('div', { class: 'actions' }, button(t('done'), () => { won = null; draw() }, 'main')))
 }
@@ -240,7 +243,7 @@ function addAppSheet() {
   return h('div', { key: 'app' }, h('h2', {}, t('new.title')),
     h('p', {}, t('new.words')),
     h('p', { class: 'waiting', role: 'status' }, light('look', t('new.wait'))),
-    h('div', { class: 'ways' }, way('down', t('install.title'), t('install.how'), installApp)),
+    h('div', { class: 'ways' }, S.phone.can && way('phone', t('phone.title'), t('phone.sub'), addPhone), way('down', t('install.title'), t('install.how'), installApp)),
     h('details', {}, h('summary', {}, t('new.others')),
       h('form', { class: 'two', onsubmit: e => { e.preventDefault(); const f = e.target.elements; knock(f.site.value, f.code.value) } },
         h('label', {}, h('span', {}, t('new.site_address')), h('input', { name: 'site', type: 'text', required: true, spellcheck: 'false', autocapitalize: 'off', placeholder: 'your.site' })),
