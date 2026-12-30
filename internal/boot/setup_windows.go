@@ -104,6 +104,21 @@ func Renew(file string) []string {
 	return command
 }
 
+// Free tells whether nothing uses a program any more, nor its twin without a console.
+func Free(program string) bool {
+	name := strings.TrimSuffix(strings.TrimSuffix(program, ".exe"), "w")
+	for _, f := range []string{name + ".exe", name + "w.exe"} {
+		p, _ := syscall.UTF16PtrFromString(f)
+		h, err := syscall.CreateFile(p, syscall.GENERIC_READ|syscall.GENERIC_WRITE, 0, nil, syscall.OPEN_EXISTING, syscall.FILE_ATTRIBUTE_NORMAL, 0)
+		if err == nil {
+			_ = syscall.CloseHandle(h)
+		} else if err != syscall.ERROR_FILE_NOT_FOUND && err != syscall.ERROR_ACCESS_DENIED { // Denied: it is everyone's, and Windows ends it.
+			return false
+		}
+	}
+	return true
+}
+
 // OpenStore opens the page of AnyOwl in the Microsoft Store.
 func OpenStore() error {
 	return exec.Command(filepath.Join(os.Getenv("SYSTEMROOT"), "explorer.exe"), "ms-windows-store://pdp/?ProductId=9P47D3XTPWPW").Start()

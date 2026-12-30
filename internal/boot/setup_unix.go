@@ -103,6 +103,9 @@ func Renew(string) []string {
 		"/bin/sh", "-c", `"$0" update --quiet; exec "$0" upgrade --cask ` + keep.Name, brew}
 }
 
+// Free is for Windows.
+func Free(string) bool { return true }
+
 // OpenStore is for Windows.
 func OpenStore() error { return errors.New("only on Windows") }
 

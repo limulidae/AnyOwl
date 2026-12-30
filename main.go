@@ -715,6 +715,13 @@ func renew(way, program, version string, by []string) error {
 		}
 		return ""
 	}
+	if way == boot.ByMSI {
+		// Windows cannot replace a program that runs, and one that has just ended is in use for a moment longer.
+		_ = stop()
+		for i := 0; i < 80 && !boot.Free(program); i++ {
+			time.Sleep(250 * time.Millisecond)
+		}
+	}
 	out, err := exec.Command(by[0], by[1:]...).CombinedOutput()
 	for i := range 60 {
 		now := runs()
