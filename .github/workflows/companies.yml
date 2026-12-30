@@ -1,5 +1,5 @@
 # Whether the addresses of the companies whose keys people can use still answer as AnyOwl expects. No key, two small questions to each. And whether the owners
-# of the programs still say where AnyOwl asks which version is the newest.
+# of the programs still say where AnyOwl asks which version is the newest, and whether an app can be installed from its repository.
 name: companies
 
 on:
@@ -49,3 +49,19 @@ jobs:
           for id in Anthropic.ClaudeCode OpenAI.Codex GitHub.Copilot xAI.GrokBuild SST.opencode Anomaly.OpenCode; do
             winget search --id $id --exact --source winget --disable-interactivity | tee /dev/stderr | grep -E "$id +[0-9]+\.[0-9]+"
           done
+  apps:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: node test/apps.mjs

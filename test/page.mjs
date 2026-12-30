@@ -212,6 +212,69 @@ try {
     await page.reload()
   }
 
+  // An app from an address on GitHub: whose it is comes before the download, and nothing opens by itself. What GitHub says is made up here;
+  // the download itself is tried in internal/apps.
+  if (!record) {
+    const offer = (name, about, more) => ({ name, about, file: name + '.exe', size: 6.4e6, ...more }), asked = []
+    let list = { repo: 'garden/tea', tag: 'v1.2', page: 'https://github.com/garden/tea/releases/tag/v1.2', apps: [offer('Tea timer', 'Tells you when your tea is ready')] }
+    await page.route('**/ui/install/look', route => route.fulfill(list ? { json: list } : { status: 400, json: { code: 'install_list' } }))
+    await page.route('**/ui/install', route => { asked.push(route.request().postDataJSON()); return route.fulfill({ status: 204 }) })
+    const enter = async () => {
+      await press(say('new.title'))
+      await dialog.locator('.way', { hasText: say('install.title') }).click()
+      await dialog.getByLabel(say('install.address')).fill('https://github.com/garden/tea')
+    }
+    await enter()
+    await shot('06-install-address')
+    await dialog.getByRole('button', { name: say('next') }).click()
+    await dialog.getByRole('heading', { name: say('install.one', { app: 'Tea timer' }) }).waitFor()
+    await dialog.getByText(say('install.who', { owner: 'garden' })).waitFor()
+    assert.equal(await dialog.getByRole('checkbox').count(), 0)
+    await shot('06-install-one')
+    await dialog.getByRole('button', { name: say('ai.install'), exact: true }).click()
+    await close()
+    list.apps = [offer('Tea timer', 'Tells you when your tea is ready'), offer('Seed list', 'Remembers what you planted, and where'), offer('Frost bell', 'Rings when it gets cold', { file: undefined }), offer('Garden plan', 'Draws your beds', { have: 'v1.2' })]
+    await enter()
+    await dialog.getByRole('button', { name: say('next') }).click()
+    const go = dialog.getByRole('button', { name: say('ai.install'), exact: true })
+    assert.ok(await go.isDisabled())
+    await dialog.getByLabel('Tea timer').check()
+    await dialog.getByLabel('Seed list').check()
+    await shot('06-install-which')
+    await go.click()
+    await close()
+    assert.deepEqual(asked, [{ repo: 'garden/tea', tag: 'v1.2', names: ['Tea timer'] }, { repo: 'garden/tea', tag: 'v1.2', names: ['Tea timer', 'Seed list'] }])
+    list = null
+    await enter()
+    await dialog.getByRole('button', { name: say('next') }).click()
+    await page.getByText(say('wrong.install_list')).waitFor()
+    await shot('06-install-nothing')
+    await close()
+    const [tea, seeds] = [{ name: 'Tea timer', done: 60 }, { name: 'Seed list', done: 0 }]
+    for (const [name, now] of [['going', { apps: [tea, seeds] }], ['done', { over: true, apps: [{ ...tea, done: 100, id: 'tea' }, { ...seeds, code: 'install_changed' }] }]]) {
+      own = { version: '0.1.1', newest: 'latest', system: 'windows', installing: { repo: 'garden/tea', ...now } }
+      await page.reload()
+      await press(say('new.title'))
+      await dialog.locator('.way', { hasText: say('install.title') }).click()
+      await shot('06-install-' + name)
+      await close()
+    }
+    own = { version: '0.1.1', newest: 'latest', installed: [{ id: 'tea', name: 'Tea timer', about: 'Tells you when your tea is ready', repo: 'garden/tea', tag: 'v1.2' }] }
+    await page.reload()
+    await card('Tea timer').getByRole('button', { name: say('install.open') }).waitFor()
+    await shot('06-installed')
+    await card('Tea timer').locator('.open').click()
+    await shot('06-installed-app')
+    await dialog.getByRole('button', { name: say('install.remove') }).click()
+    await dialog.getByText(say('install.remove_words')).waitFor()
+    await shot('06-installed-remove')
+    await close()
+    own = { version: '0.1.1', newest: 'latest' }
+    await page.unroute('**/ui/install/look')
+    await page.unroute('**/ui/install')
+    await page.reload()
+  }
+
   // Each model stands in the list once, with its size, and says whether it is loaded. The one that answers when none is chosen is marked.
   if (!win && !record) {
     models = [{ id: 'big', name: 'Qwen3 VL 30B', size: 17.5e9, use: 'at_rest' }, { id: 'small', name: 'Gemma 3 4B', size: 3.34e9, use: 'in_use', usual: true }]

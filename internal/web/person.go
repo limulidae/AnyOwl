@@ -190,6 +190,10 @@ func (s *Server) page(m *http.ServeMux) {
 		give(w, 200, map[string]any{"new": is, "owl": s.renewal() != nil})
 	}))
 	m.HandleFunc("POST /ui/renew", mine(s.renew))
+	m.HandleFunc("POST /ui/install/look", mine(s.lookApp))
+	m.HandleFunc("POST /ui/install", mine(s.installApp))
+	m.HandleFunc("POST /ui/installed/{id}/open", mine(s.openApp))
+	m.HandleFunc("DELETE /ui/installed/{id}", mine(s.removeInstalled))
 	m.HandleFunc("DELETE /ui/browsers", mine(func(w http.ResponseWriter, r *http.Request) {
 		// All but the one that asks.
 		if keep.WriteFile(filepath.Join(s.k.Dir, "browsers"), []byte(digest(r.Header.Get(pageKey)))) != nil {
@@ -366,7 +370,7 @@ func (s *Server) everything() map[string]any {
 	slices.SortFunc(links, func(a, b Link) int { return a.At.Compare(b.At) })
 	_, newer := s.Newer.Now()
 	return map[string]any{
-		"adapters": newer, "ai": ais, "apps": apps, "day": keep.Today(), "going": s.d.Going(), "store": boot.Way() == boot.ByStore, "links": links, "owl": tray.Place(), "mended": s.k.Mended, "name": keep.Name, "port": s.port, "renew": s.renewal(), "renewed": s.renewed(), "settings": s.k.Settings(),
+		"adapters": newer, "ai": ais, "apps": apps, "day": keep.Today(), "going": s.d.Going(), "installed": s.store().All(), "installing": s.installs.show(), "store": boot.Way() == boot.ByStore, "links": links, "owl": tray.Place(), "mended": s.k.Mended, "name": keep.Name, "port": s.port, "renew": s.renewal(), "renewed": s.renewed(), "settings": s.k.Settings(),
 		"screen": boot.HasScreen(), "system": ai.System(), "version": keep.Version, "new": s.new, "newest": s.isNewest(), "managed": boot.Manager(), "wishes": s.d.Wishes(),
 	}
 }

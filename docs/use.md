@@ -36,6 +36,7 @@ Press **Test** to see that it answers. If the AI needs an update, press **Update
 
 - **A website or a program:** press its AnyOwl button. Its request appears on the AnyOwl page. If the page shows a code with four characters, the app must show the same code. Then press **Allow**.
 - **A program that asks for an OpenAI address and key:** press **Add an app**, then **Other ways**. Copy the address and the key into the program.
+- **An app that its maker offers on GitHub:** press **Add an app**, then **Install an app**, and enter the address that you got from its maker. AnyOwl says whose app it is and installs it when you press **Install**. It does not check what an app does, so install only what you trust. To take it away again, click the app and press **Remove from this computer**.
 
 The page says in a few sentences what the app can do. Press **Change** to give it less, or more. Click an app at any time to change this, to pause it, or to remove it.
 

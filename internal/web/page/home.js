@@ -80,7 +80,7 @@ function home() {
   return h('div', { class: 'home' },
     won && S.apps.some(a => a.id === won) ? wonCard() : !away && (S.renewed || S.renew && S.renew.code) ? null : h('div', { class: 'say', role: 'status', key: 'say' }, h('h1', {}, head), away ? wake() : lead && h('p', { class: 'lead' + (asked ? ' one' : '') }, lead)),
     !away && !S.renewed && S.renew && !S.renew.code && newerCard(true),
-    !mine.length && !searched.length && !S.apps.length && !asleep ? h('section', { class: 'hub start', key: 'start' },
+    !mine.length && !searched.length && !S.apps.length && !S.installed.length && !asleep ? h('section', { class: 'hub start', key: 'start' },
       h('div', { class: 'nest ' + mood }, owl(mood)), looking ? null : addWays())
     : h('section', { class: 'hub' + (asleep ? ' asleep' : ''), key: 'hub', inert: away },
       h('svg', { class: 'wires', 'aria-hidden': 'true' }, [...mine, ...searched].map(aiWire), S.apps.map(appWire)),
@@ -90,10 +90,10 @@ function home() {
         good.length > 1 && h('label', { class: 'first', key: 'first' }, h('span', {}, t('home.first')), pick(good[0].id, good.map(a => [a.id, a.name]), id => act('order', () => call('PATCH', '/ui/settings', { order: [id, ...S.ai.map(a => a.id).filter(x => x !== id)] })), t('home.first'))),
         h('button', { class: 'quiet small add', key: 'add', onclick: addAI }, icon('plus'), t('add.title'))),
       h('div', { class: 'middle', 'data-at': 'owl' }, h('div', { class: 'nest ' + mood }, owl(mood)), h('b', {}, 'AnyOwl'), h('small', {}, t('home.here'))),
-      h('div', { class: 'side apps' }, (good.length > 0 || S.apps.length > 0) && h('h2', {}, t('home.your_apps')),
-        S.apps.map(appCard),
-        !S.apps.length && good.length > 0 && h('div', { class: 'slot', key: 'slot' }, h('p', {}, t('new.words')), button([icon('plus'), t('new.title')], addApp, 'main')),
-        S.apps.length > 0 && h('button', { class: 'quiet small add', key: 'add', onclick: addApp }, icon('plus'), t('new.title')))),
+      h('div', { class: 'side apps' }, (good.length > 0 || S.apps.length > 0 || S.installed.length > 0) && h('h2', {}, t('home.your_apps')),
+        S.apps.map(appCard), alone_().map(installedCard),
+        !S.apps.length && !S.installed.length && good.length > 0 && h('div', { class: 'slot', key: 'slot' }, h('p', {}, t('new.words')), button([icon('plus'), t('new.title')], addApp, 'main')),
+        S.apps.length + S.installed.length > 0 && h('button', { class: 'quiet small add', key: 'add', onclick: addApp }, icon('plus'), t('new.title')))),
     h('p', { class: 'foot promise' }, icon('shield'), t('home.promise')))
 }
 
@@ -188,6 +188,7 @@ function appSheet(id) {
   return h('div', { class: 'about' }, h('h2', {}, a.name), h('p', { class: 'from' }, light(...appState(a)), h('span', {}, whereOf(a))),
     h('h3', {}, t('gives.title')),
     allowed(id, r, a.kind),
+    installedOf(a) && installedRow(installedOf(a)),
     h('p', { class: 'note' }, t('app.today', { n: a.today }), ' ', button(t('usage.see'), async () => { view = 'usage'; chosenDay = ''; await loadUsage(); sheet(() => useSheet(a.id)) }, 'link')),
     h('div', { class: 'actions' }, button(a.paused ? t('go_on') : t('pause'), () => pauseApp(a), a.paused ? 'main' : 'plain'), button(t('remove'), () => removeApp(a), 'danger')))
 }
@@ -229,6 +230,7 @@ function addAppSheet() {
   return h('div', { key: 'app' }, h('h2', {}, t('new.title')),
     h('p', {}, t('new.words')),
     h('p', { class: 'waiting', role: 'status' }, light('look', t('new.wait'))),
+    h('div', { class: 'ways' }, way('down', t('install.title'), t('install.how'), installApp)),
     h('details', {}, h('summary', {}, t('new.others')),
       h('form', { class: 'two', onsubmit: e => { e.preventDefault(); const f = e.target.elements; knock(f.site.value, f.code.value) } },
         h('label', {}, h('span', {}, t('new.site_address')), h('input', { name: 'site', type: 'text', required: true, spellcheck: 'false', autocapitalize: 'off', placeholder: 'your.site' })),

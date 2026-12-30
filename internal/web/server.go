@@ -77,6 +77,7 @@ type Server struct {
 	port     int
 	tickets  map[string]ticket
 	setups   setups
+	installs installs
 	choosing sync.Mutex     // One window for choosing a folder is enough.
 	Leave    func(all bool) // Removes AnyOwl from this computer, with all it remembers or without.
 	Newer    update.Adapters

@@ -131,4 +131,8 @@ If a question may go only to one company, name its AI and add `only`: `{ ai: 'cl
 
 The packages can include AnyOwl, so that your users install only one thing. If AnyOwl already runs, your app uses it and does not start a second one. `sh pack/build.sh 0.1.0 && python clients/pack.py 0.1.0` builds such packages. You can also give the path of an AnyOwl program yourself: `connect({ app, exe })`.
 
+## Let people install it from their AnyOwl
+
+Put the file `anyowl.json` in your repository on GitHub, and people can install your app on their AnyOwl page: they press **Add an app**, then **Install an app**, and enter the address of your repository. [What stands in the file](../spec/apps.md)
+
 Next: [all fields of a question](../spec/README.md) and [all errors](errors.md).

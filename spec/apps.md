@@ -1,6 +1,6 @@
 # Apps in a repository
 
-A person can install your app from AnyOwl's own page. They press **Install app** and enter the address of your repository on GitHub. For this, your repository needs two things:
+A person can install your app from AnyOwl's own page. They press **Add an app**, then **Install an app**, and enter the address of your repository on GitHub. For this, your repository needs two things:
 
 1. A file named `anyowl.json` in its top folder. It names your apps.
 2. A release on GitHub that holds the files of these apps.

@@ -4,6 +4,7 @@
   "zh-TW": "有新版本時會告訴你，按一下就更新。",
   "list": {
     "en": [
+      "Install an app from its address on GitHub.",
       "You see which plan an AI uses, and whose.",
       "You see on every page which version runs, and update with one press.",
       "An owl by the clock shows that AnyOwl runs. Its menu pauses everything.",
@@ -13,6 +14,7 @@
       "AnyOwl holds no app of its own any more."
     ],
     "zh-TW": [
+      "輸入 GitHub 網址，就能安裝 App。",
       "看得到每個 AI 用的是哪個方案、哪個帳號。",
       "每一頁都看得到正在執行的版本，按一下就更新。",
       "時鐘旁邊的貓頭鷹讓你知道 AnyOwl 正在執行，也能從它的選單全部暫停。",
