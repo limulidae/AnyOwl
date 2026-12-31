@@ -41,7 +41,7 @@ for (let d = 59; d >= 0; d--) {
   if (d < 9) put('desk', 'ollama', 'gemma-small', d ? wave(6, d) : 4, 2600)
   if (d > 4 && d < 30) put('old', 'claude', 'claude-opus-5-6', wave(7, d), 2100)
 }
-writeFileSync(join(home, 'state.json'), JSON.stringify({ ais: {}, apps, paths: null, order: [], paused: false }))
+writeFileSync(join(home, 'state.json'), JSON.stringify({ ais: {}, apps, paths: null, order: [], paused: false, webSeen: true }))
 writeFileSync(join(home, 'usage.json'), JSON.stringify({ since: day(59), who, took }))
 
 const browser = await chromium.launch(process.env.BROWSER ? { executablePath: process.env.BROWSER } : { channel: 'chrome' })
