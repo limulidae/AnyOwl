@@ -109,8 +109,8 @@ jobs:
       - run: |
           if [ -z "$SIGNING_KEY" ] && [ -z "$REAL" ]; then SIGNING_KEY=$(head -c 48 /dev/urandom | base64 -w0) && export SIGNING_KEY; fi
           if [ -z "$SIGNING_KEY" ]; then echo "::warning::APT was left out: the secret SIGNING_KEY is missing. The packages are there, and bring no updates."; fi
-          sudo apt-get install -y -qq rpm createrepo-c >/dev/null
-          TARGETS="linux/amd64 linux/arm64" sh pack/build.sh "$VERSION" && sh pack/linux/apt/make.sh "$VERSION" && sh pack/linux/rpm/make.sh "$VERSION"
+          sudo apt-get install -y -qq rpm createrepo-c zstd >/dev/null
+          TARGETS="linux/amd64 linux/arm64" sh pack/build.sh "$VERSION" && sh pack/linux/apt/make.sh "$VERSION" && sh pack/linux/rpm/make.sh "$VERSION" && sh pack/linux/pacman/make.sh "$VERSION"
         env:
           VERSION: ${{ needs.version.outputs.version }}
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
@@ -121,6 +121,7 @@ jobs:
           path: |
             dist/*.deb
             dist/*.rpm
+            dist/*.pkg.tar.zst
             dist/Packages
             dist/InRelease
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -428,10 +429,16 @@ jobs:
           gh release create "$tag" --draft --title "AnyOwl $VERSION" --notes-file /tmp/notes.md dist/*
           git push -q origin "$at:refs/tags/$tag"
           gh release edit "$tag" --verify-tag --draft=false --latest
-          # Fedora, Red Hat and openSUSE read in main what the newest version is. So they learn it once its files are there.
+          # Fedora, Red Hat and openSUSE read in main what the newest version is. So they learn it once its files are there. Arch Linux too.
           if [ -d rpm-lists/repodata ]; then
             rm -rf pack/linux/rpm/repodata && mv rpm-lists/repodata pack/linux/rpm/ && git add pack/linux/rpm/repodata
             git commit -qm "Fedora, Red Hat and openSUSE have AnyOwl $VERSION" && at=$(git rev-parse HEAD)
+          fi
+          if [ -d rpm-lists/pacman ]; then
+            rm -rf pack/linux/pacman/x86_64 pack/linux/pacman/aarch64 pack/linux/pacman/anyowl.asc
+            mv rpm-lists/pacman/x86_64 rpm-lists/pacman/aarch64 rpm-lists/pacman/anyowl.asc pack/linux/pacman/
+            git add pack/linux/pacman/x86_64 pack/linux/pacman/aarch64 pack/linux/pacman/anyowl.asc
+            git commit -qm "Arch Linux has AnyOwl $VERSION" && at=$(git rev-parse HEAD)
           fi
           # main may have moved on while this ran.
           git push -q origin "$at:refs/heads/main" || { git fetch -q origin main && git checkout -q --detach FETCH_HEAD && git merge -q --no-edit -m "AnyOwl $VERSION" "$at" && git push -q origin HEAD:refs/heads/main; } ||
@@ -472,8 +479,9 @@ jobs:
           if [ -z "$GH_TOKEN" ]; then echo "::warning::Homebrew was left out: the secret PUBLISH_TOKEN is missing."; exit 0; fi
           gh auth setup-git
           git clone -q https://github.com/limulidae/homebrew-anyowl /tmp/tap
-          mkdir -p /tmp/tap/Casks
+          mkdir -p /tmp/tap/Casks /tmp/tap/Formula
           sh pack/mac/homebrew/make.sh "$VERSION" dist/AnyOwl-Mac.zip > /tmp/tap/Casks/anyowl.rb
+          sh pack/linux/homebrew/make.sh "$VERSION" dist/anyowl-linux-amd64.tar.gz dist/anyowl-linux-arm64.tar.gz > /tmp/tap/Formula/anyowl.rb
           cd /tmp/tap && git add -A
           git diff --cached --quiet && { echo "Homebrew has this version already."; exit 0; }
           git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "AnyOwl $VERSION" && git push -q
@@ -513,6 +521,46 @@ jobs:
           sh pack/windows/winget/send.sh "$VERSION"
         env:
           GH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
+          VERSION: ${{ needs.version.outputs.version }}
+
+  # The package for Arch Linux, in the Arch User Repository. Nobody looks at it there: what is pushed is what people get.
+  aur:
+    needs: version
+    if: needs.version.outputs.real && vars.PUBLISH == 'on'
+    environment: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 350 # Most of it is waiting.
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: wait
+        run: sh pack/wait.sh
+        shell: bash
+        env:
+          REAL: ${{ needs.version.outputs.real && vars.PUBLISH == 'on' && '1' || '' }}
+          GH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
+      - if: steps.wait.outputs.go
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: files
+          path: dist
+      - if: steps.wait.outputs.go
+        run: |
+          if [ -z "$AUR_KEY" ]; then echo "::warning::The Arch User Repository was left out: the secret AUR_KEY is missing."; exit 0; fi
+          sh pack/linux/aur/make.sh "$VERSION" dist/anyowl-linux-amd64.tar.gz dist/anyowl-linux-arm64.tar.gz /tmp/anyowl-bin
+          mkdir -p ~/.ssh && printf '%s\n' "$AUR_KEY" > ~/.ssh/aur && chmod 600 ~/.ssh/aur
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/aur -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git clone -q ssh://aur@aur.archlinux.org/anyowl-bin.git /tmp/aur
+          cp /tmp/anyowl-bin/PKGBUILD /tmp/anyowl-bin/.SRCINFO /tmp/aur/
+          cd /tmp/aur && git add PKGBUILD .SRCINFO
+          git diff --cached --quiet && { echo "The Arch User Repository has this version already."; exit 0; }
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "AnyOwl $VERSION" && git push -q
+        env:
+          AUR_KEY: ${{ secrets.AUR_KEY }}
           VERSION: ${{ needs.version.outputs.version }}
 
   # An update in the Microsoft Store. Microsoft looks at it too.
