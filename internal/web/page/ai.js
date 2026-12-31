@@ -163,6 +163,18 @@ async function test(a) {
   draw()
 }
 
+// tools says what an AI can do beside writing, and what it cannot. Where its company takes money for each search, or another
+// company searches, the person switches that on here, and sees that before.
+function tools(a, change) {
+  const q = a.search, name = a.company || a.name
+  const line = (ic, on, ...words) => h('li', { class: on ? '' : 'cannot' }, icon(ic), h('span', {}, words))
+  const runs = a.can.commands || [], work = !a.can.folders ? 'can.words' : runs.includes('ask') ? 'can.work' : runs.includes('no') ? 'can.work_no' : 'can.work_yes'
+  return h('section', { class: 'tools', key: 'tools' }, h('h3', {}, t('can.title')), h('ul', { class: 'gives' },
+    q ? h('li', {}, icon('site'), sw(t('can.search'), q.on, v => change('search', { search: v }), [q.by ? t('can.search_by', { name: a.program, by: q.by }) : t(q.about ? 'can.costs_about' : 'can.costs', { name, price: amountOf(q.costs, 'USD') }), ' ', away_(t(q.by ? 'can.how' : 'can.prices'), q.url)]))
+      : line('site', a.searches, t(a.searches ? 'can.search' : 'can.search_not')),
+    line(a.can.folders ? 'folder' : 'shield', a.can.folders, t(work))))
+}
+
 // aiSheet is everything about one AI.
 function aiSheet(id) {
   const a = S.ai.find(x => x.id === id), [kind, words] = aiState(a), s = a.state, last = tried.get(id)
@@ -172,6 +184,7 @@ function aiSheet(id) {
     planSheet(a),
     !a.terms.clear && text('rules.' + a.id) && s.found && h('p', { class: 'own', key: 'rules' }, h('small', {}, t('rules.' + a.id)), away_(t('ai.terms'), a.terms.url)),
     ready(a) && s.models.length > 0 && h('label', {}, h('span', {}, t('model')), modelPick(a, '', a.model, v => change('model', { model: v }))),
+    ready(a) && tools(a, change),
     ready(a) && h('div', { class: 'does' }, testButton(a), testSaid(a)),
     last && last.text && h('p', { class: 'quote' }, last.text),
     h('details', {}, h('summary', {}, t('details')),

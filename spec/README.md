@@ -34,7 +34,7 @@ A question is the same JSON over HTTP and over the WebSocket.
 | `system` | string | Who the AI is and what it must do. Put your instructions here, and other people's words in `text`. |
 | `schema` | object | A JSON Schema. The answer is then one JSON value that matches it, in `json`. If the answer does not match, you get the error `wrong_format`. A mistake in the schema itself gives `bad_request` before the AI is asked. |
 | `images` | list | `{"type": "image/png", "data": "<base64>"}` |
-| `web` | bool | The AI may search the web. Needs that permission. |
+| `web` | bool | The AI may search the web, if it finds that it needs to. Needs that permission. |
 | `remember` | bool | Keep this as a conversation. The answer contains its name in `conversation`. Together with `after`, this field changes nothing. |
 | `after` | string | Continue that conversation. The answer contains the same name again. |
 | `folder` | string | Work in this folder. Give the full path on the owl's computer. Needs that permission. Never available to websites. With `folder` alone, the AI only reads: it changes nothing, starts nothing and has no network. |
@@ -90,7 +90,7 @@ The owl sends events. Each event has the question's `id` and a number `n` that g
 | `doing` | The AI did something in the folder or on the web: `what`, `ok` |
 | `waiting` | The person is being asked for permission: `what` |
 | `moving` | The first AI reached its usage limit before it wrote anything, and the person allowed another AI to take over: `ai`, `name` |
-| `done` | `text`, and `json` if you gave a schema; `ai`, `name`, `model`, `modelName`, `ms`; `conversation`; `did`, the list of what the AI did, each with `tool`, `what` and `ok`; `used`, the number of tokens (`in`, `out`), if the AI reports it |
+| `done` | `text`, and `json` if you gave a schema; `ai`, `name`, `model`, `modelName`, `ms`; `conversation`; `did`, the list of what the AI did, each with `tool`, `what` and `ok`; `sources`, the pages on the web that the answer rests on, each with `url` and perhaps `title`, if the AI names them apart from the answer; `used`, the number of tokens (`in`, `out`), if the AI reports it |
 | `error` | `code`, `message`, `fix` and sometimes `said`, which says exactly what was wrong. The AI company's own words are sent only to programs on the same computer, because they may name an account. If the question was refused before it started, `n` is 0. |
 
 `message` says what happened, and `fix` says what to do next. Both are written for the person who uses the app. Your code should use `code`. All codes are in `errors.json`.
@@ -108,6 +108,10 @@ Check before you ask. `status` lists the AIs that may answer this app, in their 
   "can": { "stream": true, "images": true, "web": false, "continue": true },
   "models": [ { "id": "opus", "name": "Opus" } ] }
 ```
+
+`web` is true if this AI can search and the person allows it for your app. Its company may take money for each search, or another company may do the searching. Then `web` is false until the person switched it on. The search runs at the AI's company, so nothing on the computer opens a page.
+
+Many AIs write the pages they used into the answer. Some name them apart from it: these are in `sources`. Show them, because some companies require it.
 
 If you ask for something the AI cannot do, you get the error `cannot`. The owl never ignores such a field silently.
 

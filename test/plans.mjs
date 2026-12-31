@@ -59,6 +59,7 @@ try {
         const one = these.find(t => t[0] === a.id)
         Object.assign(a, { looked: true, looking: false, ready: !!one, off: false, hasKey: !!one, newer: { state: '' }, account: {}, plans: [], money: [], silent: false })
         a.state = { found: !!one, signedIn: !!one, models: one ? [{ id: 'one', name: 'One', usual: true }] : [], version: one && a.way === 'subscription' ? '2.0.31' : '' }
+        a.searches = !!one && a.can.web && !a.search // One that costs extra, or searches with another company, waits for its switch.
         if (one) Object.assign(a, { mute: false, together: false }, one[2])
       }
       await route.fulfill({ response: got, json: state })
@@ -103,6 +104,9 @@ try {
     const said = await page.locator('dialog .plan').innerText()
     for (const w of words) if (!said.includes(w)) wrong.push(`${id}${of} does not say ${w}: ${said.replaceAll('\n', ' | ')}`)
     if (/undefined|null|NaN|\{|plan\.|money\.|0001/.test(said)) wrong.push(`${id}${of}: ${said}`)
+    // What it can do beside writing, and what a search costs before it costs anything.
+    const can = await page.locator('dialog .tools').innerText(), needs = { openrouter: ['about $7.00', 'cannot open files'], venice: ['$10.00'], opencode: ['Parallel', 'folders'], antigravity: ['Search the web', 'every command'], groq: [say('can.search_not')], ollama: [say('can.search_not'), 'cannot open files'] }[id] || []
+    for (const w of needs) if (!can.includes(w)) wrong.push(`${id}${of} does not say ${w}: ${can.replaceAll('\n', ' | ')}`)
     if (id === 'antigravity') await page.locator('dialog').getByText(say('rules.antigravity')).waitFor()
     if (id !== 'own') assert.match(await page.locator('dialog .plan .own a').getAttribute('href'), /^https:\/\//)
     await shot(`41-plan-${id}${of}`)

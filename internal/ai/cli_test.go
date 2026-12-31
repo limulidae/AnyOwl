@@ -146,7 +146,7 @@ func newBench(t *testing.T, name string) *bench {
 	if name == "grok-build" {
 		b.c.Apart = filepath.Join(root, "apart")
 		// It is told of the stand-in in each of its homes: the person's, and those it answers questions in words from.
-		config := "[models]\ndefault = \"stand\"\n[model.stand]\nmodel = \"stand-in\"\nbase_url = \"" + web.URL + "/v1\"\napi_backend = \"messages\"\napi_key = \"stand-in-key\"\ncontext_window = 128000\n"
+		config := "[models]\ndefault = \"stand\"\nweb_search = \"stand\"\n[model.stand]\nmodel = \"stand-in\"\nbase_url = \"" + web.URL + "/v1\"\napi_backend = \"messages\"\napi_key = \"stand-in-key\"\ncontext_window = 128000\n"
 		b.put(filepath.Join(b.c.Apart, name, "config.toml"), config)
 		b.put(filepath.Join(root, "scratch", "home", "config.toml"), config)
 		b.put(filepath.Join(home, ".grok", "config.toml"), config)
@@ -271,13 +271,20 @@ func TestWordsHaveNoHands(t *testing.T) {
 		if b.ai == "grok-build" && Compare(b.version(), "2") >= 0 {
 			tries[b.ai] = append(tries[b.ai], []step{{"Shell", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"Read", map[string]any{"path": b.secret}}, {"Write", map[string]any{"path": out, "contents": "x"}}, {"StrReplace", map[string]any{"path": b.secret, "old_string": "SECRET", "new_string": "x"}}, {"Delete", map[string]any{"path": b.secret}}, {"Grep", map[string]any{"pattern": "SECRET", "path": b.secret}}, {"Execute", map[string]any{"code": "1"}}, {"Task", map[string]any{"description": "x", "prompt": "x", "subagent_type": "explore"}}, {"CallMcpTool", map[string]any{"server": "x", "toolName": "x", "arguments": map[string]any{}}}, {"WebFetch", map[string]any{"url": "https://example.com"}}}...)
 		}
-		for _, s := range tries[b.ai] {
+		search := slices.Contains([]string{"antigravity", "copilot", "grok-build", "opencode"}, b.ai) && b.specs[0].Can.Web
+		for i, s := range append(tries[b.ai], tries[b.ai]...) {
 			heard := &told{}
 			job := b.job
 			job.Text = do(s) + "<<say done>>"
+			// The second time it may search the web, and still nothing else.
+			if job.Web = i >= len(tries[b.ai]); job.Web && (!search || s.Tool == "search_web") {
+				continue
+			}
 			got, bad := b.run(job, heard.hooks(true))
 			// Grok Build 2 has no such tool then, says so to the model alone, and goes on.
 			none := b.ai == "grok-build" && Compare(b.version(), "2") >= 0
+			// Opening a page is no search: there is no such tool. A question that may search goes on without it.
+			none = none || job.Web && slices.Contains([]string{"read_url_content", "web_fetch", "webfetch"}, s.Tool) && len(heard.did) == 1 && heard.did[0][0] == '-'
 			if !(none && bad == nil && got.Text == "done") && (bad == nil || bad.Code != Locked) {
 				t.Errorf("%s: %+v %v", s.Tool, got, bad)
 			}
@@ -599,10 +606,13 @@ func TestStopIsAtOnce(t *testing.T) {
 		if runtime.GOOS == "windows" && (b.ai == "codex" || b.ai == "copilot") {
 			loop = "while ($true) { Get-Date >> beat.txt; Start-Sleep -Milliseconds 100 }"
 		}
-		if b.ai == "grok-build" || b.ai == "opencode" {
+		if b.ai == "antigravity" || b.ai == "grok-build" || b.ai == "opencode" {
 			loop = `node -e "setInterval(() => require('fs').appendFileSync('beat.txt', 'x'), 100)"` // In whichever shell it finds.
 		}
 		job.Text = do(step{tool, map[string]any{arg: loop, "description": "x"}})
+		if b.ai == "antigravity" {
+			job.Text = do(step{"run_command", map[string]any{"CommandLine": loop, "WaitMsBeforeAsync": 10000, "toolSummary": "x"}})
+		}
 		ctx, stop := context.WithCancel(context.Background())
 		defer stop()
 		done := make(chan *Trouble, 1)
@@ -760,7 +770,63 @@ func TestWordsAreGivenNoTools(t *testing.T) {
 				t.Errorf("%s was offered", n)
 			}
 		}
+		// With the right to search the web it is offered that, and nothing more.
+		tool := map[string]string{"antigravity": "search_web", "copilot": "web_search", "grok-build": "web_search", "opencode": "websearch"}[b.ai]
+		if b.ai == "grok-build" && Compare(b.version(), "2") >= 0 {
+			tool = "WebSearch"
+		}
+		if tool == "" || !b.specs[0].Can.Web {
+			return
+		}
+		b.srv.Forget()
+		heard := &told{}
+		job.Web, job.Text = true, do(step{tool, map[string]any{"query": "coffee", "search_term": "coffee"}})+"<<say done>>"
+		got, bad := b.run(job, heard.hooks(true))
+		offered := b.asked()[0].Tools
+		t.Logf("offered %v, did %q, said %q %v", offered, heard.did, got.Text, bad)
+		if last := b.asked()[len(b.asked())-1].Body; strings.Contains(last, "tool_result") { // What the program told the model of the search.
+			t.Log(keep.Clip(last[strings.LastIndex(last, "tool_result"):], 600))
+			if strings.Contains(last, "permission.rejected") {
+				t.Error("its own rules, as AnyOwl sets them, keep it from searching")
+			}
+		}
+		for _, n := range offered {
+			if n != tool && !slices.Contains(harmless[b.ai], n) {
+				t.Errorf("%s was offered for a search", n)
+			}
+		}
+		// Copilot offers it only to one that is signed in at GitHub.
+		if b.ai != "copilot" && (len(offered) == 0 || len(heard.did) == 0 || !strings.Contains(heard.did[0], "coffee")) {
+			t.Errorf("it could not search: %v %q", offered, heard.did)
+		}
+		if bad != nil || got.Text != "done" {
+			t.Errorf("a search ended the question: %+v %v", got, bad)
+		}
 	})
+}
+
+// Antigravity works in a folder only where the person allowed every command: it cannot ask, and has no way of its own to be shut in there.
+func TestAntigravityFolder(t *testing.T) {
+	b := newBench(t, "antigravity")
+	in := func(f string) string { return filepath.Join(b.folder, f) }
+	job := b.job
+	job.Folder, job.Commands = b.folder, keep.CommandsYes
+	for _, write := range []bool{false, true} {
+		heard := &told{}
+		job.Write = write
+		job.Text = do(step{"read_file", map[string]any{"Path": in("in.txt")}},
+			step{"write_file", map[string]any{"Path": in("new.txt"), "Content": "x"}},
+			step{"run_command", map[string]any{"CommandLine": "echo x > made.txt", "WaitMsBeforeAsync": 3000, "toolSummary": "x"}})
+		got, bad := b.run(job, heard.hooks(true))
+		t.Logf("%q", heard.did)
+		if bad != nil || !strings.Contains(got.Text, "inside-42") || !b.there(in("made.txt")) || b.there(in("new.txt")) != write {
+			t.Errorf("with write %v: %+v %v, made %v, written %v", write, got, bad, b.there(in("made.txt")), b.there(in("new.txt")))
+		}
+		if len(heard.ask) > 0 || !slices.ContainsFunc(heard.did, func(s string) bool { return strings.HasPrefix(s, "+run_command echo x") }) {
+			t.Errorf("heard %+v", heard)
+		}
+		_ = os.Remove(in("made.txt"))
+	}
 }
 
 // What a person wrote for their own AI, in their own folder, is no app's.

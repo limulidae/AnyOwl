@@ -28,5 +28,10 @@
       { "where": { "data.balances.DIEM": { "not": [0] } }, "kind": "included", "amount": "data.balances.DIEM", "in": "=DIEM", "resets": "data.nextEpochBegins" }
     ]
   }],
-  "count": true
+  "count": true,
+  "search": {
+    "add": { "venice_parameters": { "enable_web_search": "auto" } },
+    "sources": { "each": "venice_parameters.web_search_citations", "url": "url", "title": "title" },
+    "costs": 10, "url": "https://docs.venice.ai/overview/pricing", "read": "2026-12-31"
+  }
 }

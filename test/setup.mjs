@@ -69,10 +69,12 @@ const older = async (id, version, install, where) => step(`${id} ${version} from
   await ask('PATCH', `/ui/ai/${id}`, { path: '' })
   return said(a)
 })
-await older('claude', '2.1.340', () => run('npm', ['install', '-g', '@anthropic-ai/claude-code@2.1.340']), 'npm')
+// npm runs what a package brings only for those it is told of, and Claude Code puts its program in place that way.
+const oldClaude = () => run('npm', ['install', '-g', '--allow-scripts=@anthropic-ai/claude-code', '@anthropic-ai/claude-code@2.1.340'])
+await older('claude', '2.1.340', oldClaude, 'npm')
 await older('codex', '0.180.0', () => run('npm', ['install', '-g', '@openai/codex@0.180.0']), 'npm')
 if (win) await step('claude: Update while it runs', async () => {
-  run('npm', ['install', '-g', '@anthropic-ai/claude-code@2.1.340'])
+  oldClaude()
   await ask('POST', '/ui/ai/claude/look')
   const copy = (await now('claude')).state.copies.find(c => c.version === '2.1.340')
   await ask('PATCH', '/ui/ai/claude', { path: copy.path })

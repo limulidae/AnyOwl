@@ -23,5 +23,10 @@
     "glm-5.3",
     "glm-5.3-flash",
     "glm-5.2"
-  ]
+  ],
+  "search": {
+    "add": { "tools": [{ "type": "web_search", "web_search": { "enable": true, "search_engine": "search_pro_jina", "search_result": true } }] },
+    "sources": { "each": "web_search", "url": "link", "title": "title" },
+    "costs": 10, "url": "https://docs.z.ai/guides/overview/pricing", "read": "2026-12-31"
+  }
 }

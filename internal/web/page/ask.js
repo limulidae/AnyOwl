@@ -19,7 +19,8 @@ const set = (r, k, v) => { r[k] = v; r.changed = true; draw() }
 const strength = ['no', 'ask', 'ask_or_box', 'box', 'yes']
 const usual = 300
 
-// wanted is what the person is asked to allow. Nothing an app asks for loosens a limit: those are the person's.
+// wanted is what the person is asked to allow. Searching the web is offered with every new app: the line says so, and "Change" takes it off.
+// Nothing an app asks for loosens a limit: those are the person's.
 function wanted(l) {
   const n = l.needs || {}, has = l.more && S.apps.find(a => a.id === l.more)
   if (has) {
@@ -36,7 +37,7 @@ function wanted(l) {
   }
   // One that is paid for by the question gets a limit from the start.
   const paid = S.ai.find(ready)?.way === 'key', commands = (n.folders || []).length ? n.commands || 'no' : 'no'
-  return { ai: '', commands, commandsFor: (n.folders || []).length ? Object.fromEntries(asked({ ai: '', commands }, n)) : {}, folders: (n.folders || []).map(f => ({ path: f.path, write: !!f.write })), most: Math.min(n.daily || 100, usual), model: '', share: 0, tokens: paid ? 200000 : 0, web: !!n.web }
+  return { ai: '', commands, commandsFor: (n.folders || []).length ? Object.fromEntries(asked({ ai: '', commands }, n)) : {}, folders: (n.folders || []).map(f => ({ path: f.path, write: !!f.write })), most: Math.min(n.daily || 100, usual), model: '', share: 0, tokens: paid ? 200000 : 0, web: true }
 }
 
 // own is what the app may do with single AIs, where that is something else than with the others.
@@ -72,6 +73,14 @@ function runsFor(id, way) {
   return [t({ no: 'gives.for_no', ask: 'gives.for_ask', box: 'gives.for_box', yes: 'gives.for_yes' }[way], { ai }), way === 'yes' ? 'risk' : '']
 }
 
+// searching says who searches the web for an app. A question that needs it goes to the next AI that can, if the person chose none for the app.
+// One that is paid for by the question, or that never stands in for another, is not taken unasked.
+function searching(r) {
+  const first = S.ai.find(ready), who = r.ai ? S.ai.find(a => a.id === r.ai) : first && first.searches ? first : S.ai.find(a => ready(a) && a.searches && a.way !== 'key' && !a.direct)
+  if (!who || !ready(who) && !r.ai) return t(first ? 'gives.web_none' : 'gives.web')
+  return ready(who) && !who.searches ? t('gives.web_not', { ai: who.name }) : t(who === first || r.ai ? 'gives.web' : 'gives.web_by', { ai: who.name })
+}
+
 // gives says what an app may do: a line for each thing, and what it costs. What is marked as new it did not have before.
 function gives(r, before) {
   const has = before && before.rights, held = f => has && (has.folders || []).some(x => x.path === f.path && x.write === f.write)
@@ -79,7 +88,7 @@ function gives(r, before) {
   const run = r.folders.length ? r.commands : 'no'
   return h('ul', { class: 'gives' },
     line('chat', t('gives.ask')),
-    r.web && line('site', t('gives.web'), has && !has.web),
+    r.web && line('site', searching(r), has && !has.web),
     r.folders.map(f => line('folder', parts(f.write ? 'gives.write' : 'gives.read', { folder: path(f.path) }), !held(f))),
     run !== 'no' && line('run', runs(r)[0], has && has.commands !== run, runs(r)[1]),
     own(r).map(([id, way]) => line('run', runsFor(id, way)[0], has && ((has.commandsFor || {})[id] || has.commands) !== way, runsFor(id, way)[1])),

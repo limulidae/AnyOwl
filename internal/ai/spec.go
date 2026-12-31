@@ -75,9 +75,35 @@ type Spec struct {
 	// Lists are where a program on this computer says more of its models than at /models. The first that answers is taken.
 	Catalogs []Catalog `json:"catalogs,omitempty"`
 	Count    bool      `json:"count,omitempty"` // It is asked to say how many tokens an answer took. Some refuse to be asked.
+	Search   *Search   `json:"search,omitempty"`
 
 	sum   string // Of the bytes it was read from: another one for the same versions is another adapter.
 	after *Probe // Of its live way, while that is taken.
+}
+
+// Search is how an API is asked to search the web, or whose search a program uses. An AI with it can search, without a word in can:
+// an AnyOwl that does not know Search must not think so.
+type Search struct {
+	// Path is another way in at the same API, where only that one searches: "/responses", in the format OpenAI gave it.
+	Path string `json:"path,omitempty"`
+	// Add is put into the request: the company's own tool, which runs at the company.
+	Add json.RawMessage `json:"add,omitempty"`
+	// Sources is where the pages it found stand in what it sends, if the format has no usual place for them.
+	Sources *Source `json:"sources,omitempty"`
+	// Costs is what a thousand searches cost in US dollars, on top of the answers. Such a search waits until the person allowed it.
+	Costs float64 `json:"costs,omitempty"`
+	About bool    `json:"about,omitempty"` // It differs by model; Costs is what most take.
+	URL   string  `json:"url,omitempty"`   // Where the company says so.
+	Read  string  `json:"read,omitempty"`  // The day it was read.
+	// Service is another company, which a program searches with. What is searched for goes there, so it waits until the person allowed it.
+	Service string `json:"service,omitempty"`
+}
+
+// Source says where a list of pages stands, and in each of them its address and title.
+type Source struct {
+	Each  string `json:"each"`
+	URL   string `json:"url"`
+	Title string `json:"title"`
 }
 
 // Catalog is a program's own list of its models.
@@ -348,6 +374,22 @@ func (s Spec) Valid() error {
 			}
 		}
 	}
+	if q := s.Search; q != nil {
+		api := s.Speaks != "cli"
+		switch {
+		case api && (len(q.Add) == 0 || q.Add[0] != '{' || q.Service != ""):
+			no("search.add is what an API is sent so that it searches")
+		case !api && (q.Service == "" || len(q.Add) > 0 || q.Costs > 0 || !strings.HasPrefix(q.URL, "https://")):
+			no("search is for a program that searches with the service of another company, and url is where it says so")
+		case q.Path != "" && (q.Path != "/responses" || s.Speaks != "openai"):
+			no("search.path %q is no way that AnyOwl knows", q.Path)
+		case s.Way == "key" && (q.Costs <= 0 || !strings.HasPrefix(q.URL, "https://") || q.Read == ""):
+			no("search needs costs, and url and read: where its company says what a search costs, and the day it was read")
+		}
+	}
+	if s.Speaks != "cli" && s.Can.Web && s.Search == nil {
+		no("an API searches only with search: how it is asked to")
+	}
 	switch s.Speaks {
 	case "openai", "anthropic":
 		if s.Can.Folders || len(s.Can.Commands) > 0 {
@@ -608,6 +650,7 @@ func Parse(b []byte) (Spec, error) {
 		return s, err
 	}
 	s.sum = fmt.Sprintf("%x", sha256.Sum256(b))
+	s.Can.Web = s.Can.Web || s.Search != nil
 	return s, s.Valid()
 }
 

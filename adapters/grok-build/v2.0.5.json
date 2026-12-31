@@ -11,7 +11,7 @@
     "clear": true,
     "read": "2026-12-30"
   },
-  "can": { "stream": true, "continue": true, "folders": true, "commands": ["yes"] },
+  "can": { "web": true, "stream": true, "continue": true, "folders": true, "commands": ["yes"] },
   "program": {
     "names": ["grok"],
     "scripts": ["@xai-official/grok/bin/grok"],
@@ -50,6 +50,7 @@
   },
   "mentions": true,
   "lists": {
+    "tools": [{ "if": "!folder web", "add": ["web_search"] }],
     "home": [{ "if": "!folder !keep", "add": ["{{scratch}}/home"] }, { "if": "!folder keep", "add": ["{{apart}}"] }],
     "login": [{ "if": "!folder", "add": ["{{own}}/auth.json"] }],
     "no": [{ "if": "!folder", "add": ["0"] }],
@@ -74,7 +75,8 @@
   },
   "args": [
     { "add": ["-p", "--output-format", "streaming-json", "--verbatim"] },
-    { "if": "!folder", "add": ["--tools", "read_file", "--disallowed-tools", "read_file,search_tool,use_tool", "--no-subagents", "--no-plan", "--disable-web-search", "--system-prompt-file", "{{file_system}}"] },
+    { "if": "!folder !web", "add": ["--tools", "read_file", "--disallowed-tools", "read_file,search_tool,use_tool", "--no-subagents", "--no-plan", "--disable-web-search", "--system-prompt-file", "{{file_system}}"] },
+    { "if": "!folder web", "add": ["--tools", "{{tools}}", "--disallowed-tools", "read_file,search_tool,use_tool", "--no-subagents", "--no-plan", "--system-prompt-file", "{{file_system}}"] },
     { "if": "folder", "add": ["--always-approve"] },
     { "if": "folder !write", "add": ["--disallowed-tools", "write,search_replace"] },
     { "if": "!continue", "add": ["--session-id", "{{uuid}}"] },

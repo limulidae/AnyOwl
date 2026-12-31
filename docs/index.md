@@ -41,7 +41,7 @@ Your code is the same for every AI. You can stream an answer, stop it, continue 
 ## What the person decides
 
 - **Whether your app is connected.** AnyOwl asks them once. They can disconnect your app at any time.
-- **What your app may do.** At the start, an app gets only text. The person allows web search, a folder or commands separately. Websites never get folders or commands.
+- **What your app may do.** An app gets text, and may search the web unless the person turns that off. A folder and commands are allowed separately. Websites never get folders or commands.
 - **How much your app may use.** They can limit the questions per day, the tokens per day, or how much of their plan is used, so that the rest stays for them.
 - **Which AI answers your app.**
 

@@ -35,6 +35,8 @@ export interface Whole {
   ms: number
   conversation?: string
   did?: { ok: boolean; tool: string; what: string }[]
+  /** Pages on the web that the answer rests on, if the AI names them apart from the answer. */
+  sources?: { url: string; title?: string }[]
   used?: { in: number; out: number }
 }
 

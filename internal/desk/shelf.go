@@ -589,7 +589,7 @@ func (s *Shelf) For(a keep.App) []About {
 		}
 		can := spec.Can
 		can.Stream = spec.Flows(false) && st.Whole == nil
-		can.Web = can.Web && a.Rights.Web
+		can.Web = a.Rights.Web && s.Searches(id)
 		can.Folders = can.Folders && len(a.Rights.Folders) > 0
 		if !can.Folders {
 			can.Commands, can.Connected = nil, false
@@ -607,7 +607,23 @@ func (s *Shelf) For(a keep.App) []About {
 	return out
 }
 
-// spec gives the adapter in use.
+// Searches tells whether an AI can search the web now.
+func (s *Shelf) Searches(id string) bool { return s.Ready(id) && s.unsearched(id) == "" }
+
+// unsearched says to an app why an AI does not search, or nothing. Where its company takes money for each search, or another company searches, that waits for the person.
+func (s *Shelf) unsearched(id string) string {
+	spec, name := s.spec(id), s.told(id)
+	switch q := spec.Search; {
+	case !spec.Can.Web:
+		return name + " cannot search the web here"
+	case q != nil && q.Costs > 0 && !s.k.AI(id).Search:
+		return name + " costs extra for each search, so the person must switch that on in AnyOwl first"
+	case q != nil && q.Service != "" && !s.k.AI(id).Search:
+		return name + " searches with " + q.Service + ", so the person must switch that on in AnyOwl first"
+	}
+	return ""
+}
+
 // Name is what the person calls an AI. A service of their own has the name they gave it, or else that of its address.
 func (s *Shelf) Name(id string) string {
 	if set := s.k.AI(id); s.spec(id).Place != "" {

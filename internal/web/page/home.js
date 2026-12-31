@@ -107,6 +107,15 @@ function home() {
     h('p', { class: 'foot promise' }, icon('shield'), t('home.promise')))
 }
 
+// searchCard asks once about the apps from before: they were allowed when most AIs could not search here.
+const searchCard = () => {
+  const apps = S.settings.webSeen || away || S.renew || S.renewed || won || !S.ai.some(a => a.searches) ? [] : S.apps.filter(a => !a.rights.web)
+  const say_ = yes => () => call('POST', '/ui/search', { yes })
+  return apps.length ? h('section', { class: 'newer line', key: 'search' }, h('span', { class: 'spark' }, icon('site')),
+    h('div', { class: 'who' }, h('b', {}, t('search.card')), h('p', {}, t('search.card_words', { apps: list(apps.map(a => a.name)) }))),
+    pressing('search', t('link.allow'), say_(true), 'main'), pressing('search', t('newer.later'), say_(false), 'quiet')) : null
+}
+
 // wake is for when AnyOwl itself has stopped: the page cannot start it, but the computer can.
 const wake = () => h('div', { class: 'wake' }, h('a', { class: 'button', href: 'anyowl://open' }, t('home.wake')),
   h('details', {}, h('summary', {}, t('home.wake_how')), code('anyowl')))

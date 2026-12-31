@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"os"
@@ -163,6 +164,7 @@ func (s *Server) page(m *http.ServeMux) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	m.HandleFunc("PATCH /ui/settings", mine(s.settings))
+	m.HandleFunc("POST /ui/search", mine(s.letSearch))
 	m.HandleFunc("POST /ui/adapters", mine(func(w http.ResponseWriter, r *http.Request) {
 		var in struct{ Back bool }
 		if err := read(w, r, 1<<10, &in); err != nil {
@@ -302,9 +304,21 @@ type AIView struct {
 	Newer    desk.Newer `json:"newer"`
 	Update   string     `json:"update,omitempty"` // The command, for those who want to see it.
 	UpdateBy string     `json:"updateBy,omitempty"`
+	Direct   bool       `json:"direct,omitempty"` // It never answers in place of another.
+	Search   *Searches  `json:"search,omitempty"` // How it searches the web, where the person has something to do with that.
+	Searches bool       `json:"searches"`         // Whether it does now, for an app that may.
 	State    ai.State   `json:"state"`
 	Terms    ai.Terms   `json:"terms"`
 	Way      string     `json:"way"`
+}
+
+// Searches is what a search costs beside the answer, and whether the person allowed that; or which other company searches.
+type Searches struct {
+	About bool    `json:"about,omitempty"`
+	Costs float64 `json:"costs,omitempty"` // US dollars for a thousand.
+	On    bool    `json:"on"`
+	By    string  `json:"by,omitempty"` // Another company that searches.
+	URL   string  `json:"url,omitempty"`
 }
 
 // Tells is which of its own limits an AI speaks of; one that says nothing cannot be held to a share.
@@ -345,7 +359,7 @@ func (s *Server) everything() map[string]any {
 				spec = one
 			}
 		}
-		v := AIView{Address: set.Address, Can: spec.Can, Company: spec.Company, HasKey: s.k.Key(id) != "", ID: id, Install: spec.Install[ai.System()], KeyPage: spec.KeyPage, Model: set.Model, Place: spec.Place, Looked: s.d.Shelf.Looked(id), Name: s.d.Shelf.Name(id), Program: spec.Name, Off: set.Off, Official: spec.Official, Ready: s.d.Shelf.Ready(id), State: st, Terms: spec.Terms, Way: spec.Way}
+		v := AIView{Address: set.Address, Can: spec.Can, Direct: spec.Direct, Company: spec.Company, HasKey: s.k.Key(id) != "", ID: id, Install: spec.Install[ai.System()], KeyPage: spec.KeyPage, Model: set.Model, Place: spec.Place, Looked: s.d.Shelf.Looked(id), Name: s.d.Shelf.Name(id), Program: spec.Name, Off: set.Off, Official: spec.Official, Ready: s.d.Shelf.Ready(id), State: st, Terms: spec.Terms, Way: spec.Way}
 		if v.Address == "" {
 			v.Address = spec.Address
 		}
@@ -356,6 +370,10 @@ func (s *Server) everything() map[string]any {
 		}
 		if spec.Program != nil {
 			v.Reads = spec.Program.Box[ai.System()].Reads
+		}
+		v.Searches = s.d.Shelf.Searches(id)
+		if q := spec.Search; q != nil {
+			v.Search = &Searches{About: q.About, Costs: q.Costs, By: q.Service, On: set.Search, URL: q.URL}
 		}
 		v.SignIn, _ = s.d.Shelf.SignIn(id)
 		v.Asks, v.Plan, v.Setup = spec.Asks, spec.Plan, s.setups.said(id, st)
@@ -604,7 +622,7 @@ func (s *Server) newKey(w http.ResponseWriter, r *http.Request) {
 		bad(w, "name")
 		return
 	}
-	a, token, err := s.k.Add(keep.App{Kind: keep.Local, Name: name, Rights: keep.Rights{Commands: keep.CommandsNo, Most: usualDaily}})
+	a, token, err := s.k.Add(keep.App{Kind: keep.Local, Name: name, Rights: keep.Rights{Commands: keep.CommandsNo, Most: usualDaily, Web: true}})
 	if err != nil {
 		bad(w, "disk")
 		return
@@ -680,6 +698,29 @@ func less(now, was keep.Rights) bool {
 	return false
 }
 
+// letSearch is the person's answer to whether the apps that came before AnyOwl could search with every AI may do so.
+func (s *Server) letSearch(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Yes bool `json:"yes"`
+	}
+	if err := read(w, r, 1<<10, &in); err != nil {
+		bad(w, "request")
+		return
+	}
+	n, err := s.k.Settings(), error(nil)
+	for _, a := range s.k.Apps() {
+		if in.Yes && !a.Rights.Web {
+			err = errors.Join(err, s.k.Change(a.ID, func(a *keep.App) { a.Rights.Web = true }))
+		}
+	}
+	if n.WebSeen = true; errors.Join(err, s.k.Set(n)) != nil {
+		bad(w, "disk")
+		return
+	}
+	s.d.Changed()
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		MoveOn  *bool     `json:"moveOn"`
@@ -735,6 +776,7 @@ func (s *Server) changeAI(w http.ResponseWriter, r *http.Request) {
 		Key     *string `json:"key"`
 		Off     *bool   `json:"off"`
 		Path    *string `json:"path"`
+		Search  *bool   `json:"search"`
 	}
 	if err := read(w, r, 16<<10, &in); err != nil {
 		bad(w, "request")
@@ -761,6 +803,9 @@ func (s *Server) changeAI(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Off != nil {
 		set.Off = *in.Off
+	}
+	if in.Search != nil {
+		set.Search = *in.Search
 	}
 	if in.Path != nil {
 		// Only one of those it was found at: the page is no way to have any program run.

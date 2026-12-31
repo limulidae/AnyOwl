@@ -281,6 +281,7 @@ details dl { margin-bottom: 14px } details .two { margin-bottom: 4px } details .
 /* What an app may do, in sentences and as a form */
 .gives { display: grid; gap: 11px; margin-top: 10px !important }
 .gives li { display: flex; gap: 12px; align-items: flex-start } .gives .icon { width: 20px; height: 20px; margin-top: 1px; color: var(--main); stroke-width: 1.8 }
+.gives .cannot { color: var(--soft) } .gives .cannot .icon { color: var(--soft) } .gives .switch { flex: 1; padding: 0 } .tools { margin: 18px 0 } .tools a { white-space: nowrap }
 .gives .risk { background: var(--bad-soft); margin: 0 -12px; padding: 9px 12px; border-radius: 9px } .gives .risk .icon { color: var(--bad) }
 .path { overflow-wrap: anywhere; font-size: .9em; background: var(--sunk); border-radius: 5px; padding: 1px 6px } .risk .path { background: none; padding: 0 }
 .new { font-style: normal; font-size: 12px; font-weight: 600; background: var(--tag); color: var(--tag-ink); border-radius: 5px; padding: 1px 6px; margin-left: 8px }

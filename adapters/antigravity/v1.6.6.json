@@ -12,7 +12,7 @@
     "read": "2026-12-30"
   },
   "direct": true,
-  "can": { "stream": true, "continue": true },
+  "can": { "web": true, "stream": true, "continue": true, "folders": true, "commands": ["yes"] },
   "program": {
     "names": ["agy"],
     "folders": ["~/.local/bin", "~/AppData/Local/agy/bin"],
@@ -21,7 +21,7 @@
     "from": "1.6.6",
     "tested": ["1.6.6"],
     "check": [
-      { "run": ["--help"], "has": ["--agent", "--conversation", "--disable-slash-commands", "--no-server", "--output-format", "--settings"] },
+      { "run": ["--help"], "has": ["--agent", "--conversation", "--dangerously-skip-permissions", "--disable-slash-commands", "--no-server", "--output-format", "--settings"] },
       { "run": ["conversations", "clean", "--help"], "has": ["--yes"] }
     ]
   },
@@ -42,13 +42,17 @@
   },
   "mentions": true,
   "models": { "args": ["models"], "line": "^(?P<id>[a-z0-9][\\w.:-]*)\\t+(?P<name>.*\\S)", "each": "", "id": "id", "title": "name" },
+  "lists": {
+    "search": [{ "if": "web", "add": ["search_web"] }]
+  },
   "files": {
     "agent.md": {
       "if": "!folder",
       "place": ".agents/agents/anyowl/agent.md",
-      "text": "---\nname: anyowl\ndescription: Answers one message for a program\ntools: []\nexcludeDefaultComponents: true\ninheritMcp: false\ninheritCustomizations: false\nmainAgent: true\nsubagent: false\ncommandExecutionPolicy: off\n---\n\nYou answer one message for a program. It begins with what you are told to do; after the line THE MESSAGE comes what a person wrote.\n"
+      "text": "---\nname: anyowl\ndescription: Answers one message for a program\ntools: [{{search}}]\nexcludeDefaultComponents: true\ninheritMcp: false\ninheritCustomizations: false\nmainAgent: true\nsubagent: false\ncommandExecutionPolicy: off\n---\n\nYou answer one message for a program. It begins with what you are told to do; after the line THE MESSAGE comes what a person wrote.\n"
     },
     "settings.json": {
+      "if": "!folder",
       "json": {
         "permissions": { "allow": [], "ask": [], "deny": ["command(*)", "read_file(*)", "write_file(*)", "read_url(*)", "execute_url(*)", "mcp(*)", "unsandboxed(*)"] },
         "toolPermission": "strict",
@@ -58,10 +62,15 @@
         "disableSlashCommands": true,
         "useG1Credits": false
       }
-    }
+    },
+    "write.json": { "if": "folder write", "json": { "disableSlashCommands": true, "useG1Credits": false } },
+    "look.json": { "if": "folder !write", "json": { "permissions": { "deny": ["write_file(*)"] }, "disableSlashCommands": true, "useG1Credits": false } }
   },
   "args": [
-    { "add": ["--no-server", "--output-format", "stream-json", "--agent", "anyowl", "--settings", "{{file_settings}}", "--disable-slash-commands"] },
+    { "add": ["--no-server", "--output-format", "stream-json", "--disable-slash-commands"] },
+    { "if": "!folder", "add": ["--agent", "anyowl", "--settings", "{{file_settings}}"] },
+    { "if": "folder write", "add": ["--dangerously-skip-permissions", "--settings", "{{file_write}}"] },
+    { "if": "folder !write", "add": ["--dangerously-skip-permissions", "--settings", "{{file_look}}"] },
     { "if": "continue", "add": ["--conversation", "{{session}}"] },
     { "if": "model", "add": ["--model", "{{model}}"] },
     { "add": ["{{extra}}"] }
@@ -73,10 +82,17 @@
     { "when": { "event": "init" }, "is": "session", "get": { "id": "conversation_id" } },
     { "when": { "event": "init" }, "is": "model", "get": { "id": "init.model" } },
     { "when": { "event": "step_update", "step_update.step_type": "agent_response", "step_update.text_delta": "*" }, "is": "delta", "get": { "text": "step_update.text_delta" } },
-    { "when": { "event": "step_update", "step_update.tool_name": "*" }, "is": "tool", "get": { "id": "step_update.step_index", "name": "step_update.tool_name" }, "what": ["step_update.tool_info.parameters"] },
+    { "when": { "event": "step_update", "step_update.tool_name": "*", "step_update.state": { "not": ["DONE", "ERROR"] } }, "is": "tool", "get": { "id": "step_update.step_index", "name": "step_update.tool_name" }, "what": ["step_update.tool_info.parameters.query", "step_update.tool_info.parameters.CommandLine", "step_update.tool_info.parameters.Path", "step_update.tool_info.parameters"] },
+    { "when": { "event": "step_update", "step_update.tool_name": "*", "step_update.state": ["DONE", "ERROR"] }, "is": "result", "get": { "id": "step_update.step_index", "name": "step_update.tool_name", "code": "step_update.tool_info.error.type" }, "what": ["step_update.tool_info.parameters.query", "step_update.tool_info.parameters"] },
     { "when": { "event": "step_update", "step_update.step_type": ["tool", "unknown"], "step_update.tool_name": null }, "is": "tool", "name": "a tool", "get": { "id": "step_update.step_index" } },
     { "when": { "event": "step_update", "step_update.subagent_info": "*" }, "is": "tool", "name": "another agent", "get": { "id": "step_update.step_index" } },
     { "when": { "event": "result", "result.status": "SUCCESS" }, "is": "done", "get": { "text": "result.response", "in": "result.usage.input_tokens+result.usage.cache_read_tokens", "cached": "result.usage.cache_read_tokens", "out": "result.usage.output_tokens+result.usage.thinking_tokens", "since": "conversation" } },
     { "when": { "event": "result", "result.status": { "not": ["SUCCESS"] } }, "is": "fail", "get": { "words": "result.error" } }
-  ]
+  ],
+  "kinds": {
+    "search_web": "web", "read_url_content": "web",
+    "read_file": "read", "list_dir": "read", "find_by_name": "read", "grep_search": "read",
+    "write_file": "file", "edit_file": "file", "multi_replace_file_content": "file", "sed_file": "file", "notebook_edit": "file",
+    "run_command": "command", "send_command_input": "command"
+  }
 }

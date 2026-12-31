@@ -276,13 +276,13 @@ func TestDirect(t *testing.T) {
 	defer second.Close()
 	all, _ := ai.Load(adapters.Files)
 	direct := all["lmstudio"][0]
-	direct.Direct = true
+	direct.Direct, direct.Can.Web = true, true
 	d := New(k, map[string][]ai.Spec{"ollama": all["ollama"], "lmstudio": {direct}})
 	defer d.Halt()
 	_ = k.SetAI("ollama", keep.AI{Address: first.URL + "/v1"})
 	_ = k.SetAI("lmstudio", keep.AI{Address: second.URL + "/v1"})
 	_ = k.Set(keep.Settings{MoveOn: true})
-	a, _, err := k.Add(keep.App{Kind: keep.Local, Name: "Notes", Rights: keep.Rights{Most: 50}})
+	a, _, err := k.Add(keep.App{Kind: keep.Local, Name: "Notes", Rights: keep.Rights{Most: 50, Web: true}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -302,6 +302,9 @@ func TestDirect(t *testing.T) {
 	if e := ask(Question{AI: "lmstudio"}); e.Type != "done" || e.AI != "lmstudio" {
 		t.Error("asked for by name", e)
 	}
+	if e := ask(Question{Web: true}); e.Code != ai.Cannot {
+		t.Error("it searched in place of one that cannot", e)
+	}
 	if e := ask(Question{AI: "lmstudio", Door: true}); e.Code != ai.Cannot {
 		t.Error("asked for by name at the address in OpenAI's format", e)
 	}
@@ -318,7 +321,7 @@ func TestDirect(t *testing.T) {
 	if len(two.Asked()) > 0 {
 		t.Error("it was asked all the same")
 	}
-	if e := ask(Question{}); e.Type != "done" || e.AI != "lmstudio" {
+	if e := ask(Question{Web: true}); e.Type != "done" || e.AI != "lmstudio" {
 		t.Error("the person put it first", e)
 	}
 	two.Limit = true

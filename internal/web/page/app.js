@@ -221,7 +221,7 @@ function whole() {
       S.mended && h('p', { class: 'strip' }, parts('mended', { file: h('code', {}, S.mended) })),
       h('div', { class: 'waits', 'aria-live': 'polite' }, S.wishes.map(wishCard), came && cameCard(), S.links.map(linkCard)),
       mid ? newerCard() : [newerCard(view === 'settings'),
-        view === 'log' ? log() : view === 'usage' ? usagePage() : view === 'settings' ? settings() : waits ? null : [owlCard(), home()]]),
+        view === 'log' ? log() : view === 'usage' ? usagePage() : view === 'settings' ? settings() : waits ? null : [searchCard() || owlCard(), home()]]),
     h('dialog', { onclose: () => { if (dialog) shut() }, onclick: e => { if (e.target.tagName === 'DIALOG') shut() } }, dialog && h('div', { class: 'sheet' }, button(icon('x'), shut, 'icon-button shut', { 'aria-label': t('close') }), dialog())),
     h('div', { class: 'toast' + (toast ? ' up' : '') + (toast && toast.bad ? ' bad' : ''), role: 'status' }, toast ? toast.text : ''))
 }

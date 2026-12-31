@@ -91,12 +91,13 @@ try {
   const press = (name, p = page) => p.getByRole('button', { name, exact: true }).click()
 
   // Which version of Claude Code is the newest is not asked of its maker here: this says it.
-  let newest = { state: 'latest' }, models = null, own = { version: '0.1.1', newest: 'latest' }, opened = {}
+  let newest = { state: 'latest' }, models = null, before = false, own = { version: '0.1.1', newest: 'latest' }, opened = {}
   await page.route('**/ui/state*', async route => {
     try {
       const got = await route.fetch({ timeout: 0 }), state = await got.json()
       for (const a of state.ai) a.newer = a.id === 'claude' ? newest : { state: '' }
       Object.assign(state, own)
+      if (before) state.settings.webSeen = false
       for (const a of state.apps) if (a.name in opened) a.open = opened[a.name]
       if (models) Object.assign(state.ai.find(a => a.id === 'ollama').state, { models, usual: models.find(m => m.usual).id })
       await route.fulfill({ response: got, json: state })
@@ -418,6 +419,21 @@ try {
   await dialog.getByText(project).waitFor()
   await shot('20-one-app')
   await close()
+
+  // Apps that were allowed before AnyOwl could search with every AI get it with one press.
+  if (!win) {
+    before = true
+    await page.reload()
+    const offer = page.locator('.newer.line', { hasText: say('search.card') })
+    await offer.getByText('Night watch', { exact: false }).waitFor()
+    await shot('20-search')
+    await offer.getByRole('button', { name: say('link.allow') }).click()
+    await offer.waitFor({ state: 'detached' })
+    before = false
+    await card('Night watch').locator('button.open').click()
+    await dialog.getByText(say('gives.web')).waitFor()
+    await close()
+  }
 
   await tab(say('log'))
   await page.locator('.head', { hasText: 'What is good about tea' }).last().click()

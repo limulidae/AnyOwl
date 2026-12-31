@@ -41,6 +41,17 @@ Press **Test** to see that it answers. If the AI needs an update, press **Update
 
 The page says in a few sentences what the app can do. Press **Change** to give it less, or more. Click an app at any time to change this, to pause it, or to remove it.
 
+## What each AI can do
+
+Click an AI, and its page says what it can do: search the web, work with files, and run commands. This depends on its own program or company.
+
+- **Searching the web** is offered with every new app, and the request says so. To turn it off, press **Change** there, or click the app later.
+- **Some companies take extra money for each search** with an API key. Such an AI does not search until you switch it on. The price is beside the switch.
+- **OpenCode** searches with Parallel, another company. The search words go there, so this too is off until you switch it on. If you connected a key for Parallel in OpenCode, it is used.
+- **Files and commands** need a folder that you give to one app. Only programs such as Claude Code, Codex, Antigravity, Grok, Copilot and OpenCode can work in one. An AI with an API key, or a free AI on your computer, only writes.
+
+If the AI that comes first cannot search, a question that needs it goes to the next one that can. Antigravity, and an AI that costs money for each question, never step in like this.
+
 ## See your plan
 
 Click an AI to see what its own program says about your plan: the account, how much is used of each limit, and when it starts again. With an API key you see your balance and what you spent, if the company tells it. What a company shows only on its own page, AnyOwl says so, with a link to that page.

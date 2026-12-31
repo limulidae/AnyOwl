@@ -19,5 +19,6 @@
   "address": "https://api.openai.com/v1",
   "keyPage": "https://platform.openai.com/api-keys",
   "manage": "https://platform.openai.com/settings/organization/billing",
-  "count": true
+  "count": true,
+  "search": { "path": "/responses", "add": { "tools": [{ "type": "web_search" }] }, "costs": 10, "url": "https://developers.openai.com/api/docs/pricing", "read": "2026-12-31" }
 }

@@ -35,5 +35,10 @@
       ]
     },
     { "get": "/api/v1/credits", "money": [{ "kind": "balance", "amount": "data.total_credits", "less": "data.total_usage", "in": "=USD" }] }
-  ]
+  ],
+  "search": {
+    "add": { "tools": [{ "type": "openrouter:web_search", "parameters": { "max_uses": 5 } }] },
+    "sources": { "each": "choices.0.delta.annotations", "url": "url_citation.url", "title": "url_citation.title" },
+    "costs": 7, "about": true, "url": "https://openrouter.ai/docs/guides/features/server-tools/web-search", "read": "2026-12-31"
+  }
 }

@@ -92,6 +92,7 @@ type Event struct {
 	Name         string          `json:"name,omitempty"`
 	OK           *bool           `json:"ok,omitempty"`
 	Said         string          `json:"said,omitempty"`
+	Sources      []ai.Page       `json:"sources,omitempty"` // Pages that the answer rests on, where the AI says them apart from it.
 	Text         string          `json:"text,omitempty"`
 	Used         *ai.Tokens      `json:"used,omitempty"`
 	What         string          `json:"what,omitempty"`
@@ -656,8 +657,8 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 			why = name(id) + " cannot be used at this address, because its company does not allow it to stand in for a model"
 		case q.Folder != "" && q.Commands != "" && a.Rights.For(id) == keep.CommandsNo:
 			return NotAllowed, "commands"
-		case q.Web && !can.Web:
-			why = name(id) + " cannot search the web here"
+		case q.Web && d.Shelf.unsearched(id) != "":
+			why = d.Shelf.unsearched(id)
 		case len(q.Images) > 0 && !can.Images:
 			why = name(id) + " cannot take images here"
 		case q.Folder != "" && !can.Folders:
@@ -668,7 +669,7 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 		return ai.Cannot, why
 	}
 	var out []string
-	refused, reason := "", ""
+	refused, reason, passed := "", "", false
 	if one != "" {
 		if code, why := able(one); why != "" {
 			return nil, code, why
@@ -696,7 +697,7 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 		if id == one || !d.Shelf.Ready(id) {
 			continue
 		}
-		if len(out) > 0 && d.Shelf.spec(id).Direct { // It never takes the place of another.
+		if (len(out) > 0 || passed) && d.Shelf.spec(id).Direct { // It never takes the place of another, also not of one that cannot do this.
 			continue
 		}
 		if code, why := able(id); why != "" {
@@ -704,6 +705,7 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 			if reason == "" || reason == NotAllowed {
 				reason, refused = code, why
 			}
+			passed = true
 			continue
 		}
 		out = append(out, id)
@@ -988,7 +990,7 @@ func (d *Desk) run(r *Run) Event {
 		}
 		return Say(bad.Code, bad.Words).of(d.Shelf.told(id))
 	}
-	e := Event{Type: "done", AI: id, Model: got.Model, ModelName: d.Shelf.State(id).CalledBy(d.Shelf.spec(id), got.Model), Name: d.Shelf.told(id), Text: got.Text}
+	e := Event{Type: "done", AI: id, Model: got.Model, ModelName: d.Shelf.State(id).CalledBy(d.Shelf.spec(id), got.Model), Name: d.Shelf.told(id), Text: got.Text, Sources: got.Sources}
 	if got.Used != (ai.Tokens{}) {
 		e.Used = &got.Used
 	}

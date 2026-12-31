@@ -135,6 +135,7 @@ type AI struct {
 	Name    string            `json:"name,omitempty"`  // What the person calls it, where it is a service of their own.
 	Off     bool              `json:"off,omitempty"`
 	Path    string            `json:"path,omitempty"`
+	Search  bool              `json:"search,omitempty"` // Whether it may search the web where its company takes money for each search, or another company searches.
 }
 
 type state struct {
@@ -229,6 +230,7 @@ func Open(dir string) (*Keeper, error) {
 	for _, f := range left {
 		_ = os.Remove(f)
 	}
+	k.now.WebSeen = k.now.WebSeen || !slices.ContainsFunc(k.now.Apps, func(a *App) bool { return !a.Rights.Web })
 	for _, a := range k.now.Apps {
 		if a.Shade == 0 {
 			a.Shade = k.shade() // It was connected before apps had one.
@@ -517,6 +519,7 @@ type Settings struct {
 	Relay   string   `json:"relay"`   // The person's own TURN server, for networks that let no direct line through. Its password is with the keys.
 	RelayAs string   `json:"relayAs"` // The user name there.
 	OwlSeen bool     `json:"owlSeen"` // The person has been told where it is.
+	WebSeen bool     `json:"webSeen"` // The person was asked whether the apps from before may search the web. New ones are asked about when they come.
 	Order   []string `json:"order"`   // Which AI is taken first where the person chose none for an app.
 	Paused  bool     `json:"paused"`
 }

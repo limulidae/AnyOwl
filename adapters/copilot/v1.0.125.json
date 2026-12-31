@@ -11,7 +11,7 @@
     "clear": true,
     "read": "2026-12-29"
   },
-  "can": { "stream": true, "continue": true, "folders": true, "commands": ["no", "yes"] },
+  "can": { "web": true, "stream": true, "continue": true, "folders": true, "commands": ["no", "yes"] },
   "program": {
     "names": ["copilot"],
     "scripts": ["@github/copilot/npm-loader.js"],
@@ -66,7 +66,8 @@
     ],
     "tools": [
       { "if": "folder !yes", "add": ["view", "glob"] },
-      { "if": "folder !yes write", "add": ["create", "edit", "apply_patch"] }
+      { "if": "folder !yes write", "add": ["create", "edit", "apply_patch"] },
+      { "if": "web !yes", "add": ["web_search"] }
     ]
   },
   "env": {
@@ -80,6 +81,7 @@
     { "if": "!folder", "add": ["--no-custom-instructions"] },
     { "if": "folder !yes", "add": ["--deny-tool={{keysTogether}},write(.git/**),write(.github/**),write(.vscode/**),write(.copilot/**)"] },
     { "if": "folder !yes write", "add": ["--allow-tool=write"] },
+    { "if": "web !yes", "add": ["--allow-tool=web_search"] },
     { "if": "yes", "add": ["--allow-all"] },
     { "if": "yes !write", "add": ["--excluded-tools=create,edit,apply_patch"] },
     { "if": "!continue", "add": ["--session-id", "{{uuid}}", "--name", "{{name}}"] },

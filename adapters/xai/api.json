@@ -19,5 +19,6 @@
   "address": "https://api.grok.com/v1",
   "keyPage": "https://console.x.ai/team/default/api-keys",
   "manage": "https://console.x.ai/team/default/usage",
-  "count": true
+  "count": true,
+  "search": { "path": "/responses", "add": { "tools": [{ "type": "web_search" }] }, "costs": 5, "url": "https://docs.grok.com/developers/pricing", "read": "2026-12-31" }
 }

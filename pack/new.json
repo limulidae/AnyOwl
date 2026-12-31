@@ -5,6 +5,7 @@
   "list": {
     "en": [
       "Use the AI on your computer from your phone, from anywhere.",
+      "Your AIs can search the web for your apps, and each says what it can do.",
       "Install an app from its address on GitHub.",
       "Each app has a button that opens it again, and says whether it is open.",
       "Codex and OpenCode show their words while they are written.",
@@ -21,6 +22,7 @@
     ],
     "zh-TW": [
       "出門也能用手機，問家裡電腦上的 AI。",
+      "你的 AI 可以替 App 搜尋網路，每個 AI 都寫出它能做什麼。",
       "輸入 GitHub 網址，就能安裝 App。",
       "每個 App 都有「打開」，也看得出它是不是開著。",
       "Codex 和 OpenCode 會邊寫邊顯示，不用等整段寫完。",

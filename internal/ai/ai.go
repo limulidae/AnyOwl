@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -84,11 +85,28 @@ type Result struct {
 	Model   string
 	Session string // The program's own name for the conversation.
 	Text    string
+	Sources []Page // What it found on the web and says that the answer rests on, where it says so apart from the answer.
 	Used    Tokens
 	Counted Tokens // What the program has counted since the conversation began, for one that counts so.
 	Whole   *Whole
 	Gone    <-chan struct{} // Closed when the program is, and all it leaves is put away. The answer is whole before that. Nil where nothing is left.
 	whole   bool            // The last word was heard; what may still come is the count.
+	seeks   string          // What it searches for now.
+}
+
+// Page is a page on the web.
+type Page struct {
+	Title string `json:"title,omitempty"`
+	URL   string `json:"url"`
+}
+
+// rests notes a page that the answer rests on, once.
+func (r *Result) rests(url, title string) {
+	if !strings.HasPrefix(url, "https://") && !strings.HasPrefix(url, "http://") || len(url) > 2000 || len(r.Sources) >= 50 ||
+		slices.ContainsFunc(r.Sources, func(p Page) bool { return p.URL == url }) {
+		return
+	}
+	r.Sources = append(r.Sources, Page{Title: keep.Clip(strings.Join(strings.Fields(title), " "), 200), URL: url})
 }
 
 // Whole says why an answer came in one piece from a program that can give its words as it writes them.

@@ -37,6 +37,7 @@ type chatRequest struct {
 	Tools           []json.RawMessage `json:"tools"`
 	Functions       []json.RawMessage `json:"functions"`
 	ReasoningEffort string            `json:"reasoning_effort"`
+	WebSearch       *struct{}         `json:"web_search_options"`
 }
 
 func openaiSays(code, words string) map[string]any {
@@ -80,7 +81,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request, a keep.App) {
 		give(w, desk.Mean(ai.Cannot).Status, openaiSays(ai.Cannot, "This address gives one answer to a request. Ask without `n`."))
 		return
 	}
-	q := desk.Question{Door: true}
+	q := desk.Question{Door: true, Web: in.WebSearch != nil}
 	if e := in.ReasoningEffort; e == "low" || e == "medium" || e == "high" {
 		q.Effort = e
 	}
@@ -127,7 +128,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request, a keep.App) {
 		}
 		give(w, 200, map[string]any{
 			"id": id, "object": "chat.completion", "created": now, "model": e.AI + "/" + e.Model,
-			"choices": []any{map[string]any{"index": 0, "finish_reason": "stop", "logprobs": nil, "message": map[string]any{"role": "assistant", "content": e.Text, "refusal": nil}}},
+			"choices": []any{map[string]any{"index": 0, "finish_reason": "stop", "logprobs": nil, "message": map[string]any{"role": "assistant", "content": e.Text, "refusal": nil, "annotations": cited(e)}}},
 			"usage":   usage(e),
 		})
 		return
@@ -178,6 +179,9 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request, a keep.App) {
 				if sent == 0 {
 					send(chunk(map[string]any{"content": e.Text}, nil))
 				}
+				if c := cited(e); len(c) > 0 {
+					send(chunk(map[string]any{"annotations": c}, nil))
+				}
 				send(chunk(map[string]any{}, "stop"))
 				if in.StreamOptions != nil && in.StreamOptions.IncludeUsage {
 					send(map[string]any{"id": id, "object": "chat.completion.chunk", "created": now, "model": model, "choices": []any{}, "usage": usage(e)})
@@ -190,7 +194,15 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request, a keep.App) {
 	}
 }
 
-// usage is a guess by length: a plan counts no tokens for us, and the format has a place for them.
+// cited are the pages that an answer rests on, as this format has them.
+func cited(e desk.Event) []any {
+	out := []any{}
+	for _, p := range e.Sources {
+		out = append(out, map[string]any{"type": "url_citation", "url_citation": map[string]any{"url": p.URL, "title": p.Title, "start_index": 0, "end_index": 0}})
+	}
+	return out
+}
+
 // usage is what the AI said it took; most programs do without when it is not known.
 func usage(e desk.Event) any {
 	if e.Used == nil {

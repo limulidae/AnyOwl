@@ -15,6 +15,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/limulidae/AnyOwl/internal/keep"
 )
 
 // client is shared by the two ways AIs are spoken to over HTTP. Nothing is sent on to another address than the one that was set: a
@@ -361,7 +363,10 @@ func (c remote) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks H
 			return Result{}, &Trouble{NoAI, spec.Name + " has no model yet"}
 		}
 	}
-	b, err := json.Marshal(c.body(spec, job))
+	if job.Web && spec.Search != nil && spec.Search.Path == "/responses" {
+		c = responses(c)
+	}
+	b, err := json.Marshal(seeking(spec, job, c.body(spec, job)))
 	if err != nil {
 		return Result{}, &Trouble{Down, err.Error()}
 	}
@@ -403,6 +408,7 @@ func (c remote) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks H
 			}
 			return true, why(said)
 		}
+		found(spec, v, &got)
 		return c.hear(v, &got, hooks)
 	})
 	got.Text = strings.TrimSpace(got.Text)
@@ -469,6 +475,13 @@ func OpenAI() Driver {
 	}
 }
 
+// query is what was searched for, out of the words of a tool call.
+func query(call string) string {
+	var v any
+	_ = json.Unmarshal([]byte(call), &v)
+	return keep.Clip(words(at(v, "query")), 2000)
+}
+
 // Anthropic speaks the format of Anthropic's own API.
 func Anthropic() Driver {
 	return remote{
@@ -503,7 +516,19 @@ func Anthropic() Driver {
 				}
 				got.Used.In = number(v, "message.usage.input_tokens+message.usage.cache_creation_input_tokens+message.usage.cache_read_input_tokens")
 				got.Used.Cached = number(v, "message.usage.cache_read_input_tokens")
+			case "content_block_start":
+				switch words(at(v, "content_block.type")) {
+				case "server_tool_use":
+					got.seeks = ""
+				case "web_search_tool_result":
+					_, found := at(v, "content_block.content").([]any) // Otherwise it says there what went wrong.
+					hooks.Did(searched, query(got.seeks), found)
+				}
 			case "content_block_delta":
+				got.rests(words(at(v, "delta.citation.url")), words(at(v, "delta.citation.title")))
+				if p, ok := at(v, "delta.partial_json").(string); ok {
+					got.seeks += p
+				}
 				if w, ok := at(v, "delta.text").(string); ok {
 					got.Text += w
 					hooks.Said(w)
