@@ -1,0 +1,57 @@
+# Maintainer: Santino Wang
+# pack/linux/aur/make.sh fills in what stands in {braces}.
+pkgname=anyowl-bin
+pkgver={version}
+pkgrel=1
+pkgdesc="Lets any app use the AI you already have"
+arch=('x86_64' 'aarch64')
+url="https://github.com/limulidae/AnyOwl"
+license=('Apache-2.0')
+provides=('anyowl')
+conflicts=('anyowl')
+optdepends=('ca-certificates: to reach the companies of your AIs'
+            'xdg-utils: to open the AnyOwl page in your browser')
+source=("anyowl-$pkgver.png::https://raw.githubusercontent.com/limulidae/AnyOwl/v{release}/pack/icons/256.png")
+sha256sums=('{sha256-icon}')
+source_x86_64=("anyowl-$pkgver-x86_64.tar.gz::https://github.com/limulidae/AnyOwl/releases/download/v{release}/anyowl-linux-amd64.tar.gz")
+sha256sums_x86_64=('{sha256-x86_64}')
+source_aarch64=("anyowl-$pkgver-aarch64.tar.gz::https://github.com/limulidae/AnyOwl/releases/download/v{release}/anyowl-linux-arm64.tar.gz")
+sha256sums_aarch64=('{sha256-aarch64}')
+
+package() {
+  install -Dm755 anyowl "$pkgdir/usr/bin/anyowl"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 "anyowl-$pkgver.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/anyowl.png"
+  install -dm755 "$pkgdir/usr/share/applications" "$pkgdir/usr/share/metainfo"
+  cat > "$pkgdir/usr/share/applications/anyowl.desktop" <<'END'
+[Desktop Entry]
+Type=Application
+Name=AnyOwl
+Comment=Lets apps use your own AI, as far as you allow
+Exec=/usr/bin/anyowl link %u
+TryExec=/usr/bin/anyowl
+Icon=anyowl
+Terminal=false
+Categories=Utility;
+MimeType=x-scheme-handler/anyowl;
+END
+  cat > "$pkgdir/usr/share/metainfo/io.github.limulidae.AnyOwl.metainfo.xml" <<END
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.limulidae.AnyOwl</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <name>AnyOwl</name>
+  <summary>Lets any app use the AI you already have</summary>
+  <developer id="io.github.limulidae"><name>limulidae</name></developer>
+  <description>
+    <p>AnyOwl connects your apps to your own AI: a Claude or ChatGPT plan, an API key, or a model on this computer. You decide what each app may do.</p>
+  </description>
+  <launchable type="desktop-id">anyowl.desktop</launchable>
+  <url type="homepage">https://github.com/limulidae/AnyOwl</url>
+  <url type="bugtracker">https://github.com/limulidae/AnyOwl/issues</url>
+  <content_rating type="oars-1.1"/>
+  <releases><release version="$pkgver"/></releases>
+</component>
+END
+}

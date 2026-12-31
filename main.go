@@ -369,8 +369,10 @@ func page(site, code string) (string, error) {
 }
 
 func show(site, code string) error {
-	// A package is installed for the whole computer. What belongs to this person is put into place when they open it.
-	if _, err := os.Stat(filepath.Join(home(), "installed")); boot.Managed() && (err != nil || !boot.Starts("/usr/bin/"+keep.Name)) {
+	// A package is installed for the whole computer. What belongs to this person is put into place when they open it. The same is true of
+	// Homebrew on Linux: its formula puts the program here, and opening it first has it start at sign-in.
+	if _, err := os.Stat(filepath.Join(home(), "installed")); boot.Managed() && (err != nil || !boot.Starts("/usr/bin/"+keep.Name)) ||
+		runtime.GOOS == "linux" && boot.Way() == boot.ByBrew && err != nil {
 		if err := install(); err != nil {
 			return err
 		}
@@ -707,6 +709,7 @@ func setUp(quiet bool) error {
 }
 
 func uninstall(all bool) error {
+	way := boot.Way() // Asked now: afterwards the program itself may be gone, and with it the answer.
 	boot.Uninstall(false)
 	if err := stop(); err != nil {
 		return err
@@ -714,7 +717,9 @@ func uninstall(all bool) error {
 	if err := takeOut(all); err != nil {
 		return err
 	}
-	if more := boot.StillBrewed(); more != "" {
+	if runtime.GOOS == "linux" && way == boot.ByBrew {
+		boot.ForgetBrew() // The program itself lay in Homebrew's folder. Its list goes too, so that nothing is left half removed.
+	} else if more := boot.StillBrewed(); more != "" {
 		fmt.Println(more)
 	}
 	return nil
@@ -737,7 +742,7 @@ func takeOut(all bool) error {
 	if err != nil {
 		self = "" // The system has removed the program before.
 	} else if boot.Managed() {
-		gone = "AnyOwl has stopped and no longer starts by itself. To remove the program too: sudo " + boot.Manager() + " remove " + keep.Name
+		gone = "AnyOwl has stopped and no longer starts by itself. To remove the program too: " + boot.RemoveSaid()
 	} else if _, err := os.Stat(filepath.Join(filepath.Dir(self), "go.mod")); err == nil {
 		gone += " The program you built is still there: " + self
 	} else if err := boot.RemoveSelf(self); err != nil {

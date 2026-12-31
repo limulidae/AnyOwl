@@ -284,7 +284,7 @@ func Install(self string) (string, error) {
 		}
 		return "is running. It will start by itself the next time you sign in to the desktop", nil
 	}
-	if err := atSignIn(self); err != nil {
+	if err := atSignIn(stays(self)); err != nil {
 		return "", err
 	}
 	forgetOther()
@@ -411,10 +411,14 @@ func own(at string) bool {
 // ForgetBrew has Homebrew take AnyOwl off its list, after the person removed it on its page or put it into the Bin. Otherwise Homebrew would say
 // later that it is installed, and install nothing.
 func ForgetBrew() {
-	if brew := brewed(); brew != "" {
+	if brew, formula := brewed(); brew != "" {
+		kind := "--cask"
+		if formula {
+			kind = "--formula"
+		}
 		ctx, end := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer end()
-		c := exec.CommandContext(ctx, brew, "uninstall", "--cask", "--force", keep.Name)
+		c := exec.CommandContext(ctx, brew, "uninstall", kind, "--force", keep.Name)
 		c.Env = append(os.Environ(), "HOMEBREW_NO_AUTO_UPDATE=1")
 		_ = c.Run()
 	}
@@ -422,8 +426,12 @@ func ForgetBrew() {
 
 // StillBrewed is what is left to do in a terminal, where Homebrew itself may be what removes AnyOwl just now.
 func StillBrewed() string {
-	if brewed() == "" || os.Getenv("ANYOWL_BY") == "homebrew" {
+	brew, formula := brewed()
+	if brew == "" || os.Getenv("ANYOWL_BY") == "homebrew" {
 		return ""
+	}
+	if formula {
+		return "Homebrew still has it on its list. To take it off, run: brew uninstall --formula " + keep.Name
 	}
 	return "Homebrew still has it on its list. To take it off, run: brew uninstall " + keep.Name
 }
@@ -439,7 +447,7 @@ func Register(self string) error {
 		if _, err := exec.LookPath("xdg-mime"); err != nil {
 			return nil // No desktop here.
 		}
-		text := entry(self, "link %u") + "MimeType=x-scheme-handler/" + keep.Name + ";\n"
+		text := entry(stays(self), "link %u") + "MimeType=x-scheme-handler/" + keep.Name + ";\n"
 		if err := os.MkdirAll(filepath.Dir(desktop()), 0o755); err != nil {
 			return err
 		}

@@ -19,7 +19,7 @@ function newerCard(quiet) {
   if (r.step) return updating(r)
   if (!quiet) return null
   return h('section', { class: 'newer line', key: 'newer' }, h('span', { class: 'spark' }, icon('up')),
-    h('div', { class: 'who' }, h('b', {}, t('newer.title', { version: r.version })), h('p', {}, r.new[lang] || r.new.en), r.way === 'apt' && [h('p', { class: 'note' }, t('newer.apt')), code({ dnf: 'sudo dnf upgrade --refresh anyowl', zypper: 'sudo zypper refresh && sudo zypper update anyowl' }[S.managed] ?? 'sudo apt update && sudo apt install anyowl')]),
+    h('div', { class: 'who' }, h('b', {}, t('newer.title', { version: r.version })), h('p', {}, r.new[lang] || r.new.en), r.way === 'apt' && [h('p', { class: 'note' }, t('newer.apt')), code({ dnf: 'sudo dnf upgrade --refresh anyowl', zypper: 'sudo zypper refresh && sudo zypper update anyowl', aur: 'yay -S anyowl-bin', pacman: 'sudo pacman -Syu anyowl' }[S.managed] ?? 'sudo apt update && sudo apt install anyowl')]),
     r.way !== 'apt' && pressing('newer', t(r.way === 'store' ? 'newer.store' : 'newer.do'), press(), 'main'))
 }
 

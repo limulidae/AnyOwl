@@ -270,7 +270,7 @@
     "leave.all": "Also delete my connections, keys, history and the apps that AnyOwl installed",
     "leave.close": "You can close this page.",
     "leave.done": "AnyOwl was removed",
-    "leave.managed": "To remove the program too, use your software centre, or: sudo {manager} remove anyowl",
+    "leave.managed": "To remove the program too, use your software centre, or: {command}",
     "leave.title": "Remove AnyOwl from this computer?",
     "leave.words": "Your apps get no more answers. Claude Code and your other AI programs stay as they are.",
     "limit.answers": "Which AI answers",

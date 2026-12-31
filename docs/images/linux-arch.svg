@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="263" height="85" viewBox="0 0 260 84" role="img" aria-label="Arch: Not ready yet">
+<style>text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #4a74cc }</style>
+<rect x="1.5" y="1.5" width="257" height="81" rx="16.5" fill="none" stroke="#4a74cc" stroke-width="3"/>
+<g transform="translate(20 18)" fill="none" stroke="#4a74cc" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="40" height="34" rx="5"/><path d="M24 34V14M17 21l7-7 7 7"/></g>
+<text x="82" y="41" font-size="25" font-weight="700">Arch</text>
+<text x="82" y="64" font-size="16.5">Not ready yet</text>
+</svg>

@@ -64,7 +64,7 @@ For macOS 13 or newer, with an Apple chip or an Intel processor. Choose one way:
 2. Copy this line, paste it there, and press Enter:
 
 ```sh
-brew install limulidae/anyowl/anyowl
+brew install --cask limulidae/anyowl/anyowl
 ```
 
 Then open AnyOwl from your applications. The [AnyOwl page](#what-you-see-next) opens in your browser.
@@ -84,7 +84,7 @@ After a short time, the [AnyOwl page](#what-you-see-next) opens in your browser.
 
 Choose one way:
 
-[![Download: Ubuntu and Debian](docs/images/linux-download.svg)](https://github.com/limulidae/AnyOwl/releases/latest/download/anyowl-linux-amd64.deb) [![Terminal: Any Linux](docs/images/linux-terminal.svg)](#terminal-on-linux) [![RPM: Not ready yet](docs/images/linux-rpm.svg)](#fedora-red-hat-and-opensuse)
+[![Download: Ubuntu and Debian](docs/images/linux-download.svg)](https://github.com/limulidae/AnyOwl/releases/latest/download/anyowl-linux-amd64.deb) [![Terminal: Any Linux](docs/images/linux-terminal.svg)](#terminal-on-linux) [![RPM: Not ready yet](docs/images/linux-rpm.svg)](#fedora-red-hat-and-opensuse) [![Homebrew: Not ready yet](docs/images/linux-homebrew.svg)](#homebrew-on-linux) [![Arch: Not ready yet](docs/images/linux-arch.svg)](#arch-linux)
 
 ### Download for Ubuntu and Debian
 
@@ -115,6 +115,45 @@ AnyOwl stops when you sign out. To prevent this, for example on a server, run `l
 
 Not ready yet. A package for Fedora, Red Hat, openSUSE and their relatives is made, and it comes with the next version of AnyOwl. From then on, AnyOwl gets its updates together with your system, as it does on Ubuntu and Debian. Until then, use the terminal above.
 
+### Homebrew on Linux
+
+Not ready yet. The file that Homebrew reads is made, and it comes with the next version of AnyOwl. From then on, one line installs AnyOwl, and Homebrew brings the newer versions:
+
+```sh
+brew install limulidae/anyowl/anyowl
+```
+
+Then open AnyOwl once, with `anyowl`. It runs, starts when you sign in, and its page opens in your browser. Until then, use the terminal above.
+
+### Arch Linux
+
+Not ready yet. AnyOwl keeps a source of its own for Arch Linux, and it comes with the next version. From then on, you add the source once, and pacman installs AnyOwl and brings its updates together with your system's own.
+
+First, tell pacman that AnyOwl's key may be trusted. The key signs the package and the list of the source, so pacman takes only what AnyOwl itself gave out:
+
+```sh
+curl -fsSL https://github.com/limulidae/AnyOwl/raw/main/pack/linux/pacman/anyowl.asc | sudo pacman-key --add -
+sudo pacman-key --lsign-key AnyOwl
+```
+
+Then add these lines at the end of `/etc/pacman.conf`:
+
+```ini
+[anyowl]
+SigLevel = Required DatabaseRequired
+Server = https://github.com/limulidae/AnyOwl/raw/main/pack/linux/pacman/$arch
+```
+
+And install AnyOwl:
+
+```sh
+sudo pacman -Sy anyowl
+```
+
+Open AnyOwl once, with `anyowl`. It runs, starts when you sign in, and its page opens in your browser. A newer version comes when you update your system, with `sudo pacman -Syu`.
+
+A package for the Arch User Repository is also made. New accounts there are closed for now, after an attack with harmful packages, so it waits until they open again. Until then, use the terminal above.
+
 ## What you see next
 
 The AnyOwl page opens in your browser. It shows the AI that it found on your computer. If it found none, it helps you to add one.
@@ -143,9 +182,9 @@ It gets the newest code, builds it, and puts it in the place of your AnyOwl. You
 
 AnyOwl looks once a day whether there is a newer version. Then its page says what is new, and you press **Update**. The page shows how far it is, and which version runs in the end.
 
-- **Ubuntu and Debian:** a newer version comes with the updates of the system.
+- **Ubuntu and Debian, Fedora, Red Hat, openSUSE and Arch Linux:** a newer version comes with the updates of the system.
 - **Microsoft Store:** Windows brings the newer version by itself.
-- **Homebrew:** `brew upgrade anyowl` in a terminal also works.
+- **Homebrew:** `brew upgrade anyowl` in a terminal also works. On Linux, `anyowl restart` after it.
 - **AnyOwl 0.1.1 and older** do not look by themselves. Install the newer version over them in the same way.
 
 Your apps stay connected, and your settings stay as they are.
@@ -155,6 +194,8 @@ Your apps stay connected, and your settings stay as they are.
 On its page, open **Settings**, **Advanced**, and press **Remove AnyOwl**. Or remove it like any other program:
 
 - **Windows:** in **Settings**, **Apps**.
-- **Mac:** move AnyOwl from Applications to the Bin. With Homebrew, `brew uninstall anyowl`.
+- **Mac:** move AnyOwl from Applications to the Bin. With Homebrew, `brew uninstall --cask anyowl`.
 - **Ubuntu and Debian:** `sudo apt remove anyowl`.
+- **Arch Linux:** `sudo pacman -R anyowl`.
+- **Linux with Homebrew:** `brew uninstall --formula anyowl`.
 - **In a terminal:** `anyowl uninstall`. On a Mac, if you installed it with the one line: `~/.local/bin/anyowl uninstall`. With `--all` it also deletes everything that AnyOwl stored.

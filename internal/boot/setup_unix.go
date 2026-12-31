@@ -124,34 +124,85 @@ func Way() string {
 	if err != nil {
 		return ""
 	}
+	if runtime.GOOS == "linux" {
+		if _, is := cellar(self); is {
+			return ByBrew // Homebrew's folder may be written by the person, and still only Homebrew may replace what is in it.
+		}
+	}
 	dir := filepath.Dir(self)
 	if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil || syscall.Access(dir, 2) != nil {
 		return ""
 	}
-	if h, err := os.UserHomeDir(); err == nil && self == filepath.Join(h, ".local", "bin", keep.Name) && brewed() != "" {
-		return ByBrew
+	if h, err := os.UserHomeDir(); err == nil && self == filepath.Join(h, ".local", "bin", keep.Name) {
+		if brew, _ := brewed(); brew != "" {
+			return ByBrew
+		}
 	}
 	return ByFile
 }
 
-// brewed is Homebrew's own program, if it installed AnyOwl.
-func brewed() string {
-	if runtime.GOOS != "darwin" {
-		return ""
-	}
-	for _, at := range []string{"/opt/homebrew", "/usr/local"} {
-		if _, err := os.Stat(filepath.Join(at, "Caskroom", keep.Name)); err == nil {
-			return filepath.Join(at, "bin", "brew")
+// brewed is Homebrew's own program, if it installed AnyOwl, and whether it did so as a formula, as on Linux, rather than as a cask, as on a Mac.
+func brewed() (string, bool) {
+	switch runtime.GOOS {
+	case "darwin":
+		for _, at := range []string{"/opt/homebrew", "/usr/local"} {
+			if _, err := os.Stat(filepath.Join(at, "Caskroom", keep.Name)); err == nil {
+				return filepath.Join(at, "bin", "brew"), false
+			}
+		}
+	case "linux":
+		if self, err := Self(); err == nil {
+			if at, is := cellar(self); is {
+				return filepath.Join(at, "bin", "brew"), true
+			}
+		}
+		for _, at := range brewPlaces() {
+			if _, err := os.Stat(filepath.Join(at, "Cellar", keep.Name)); err == nil {
+				return filepath.Join(at, "bin", "brew"), true
+			}
 		}
 	}
-	return ""
+	return "", false
+}
+
+// brewPlaces is where Homebrew usually is on Linux.
+func brewPlaces() []string {
+	places := []string{"/home/linuxbrew/.linuxbrew"}
+	if h, err := os.UserHomeDir(); err == nil {
+		places = append(places, filepath.Join(h, ".linuxbrew"))
+	}
+	return places
+}
+
+// cellar is Homebrew's folder, if this program is the one that its formula installed: <folder>/Cellar/anyowl/<version>/bin/anyowl.
+func cellar(self string) (string, bool) {
+	parts := strings.Split(filepath.ToSlash(self), "/")
+	for i := 0; i+4 < len(parts); i++ {
+		if parts[i] == "Cellar" && parts[i+1] == keep.Name && parts[i+2] != "" && parts[i+3] == "bin" && parts[i+4] == keep.Name && i+5 == len(parts) {
+			return strings.Join(parts[:i], "/"), true
+		}
+	}
+	return "", false
+}
+
+// stays is the place of this program that a newer version does not take away. Homebrew removes the folder of the old version, so what starts
+// AnyOwl at sign-in names the link that always points at the newest one.
+func stays(self string) string {
+	if at, is := cellar(self); is {
+		return filepath.Join(at, "opt", keep.Name, "bin", keep.Name)
+	}
+	return self
 }
 
 // Renew is how Homebrew installs the newer version, as the person would. It ends this one on its way.
 func Renew(string) []string {
-	brew := brewed()
+	brew, formula := brewed()
+	kind := "--cask"
+	if formula {
+		kind = "--formula"
+	}
 	return []string{"/usr/bin/env", "PATH=" + filepath.Dir(brew) + ":/usr/bin:/bin:/usr/sbin:/sbin", "HOMEBREW_NO_ENV_HINTS=1", "HOMEBREW_NO_INSTALL_CLEANUP=1", "NONINTERACTIVE=1",
-		"/bin/sh", "-c", `"$0" update --quiet; exec "$0" upgrade --cask ` + keep.Name, brew}
+		"/bin/sh", "-c", `"$0" update --quiet; exec "$0" upgrade ` + kind + " " + keep.Name, brew}
 }
 
 // Free, Users and Wrote are for Windows.
@@ -224,7 +275,7 @@ func Next() {
 func Starts(self string) bool {
 	for _, at := range []string{unit(), autostart()} {
 		if b, err := os.ReadFile(at); err == nil {
-			return strings.Contains(string(b), self)
+			return strings.Contains(string(b), self) || strings.Contains(string(b), stays(self))
 		}
 	}
 	return false

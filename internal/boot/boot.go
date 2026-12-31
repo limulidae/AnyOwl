@@ -67,20 +67,49 @@ func Self() (string, error) {
 // Managed tells whether the system's package manager put this program here. Then only that may remove or replace it.
 func Managed() bool { return managed }
 
-// Manager is the program by which it did: apt, dnf or zypper.
+// Manager is the program by which it did: apt, dnf, zypper or pacman. On Arch Linux it also says which package it was: pacman for the
+// source that AnyOwl itself keeps, aur for the one in the Arch User Repository.
 func Manager() string {
 	if !managed {
 		return ""
 	}
-	if _, err := os.Stat("/var/lib/dpkg/info/" + keep.Name + ".list"); err == nil {
+	_, dpkg := os.Stat("/var/lib/dpkg/info/" + keep.Name + ".list")
+	aur, _ := filepath.Glob("/var/lib/pacman/local/" + keep.Name + "-bin-*")
+	pacman, _ := filepath.Glob("/var/lib/pacman/local/" + keep.Name + "-[0-9]*")
+	_, zypper := exec.LookPath("zypper")
+	_, dnf := exec.LookPath("dnf")
+	return manager(dpkg == nil, len(aur) > 0, len(pacman) > 0, zypper == nil, dnf == nil)
+}
+
+func manager(dpkg, aur, pacman, zypper, dnf bool) string {
+	switch {
+	case dpkg:
 		return "apt"
+	case aur:
+		return "aur"
+	case pacman:
+		return "pacman"
+	case zypper && !dnf:
+		return "zypper"
+	default:
+		return "dnf"
 	}
-	if _, err := exec.LookPath("zypper"); err == nil {
-		if _, err := exec.LookPath("dnf"); err != nil {
-			return "zypper"
-		}
+}
+
+// RemoveSaid is the line that takes the program out again, where the system's package manager put it here.
+func RemoveSaid() string { return removeSaid(Manager()) }
+
+func removeSaid(manager string) string {
+	switch manager {
+	case "":
+		return ""
+	case "aur":
+		return "sudo pacman -R " + keep.Name + "-bin"
+	case "pacman":
+		return "sudo pacman -R " + keep.Name
+	default:
+		return "sudo " + manager + " remove " + keep.Name
 	}
-	return "dnf"
 }
 
 const byAPT = "/usr/bin/" + keep.Name // Or by one of the others.
