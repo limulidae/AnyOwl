@@ -21,7 +21,8 @@ const ask = async (method, path, body) => {
 key = (await ask('POST', '/ui/enter', { ticket })).key
 const now = async id => (await ask('GET', '/ui/state?rev=-1')).ai.find(a => a.id === id)
 const until = async (id, f, seconds = 300) => { for (let i = 0; i < seconds; i++) { const a = await now(id); if (f(a)) return a; await wait(1000) } throw new Error(`${id}: ${JSON.stringify((await now(id)).setup)}`) }
-const press = async (id, what) => { await ask('POST', `/ui/ai/${id}/setup`, { what }); return until(id, a => a.setup?.over) }
+// An update that brought another version leaves nothing to say: its setup is gone then.
+const press = async (id, what) => { await ask('POST', `/ui/ai/${id}/setup`, { what }); const a = await until(id, a => !a.setup || a.setup.over); return { ...a, setup: a.setup ?? {} } }
 let failed = false
 const step = async (name, f) => {
   const began = Date.now()
