@@ -83,7 +83,7 @@ AnyOwl <noreply@github.com>
 ca-certificates: to reach the companies of your AIs
 xdg-utils: to open the AnyOwl page in your browser
 END
-    tar --sort=name --owner=0 --group=0 --numeric-owner -czf "lists/pacman/$cpu/anyowl.db.tar.gz" -C "$tmp/db-$cpu" .
+    tar --sort=name --owner=0 --group=0 --numeric-owner -czf "lists/pacman/$cpu/anyowl.db.tar.gz" -C "$tmp/db-$cpu" "anyowl-$(echo "$version" | tr - _)-1"
     cp "lists/pacman/$cpu/anyowl.db.tar.gz" "lists/pacman/$cpu/anyowl.db"
     "$tmp/sign" file "lists/pacman/$cpu/anyowl.db.sig" "lists/pacman/$cpu/anyowl.db"
   fi

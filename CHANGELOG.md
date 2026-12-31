@@ -1,6 +1,6 @@
 # What is new
 
-## Unreleased
+## 0.2.0
 
 - **Use the AI on your computer from your phone, from anywhere.** Press **Add an app**, then **An app on your phone**, and scan the picture with the camera. A page opens on the phone, you press **Allow** on the computer, and you can ask. No account, nothing to install, no open port. Phone and computer talk directly and encrypted, and a phone gets only answers. For makers: [connect an app on the phone](docs/phone.md).
 - **AnyOwl tells you when there is a newer version.** Its page says what is new, and you press **Update**. Your apps and settings stay. Nothing is installed without your press, and you can switch the daily look off.

@@ -84,7 +84,7 @@ After a short time, the [AnyOwl page](#what-you-see-next) opens in your browser.
 
 Choose one way:
 
-[![Download: Ubuntu and Debian](docs/images/linux-download.svg)](https://github.com/limulidae/AnyOwl/releases/latest/download/anyowl-linux-amd64.deb) [![Terminal: Any Linux](docs/images/linux-terminal.svg)](#terminal-on-linux) [![RPM: Not ready yet](docs/images/linux-rpm.svg)](#fedora-red-hat-and-opensuse) [![Homebrew: Not ready yet](docs/images/linux-homebrew.svg)](#homebrew-on-linux) [![Arch: Not ready yet](docs/images/linux-arch.svg)](#arch-linux)
+[![Download: Ubuntu and Debian](docs/images/linux-download.svg)](https://github.com/limulidae/AnyOwl/releases/latest/download/anyowl-linux-amd64.deb) [![Terminal: Any Linux](docs/images/linux-terminal.svg)](#terminal-on-linux) [![RPM: Fedora and kin](docs/images/linux-rpm.svg)](#fedora-red-hat-and-opensuse) [![Homebrew: If you have it](docs/images/linux-homebrew.svg)](#homebrew-on-linux) [![Arch: Its own source](docs/images/linux-arch.svg)](#arch-linux)
 
 ### Download for Ubuntu and Debian
 
@@ -113,21 +113,34 @@ AnyOwl stops when you sign out. To prevent this, for example on a server, run `l
 
 ### Fedora, Red Hat and openSUSE
 
-Not ready yet. A package for Fedora, Red Hat, openSUSE and their relatives is made, and it comes with the next version of AnyOwl. From then on, AnyOwl gets its updates together with your system, as it does on Ubuntu and Debian. Until then, use the terminal above.
+Download the package for your processor, [anyowl-linux-x86_64.rpm](https://github.com/limulidae/AnyOwl/releases/latest/download/anyowl-linux-x86_64.rpm) or [anyowl-linux-aarch64.rpm](https://github.com/limulidae/AnyOwl/releases/latest/download/anyowl-linux-aarch64.rpm), and open it. Or in a terminal, in the folder where it lies:
+
+```sh
+sudo dnf install ./anyowl-linux-x86_64.rpm
+```
+
+On openSUSE, tell the system the key first, then install:
+
+```sh
+sudo rpm --import https://github.com/limulidae/AnyOwl/raw/main/pack/linux/rpm/repodata/repomd.xml.key
+sudo zypper install ./anyowl-linux-x86_64.rpm
+```
+
+From then on, AnyOwl gets its updates together with your system, as it does on Ubuntu and Debian.
 
 ### Homebrew on Linux
 
-Not ready yet. The file that Homebrew reads is made, and it comes with the next version of AnyOwl. From then on, one line installs AnyOwl, and Homebrew brings the newer versions:
+One line installs AnyOwl, and Homebrew brings the newer versions:
 
 ```sh
 brew install limulidae/anyowl/anyowl
 ```
 
-Then open AnyOwl once, with `anyowl`. It runs, starts when you sign in, and its page opens in your browser. Until then, use the terminal above.
+Then open AnyOwl once, with `anyowl`. It runs, starts when you sign in, and its page opens in your browser.
 
 ### Arch Linux
 
-Not ready yet. AnyOwl keeps a source of its own for Arch Linux, and it comes with the next version. From then on, you add the source once, and pacman installs AnyOwl and brings its updates together with your system's own.
+AnyOwl keeps a source of its own for Arch Linux. You add the source once, and pacman installs AnyOwl and brings its updates together with your system's own.
 
 First, tell pacman that AnyOwl's key may be trusted. The key signs the package and the list of the source, so pacman takes only what AnyOwl itself gave out:
 
@@ -152,7 +165,7 @@ sudo pacman -Sy anyowl
 
 Open AnyOwl once, with `anyowl`. It runs, starts when you sign in, and its page opens in your browser. A newer version comes when you update your system, with `sudo pacman -Syu`.
 
-A package for the Arch User Repository is also made. New accounts there are closed for now, after an attack with harmful packages, so it waits until they open again. Until then, use the terminal above.
+A package for the Arch User Repository is also made. New accounts there are closed for now, after an attack with harmful packages, so it waits until they open again.
 
 ## What you see next
 

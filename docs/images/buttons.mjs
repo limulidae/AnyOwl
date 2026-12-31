@@ -24,9 +24,9 @@ const ways = [
   ['terminal', 'Terminal', 'One line to copy', prompt],
   ['linux-download', 'Download', 'Ubuntu and Debian', down, true],
   ['linux-terminal', 'Terminal', 'Any Linux', prompt],
-  ['linux-rpm', 'RPM', 'Not ready yet', down],
-  ['linux-homebrew', 'Homebrew', 'Not ready yet', '<path d="M24 5l18 9v20l-18 9-18-9V14zM6 14l18 9 18-9M24 23v20"/>'],
-  ['linux-arch', 'Arch', 'Not ready yet', box + '<path d="M24 34V14M17 21l7-7 7 7"/>'],
+  ['linux-rpm', 'RPM', 'Fedora and kin', down],
+  ['linux-homebrew', 'Homebrew', 'If you have it', '<path d="M24 5l18 9v20l-18 9-18-9V14zM6 14l18 9 18-9M24 23v20"/>'],
+  ['linux-arch', 'Arch', 'Its own source', box + '<path d="M24 34V14M17 21l7-7 7 7"/>'],
 ]
 
 function draw(file, name, says, icon, main) {
