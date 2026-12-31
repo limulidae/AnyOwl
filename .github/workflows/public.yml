@@ -92,7 +92,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - run: |
-          brew install limulidae/anyowl/anyowl
+          brew install --cask limulidae/anyowl/anyowl
           ~/.local/bin/anyowl version | grep -F "$VERSION"
           ~/.local/bin/anyowl status | grep " runs at "
           test -d /Applications/AnyOwl.app
