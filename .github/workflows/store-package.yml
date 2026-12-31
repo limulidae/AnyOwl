@@ -5,6 +5,10 @@ name: store-package
 
 on:
   workflow_dispatch:
+    inputs:
+      text:
+        description: Also write the package into the log as text, for who can read that and not the download
+        type: boolean
 
 permissions:
   contents: read
@@ -41,3 +45,6 @@ jobs:
           name: AnyOwl-Store
           path: dist/*.msixbundle
           if-no-files-found: error
+      - if: inputs.text
+        shell: bash
+        run: base64 -w 60000 dist/*.msixbundle | sed 's/^/PACKAGE /'
