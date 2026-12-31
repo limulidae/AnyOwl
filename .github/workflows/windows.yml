@@ -7,7 +7,7 @@ on:
     inputs:
       what:
         type: choice
-        options: [all, mix, winget, people, warnings, smart, held, line, log, former, bar, rights]
+        options: [all, mix, winget, people, warnings, smart, held, line, log, former, bar, rights, public]
       old:
         default: 0.1.0
       new:
@@ -67,7 +67,10 @@ jobs:
       - if: matrix.what == 'rights'
         run: powershell -NoProfile -ExecutionPolicy Bypass -File test/rights.ps1
         shell: pwsh
-      - if: matrix.what != 'rights'
+      - if: matrix.what == 'public'
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File test/public.ps1
+        shell: pwsh
+      - if: matrix.what != 'rights' && matrix.what != 'public'
         run: pwsh -NoProfile -File test/ways.ps1 $env:WHAT
         shell: pwsh
         env:
