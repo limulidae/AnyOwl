@@ -1,31 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What Windows reads of AnyOwl when it comes from the Microsoft Store. pack/windows/store/make.ps1 fills in what stands in {braces}. -->
+<!-- What Windows reads of AnyOwl when it comes from the Microsoft Store. pack/windows/store/make.ps1 fills in what stands in {braces}.
+     It does not ask for "unvirtualizedResources": Microsoft refused that. So what AnyOwl itself writes into AppData or HKEY_CURRENT_USER goes
+     into a copy that only this package sees. AnyOwl keeps its things in .anyowl instead, and what it starts writes to the real place, since
+     Windows starts that outside of the package: test/rights.ps1. -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
-  xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
   xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
-  IgnorableNamespaces="desktop desktop6 rescap uap uap3 uap10">
+  IgnorableNamespaces="desktop rescap uap uap3 uap10">
   <Identity Name="{name}" Publisher="{publisher}" Version="{version}" ProcessorArchitecture="{arch}"/>
   <Properties>
     <DisplayName>AnyOwl</DisplayName>
     <PublisherDisplayName>{person}</PublisherDisplayName>
     <Description>Lets your apps use the AI you already have. You decide what each app may do.</Description>
     <Logo>50.png</Logo>
-    <!-- The AIs that AnyOwl installs and starts are the person's own, and are used without AnyOwl too. What they write has to be where
-         they look for it later, and not in a copy that only this package sees. -->
-    <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
-    <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
   </Properties>
   <Resources><Resource Language="en-us"/><Resource Language="zh-tw"/></Resources>
   <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0"/></Dependencies>
   <Capabilities>
     <Capability Name="internetClient"/>
     <rescap:Capability Name="runFullTrust"/>
-    <rescap:Capability Name="unvirtualizedResources"/>
   </Capabilities>
   <Applications>
     <Application Id="AnyOwl" Executable="anyowlw.exe" EntryPoint="Windows.FullTrustApplication">

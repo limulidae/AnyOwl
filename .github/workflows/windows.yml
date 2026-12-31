@@ -7,7 +7,7 @@ on:
     inputs:
       what:
         type: choice
-        options: [all, mix, winget, people, warnings, smart, held, line, log, former, bar]
+        options: [all, mix, winget, people, warnings, smart, held, line, log, former, bar, rights]
       old:
         default: 0.1.0
       new:
@@ -30,7 +30,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        if: contains(fromJSON('["mix", "log", "former", "bar"]'), matrix.what)
+        if: contains(fromJSON('["mix", "log", "former", "bar", "rights"]'), matrix.what)
         with:
           go-version-file: go.mod
           cache: false
@@ -55,7 +55,17 @@ jobs:
       - if: matrix.what == 'former'
         run: git fetch -q --depth 1 https://github.com/$env:GITHUB_REPOSITORY 64e415b35e7b4537de6f5f8306e98076799303a7
         shell: pwsh
-      - run: pwsh -NoProfile -File test/ways.ps1 $env:WHAT
+      - name: The code of the version that is out, in the package as it is described now
+        if: matrix.what == 'rights'
+        shell: bash
+        run: |
+          git fetch -q --depth 1 https://github.com/$GITHUB_REPOSITORY "refs/tags/v$NEW:refs/tags/v$NEW" && git worktree add -q /tmp/out "v$NEW"
+          (cd /tmp/out && sh pack/build.sh "$NEW") && rm -rf dist && cp -r /tmp/out/dist dist && pwsh pack/windows/store/make.ps1 "$NEW" && powershell -NoProfile -ExecutionPolicy Bypass -File test/rights.ps1
+        env:
+          NEW: ${{ inputs.new }}
+          TARGETS: windows/amd64 windows/arm64
+      - if: matrix.what != 'rights'
+        run: pwsh -NoProfile -File test/ways.ps1 $env:WHAT
         shell: pwsh
         env:
           WHAT: ${{ matrix.what }}
