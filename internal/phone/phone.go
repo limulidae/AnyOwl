@@ -67,6 +67,7 @@ type Phones struct {
 // room is where the computer waits at a meeting point.
 type room struct {
 	stop    context.CancelFunc
+	tried   chan struct{} // Closed once the computer is in for the first time, or could not get in.
 	trouble string
 }
 
@@ -207,7 +208,7 @@ func (p *Phones) Tend() {
 // wait opens a room and keeps it open. It is called while p.mu is held.
 func (p *Phones) wait(at, secret string, open func(room, letter string) string) *room {
 	ctx, stop := context.WithCancel(p.all)
-	r := &room{stop: stop}
+	r := &room{stop: stop, tried: make(chan struct{})}
 	go func() {
 		name, pause := roomOf(secret), time.Second
 		door := "ws" + strings.TrimPrefix(at, "http") + "/" + name
@@ -241,6 +242,11 @@ func (p *Phones) trouble(r *room, what string) {
 	p.mu.Lock()
 	changed := r.trouble != what
 	r.trouble = what
+	select {
+	case <-r.tried:
+	default:
+		close(r.tried)
+	}
 	p.mu.Unlock()
 	if changed {
 		p.d.Changed()
@@ -563,6 +569,11 @@ func (p *Phones) Begin(anew bool) (Adding, error) {
 		p.mu.Unlock()
 		p.d.Changed()
 	})
+	// A phone that is quicker than this computer would hear that the code is wrong.
+	select {
+	case <-n.room.tried:
+	case <-time.After(3 * time.Second):
+	}
 	p.d.Changed()
 	return n.Adding, nil
 }

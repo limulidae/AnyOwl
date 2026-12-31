@@ -65,7 +65,7 @@ async function begin(code) {
   } catch (e) { failed(e) }
 }
 
-const enter = text => { const c = readCode(text); c ? begin(`${c.at || at}/#${c.code}`) : failed({ code: 'code_short' }) }
+const enter = text => { const c = readCode(text); c ? begin(`${/:\/\//.test(text) ? c.at : at}/#${c.code}`) : failed({ code: 'code_short' }) }
 
 // Talking. What was said stays while the page is open, also when the phone put it to sleep in between.
 
