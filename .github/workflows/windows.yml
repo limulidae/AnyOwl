@@ -21,7 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, windows-latest, windows-11-arm]
+        # Windows Server 2022 has no Microsoft Store.
+        os: ${{ fromJSON(inputs.what == 'public' && '["windows-latest", "windows-11-arm"]' || '["windows-2022", "windows-latest", "windows-11-arm"]') }}
         what: ${{ fromJSON(inputs.what == 'all' && '["mix", "winget", "people", "warnings", "smart"]' || format('["{0}"]', inputs.what)) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
