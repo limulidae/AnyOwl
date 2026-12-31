@@ -24,6 +24,7 @@ const ways = [
   ['terminal', 'Terminal', 'One line to copy', prompt],
   ['linux-download', 'Download', 'Ubuntu and Debian', down, true],
   ['linux-terminal', 'Terminal', 'Any Linux', prompt],
+  ['linux-rpm', 'RPM', 'Not ready yet', down],
 ]
 
 function draw(file, name, says, icon, main) {

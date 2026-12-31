@@ -84,7 +84,7 @@ After a short time, the [AnyOwl page](#what-you-see-next) opens in your browser.
 
 Choose one way:
 
-[![Download: Ubuntu and Debian](docs/images/linux-download.svg)](https://github.com/limulidae/AnyOwl/releases/latest/download/anyowl-linux-amd64.deb) [![Terminal: Any Linux](docs/images/linux-terminal.svg)](#terminal-on-linux)
+[![Download: Ubuntu and Debian](docs/images/linux-download.svg)](https://github.com/limulidae/AnyOwl/releases/latest/download/anyowl-linux-amd64.deb) [![Terminal: Any Linux](docs/images/linux-terminal.svg)](#terminal-on-linux) [![RPM: Not ready yet](docs/images/linux-rpm.svg)](#fedora-red-hat-and-opensuse)
 
 ### Download for Ubuntu and Debian
 
@@ -110,6 +110,10 @@ curl -fsSL https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.sh | 
 After a short time, the [AnyOwl page](#what-you-see-next) opens in your browser. Do not put `sudo` in front of the line: it installs AnyOwl for your own account.
 
 AnyOwl stops when you sign out. To prevent this, for example on a server, run `loginctl enable-linger` once.
+
+### Fedora, Red Hat and openSUSE
+
+Not ready yet. A package for Fedora, Red Hat, openSUSE and their relatives is made, and it comes with the next version of AnyOwl. From then on, AnyOwl gets its updates together with your system, as it does on Ubuntu and Debian. Until then, use the terminal above.
 
 ## What you see next
 
