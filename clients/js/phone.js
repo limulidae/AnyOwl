@@ -5,7 +5,7 @@ import { AI, OwlError } from './answer.js'
 
 export { OwlError }
 
-const usual = '' // Where AnyOwl's own meeting point is. A code from a picture names its own.
+const usual = 'https://anyowl.anyowl.workers.dev' // Where AnyOwl's own meeting point is. A code from a picture names its own.
 const outside = [{ urls: 'stun:stun.cloudflare.com:3478' }]
 const piece = 16_000
 const wait = ms => new Promise(r => setTimeout(r, ms))

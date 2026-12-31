@@ -35,6 +35,7 @@ Press **Test** to see that it answers. If the AI needs an update, press **Update
 ## Add an app
 
 - **A website or a program:** press its AnyOwl button. Its request appears on the AnyOwl page. If the page shows a code with four characters, the app must show the same code. Then press **Allow**.
+- **Your phone:** press **Add an app**, then **An app on your phone**, and scan the picture with the camera of the phone. A page opens there. Press **Allow** on the computer, and ask from anywhere. The computer must be on and awake. If your phone says that there is no direct connection, [this helps](phone.md#when-no-direct-connection-is-possible).
 - **A program that asks for an OpenAI address and key:** press **Add an app**, then **Other ways**. Copy the address and the key into the program.
 - **An app that its maker offers on GitHub:** press **Add an app**, then **Install an app**, and enter the address that you got from its maker. AnyOwl says whose app it is and installs it when you press **Install**. It does not check what an app does, so install only what you trust. To open it again later, press **Open** on its card, or take it from the Start menu, the Applications folder of your home folder on a Mac, or the menu of your Linux desktop. To take it away again, click the app and press **Remove from this computer**.
 

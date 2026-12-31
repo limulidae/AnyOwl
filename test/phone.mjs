@@ -29,8 +29,8 @@ if (win) {
   ai = 'Ollama'
 } else { copyFileSync('test/pretend/claude', join(programs, 'claude')); chmodSync(join(programs, 'claude'), 0o755) }
 
-const wrangler = join(createRequire(import.meta.url).resolve('wrangler/package.json'), '../bin/wrangler.js')
 const point = () => {
+  const wrangler = join(createRequire(import.meta.url).resolve('wrangler/package.json'), '../bin/wrangler.js')
   const p = spawn(process.execPath, [wrangler, 'dev', '--config', 'meet/wrangler.jsonc', '--port', String(port), '--ip', '127.0.0.1', '--inspector-port', '0'], { env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' }, stdio: ['ignore', 'pipe', 'pipe'], detached: !win })
   p.said = ''
   for (const s of [p.stdout, p.stderr]) s.on('data', d => { p.said += d })

@@ -26,7 +26,7 @@ import (
 )
 
 // Meet is the usual meeting point: meet/worker.js. The person can name another one in the settings, and run it themselves.
-var Meet = ""
+var Meet = "https://anyowl.anyowl.workers.dev"
 
 const (
 	// outsideUsual tells a computer how it is seen from outside. Cloudflare offers this one to everybody.
