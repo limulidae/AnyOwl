@@ -10,8 +10,6 @@ import (
 	"strings"
 	"syscall"
 	"unsafe"
-
-	"github.com/limulidae/AnyOwl/internal/boot"
 )
 
 // foreign writes down where a file came from, as every browser does. Windows then looks at the program before it opens it.
@@ -100,17 +98,7 @@ func enter(a Installed, folder string) (string, error) {
 	if at == "" {
 		return "", os.ErrExist
 	}
-	if boot.Way() != boot.ByStore {
-		return at, shortcut(at, a.program(folder), a.About)
-	}
-	// What AnyOwl from the Microsoft Store puts there itself, only its package sees. What it starts is outside of the package.
-	made := filepath.Join(filepath.Dir(folder), ".menu.lnk")
-	defer os.Remove(made)
-	if err := shortcut(made, a.program(folder), a.About); err != nil {
-		return "", err
-	}
-	quote := func(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
-	return at, boot.Quiet("[IO.File]::Move(" + quote(made) + ", " + quote(at) + ")").Run()
+	return at, shortcut(at, a.program(folder), a.About)
 }
 
 func leave(a Installed, _ string) { _ = os.Remove(a.Menu) }

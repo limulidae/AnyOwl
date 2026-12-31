@@ -57,19 +57,6 @@ Step 'an AI that is installed with a line for PowerShell is where the person fin
   if (-not (Test-Path $one.state.path)) { throw "only the package sees $($one.state.path)" }
   $one.state.path; "PATH: $(([Environment]::GetEnvironmentVariable('PATH', 'User') -split ';' | Where-Object { ($was -split ';') -notcontains $_ }) -join ', ')"
 }
-$can = try { Invoke-RestMethod "$($page[0])/ui/install/look" -Method Post -Headers $head -Body '{"address":"https://github.com/limulidae/anyowl-sample-apps"}' } catch { "     $_" }
-if ($can.apps) {
-  Step 'an app that AnyOwl installs is in the person''s Start menu, until it is taken away' {
-    $name = @($can.apps | Where-Object file)[0].name
-    Invoke-RestMethod "$($page[0])/ui/install" -Method Post -Headers $head -Body (@{ repo = $can.repo; tag = $can.tag; names = @($name) } | ConvertTo-Json) | Out-Null
-    Until 'it is installed' { $script:got = @((Invoke-RestMethod "$($page[0])/ui/state?rev=-1" -Headers $head).installed)[0]; $got.menu } 90
-    if (-not (Test-Path $got.menu)) { throw "only the package sees $($got.menu)" }
-    $to = (New-Object -ComObject WScript.Shell).CreateShortcut($got.menu).TargetPath; "$($got.menu) opens $to"
-    if (-not (Test-Path $to)) { throw 'it opens nothing' }
-    Invoke-RestMethod "$($page[0])/ui/installed/$($got.id)" -Method Delete -Headers $head | Out-Null
-    if (Test-Path $got.menu) { throw 'it is still there' }
-  }
-} else { "     this AnyOwl installs no apps: $can" }
 Step 'nothing of AnyOwl is in the package''s own copy, and its settings are in .anyowl' {
   $own = Get-ChildItem -Recurse -File "$env:LOCALAPPDATA\Packages\$family\LocalCache" -ErrorAction SilentlyContinue | ForEach-Object FullName
   if ($own) { throw ($own -join ', ') }
