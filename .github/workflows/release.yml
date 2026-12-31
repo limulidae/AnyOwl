@@ -122,6 +122,9 @@ jobs:
             dist/*.deb
             dist/*.rpm
             dist/*.pkg.tar.zst
+            dist/anyowl.db
+            dist/anyowl.db.sig
+            dist/anyowl.asc
             dist/Packages
             dist/InRelease
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -429,16 +432,10 @@ jobs:
           gh release create "$tag" --draft --title "AnyOwl $VERSION" --notes-file /tmp/notes.md dist/*
           git push -q origin "$at:refs/tags/$tag"
           gh release edit "$tag" --verify-tag --draft=false --latest
-          # Fedora, Red Hat and openSUSE read in main what the newest version is. So they learn it once its files are there. Arch Linux too.
+          # Fedora, Red Hat and openSUSE read in main what the newest version is. So they learn it once its files are there.
           if [ -d rpm-lists/repodata ]; then
             rm -rf pack/linux/rpm/repodata && mv rpm-lists/repodata pack/linux/rpm/ && git add pack/linux/rpm/repodata
             git commit -qm "Fedora, Red Hat and openSUSE have AnyOwl $VERSION" && at=$(git rev-parse HEAD)
-          fi
-          if [ -d rpm-lists/pacman ]; then
-            rm -rf pack/linux/pacman/x86_64 pack/linux/pacman/aarch64 pack/linux/pacman/anyowl.asc
-            mv rpm-lists/pacman/x86_64 rpm-lists/pacman/aarch64 rpm-lists/pacman/anyowl.asc pack/linux/pacman/
-            git add pack/linux/pacman/x86_64 pack/linux/pacman/aarch64 pack/linux/pacman/anyowl.asc
-            git commit -qm "Arch Linux has AnyOwl $VERSION" && at=$(git rev-parse HEAD)
           fi
           # main may have moved on while this ran.
           git push -q origin "$at:refs/heads/main" || { git fetch -q origin main && git checkout -q --detach FETCH_HEAD && git merge -q --no-edit -m "AnyOwl $VERSION" "$at" && git push -q origin HEAD:refs/heads/main; } ||
