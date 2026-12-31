@@ -16,6 +16,8 @@ const systems = [
 // The file, what stands on it, the drawing, and whether it is the easiest way.
 const ways = [
   ['download', 'Download', 'The easiest way', down, true],
+  ['store', 'Store', 'From Microsoft', '<path d="M8 15h32l-3 27H11zM17 21v-8a7 7 0 0 1 14 0v8"/>', true],
+  ['windows-download', 'Download', 'A file to open', down],
   ['powershell', 'PowerShell', 'One line to copy', prompt],
   ['homebrew', 'Homebrew', 'If you have it', '<path d="M24 5l18 9v20l-18 9-18-9V14zM6 14l18 9 18-9M24 23v20"/>'],
   ['terminal', 'Terminal', 'One line to copy', prompt],

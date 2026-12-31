@@ -4,9 +4,18 @@
 
 ## Windows
 
-For Windows 10 and 11. Choose one way:
+For Windows 10 and 11. Choose one way, and only one. The Store is the easiest:
 
-[![Download: The easiest way](docs/images/download.svg)](https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-x64.msi) [![PowerShell: One line to copy](docs/images/powershell.svg)](#powershell)
+[![Store: From Microsoft](docs/images/store.svg)](https://apps.microsoft.com/detail/9P47D3XTPWPW) [![Download: A file to open](docs/images/windows-download.svg)](https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-x64.msi) [![PowerShell: One line to copy](docs/images/powershell.svg)](#powershell)
+
+### Microsoft Store
+
+1. Press **Store** above. The page of AnyOwl in the Microsoft Store opens. Install it there. It is free.
+2. When it is ready, open **AnyOwl** from the Start menu. The [AnyOwl page](#what-you-see-next) opens in your browser.
+
+Windows brings it up to date by itself.
+
+Did you install AnyOwl in another way before? Then stay with that one, or [remove it](#remove-anyowl) first. Otherwise you have AnyOwl twice.
 
 ### Download for Windows
 
@@ -127,7 +136,8 @@ It gets the newest code, builds it, and puts it in the place of your AnyOwl. You
 AnyOwl looks once a day whether there is a newer version. Then its page says what is new, and you press **Update**. The page shows how far it is, and which version runs in the end.
 
 - **Ubuntu and Debian:** a newer version comes with the updates of the system.
-- **In a terminal:** `winget upgrade limulidae.AnyOwl` on Windows and `brew upgrade anyowl` on a Mac also work, if you installed it that way.
+- **Microsoft Store:** Windows brings the newer version by itself.
+- **Homebrew:** `brew upgrade anyowl` in a terminal also works.
 - **AnyOwl 0.1.1 and older** do not look by themselves. Install the newer version over them in the same way.
 
 Your apps stay connected, and your settings stay as they are.
