@@ -65,9 +65,7 @@ jobs:
           NEW: ${{ inputs.new }}
           TARGETS: windows/amd64 windows/arm64
       - if: matrix.what == 'rights'
-        run: |
-          mkdir dist/newer | Out-Null; Move-Item dist/*.msixbundle dist/newer; pwsh pack/windows/store/make.ps1 0.1.2; Move-Item dist/*.msixbundle x.msixbundle; Move-Item dist/newer/* dist; Move-Item x.msixbundle dist/newer/x.msixbundle
-          powershell -NoProfile -ExecutionPolicy Bypass -File test/gone.ps1
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File test/rights.ps1
         shell: pwsh
       - if: matrix.what != 'rights'
         run: pwsh -NoProfile -File test/ways.ps1 $env:WHAT

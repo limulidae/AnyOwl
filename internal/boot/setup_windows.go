@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -413,11 +414,14 @@ func Gone() bool {
 	return err == syscall.ERROR_FILE_NOT_FOUND
 }
 
-// Next starts the version that took the place of this one, if there is one: then it was not removed, but brought up to date.
+// Next starts the version that took the place of this one, if there is one: then it was not removed, but brought up to date. Windows starts
+// nothing of the newer package while the older one runs, so something else waits until this one has ended.
 func Next() {
 	at := filepath.Join(os.Getenv("LOCALAPPDATA"), `Microsoft\WindowsApps`, keep.Name+".exe")
 	if _, err := os.Lstat(at); err == nil {
-		_ = Detach(at, "run")
+		c := Quiet("Wait-Process -Id " + strconv.Itoa(os.Getpid()) + " -Timeout 60 -ErrorAction SilentlyContinue; Start-Process -WindowStyle Hidden '" + strings.ReplaceAll(at, "'", "''") + "' run")
+		c.Dir = os.Getenv("SYSTEMROOT")
+		_ = c.Start()
 	}
 }
 
