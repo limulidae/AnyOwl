@@ -60,10 +60,13 @@ jobs:
         shell: bash
         run: |
           git fetch -q --depth 1 https://github.com/$GITHUB_REPOSITORY "refs/tags/v$NEW:refs/tags/v$NEW" && git worktree add -q /tmp/out "v$NEW"
-          (cd /tmp/out && sh pack/build.sh "$NEW") && rm -rf dist && cp -r /tmp/out/dist dist && pwsh pack/windows/store/make.ps1 "$NEW" && powershell -NoProfile -ExecutionPolicy Bypass -File test/rights.ps1
+          (cd /tmp/out && sh pack/build.sh "$NEW") && rm -rf dist && cp -r /tmp/out/dist dist && pwsh pack/windows/store/make.ps1 "$NEW"
         env:
           NEW: ${{ inputs.new }}
           TARGETS: windows/amd64 windows/arm64
+      - if: matrix.what == 'rights'
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File test/rights.ps1
+        shell: pwsh
       - if: matrix.what != 'rights'
         run: pwsh -NoProfile -File test/ways.ps1 $env:WHAT
         shell: pwsh

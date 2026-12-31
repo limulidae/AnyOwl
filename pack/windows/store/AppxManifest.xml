@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- What Windows reads of AnyOwl when it comes from the Microsoft Store. pack/windows/store/make.ps1 fills in what stands in {braces}.
-     It does not ask for "unvirtualizedResources": Microsoft refused that. So what AnyOwl itself writes into AppData or HKEY_CURRENT_USER goes
-     into a copy that only this package sees. AnyOwl keeps its things in .anyowl instead, and what it starts writes to the real place, since
-     Windows starts that outside of the package: test/rights.ps1. -->
+     What AnyOwl itself writes into AppData or HKEY_CURRENT_USER goes into a copy that only this package sees. So it keeps its things in
+     .anyowl. What it starts writes to the real place, since Windows starts that outside of the package: test/rights.ps1. The Windows before
+     19042 came without that, and got it later in an update. -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
@@ -19,7 +19,7 @@
     <Logo>50.png</Logo>
   </Properties>
   <Resources><Resource Language="en-us"/><Resource Language="zh-tw"/></Resources>
-  <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0"/></Dependencies>
+  <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19042.0" MaxVersionTested="10.0.26100.0"/></Dependencies>
   <Capabilities>
     <Capability Name="internetClient"/>
     <rescap:Capability Name="runFullTrust"/>

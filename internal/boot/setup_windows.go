@@ -185,11 +185,11 @@ func Alone() {
 		return strings.Contains(strings.ToLower(read(syscall.HKEY_CURRENT_USER, key, name)), mine)
 	}
 	if of(runKey, keep.Name) {
-		_, _, _ = regDelValue.Call(uintptr(syscall.HKEY_CURRENT_USER), wide(runKey), wide(keep.Name))
+		dropValue(runKey, keep.Name)
 	}
 	if of(linkKey+`\shell\open\command`, "") {
 		for _, k := range []string{`\shell`, `\DefaultIcon`} {
-			_, _, _ = regDelTree.Call(uintptr(syscall.HKEY_CURRENT_USER), wide(linkKey+k))
+			dropTree(linkKey + k)
 		}
 	}
 	_, _ = onPath(own(), false)
@@ -197,7 +197,7 @@ func Alone() {
 	for _, f := range []string{keep.Name + ".exe", keep.Name + "w.exe", "LICENSE", ""} {
 		_ = os.Remove(filepath.Join(own(), f)) // The folder goes only when nothing else is in it.
 	}
-	_, _, _ = regDelValue.Call(uintptr(syscall.HKEY_CURRENT_USER), wide(`Software\`+keep.Title), wide("Product"))
+	dropValue(`Software\`+keep.Title, "Product")
 }
 
 // forget takes AnyOwl's former setup off Windows' list of apps and out of the Start menu, and tells whether it was there. Before the .msi,
@@ -389,7 +389,7 @@ func menu() string {
 }
 
 func unlist() {
-	_, _, _ = regDelTree.Call(uintptr(syscall.HKEY_CURRENT_USER), wide(entryKey))
+	dropTree(entryKey)
 	_ = os.Remove(menu())
 }
 

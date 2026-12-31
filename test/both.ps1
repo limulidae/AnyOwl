@@ -147,6 +147,16 @@ Step 'the former setup, and then a company gives it out for everyone: at the nex
   Until 'the new one runs' { (Runs) -contains "$all\anyowlw.exe" -and (Status "$all\anyowl.exe") -match 'AnyOwl 0\.1\.1 runs at ' }
   Gone-Mine; One '0.1.1'; Kept "$all\anyowl.exe"
 }
+Step 'the former setup, and then from the Microsoft Store: there is one, with what I chose' {
+  Sweep
+  Former; Pause "$mine\anyowl.exe"
+  Store dist\newer; Open-Store
+  Until 'the one from the Store runs' { "$(Runs)" -match 'WindowsApps' -and "$(Runs)" -notmatch 'Programs' -and (Status $alias) -match 'AnyOwl 0\.1\.1 runs at ' }
+  Gone-Mine
+  if (@(Listed).Count) { throw 'Windows still lists the other one' }
+  if (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\AnyOwl.url") { throw 'it is in the Start menu twice' }
+  Kept $alias
+}
 Sweep
 if ((Runs) -or (Test-Path $all) -or @(Listed).Count) { $failed = $true; 'NOT  nothing is left'; State }
 if ($failed) { exit 1 }

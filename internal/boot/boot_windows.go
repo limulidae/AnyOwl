@@ -185,10 +185,38 @@ func path(change func([]string) []string) (bool, error) {
 	return true, nil
 }
 
+// outside has Windows' own program change the person's part of the registry. What AnyOwl from the Microsoft Store writes there itself, or takes
+// out, only its package sees. What it starts is outside of the package: see test/rights.ps1.
+func outside(do, key string, more ...string) error {
+	c := exec.Command(filepath.Join(os.Getenv("SYSTEMROOT"), "System32", "reg.exe"), append([]string{do, `HKCU\` + key}, more...)...)
+	c.SysProcAttr = &syscall.SysProcAttr{CreationFlags: noWindow, HideWindow: true}
+	return c.Run()
+}
+
+// dropValue and dropTree take something out of the person's own part of the registry.
+func dropValue(key, name string) {
+	if fromStore() {
+		_ = outside("delete", key, "/v", name, "/f")
+		return
+	}
+	_, _, _ = regDelValue.Call(uintptr(syscall.HKEY_CURRENT_USER), wide(key), wide(name))
+}
+
+func dropTree(key string) {
+	if fromStore() {
+		_ = outside("delete", key, "/f")
+		return
+	}
+	_, _, _ = regDelTree.Call(uintptr(syscall.HKEY_CURRENT_USER), wide(key))
+}
+
 // write puts a text into the person's own part of the registry.
 func write(key, name, value string) error { return writeAs(key, name, value, syscall.REG_SZ) }
 
 func writeAs(key, name, value string, kind uint32) error {
+	if fromStore() {
+		return outside("add", key, "/v", name, "/t", map[uint32]string{syscall.REG_SZ: "REG_SZ", syscall.REG_EXPAND_SZ: "REG_EXPAND_SZ"}[kind], "/d", value, "/f")
+	}
 	data, err := syscall.UTF16FromString(value)
 	if err != nil {
 		return err
@@ -221,8 +249,8 @@ func Uninstall(bool) {
 		return
 	}
 	unlist()
-	_, _, _ = regDelTree.Call(uintptr(syscall.HKEY_CURRENT_USER), wide(linkKey))
-	_, _, _ = regDelValue.Call(uintptr(syscall.HKEY_CURRENT_USER), wide(runKey), wide(keep.Name))
+	dropTree(linkKey)
+	dropValue(runKey, keep.Name)
 	if self, err := Self(); err == nil {
 		_, _ = onPath(filepath.Dir(self), false)
 	}

@@ -45,6 +45,9 @@ jobs:
       - run: pwsh -NoProfile -File test/both.ps1
         if: ${{ !cancelled() }}
         shell: pwsh
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File test/rights.ps1
+        if: ${{ !cancelled() }}
+        shell: pwsh
       - run: node test/store.mjs
 
   apt:
