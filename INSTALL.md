@@ -145,7 +145,7 @@ AnyOwl keeps a source of its own for Arch Linux. You add the source once, and pa
 First, tell pacman that AnyOwl's key may be trusted. The key signs the package and the list of the source, so pacman takes only what AnyOwl itself gave out:
 
 ```sh
-curl -fsSL https://github.com/limulidae/AnyOwl/raw/main/pack/linux/pacman/anyowl.asc | sudo pacman-key --add -
+curl -fsSL https://github.com/limulidae/AnyOwl/releases/latest/download/anyowl.asc | sudo pacman-key --add -
 sudo pacman-key --lsign-key AnyOwl
 ```
 
@@ -154,7 +154,7 @@ Then add these lines at the end of `/etc/pacman.conf`:
 ```ini
 [anyowl]
 SigLevel = Required DatabaseRequired
-Server = https://github.com/limulidae/AnyOwl/raw/main/pack/linux/pacman/$arch
+Server = https://github.com/limulidae/AnyOwl/releases/latest/download
 ```
 
 And install AnyOwl:

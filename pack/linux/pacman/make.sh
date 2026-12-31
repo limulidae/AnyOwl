@@ -1,12 +1,12 @@
 #!/bin/sh
 # Makes the packages for Arch Linux out of what build.sh made: dist/anyowl-<version>-1-x86_64.pkg.tar.zst and -aarch64.
 #   sh pack/linux/pacman/make.sh 0.1.0
-# With the secret SIGNING_KEY it also makes the lists that pacman reads, in lists/pacman/<arch>: a release writes them into
-# pack/linux/pacman here, once its files are out, as it does for Fedora. The packages themselves lie in the release, and the list names
-# them by the way from its own folder to there. A person adds this source once, and from then on pacman brings AnyOwl with the system's
-# own updates. The second argument is that way, and is another one only in the test.
+# With the secret SIGNING_KEY it also makes the list that pacman reads, dist/anyowl.db with its signature, and the key,
+# dist/anyowl.asc. A release puts the packages, the list and the key side by side as its files, and the source a person adds
+# once is that folder of the newest release: pacman takes the list and the package from there, and brings AnyOwl with the
+# system's own updates. One list holds both kinds of processor; pacman takes the one that is its own.
 set -eu
-version=$1 way=${2:-../../../../../../releases/download/v$version}
+version=$1
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 go build -o "$tmp/sign" ./pack/sign
@@ -37,11 +37,11 @@ END
   file="anyowl-$(echo "$version" | tr - _)-1-$cpu.pkg.tar.zst"
   tar --sort=name --owner=0 --group=0 --numeric-owner -cf - -C "$at" .PKGINFO usr | zstd -q -19 -T0 > "dist/$file"
   if [ -f "$tmp/anyowl.asc" ]; then
-    mkdir -p "lists/pacman/$cpu" "$tmp/db-$cpu/anyowl-$(echo "$version" | tr - _)-1"
+    mkdir -p "$tmp/db/anyowl-$(echo "$version" | tr - _)-1-$cpu"
     "$tmp/sign" file "$tmp/$file.sig" "dist/$file"
-    cat > "$tmp/db-$cpu/anyowl-$(echo "$version" | tr - _)-1/desc" <<END
+    cat > "$tmp/db/anyowl-$(echo "$version" | tr - _)-1-$cpu/desc" <<END
 %FILENAME%
-$way/$file
+$file
 
 %NAME%
 anyowl
@@ -83,11 +83,12 @@ AnyOwl <noreply@github.com>
 ca-certificates: to reach the companies of your AIs
 xdg-utils: to open the AnyOwl page in your browser
 END
-    tar --sort=name --owner=0 --group=0 --numeric-owner -czf "lists/pacman/$cpu/anyowl.db.tar.gz" -C "$tmp/db-$cpu" "anyowl-$(echo "$version" | tr - _)-1"
-    cp "lists/pacman/$cpu/anyowl.db.tar.gz" "lists/pacman/$cpu/anyowl.db"
-    "$tmp/sign" file "lists/pacman/$cpu/anyowl.db.sig" "lists/pacman/$cpu/anyowl.db"
   fi
 done
-if [ -f "$tmp/anyowl.asc" ]; then cp "$tmp/anyowl.asc" lists/pacman/anyowl.asc; fi
+if [ -f "$tmp/anyowl.asc" ]; then
+  tar --sort=name --owner=0 --group=0 --numeric-owner -czf dist/anyowl.db -C "$tmp/db" $(ls "$tmp/db")
+  "$tmp/sign" file dist/anyowl.db.sig dist/anyowl.db
+  cp "$tmp/anyowl.asc" dist/anyowl.asc
+fi
 cd dist && rm -f SHA256SUMS && sums=$(sha256sum *) && echo "$sums" > SHA256SUMS
 ls -l

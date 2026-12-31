@@ -10,7 +10,7 @@
 | `anyowl-linux-*.deb`, `Packages`, `InRelease` | Ubuntu and Debian: open the package once; updates come with the system's own | `pack/linux/apt/make.sh`, on Linux |
 | `anyowl-linux-*.rpm`, `linux/rpm/repodata/` | Fedora, Red Hat, openSUSE and their relatives: install the package once; updates come with the system's own | `pack/linux/rpm/make.sh`, on Linux |
 | `linux/homebrew/` | Linux with Homebrew: `brew install limulidae/anyowl/anyowl` | `pack/linux/homebrew/make.sh` |
-| `anyowl-*-1-*.pkg.tar.zst`, `linux/pacman/` | Arch Linux: add the source once; updates come with the system's own | `pack/linux/pacman/make.sh`, on Linux |
+| `anyowl-*-1-*.pkg.tar.zst`, `anyowl.db`, `anyowl.asc` | Arch Linux: add the source once; updates come with the system's own | `pack/linux/pacman/make.sh`, on Linux |
 | `linux/aur/` | Arch Linux, from the Arch User Repository: `yay -S anyowl-bin`, once new accounts there open again | `pack/linux/aur/make.sh` |
 | `anyowl-*.tar.gz` | `install.sh` | `build.sh` |
 
@@ -26,7 +26,7 @@ Nothing here is sent anywhere by itself: see [Releases](../.github/CONTRIBUTING.
 
 **Homebrew.** `mac/homebrew/anyowl.rb` installs the same file. A release writes it into the repository [homebrew-anyowl](https://github.com/limulidae/homebrew-anyowl), where `brew install --cask limulidae/anyowl/anyowl` finds it. The same repository holds `linux/homebrew/anyowl.rb` as `Formula/anyowl.rb`, for Homebrew on Linux, where `brew install limulidae/anyowl/anyowl` finds it. That is why the Mac line names the cask. On Linux, AnyOwl starts itself at sign-in as it does however it came, and names the link that Homebrew keeps pointing at the newest version, so an update does not break it. There is no second service beside that one.
 
-**Arch Linux.** AnyOwl keeps a source of its own here, in `linux/pacman/`: the lists that pacman reads, for each kind of processor, and the key. The packages lie in the release, and the list names them by the way from its own folder to there, as with RPM. A release writes the lists here once its files are out. The package and the list are signed with the same key as for APT and RPM, and a person tells pacman once that the key may be trusted (INSTALL.md). The package for the Arch User Repository, in `linux/aur/`, is made too. New accounts there are closed for now, so a release sends it only once the secret `AUR_KEY` is there.
+**Arch Linux.** AnyOwl keeps a source of its own: the folder of the newest release, where the packages, the list that pacman reads (`anyowl.db`, both kinds of processor in one list) and the key lie side by side. The source a person adds names that folder, so it always says what the newest version is. The package and the list are signed with the same key as for APT and RPM, and a person tells pacman once that the key may be trusted (INSTALL.md). The package for the Arch User Repository, in `linux/aur/`, is made too. New accounts there are closed for now, so a release sends it only once the secret `AUR_KEY` is there.
 
 **Not the Mac App Store.** Apple [asks for the App Sandbox](https://developer.apple.com/documentation/security/protecting-user-data-with-app-sandbox) there. A program in it cannot start the Claude Code or Codex that the person has.
 
