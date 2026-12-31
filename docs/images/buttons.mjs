@@ -1,6 +1,6 @@
 // Draws the buttons of the front page and of INSTALL.md, and puts the first ones into README.md: node docs/images/buttons.mjs
 // A button of the front page opens its part of INSTALL.md. There the buttons are the ways to install, the easiest one first. A way stands
-// there only when it works: to add one, draw it here and write it into INSTALL.md.
+// there only when it works, or marked as not ready yet while it is on its way: to add one, draw it here and write it into INSTALL.md.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { light } from './colours.mjs'
 
@@ -19,6 +19,7 @@ const ways = [
   ['store', 'Store', 'From Microsoft', '<path d="M8 15h32l-3 27H11zM17 21v-8a7 7 0 0 1 14 0v8"/>', true],
   ['windows-download', 'Download', 'A file to open', down],
   ['powershell', 'PowerShell', 'One line to copy', prompt],
+  ['winget', 'WinGet', 'Not ready yet', box + '<path d="M24 14v14M17 22l7 7 7-7"/>'],
   ['homebrew', 'Homebrew', 'If you have it', '<path d="M24 5l18 9v20l-18 9-18-9V14zM6 14l18 9 18-9M24 23v20"/>'],
   ['terminal', 'Terminal', 'One line to copy', prompt],
   ['linux-download', 'Download', 'Ubuntu and Debian', down, true],

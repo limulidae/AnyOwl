@@ -6,7 +6,7 @@
 
 For Windows 10 and 11. Choose one way, and only one. The Store is the easiest:
 
-[![Store: From Microsoft](docs/images/store.svg)](https://apps.microsoft.com/detail/9P47D3XTPWPW) [![Download: A file to open](docs/images/windows-download.svg)](https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-x64.msi) [![PowerShell: One line to copy](docs/images/powershell.svg)](#powershell)
+[![Store: From Microsoft](docs/images/store.svg)](https://apps.microsoft.com/detail/9P47D3XTPWPW) [![Download: A file to open](docs/images/windows-download.svg)](https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-x64.msi) [![PowerShell: One line to copy](docs/images/powershell.svg)](#powershell) [![WinGet: Not ready yet](docs/images/winget.svg)](#winget)
 
 ### Microsoft Store
 
@@ -36,6 +36,10 @@ irm https://raw.githubusercontent.com/limulidae/AnyOwl/main/install.ps1 | iex
 ```
 
 After a short time, the [AnyOwl page](#what-you-see-next) opens in your browser.
+
+### WinGet
+
+Not ready yet. AnyOwl has been handed in to Microsoft's list for WinGet and has passed its checks there; a person there still has to let it in. Until then, `winget install limulidae.AnyOwl` does not work. Use the Store, the download or PowerShell above. [How it stands](https://github.com/microsoft/winget-pkgs/pull/521423)
 
 ### For a whole company
 
