@@ -4,7 +4,7 @@ name: linux
 on:
   push:
     branches: [main]
-    paths: [install.sh, build.sh, internal/boot/**, main.go, pack/build.sh, test/linux.sh, test/rpm.sh, test/server.sh, pack/linux/**, pack/sign/**, .github/workflows/linux.yml]
+    paths: [install.sh, build.sh, internal/boot/**, main.go, pack/build.sh, test/linux.sh, test/rpm.sh, test/server.sh, test/brew-linux.sh, test/aur.sh, test/pacman.sh, pack/linux/**, pack/sign/**, .github/workflows/linux.yml]
   schedule:
     - cron: "17 7 * * 1"
   workflow_dispatch:
@@ -95,3 +95,61 @@ jobs:
           go-version-file: go.mod
           cache: false
       - run: sh test/rpm.sh
+
+  # Homebrew on Linux: installed from a tap that exists only there, brought up to date the same way, and removed.
+  brew:
+    if: ${{ !inputs.public && github.event_name != 'schedule' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    concurrency:
+      group: brew-linux-${{ matrix.os }}-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: sh test/brew-linux.sh
+
+  # The package for Arch Linux: what the Arch User Repository reads, put together as makepkg would.
+  aur:
+    if: ${{ !inputs.public && github.event_name != 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: aur-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: sh test/aur.sh
+
+  # The source for Arch Linux that AnyOwl itself keeps: added once, then pacman installs and updates AnyOwl with the system.
+  pacman:
+    if: ${{ !inputs.public && github.event_name != 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: pacman-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: sudo apt-get install -y -qq zstd >/dev/null && sh test/pacman.sh
