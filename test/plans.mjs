@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 
 const root = mkdtempSync(join(tmpdir(), 'AnyOwl-')), pictures = resolve('test/pictures'), win = process.platform === 'win32'
-const exe = join(root, win ? 'anyowl.exe' : 'anyowl'), env = { ...process.env, ANYOWL_HOME: join(root, 'home'), ANYOWL_NO_BROWSER: '1' }
+const exe = join(root, win ? 'anyowl.exe' : 'anyowl'), env = { ...process.env, ANYOWL_HOME: join(root, 'home'), ANYOWL_NO_BROWSER: '1', ANYOWL_NO_SAMPLES: '1' }
 mkdirSync(pictures, { recursive: true })
 execFileSync('go', ['build', '-o', exe, '.'], { stdio: 'inherit' })
 const [english, chinese] = ['en', 'zh-TW'].map(l => JSON.parse(readFileSync(`internal/web/page/words/${l}.json`, 'utf8')))
