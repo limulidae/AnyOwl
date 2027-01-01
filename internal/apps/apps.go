@@ -1,5 +1,6 @@
-// Package apps installs an app that somebody offers in a repository on GitHub: spec/apps.md says how. AnyOwl keeps no list of apps and
-// recommends none. The person enters the address, and nothing of what comes from there runs before they open it.
+// Package apps installs an app that somebody offers in a repository on GitHub: spec/apps.md says how. Apart from the two sample
+// apps that come with AnyOwl, it keeps no list of apps and recommends none: the person enters the address. Nothing of what comes
+// from there runs before they open it.
 package apps
 
 import (
