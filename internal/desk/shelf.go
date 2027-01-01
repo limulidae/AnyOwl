@@ -72,7 +72,7 @@ func NewShelf(k *keep.Keeper, specs map[string][]ai.Spec, changed func()) *Shelf
 	return &Shelf{
 		finder:   f,
 		changed:  changed,
-		drivers:  map[string]ai.Driver{"anthropic": ai.Anthropic(), "cli": &ai.CLI{Finder: f}, "openai": ai.OpenAI()},
+		drivers:  map[string]ai.Driver{"anthropic": ai.AnthropicWithDebug(k.Debug()), "cli": &ai.CLI{Finder: f, Debug: k.Debug()}, "openai": ai.OpenAIWithDebug(k.Debug())},
 		k:        k,
 		looking:  map[string]*looking{},
 		asking:   map[string]chan struct{}{},
