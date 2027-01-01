@@ -146,8 +146,46 @@ function rightsForm(key, r, kind) {
 // Each stands there once. value is the one that was chosen, and stays there when the AI does not list it any more.
 const usualOf = (a, own) => a.state.models.find(m => own ? m.id === own : m.usual)
 const big = n => n >= 1e9 ? `${number(Math.round(n / 1e8) / 10)} GB` : `${number(Math.round(n / 1e6))} MB`
+
+// sortedModels puts one family together, newest first, with the AI's own family before the others. The other families
+// keep the order in which the AI first names them, as do models of one version. A model with no version in its name
+// stands with the newest of its family, where the AI put it among them.
+const ownFamilies = {
+  antigravity: ['gemini'], anthropic: ['claude', 'opus', 'fable', 'sonnet', 'haiku'], claude: ['claude', 'opus', 'fable', 'sonnet', 'haiku'],
+  codex: ['gpt', 'codex'], cohere: ['command'], deepseek: ['deepseek'], 'gemini-api': ['gemini'], 'grok-build': ['grok'],
+  meta: ['muse', 'llama'], minimax: ['minimax'], mistral: ['mistral', 'magistral', 'ministral', 'codestral', 'devstral', 'pixtral', 'voxtral'],
+  moonshot: ['kimi'], openai: ['gpt', 'codex'], xai: ['grok'], zai: ['glm'],
+}
+function sortedModels(a, list) {
+  const said = m => {
+    const id = String(m.id || '').split('/').pop(), source = /\d/.test(id) || !m.name ? id : m.name
+    const words = source.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+    const family = (words[0] || '').replace(/\d+$/, '')
+    const series = ['claude', 'muse'].includes(family) && /^[a-z]+$/.test(words[1] || '') ? family + '-' + words[1] : family
+    const variant = ['neon', 'carbon', 'helium', 'hydrogen', 'argon'].findIndex(word => words.includes(word))
+    return { family, series, variant, version: [...source.replace(/(\d)p(\d)/gi, '$1.$2').matchAll(/\d+(?:\.\d+)?/g)].map(x => Number(x[0])) }
+  }
+  const rows = list.map((m, at) => ({ m, at, ...said(m) })), first = new Map(), newest = new Map()
+  for (const row of rows) {
+    if (!first.has(row.family)) first.set(row.family, row.at)
+    if (!first.has(row.series)) first.set(row.series, row.at)
+    if (row.version.length && compareVersion(row.version, newest.get(row.series) || []) < 0) newest.set(row.series, row.version)
+  }
+  const own = ownFamilies[a.id] || []
+  const familyAt = row => own.includes(row.family) ? own.indexOf(row.family) : own.length + first.get(row.family)
+  return rows.sort((x, y) =>
+    familyAt(x) - familyAt(y) ||
+    first.get(x.series) - first.get(y.series) ||
+    compareVersion(x.version.length ? x.version : newest.get(x.series) || [], y.version.length ? y.version : newest.get(y.series) || []) ||
+    (x.variant < 0 ? 99 : x.variant) - (y.variant < 0 ? 99 : y.variant) ||
+    x.at - y.at).map(row => row.m)
+}
+function compareVersion(x, y) {
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (y[i] || 0) - (x[i] || 0)
+  return 0
+}
 function modelPick(a, own, value, chosen) {
-  const list = a.state.models, first = usualOf(a, own), name = modelName(a, own)
+  const list = sortedModels(a, a.state.models), first = usualOf(a, own), name = modelName(a, own)
   const row = m => [m === first ? '' : m.id, [m === first ? t('model.usual', { model: m.name }) : m.name, m.size && big(m.size), m.use === 'in_use' && t('model.in_use')].filter(Boolean).join(' · ')]
   const rows = [...first ? [] : [['', name ? t('model.usual', { model: name }) : t('model.own', { ai: a.name })]], ...list.map(row)]
   if (value && !list.some(m => m.id === value)) rows.push([value, value])
