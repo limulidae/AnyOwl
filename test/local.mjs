@@ -159,6 +159,7 @@ const own = await p.lists()
 const exe = join(temp, 'anyowl.exe')
 process.env.ANYOWL_HOME = join(temp, 'home')
 process.env.ANYOWL_NO_BROWSER = '1'
+process.env.ANYOWL_NO_SAMPLES = '1'
 execFileSync('go', ['build', '-o', exe, '.'], { stdio: 'inherit' })
 execFileSync(exe, ['start'], { stdio: 'inherit' })
 try {
