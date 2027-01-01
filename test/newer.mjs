@@ -10,7 +10,7 @@ const win = process.platform === 'win32', mac = process.platform === 'darwin'
 const git = (...a) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...a], { encoding: 'utf8' }).trim()
 git('checkout', '-q', '-B', 'main')
 if (git('status', '--porcelain')) { git('add', '-A'); git('commit', '-qm', 'what is tried') }
-const env = { ...process.env, ANYOWL_NO_BROWSER: '1', ANYOWL_REPO: process.cwd(), ANYOWL_CODE: join(tmpdir(), 'anyowl-code') }
+const env = { ...process.env, ANYOWL_NO_BROWSER: '1', ANYOWL_NO_SAMPLES: '1', ANYOWL_REPO: process.cwd(), ANYOWL_CODE: join(tmpdir(), 'anyowl-code') }
 const owl = win ? join(process.env.LOCALAPPDATA, 'Programs', 'AnyOwl', 'anyowl.exe') : join(homedir(), '.local', 'bin', 'anyowl')
 const version = () => execFileSync(owl, ['version'], { encoding: 'utf8' }).trim().replace('anyowl ', '')
 const listed = () => win ? spawnSync('powershell', ['-NoProfile', '-Command', "('HKCU:', 'HKLM:' | ForEach-Object { Get-ItemProperty \"$_\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*\" -ErrorAction SilentlyContinue } | Where-Object DisplayName -eq 'AnyOwl').DisplayVersion"], { encoding: 'utf8' }).stdout.trim().split(/\r?\n/).filter(Boolean) : []
