@@ -19,12 +19,14 @@ import (
 	"sync"
 	"time"
 
+	"github.com/limulidae/AnyOwl/internal/debuglog"
 	"github.com/limulidae/AnyOwl/internal/keep"
 )
 
 // CLI drives a company's own program, one process to a question, as that program's adapter says.
 type CLI struct {
 	Finder
+	Debug *debuglog.Logger // The debug record, where there is one.
 	mu    sync.Mutex
 	going map[string]<-chan struct{} // The conversations whose last program is still there.
 	known map[string]*held
@@ -623,12 +625,22 @@ type run struct {
 	stopped chan struct{} // Closed when the program is gone, or nobody will end it.
 	told    chan struct{} // Closed when the answer is there.
 	talk    *talk         // Where it is spoken to line by line.
+	thought bool          // It has said it is thinking, once is enough.
 	values  map[string]any
 	got     Result
 	bad     *Trouble
 	done    bool
 	tried   map[string][2]string
 	written strings.Builder
+	// For the debug record: when it started, when it first said something, and the shape of what it said.
+	started  time.Time
+	firstAt  time.Time
+	lines    int
+	lineB    int64
+	head     []string
+	tail     []string
+	stdinB   int64
+	debugOut sync.Once
 }
 
 func (c *CLI) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks Hooks) (Result, *Trouble) {
@@ -661,6 +673,63 @@ func (c *CLI) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks Hoo
 		c.mu.Unlock()
 	}
 	return got, bad
+}
+
+func errText(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
+}
+
+// words are the question's own, which must not reach the debug record even where a program echoes them.
+func (r *run) words() []string {
+	out := []string{r.job.Text, r.job.System, r.job.Schema, r.set.Key}
+	for _, t := range r.job.Past {
+		out = append(out, t.Text, t.Answer)
+	}
+	return out
+}
+
+// noteLine counts one line a program wrote and keeps its shape, first and last.
+func (r *run) noteLine(line []byte) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.firstAt.IsZero() {
+		r.firstAt = time.Now()
+	}
+	r.lines, r.lineB = r.lines+1, r.lineB+int64(len(line))
+	shape := debuglog.ScrubLine(line, r.words()...)
+	if len(r.head) < 3 {
+		r.head = append(r.head, shape)
+	}
+	r.tail = append(r.tail, shape)
+	if len(r.tail) > 3 {
+		r.tail = r.tail[1:]
+	}
+}
+
+// debugDone writes how the asking ended, once: the first thing it said, how much it said, and its last words
+// on stderr, cleaned. The answer itself is only counted.
+func (r *run) debugDone(code string) {
+	r.debugOut.Do(func() {
+		r.mu.Lock()
+		firstMs, lines, lineB, head, tail, stdinB := int64(-1), r.lines, r.lineB, append([]string{}, r.head...), append([]string{}, r.tail...), r.stdinB
+		if !r.firstAt.IsZero() && !r.started.IsZero() {
+			firstMs = r.firstAt.Sub(r.started).Milliseconds()
+		}
+		r.mu.Unlock()
+		pairs := []any{"app", r.job.App, "id", r.job.ID, "ai", r.h.spec.AI, "model", r.got.Model, "effort", r.job.Effort,
+			"code", code, "first_event_ms", firstMs, "stdout_lines", lines, "stdout_bytes", lineB, "stdin_bytes", stdinB,
+			"answer_bytes", len(r.got.Text), "stdout_head", head, "stdout_tail", tail}
+		if r.p != nil {
+			pairs = append(pairs, "stderr", debuglog.HeadTail(r.p.stderr.String(), 800, r.words()...))
+		}
+		if !r.started.IsZero() {
+			pairs = append(pairs, "ms", time.Since(r.started).Milliseconds())
+		}
+		r.c.Debug.Log("ai_done", pairs...)
+	})
 }
 
 func (c *CLI) new(h *held, job Job) *run {
@@ -759,8 +828,13 @@ func (r *run) open(ctx context.Context, set Set) (bad *Trouble) {
 	}
 	values["dir"] = dir
 	r.values = values
+	r.started = time.Now()
+	r.c.Debug.Log("ai_start", "app", job.App, "id", job.ID, "ai", h.spec.AI, "model", job.Model, "effort", job.Effort,
+		"command", debuglog.Command(append(append([]string{}, h.command...), args...), r.words()...), "dir", dir,
+		"text_bytes", len(job.Text), "system_bytes", len(job.System), "images", len(job.Images), "resume", job.Resume != "", "folder", job.Folder != "")
 	p, in, out, err := begin(h.command, args, env, dir, mark, nil)
 	if err != nil {
+		r.c.Debug.Log("ai_failed", "app", job.App, "id", job.ID, "ai", h.spec.AI, "stage", "start", "error", err.Error())
 		if r.talk != nil {
 			r.talk.fell = &Whole{Words: err.Error()}
 		}
@@ -785,6 +859,8 @@ func (r *run) open(ctx context.Context, set Set) (bad *Trouble) {
 	go func() {
 		r.listen(out)
 		r.failed = p.wait()
+		r.c.Debug.Log("ai_exit", "app", job.App, "id", job.ID, "ai", h.spec.AI, "ms", time.Since(r.started).Milliseconds(),
+			"error", errText(r.failed), "stderr", debuglog.HeadTail(p.stderr.String(), 800, r.words()...))
 		r.count(words(values["report"]))
 		r.tell()
 		if r.got.Session != "" {
@@ -805,6 +881,15 @@ func (r *run) open(ctx context.Context, set Set) (bad *Trouble) {
 
 // ask gives an open program its question, and waits for the answer.
 func (r *run) ask(ctx context.Context, job Job, hooks Hooks) (Result, *Trouble) {
+	defer func() {
+		code := ""
+		if r.bad != nil {
+			code = r.bad.Code
+		} else if ctx.Err() != nil {
+			code = Stopped
+		}
+		r.debugDone(code)
+	}()
 	defer context.AfterFunc(ctx, r.end)()
 	select {
 	case r.give <- gift{hooks, job}:
@@ -860,6 +945,9 @@ func (r *run) asked(g gift) {
 		r.say(l, r.values)
 	}
 	whole := words(filled(r.h.spec.Input.Text, r.values))
+	r.mu.Lock()
+	r.stdinB += int64(len(whole))
+	r.mu.Unlock()
 	go func() { // It may say much before it reads, and then nobody would hear it.
 		if whole != "" {
 			_, _ = io.WriteString(r.in, whole)
@@ -927,8 +1015,12 @@ func (c *CLI) Rest(most time.Duration) {
 }
 
 // listen hears a program out, to the end of its last line.
+// quiet is how long a program may say nothing at all after it was given the question, before it is
+// given up on with the reason said out loud instead of silence.
+var quiet = 60 * time.Second
+
 func (r *run) listen(out io.Reader) {
-	var slow <-chan time.Time
+	var slow, silent <-chan time.Time
 	if r.talk != nil {
 		slow = time.After(lively)
 		r.next()
@@ -954,6 +1046,8 @@ func (r *run) listen(out io.Reader) {
 				return
 			}
 			var v any
+			r.noteLine(line)
+			silent = nil
 			r.heard = r.heard || r.given
 			if r.done || r.bad != nil || json.Unmarshal(line, &v) != nil {
 				continue
@@ -971,6 +1065,20 @@ func (r *run) listen(out io.Reader) {
 			}
 		case g := <-r.give:
 			r.asked(g)
+			if !r.heard {
+				silent = time.After(quiet)
+			}
+		case <-silent:
+			if r.given && !r.heard && !r.done && r.bad == nil {
+				said := strings.TrimSpace(r.p.stderr.String())
+				words := r.h.spec.Name + " said nothing for " + quiet.String()
+				if said != "" {
+					words += ": " + keep.Clip(strings.Join(strings.Fields(said), " "), 300)
+				}
+				r.bad = &Trouble{Down, words}
+				r.quit()
+				r.tell()
+			}
 		case <-slow:
 			if slow = nil; !r.talk.asked && !r.talk.ready {
 				r.fall(Whole{Words: "it took too long"})
@@ -1313,6 +1421,7 @@ func (r *run) say(line json.RawMessage, values map[string]any) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.stdinB += int64(len(b) + 1)
 	_, _ = r.in.Write(append(b, '\n'))
 }
 
@@ -1372,6 +1481,11 @@ func (r *run) hear(rule Rule, line any) {
 			}
 		case "tools":
 			// It says itself what it was given. Whatever tools it has are its own to use; nothing is checked against a list.
+		case "thinking":
+			if !r.thought {
+				r.thought = true
+				r.hooks.Did("thinking", "", true)
+			}
 		case "delta":
 			if s := words(get("text")); s != "" {
 				if r.got.Text != "" && r.written.Len() > 0 { // What it wrote before was a message of its own.
