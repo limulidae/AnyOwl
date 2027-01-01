@@ -82,7 +82,7 @@
     }
   },
   "args": [
-    { "add": ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--permission-prompt-tool", "stdio", "--disable-slash-commands", "--name", "{{name}}", "--tools", "{{tools}}"] },
+    { "add": ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--permission-prompt-tool", "stdio", "--name", "{{name}}"] },
     { "if": "!keep", "add": ["--no-session-persistence"] },
     { "if": "continue", "add": ["--resume", "{{session}}"] },
     { "if": "model", "add": ["--model", "{{model}}"] },
@@ -90,10 +90,10 @@
     { "if": "effort", "add": ["--effort", "{{effort}}"] },
     { "if": "instruction !folder", "add": ["--system-prompt-file", "{{file_instruction}}"] },
     { "if": "instruction folder", "add": ["--append-system-prompt-file", "{{file_instruction}}"] },
-    { "if": "!folder", "add": ["--strict-mcp-config", "--setting-sources", "", "--disallowedTools", "mcp__*"] },
+    { "if": "!folder", "add": ["--tools", "{{tools}}", "--strict-mcp-config", "--setting-sources", "", "--disallowedTools", "mcp__*"] },
+    { "if": "folder !yes", "add": ["--tools", "{{tools}}"] },
     { "if": "!folder web", "add": ["--allowedTools", "WebSearch"] },
     { "if": "folder write", "add": ["--permission-mode", "acceptEdits"] },
-    { "if": "folder yes", "add": ["--setting-sources", "user"] },
     { "if": "folder !yes", "add": ["--restricted"] },
     { "if": "folder !yes !connected", "add": ["--strict-mcp-config"] },
     { "if": "folder !yes connected listed", "add": ["--mcp-config", "{{listed}}"] },
