@@ -37,7 +37,7 @@ export interface PhoneError extends OwlError {
 export function connect(how: {
   app: string
   about?: string
-  needs?: { web?: boolean; daily?: number }
+  needs?: { web?: boolean; daily?: number; choose?: boolean; ais?: string[] }
   code?: string
   /** The name of this phone for the AnyOwl page. Usually it is found out. */
   phone?: string
