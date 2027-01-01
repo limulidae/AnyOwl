@@ -7,9 +7,9 @@ const doing = a => a.setup && !a.setup.over
 // Theirs is what they have, and what is being set up for them.
 const yours = a => a.way === 'key' ? a.hasKey : a.state.found || !!a.setup
 
-// uses says what pays for the answers. Where the program does not tell the plan's name, the company stands there instead of
-// words that say nothing; where the plan is called something other than the AI, that name stands.
-const uses = a => a.way === 'subscription' ? a.account.plan ? t('uses.plan_named', { plan: a.account.plan }) : a.plan && a.plan !== a.name ? t('uses.plan_named', { plan: a.plan }) : a.plan ? a.company : t('uses.own', { name: a.name }) : t('uses.' + a.way)
+// uses says what pays for the answers. Where the program does not tell the plan's name, nothing stands there; where the
+// plan is called something other than the AI, that name stands.
+const uses = a => a.way === 'subscription' ? a.account.plan ? t('uses.plan_named', { plan: a.account.plan }) : a.plan && a.plan !== a.name ? t('uses.plan_named', { plan: a.plan }) : a.plan ? '' : t('uses.own', { name: a.name }) : t('uses.' + a.way)
 
 const limitOf = p => p.name && text('plan.name.' + p.name) || p.name || p.model || ''
 const planOf = p => [limitOf(p), kindOf(p.kind)].filter(Boolean).join(' · ')
@@ -55,7 +55,7 @@ function planSheet(a) {
     a.account.ends && h('p', { class: 'whose' }, h('small', {}, t(a.way === 'key' && !a.account.plan ? 'key.ends' : 'plan.ends', { when: when(a.account.ends) }))),
     ready(a) && a.plans.length > 0 && h('div', { class: 'meters' }, meters(a.plans, true)),
     ready(a) && a.money.length > 0 && h('dl', { class: 'purse' }, purse(a)),
-    paid && (a.manage || words) && h('p', { class: 'own' }, words && h('small', {}, words), a.manage && away_(t(a.way === 'subscription' ? 'plan.manage' : 'plan.bills'), a.manage)))
+    paid && words && h('p', { class: 'own' }, h('small', {}, words)))
 }
 
 // usedUp is the limit that keeps an AI from answering now: one for all its models, with nothing left to go on beyond the plan.
@@ -130,7 +130,7 @@ function aiCard(a) {
   const now = S.going.filter(g => g.ai === a.id && appName(g.app)), by = (now.length ? now : [...flows.values()].filter(f => f.ai === a.id)).map(g => S.apps.find(x => x.id === g.app)), one = by[0] && by.every(x => x === by[0]) ? ' ' + shadeOf(by[0]) : ''
   return h('article', { class: 'thing' + (isFresh(id) ? ' fresh' : '') + (ready(a) ? '' : ' none') + (now.length || began[a.id] || arriving('ai', a.id) ? ' talk' + one : ''), key: a.id, 'data-at': id },
     h('button', { class: 'open', onclick: () => sheet(() => aiSheet(a.id)) },
-      h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, a.way === 'local' ? t('uses.free') : uses(a), ready(a) && a.way === 'key' && balance(a) && h('span', { class: 'whole-word' }, '\u00a0· ' + t('money.left', { n: amountOf(balance(a).amount, balance(a).in) })), ready(a) && modelName(a, a.model) && h('span', { class: 'whole-word' }, '\u00a0· ' + modelName(a, a.model)))),
+      h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, [a.way === 'local' ? t('uses.free') : uses(a), ready(a) && a.way === 'key' && balance(a) && t('money.left', { n: amountOf(balance(a).amount, balance(a).in) }), ready(a) && modelName(a, a.model)].filter(Boolean).join(' · '))),
       light(kind, words)),
     now.length > 0 && h('ul', { class: 'with' }, now.map(g => h('li', { key: g.id, class: shadeOf(S.apps.find(x => x.id === g.app)) }, face(appName(g.app)), h('span', {}, t(g.writing ? 'ai.answers' : 'ai.asked', { app: appName(g.app) }))))),
     ready(a) && a.plans.length > 0 && h('div', { class: 'meters' }, meters(a.plans)),
@@ -191,7 +191,6 @@ function aiSheet(id) {
   return h('div', { class: 'about' }, h('h2', {}, a.name), h('p', { class: 'from' }, light(kind, words), h('span', {}, uses(a))),
     next(a), newer(a),
     planSheet(a),
-    !a.terms.clear && text('rules.' + a.id) && s.found && h('p', { class: 'own', key: 'rules' }, h('small', {}, t('rules.' + a.id)), away_(t('ai.terms'), a.terms.url)),
     ready(a) && s.models.length > 0 && h('label', {}, h('span', {}, t('model')), modelPick(a, '', a.model, v => change('model', { model: v }))),
     ready(a) && tools(a, change),
     ready(a) && h('div', { class: 'does' }, testButton(a), testSaid(a)),
@@ -207,12 +206,15 @@ function aiSheet(id) {
         last && last.said && [h('dt', {}, t('ai.trouble')), h('dd', {}, last.said)]),
       (a.way === 'local' || a.place) && h('form', { class: 'two', onsubmit: e => { e.preventDefault(); const f = e.target.elements; change('at', { address: f.at.value, ...(a.place && { name: f.called.value }) }) } }, a.place && h('label', {}, h('span', {}, t('ai.name')), h('input', { name: 'called', type: 'text', maxlength: 40, value: a.name })), h('label', {}, h('span', {}, t('ai.address')), h('input', { name: 'at', type: 'text', class: 'mono', spellcheck: 'false', value: a.address })), h('button', { class: 'small' }, t('save'))),
       h('div', { class: 'actions' },
-        pressing('look ' + id, t('ai.look'), () => call('POST', `/ui/ai/${id}/look`), 'small'),
-        away_(t('ai.terms'), a.terms.url))),
+        pressing('look ' + id, t('ai.look'), () => call('POST', `/ui/ai/${id}/look`), 'small'))),
     h('div', { class: 'actions' },
       a.way === 'key' && a.hasKey && button(t('ai.other_key'), () => keyFor(id)),
       yours(a) && !doing(a) && button(a.off ? t('ai.switch_on') : t('ai.switch_off'), () => change('off', { off: !a.off }), a.off ? 'main' : 'plain'),
-      a.way === 'key' && a.hasKey && button(t('remove'), () => ask(() => ({ title: t('ai.remove_title', { name: a.name }), words: t('ai.remove_words'), yes: t('remove'), kind: 'danger', act: () => call('PATCH', '/ui/ai/' + id, { key: '' }) })), 'quiet danger')))
+      a.way === 'key' && a.hasKey && button(t('remove'), () => ask(() => ({ title: t('ai.remove_title', { name: a.name }), words: t('ai.remove_words'), yes: t('remove'), kind: 'danger', act: () => call('PATCH', '/ui/ai/' + id, { key: '' }) })), 'quiet danger')),
+    (!a.terms.clear && text('rules.' + a.id) && s.found || a.manage && s.signedIn && a.looked && (a.way !== 'local' || a.account.who)) && h('p', { class: 'own foot', key: 'foot' },
+      !a.terms.clear && text('rules.' + a.id) && s.found && h('small', {}, t('rules.' + a.id)),
+      away_(t('ai.terms'), a.terms.url),
+      a.manage && s.signedIn && a.looked && (a.way !== 'local' || a.account.who) && away_(t(a.way === 'subscription' ? 'plan.manage' : 'plan.bills'), a.manage)))
 }
 
 // Adding one: what does the person have already?
