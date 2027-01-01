@@ -1132,8 +1132,11 @@ func (r *run) prepare(ctx context.Context, env []string, set Set) ([]string, map
 	}
 	r.on["connected"], r.on["listed"] = job.Connected, listed != ""
 	shut := []any{} // Nothing is shut away from the AI by default; a box job shuts everything outside its folder.
-	if job.Commands == keep.CommandsBox {
-		shut = []any{"/"}
+	if job.Commands == keep.CommandsBox && job.Folder != "" {
+		shut = []any{filepath.Dir(job.Folder)}
+		if h, err := os.UserHomeDir(); err == nil && h != job.Folder {
+			shut = append(shut, h)
+		}
 	}
 	values := map[string]any{
 		"closing": closing, "effort": job.Effort, "folder": job.Folder, "instruction": told, "instructionToml": toml(told),
