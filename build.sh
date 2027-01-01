@@ -57,9 +57,18 @@ main() {
   if [ -n "$(git -C "$at" status --porcelain --untracked-files=no)" ]; then commit=$commit+; fi
   done_ "The newest code: $commit, $(git -C "$at" log -1 --format=%s)"
   case $commit in *+) say "There are changes of your own in $at. They are a part of this." ;; esac
-  # Already on this code: nothing to build, and the one that runs stays running.
+  # Already on this code: nothing to build. The one that runs stays running; one that was closed starts again.
   if [ -x "$owl" ] && [ "$commit" = "${commit%+}" ] && [ "$("$owl" version 2>/dev/null)" = "anyowl code-$when-$commit" ]; then
-    done_ "Already on the newest code ($commit). Nothing to do."
+    if "$owl" status 2>/dev/null | grep -q ' runs at '; then
+      done_ "Already on the newest code ($commit). Nothing to do."
+    else
+      say "Already on the newest code, and AnyOwl was not running. Starting it..."
+      "$owl" start >/dev/null || fail "It does not start. To see why: $owl run"
+      done_ "It runs: AnyOwl from the newest code ($commit)."
+      if [ -z "${ANYOWL_NO_BROWSER:-}" ]; then
+        said=$("$owl" open) && case $said in *"is open in your browser"*) done_ "Its page is open in your browser." ;; *) printf '%s\n' "$said" ;; esac
+      fi
+    fi
     echo
     return
   fi
