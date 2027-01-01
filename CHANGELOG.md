@@ -2,6 +2,7 @@
 
 ## 0.2.0
 
+- **Settings has a debug log you can download or copy,** for whoever helps you when something does not work. It says how connections were built, what was sent in kind and size, and how each AI's program was started and ended. Questions and answers are counted, never written, and tokens, keys and pairing codes are hidden. It is kept in `debug.log` beside AnyOwl's other files, at most 5 MB in each of 3 files.
 - **Use the AI on your computer from your phone, from anywhere.** Press **Add an app**, then **An app on your phone**, and scan the picture with the camera. A page opens on the phone, you press **Allow** on the computer, and you can ask. No account, nothing to install, no open port. Phone and computer talk directly and encrypted, and a phone gets only answers. For makers: [connect an app on the phone](docs/phone.md).
 - **AnyOwl tells you when there is a newer version.** Its page says what is new, and you press **Update**. Your apps and settings stay. Nothing is installed without your press, and you can switch the daily look off.
 - **Two sample apps come with AnyOwl, connected and ready to try.** On a new install, **Small talk** and **Sum up** are there on the page, so you can ask your AI at once and see how the limits work. They may only ask questions, and you can pause or remove them; removed, they do not come back. The Microsoft Store version brings none, because the Store does not let it install other programs.
