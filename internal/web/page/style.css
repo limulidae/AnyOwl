@@ -282,6 +282,10 @@ details dl { margin-bottom: 14px } details .two { margin-bottom: 4px } details .
 .gives { display: grid; gap: 11px; margin-top: 10px !important }
 .gives li { display: flex; gap: 12px; align-items: flex-start } .gives .icon { width: 20px; height: 20px; margin-top: 1px; color: var(--main); stroke-width: 1.8 }
 .gives .cannot { color: var(--soft) } .gives .cannot .icon { color: var(--soft) } .gives .switch { flex: 1; padding: 0 } .tools { margin: 18px 0 } .tools a { white-space: nowrap }
+.can-intro { color: var(--soft); font-size: 14px; margin: 4px 0 2px }
+.gives li > span > small { display: block; color: var(--soft); margin-top: 1px }
+.can-state { font-style: normal; font-size: 12px; font-weight: 600; border-radius: 5px; padding: 1px 6px; margin-left: 8px; background: var(--sunk); color: var(--soft); white-space: nowrap }
+.can-state.on { background: var(--tag); color: var(--tag-ink) }
 .gives .risk { background: var(--bad-soft); margin: 0 -12px; padding: 9px 12px; border-radius: 9px } .gives .risk .icon { color: var(--bad) }
 .path { overflow-wrap: anywhere; font-size: .9em; background: var(--sunk); border-radius: 5px; padding: 1px 6px } .risk .path { background: none; padding: 0 }
 .new { font-style: normal; font-size: 12px; font-weight: 600; background: var(--tag); color: var(--tag-ink); border-radius: 5px; padding: 1px 6px; margin-left: 8px }
@@ -289,6 +293,8 @@ details dl { margin-bottom: 14px } details .two { margin-bottom: 4px } details .
 button.link { display: inline; min-height: 0; padding: 0; border: 0; background: none; color: var(--main); font-size: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px }
 .rights { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px; margin-top: 14px; border: 1px solid var(--line); border-radius: 12px }
 .folders .label { font-size: 13px; color: var(--soft); margin-bottom: 7px }
+.rights-note { display: block; color: var(--soft); font-size: 13px; margin: 1px 0 8px }
+label.commands .rights-note { margin: 1px 0 6px }
 .folder { display: flex; align-items: center; gap: 9px; margin-bottom: 7px }
 .folder code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left }
 .folder select { width: auto }
