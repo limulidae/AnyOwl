@@ -50,6 +50,8 @@ type Needs struct {
 	Daily       int               `json:"daily,omitempty"`
 	Folders     []keep.Folder     `json:"folders,omitempty"`
 	Web         bool              `json:"web,omitempty"`
+	Choose      bool              `json:"choose,omitempty"` // It would like to choose the AI and model for each question itself.
+	AIs         []string          `json:"ais,omitempty"`    // The AIs it would like to choose from.
 }
 
 // State is how a line is, for the page.
@@ -193,7 +195,7 @@ func (l *Lines) Knock(ctx context.Context, site, code string) (*Waiting, error) 
 	w := &Waiting{About: line(m.About, 200), Account: line(m.Account, 200), App: line(m.App, 60), Site: door, answer: make(chan bool, 1), conn: c, done: make(chan error, 1)}
 	if m.Needs != nil {
 		// A site may ask for the web and for a number a day. Folders and commands it cannot even ask for.
-		w.Needs = Needs{Daily: m.Needs.Daily, Web: m.Needs.Web}
+		w.Needs = Needs{Daily: m.Needs.Daily, Web: m.Needs.Web, Choose: m.Needs.Choose, AIs: m.Needs.AIs}
 	}
 	return w, nil
 }
