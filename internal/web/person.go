@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,6 +17,7 @@ import (
 
 	"github.com/limulidae/AnyOwl/internal/ai"
 	"github.com/limulidae/AnyOwl/internal/boot"
+	"github.com/limulidae/AnyOwl/internal/debuglog"
 	"github.com/limulidae/AnyOwl/internal/desk"
 	"github.com/limulidae/AnyOwl/internal/keep"
 	"github.com/limulidae/AnyOwl/internal/line"
@@ -108,6 +111,7 @@ func (s *Server) page(m *http.ServeMux) {
 	})
 	m.HandleFunc("GET /ui/state", mine(s.state))
 	m.HandleFunc("GET /ui/log", mine(func(w http.ResponseWriter, _ *http.Request) { give(w, 200, s.k.Log(200)) }))
+	m.HandleFunc("GET /ui/debug-log", mine(s.debugLog))
 	m.HandleFunc("DELETE /ui/log", mine(func(w http.ResponseWriter, _ *http.Request) {
 		s.k.ClearLog()
 		s.d.Changed()
@@ -413,7 +417,8 @@ func (s *Server) everything() map[string]any {
 	_, newer := s.Newer.Now()
 	return map[string]any{
 		"adapters": newer, "ai": ais, "apps": apps, "day": keep.Today(), "ended": s.d.Answered(), "going": s.d.Going(), "installed": installed, "installing": s.installs.show(), "samples": s.sampleViews(), "store": boot.Way() == boot.ByStore, "links": links, "owl": tray.Place(), "mended": s.k.Mended, "name": keep.Name, "port": s.port, "renew": s.renewal(), "renewed": s.renewed(), "settings": s.k.Settings(),
-		"screen": boot.HasScreen(), "system": ai.System(), "version": keep.Version, "new": s.new, "newest": s.isNewest(), "managed": boot.Manager(), "phone": s.phoneView(), "wishes": s.d.Wishes(),
+		"debugLog": map[string]any{"path": s.k.Debug().Path(), "bytes": s.k.Debug().Size()},
+		"screen":   boot.HasScreen(), "system": ai.System(), "version": keep.Version, "new": s.new, "newest": s.isNewest(), "managed": boot.Manager(), "phone": s.phoneView(), "wishes": s.d.Wishes(),
 	}
 }
 
@@ -866,4 +871,20 @@ func (s *Server) try(w http.ResponseWriter, r *http.Request) {
 	began := time.Now()
 	e := s.d.Try(r.Context(), id)
 	give(w, 200, map[string]any{"code": e.Code, "message": e.Message, "model": e.Model, "ms": time.Since(began).Milliseconds(), "said": e.Said, "text": e.Text})
+}
+
+// debugLog gives the debug record as a file to hand to whoever helps: how lines were built, what was said over
+// them in kind and size, and how each AI's program was started and ended. No question, no answer and no secret
+// is in it. Only the person's own page may have it, like everything under /ui.
+func (s *Server) debugLog(w http.ResponseWriter, _ *http.Request) {
+	head := "# AnyOwl debug log\n" +
+		"# Version: " + keep.Version + " (" + runtime.GOOS + "/" + runtime.GOARCH + ")\n" +
+		"# Exported: " + time.Now().Format(time.RFC3339) + "\n" +
+		"# File: " + s.k.Debug().Path() + " (kept to " + fmt.Sprint(debuglog.Most>>20) + " MB, " + fmt.Sprint(debuglog.Files) + " files)\n" +
+		"# One line of JSON for each thing that happened. Questions and answers are counted, never written.\n" +
+		"# Tokens, keys, pairing codes and tickets are hidden. Addresses of this computer and the phone are in it.\n"
+	s.k.Debug().Log("debug_export")
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Content-Disposition", "attachment; filename=\"anyowl-debug-"+time.Now().Format("20060102-150405")+".log\"")
+	_, _ = w.Write(s.k.Debug().Export(head))
 }
