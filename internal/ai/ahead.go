@@ -210,7 +210,7 @@ func (c *CLI) take(ctx context.Context, h *held, set Set, job Job) *run {
 
 // same names all that a question has in common with the program that was opened for it. Text and pictures are given later.
 func (c *CLI) same(h *held, set Set, job Job) string {
-	job.Text, job.Before, job.Past, job.Room, job.Scratch = "", Tokens{}, nil, "", ""
+	job.Text, job.Before, job.Past, job.Room, job.Scratch, job.ID, job.AI = "", Tokens{}, nil, "", "", "", ""
 	env := c.environmentOf(h.spec, set, "")
 	var read []string
 	for _, k := range h.spec.Ahead.of() {
