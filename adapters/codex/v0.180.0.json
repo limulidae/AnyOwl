@@ -12,6 +12,7 @@
     "read": "2026-12-28"
   },
   "can": { "web": true, "continue": true, "folders": true, "commands": ["no", "box", "yes"] },
+  "efforts": ["low", "medium", "high", "xhigh", "max", "ultra", "persistent"],
   "program": {
     "names": ["codex"],
     "scripts": ["@openai/codex/bin/codex.js"],
