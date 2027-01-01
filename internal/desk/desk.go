@@ -746,8 +746,9 @@ func signedOut(code, said string) string {
 	return ""
 }
 
-// enter waits for a place; false when the question was stopped first.
+// enter waits for a place; false when the question was stopped first. Waiting is said out loud, in the log and to the app: a question that waits in silence looks lost.
 func (d *Desk) enter(r *Run) bool {
+	waited := false
 	for {
 		d.mu.Lock()
 		if d.total < atOnce && d.busy[r.App.ID] < perApp {
@@ -759,6 +760,12 @@ func (d *Desk) enter(r *Run) bool {
 		wait := make(chan struct{})
 		d.queue = append(d.queue, wait)
 		d.mu.Unlock()
+		if !waited {
+			waited = true
+			d.k.Debug().Log("ask_waiting", "app", r.App.ID, "id", r.Q.ID, "ms", time.Since(r.At).Milliseconds())
+			r.add(Event{Type: "waiting", What: "waiting for a place"})
+			d.Changed()
+		}
 		select {
 		case <-wait:
 		case <-r.ctx.Done():
@@ -866,8 +873,10 @@ func (d *Desk) run(r *Run) Event {
 	}
 	ids, code, said := d.choose(r.ctx, now, q, talk)
 	if code != "" {
+		d.k.Debug().Log("ask_refused", "app", now.ID, "id", q.ID, "stage", "choose", "code", code, "ms", time.Since(r.At).Milliseconds())
 		return Say(code, said).of(signedOut(code, said))
 	}
+	d.k.Debug().Log("ask_chosen", "app", now.ID, "id", q.ID, "ais", ids, "ms", time.Since(r.At).Milliseconds())
 	if most := now.Rights.Tokens; most > 0 && now.TokensToday() >= most {
 		return Say(DailyLimit, fmt.Sprintf("%d tokens", most))
 	}
@@ -1127,6 +1136,8 @@ func (d *Desk) ask(r *Run, a keep.App, id, folder string, talk *keep.Talk) (ai.R
 		r.add(Event{Type: "start", AI: id, Model: model, ModelName: d.Shelf.State(id).CalledBy(spec, model), Name: d.Shelf.told(id)})
 		d.Changed()
 	}
+	d.k.Debug().Log("ask_dispatch", "app", a.ID, "id", q.ID, "ai", id, "model", model, "effort", job.Effort, "ms", time.Since(r.At).Milliseconds())
+	begin(model) // The app hears at once which AI and model took it, even while the program is still starting: some programs never say their model, and a silent start is a silent question.
 	got, bad := d.Shelf.drivers[spec.Speaks].Run(r.ctx, d.Shelf.Specs(id), d.Shelf.set(id), job, ai.Hooks{
 		Began: begin,
 		Said: func(w string) {
@@ -1145,6 +1156,7 @@ func (d *Desk) ask(r *Run, a keep.App, id, folder string, talk *keep.Talk) (ai.R
 			}
 		},
 		Did: func(tool, what string, ok bool) {
+			begin(model)
 			r.mu.Lock()
 			if len(r.did) < 1000 {
 				r.did = append(r.did, keep.Did{OK: ok, Tool: tool, What: what})
