@@ -603,12 +603,6 @@ func (d *Desk) allowed(a keep.App, q Question) (folder string, code, said string
 func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Talk) ([]string, string, string) {
 	set := d.k.Settings()
 	ids := d.Shelf.IDs()
-	for _, id := range ids {
-		if !d.Shelf.Looked(id) {
-			d.Shelf.LookAll(ctx)
-			break
-		}
-	}
 	name := func(id string) string { return d.Shelf.told(id) }
 	one := ""
 	switch {
@@ -643,6 +637,17 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 			return nil, NotAllowed, name(one) + " costs money for each question, so the person must choose it for this app"
 		}
 	}
+	// Only a question with no AI named needs every AI looked at. Probing all of them for a named
+	// one held the question in silence after a restart, before any start could be said.
+	if one == "" {
+		for _, id := range ids {
+			if !d.Shelf.Looked(id) {
+				d.k.Debug().Log("ask_looking", "app", a.ID, "id", q.ID, "ai", "")
+				d.Shelf.LookAll(ctx)
+				break
+			}
+		}
+	}
 	if q.Only && one != q.AI {
 		if talk != nil {
 			return nil, BadRequest, "this conversation is with " + name(one)
@@ -671,6 +676,7 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 		}
 		if st := d.Shelf.State(one); !d.Shelf.Ready(one) {
 			// It may have been set up since. One look, before the person is told.
+			d.k.Debug().Log("ask_looking", "app", a.ID, "id", q.ID, "ai", one)
 			st = d.Shelf.Look(ctx, one)
 			switch {
 			case d.k.AI(one).Off:
@@ -855,6 +861,7 @@ func (d *Desk) run(r *Run) Event {
 		return Say(ai.Stopped, "")
 	}
 	defer d.leave(r)
+	d.k.Debug().Log("ask_entered", "app", r.App.ID, "id", q.ID, "ms", time.Since(r.At).Milliseconds())
 	r.mu.Lock()
 	r.Began = time.Now()
 	r.mu.Unlock()
