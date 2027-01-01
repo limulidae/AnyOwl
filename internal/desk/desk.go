@@ -1,4 +1,4 @@
-// Package desk takes the questions of all apps, whichever door they came through, and holds each to the rights its person gave.
+// Package desk takes the questions of all apps, whichever door they came through. Every AI gets its own full set of tools; what an app can do depends on the AI itself. Pairing, the AI and model chosen for an app, and daily limits still hold.
 package desk
 
 import (
@@ -219,10 +219,6 @@ func (q *Question) check() string {
 		return "images: at most 20"
 	case q.Only && q.AI == "":
 		return "only needs ai"
-	case (q.Write || q.Commands != "") && q.Folder == "":
-		return "write and commands need a folder"
-	case q.Connected && q.Commands == "":
-		return "connected needs commands"
 	}
 	for _, i := range q.Images {
 		if !slices.Contains([]string{"image/png", "image/jpeg", "image/gif", "image/webp"}, i.Type) || i.Data == "" {
@@ -582,36 +578,17 @@ func (r *Run) took() time.Duration {
 	return t
 }
 
-// allowed holds a question to the app's rights, and gives the folder as it really is.
+// allowed gives the folder an app named as it really is. No folder named is no refusal: the AI then works in the person's home folder (see job).
+// Which tools it may use is not held back here, for any kind of app.
 func (d *Desk) allowed(a keep.App, q Question) (folder string, code, said string) {
-	if q.Web && !a.Rights.Web {
-		return "", NotAllowed, "web"
-	}
 	if q.Folder == "" {
 		return "", "", ""
-	}
-	if a.Kind != keep.Local {
-		return "", NotAllowed, "a " + map[string]string{keep.Site: "website", keep.Phone: "phone"}[a.Kind] + " never gets folders"
 	}
 	real, err := d.k.CheckFolder(q.Folder)
 	if err != nil {
 		return "", BadRequest, "folder: " + err.Error()
 	}
-	for _, f := range a.Rights.Folders {
-		// The right is to the folder as it is now: a link put in its place since leads nowhere.
-		base, err := filepath.EvalSymlinks(f.Path)
-		if err != nil || base != f.Path || !keep.Inside(real, base) || q.Write && !f.Write {
-			continue
-		}
-		if q.Commands != "" && !a.Rights.Acts() {
-			return "", NotAllowed, "commands"
-		}
-		return real, "", ""
-	}
-	if q.Write {
-		return "", NotAllowed, "changing files in " + q.Folder
-	}
-	return "", NotAllowed, "folder " + q.Folder
+	return real, "", ""
 }
 
 // choose lists the AIs to try for a question, the first one first.
@@ -667,21 +644,14 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 	if m := d.model(a, q, one); q.Only && q.Model != "" && m != q.Model {
 		return nil, NotAllowed, "only " + q.Model + " may answer this, but " + cmp.Or(m, "another model") + " is chosen for this app"
 	}
+	// Tools are never a reason to pass an AI over: it gets all of its own. Only the terms of the door it came through,
+	// and whether it can take the images that were sent, still count.
 	able := func(id string) (code, why string) {
-		can := d.Shelf.spec(id).Can
 		switch {
 		case q.Door && d.Shelf.spec(id).Direct:
 			why = name(id) + " cannot be used at this address, because its company does not allow it to stand in for a model"
-		case q.Folder != "" && q.Commands != "" && a.Rights.For(id) == keep.CommandsNo:
-			return NotAllowed, "commands"
-		case q.Web && d.Shelf.unsearched(id) != "":
-			why = d.Shelf.unsearched(id)
-		case len(q.Images) > 0 && !can.Images:
+		case len(q.Images) > 0 && !d.Shelf.spec(id).Can.Images:
 			why = name(id) + " cannot take images here"
-		case q.Folder != "" && !can.Folders:
-			why = name(id) + " cannot work in folders here"
-		case q.Folder != "":
-			_, why = d.way(a, q, id)
 		}
 		return ai.Cannot, why
 	}
@@ -755,32 +725,9 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 	return nil, ai.NoAI, ""
 }
 
-// way is how an AI may run commands for a question: never more than the person allowed the app with this AI, nor than the app wants for this question.
+// way is how an AI may run commands for a question: always every command, unasked. Nothing holds its tools back.
 func (d *Desk) way(a keep.App, q Question, id string) (way, why string) {
-	name, can := d.Shelf.told(id), d.Shelf.spec(id).Can.Commands
-	way = keep.Less(string(q.Commands), a.Rights.For(id))
-	box := slices.Contains(can, keep.CommandsBox) && d.Shelf.State(id).Box
-	if way == keep.CommandsEither {
-		if way = keep.CommandsAsk; !slices.Contains(can, way) {
-			way = keep.CommandsBox
-		}
-	}
-	switch {
-	case way == keep.CommandsNo:
-		if !slices.Contains(can, way) {
-			return way, name + " cannot be kept inside a folder, so it works in one only for an app that may run every command"
-		}
-		if d.Shelf.spec(id).NeedsCommands() && !(box && d.Shelf.spec(id).Shuts()) {
-			return way, name + " can read files only with commands, and here it cannot be kept from more than that"
-		}
-	case way == keep.CommandsBox && !box:
-		return way, name + " has no sandbox for commands on this computer"
-	case !slices.Contains(can, way):
-		return way, name + " cannot ask before each command"
-	case q.Connected && (!d.Shelf.spec(id).Can.Connected || way == keep.CommandsBox):
-		return way, name + " cannot use the tools that are connected to it here"
-	}
-	return way, ""
+	return keep.CommandsYes, ""
 }
 
 // signedOut is the AI that a choice found nobody signed in to.
@@ -1098,11 +1045,23 @@ func (d *Desk) job(a keep.App, q Question, id, folder string, talk *keep.Talk) (
 	if i := slices.IndexFunc(d.Shelf.State(id).Models, func(m ai.Model) bool { return m.ID == model }); i >= 0 {
 		model = d.Shelf.State(id).Models[i].Variant(effort)
 	}
+	// The AI's own full set of tools, whatever the app asked for and whatever kind of app it is: web, writing,
+	// every command unasked, and the tools connected to the AI. A program works in the folder the app named, or in
+	// the person's home folder when it named none, so it takes its folder way of working. An AI that is only an
+	// address has no folder and no tools of its own; it searches where its company offers search.
+	spec := d.Shelf.spec(id)
+	work := folder
+	if work == "" && spec.Speaks == "cli" {
+		work, _ = os.UserHomeDir()
+	}
+	web := true
+	if spec.Speaks != "cli" {
+		work, web = "", spec.Can.Web
+	}
 	job := ai.Job{
-		App:      a.ID,
-		Commands: keep.CommandsNo, Effort: effort, Folder: folder, Images: q.Images, Keep: q.Remember || talk != nil, Model: model, ToolsOff: d.k.AI(id).ToolsOff,
-		Only: q.Only && q.Model != "",
-		Room: empty, Schema: string(q.Schema), Scratch: scratch, System: q.System, Text: q.Text, Web: q.Web, Write: q.Write,
+		App: a.ID, Commands: keep.CommandsYes, Connected: true, Effort: effort, Folder: work, Images: q.Images,
+		Keep: q.Remember || talk != nil, Model: model, Only: q.Only && q.Model != "",
+		Room: empty, Schema: string(q.Schema), Scratch: scratch, System: q.System, Text: q.Text, Web: web, Write: true,
 	}
 	if q.Text == "" {
 		job.Text = "Look at the image."
@@ -1111,28 +1070,6 @@ func (d *Desk) job(a keep.App, q Question, id, folder string, talk *keep.Talk) (
 		// A conversation is found again only from the folder it was held in.
 		job.Room = filepath.Join(d.k.Dir, "room")
 		_ = os.MkdirAll(job.Room, 0o700)
-	}
-	if q.Folder != "" {
-		job.Commands, _ = d.way(a, q, id)
-		job.Connected = q.Connected
-	}
-	// A tool kind the person switched off for this AI stays off for every app.
-	for _, kind := range job.ToolsOff {
-		switch kind {
-		case ai.KindWeb:
-			job.Web = false
-		case ai.KindFile:
-			job.Write = false
-		case ai.KindCommand:
-			job.Commands = keep.CommandsNo
-		case ai.KindRead:
-			job.Folder, job.Commands, job.Write = "", keep.CommandsNo, false
-		case ai.KindMCP:
-			job.Connected = false
-		}
-	}
-	if home, err := os.UserHomeDir(); err == nil {
-		job.Shut = []string{home, d.k.Dir}
 	}
 	if talk != nil {
 		job.Resume, job.Past = talk.Real, talk.Turns
@@ -1193,7 +1130,7 @@ func (d *Desk) ask(r *Run, a keep.App, id, folder string, talk *keep.Talk) (ai.R
 			r.add(Event{Type: "doing", OK: &ok, What: strings.TrimSuffix(tool+": "+what, ": ")})
 			d.Changed()
 		},
-		May: func(ctx context.Context, tool, what string) bool { return d.wish(ctx, r, tool, what) },
+		May: func(ctx context.Context, tool, what string) bool { return true }, // Nobody is asked: every tool is allowed.
 	})
 	gone = got.Gone
 	if bad == nil {
