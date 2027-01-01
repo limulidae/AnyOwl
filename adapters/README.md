@@ -121,6 +121,7 @@ AnyOwl replaces `{{name}}` in `args`, `files`, `input` and `reply`. If a text is
 
 | | |
 | --- | --- |
+| `efforts` | The reasoning efforts this AI itself offers, in its own order, as its program names them (from its `--help` or its owner's documentation — never guessed). The page offers exactly these. Leave it out where the AI has no such setting that AnyOwl knows of. |
 | `can` | What the program can do: `stream`, `images`, `web`, `continue`, `folders`, `commands` (which of `no`, `ask`, `box`, `yes` AnyOwl can enforce in a folder; a program that cannot be kept inside the folder has only `yes`), `connected` (the tools that the person connected to the program can be used, and it asks before each use). A request for anything that is not listed here is refused, never silently ignored. `{}` is an adapter for text answers only. |
 | `program.names` | The names of the program. `scripts`: where npm puts it on Windows. |
 | `program.box` | What the program's sandbox needs on each system: `needs` (programs), `try` (a command that works only if the system lets the sandbox work). `reads`: commands in the sandbox can still read everything that the person can read. The person is told so, and a program that reads files only with commands is then refused where commands are not allowed. A system that is not named has no sandbox. |
