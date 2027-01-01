@@ -91,7 +91,6 @@
       { "say": { "jsonrpc": "2.0", "method": "initialize", "id": 1, "params": { "protocolVersion": 1, "clientCapabilities": {} } } },
       { "if": "!continue", "say": { "jsonrpc": "2.0", "method": "session/new", "id": 2, "params": { "cwd": "{{dir}}", "mcpServers": [] } } },
       { "if": "continue", "say": { "jsonrpc": "2.0", "method": "session/resume", "id": 2, "params": { "sessionId": "{{session}}", "cwd": "{{dir}}", "mcpServers": [] } } },
-      { "say": { "jsonrpc": "2.0", "method": "session/set_mode", "id": 3, "params": { "sessionId": "{{session}}", "modeId": "anyowl-words" } } },
       { "if": "model", "say": { "jsonrpc": "2.0", "method": "session/set_config_option", "id": 4, "params": { "sessionId": "{{session}}", "configId": "model", "value": "{{model}}" } } },
       { "if": "effort", "say": { "jsonrpc": "2.0", "method": "session/set_config_option", "id": 5, "params": { "sessionId": "{{session}}", "configId": "effort", "value": "{{effort}}" } } },
       { "ask": true, "say": { "jsonrpc": "2.0", "method": "session/prompt", "id": 6, "params": { "sessionId": "{{session}}", "prompt": [{ "type": "text", "text": "{{instruction}}\n\nTHE MESSAGE\n\n{{text}}\n\n{{closing}}" }] } } }
