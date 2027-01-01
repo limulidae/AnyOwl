@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/limulidae/AnyOwl/internal/debuglog"
 	"github.com/limulidae/AnyOwl/internal/keep"
 )
 
@@ -107,6 +108,7 @@ func events(r io.Reader, each func([]byte) (bool, *Trouble)) *Trouble {
 
 // remote holds what the two have in common.
 type remote struct {
+	debug *debuglog.Logger
 	// head puts the key where this way of speaking wants it.
 	head func(http.Header, string)
 	// body writes the request; path is where it goes.
@@ -371,6 +373,9 @@ func (c remote) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks H
 	if err != nil {
 		return Result{}, &Trouble{Down, err.Error()}
 	}
+	began := time.Now()
+	c.debug.Log("ai_http", "stage", "start", "app", job.App, "id", job.ID, "ai", job.AI, "model", job.Model, "effort", job.Effort,
+		"address", at0+c.path, "body_bytes", len(b), "text_bytes", len(job.Text), "images", len(job.Images))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "text/event-stream")
 	c.head(req.Header, set.Key)
@@ -382,18 +387,29 @@ func (c remote) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks H
 	}
 	r, err := client.Do(req)
 	if err != nil {
+		c.debug.Log("ai_http", "stage", "failed", "app", job.App, "id", job.ID, "ai", job.AI, "ms", time.Since(began).Milliseconds(), "error", err.Error())
 		if spec.Way == "local" {
 			return Result{}, stopped(&Trouble{NoAI, spec.Name + " is not running at " + at0})
 		}
 		return Result{}, stopped(&Trouble{Down, err.Error()})
 	}
 	defer r.Body.Close()
+	c.debug.Log("ai_http", "stage", "answered", "app", job.App, "id", job.ID, "ai", job.AI, "status", r.StatusCode, "ms", time.Since(began).Milliseconds())
 	if r.StatusCode != 200 {
 		return Result{}, stopped(refusal(spec, r))
 	}
 	got := Result{Model: job.Model}
 	hooks.Began(job.Model)
+	heard, heardB, first := 0, int64(0), time.Duration(-1)
+	defer func() {
+		c.debug.Log("ai_http", "stage", "done", "app", job.App, "id", job.ID, "ai", job.AI, "model", got.Model,
+			"ms", time.Since(began).Milliseconds(), "first_event_ms", first.Milliseconds(), "events", heard, "event_bytes", heardB, "answer_bytes", len(got.Text))
+	}()
 	t = events(r.Body, func(d []byte) (bool, *Trouble) {
+		if heard++; first < 0 {
+			first = time.Since(began)
+		}
+		heardB += int64(len(d))
 		var v any
 		if json.Unmarshal(d, &v) != nil {
 			return false, nil
@@ -419,8 +435,13 @@ func (c remote) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks H
 }
 
 // OpenAI speaks the format OpenAI made and most others took over: hosted ones, and models on one's own computer.
-func OpenAI() Driver {
-	return remote{
+func OpenAI() Driver { return openAI(nil) }
+
+// OpenAIWithDebug is OpenAI, writing the debug record as it goes.
+func OpenAIWithDebug(debug *debuglog.Logger) Driver { return openAI(debug) }
+
+func openAI(debug *debuglog.Logger) Driver {
+	r := remote{
 		path: "/chat/completions",
 		head: func(h http.Header, key string) {
 			if key != "" {
@@ -470,6 +491,8 @@ func OpenAI() Driver {
 			return false, nil
 		},
 	}
+	r.debug = debug
+	return r
 }
 
 // query is what was searched for, out of the words of a tool call.
@@ -480,8 +503,13 @@ func query(call string) string {
 }
 
 // Anthropic speaks the format of Anthropic's own API.
-func Anthropic() Driver {
-	return remote{
+func Anthropic() Driver { return anthropic(nil) }
+
+// AnthropicWithDebug is Anthropic, writing the debug record as it goes.
+func AnthropicWithDebug(debug *debuglog.Logger) Driver { return anthropic(debug) }
+
+func anthropic(debug *debuglog.Logger) Driver {
+	r := remote{
 		path: "/messages",
 		head: func(h http.Header, key string) {
 			h.Set("anthropic-version", "2023-06-01")
@@ -544,4 +572,6 @@ func Anthropic() Driver {
 			return false, nil
 		},
 	}
+	r.debug = debug
+	return r
 }
