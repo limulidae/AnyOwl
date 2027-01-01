@@ -1,10 +1,11 @@
 #!/bin/sh
 # Makes the packages for Arch Linux out of what build.sh made: dist/anyowl-<version>-1-x86_64.pkg.tar.zst and -aarch64.
 #   sh pack/linux/pacman/make.sh 0.1.0
-# With the secret SIGNING_KEY it also makes the list that pacman reads, dist/anyowl.db with its signature, and the key,
-# dist/anyowl.asc. A release puts the packages, the list and the key side by side as its files, and the source a person adds
-# once is that folder of the newest release: pacman takes the list and the package from there, and brings AnyOwl with the
-# system's own updates. One list holds both kinds of processor; pacman takes the one that is its own.
+# With the secret SIGNING_KEY it also makes the lists that pacman reads, dist/anyowl-x86_64.db and dist/anyowl-aarch64.db
+# with their signatures, and the key, dist/anyowl.asc. A release puts the packages, the lists and the key side by side as
+# its files, and the source a person adds once is that folder of the newest release: pacman takes its list and the package
+# from there, and brings AnyOwl with the system's own updates. Each kind of processor has a list of its own, because a
+# list may not hold the same package twice; a person adds both, and pacman takes the one that is its own.
 set -eu
 version=$1
 tmp=$(mktemp -d)
@@ -37,9 +38,9 @@ END
   file="anyowl-$(echo "$version" | tr - _)-1-$cpu.pkg.tar.zst"
   tar --sort=name --owner=0 --group=0 --numeric-owner -cf - -C "$at" .PKGINFO usr | zstd -q -19 -T0 > "dist/$file"
   if [ -f "$tmp/anyowl.asc" ]; then
-    mkdir -p "$tmp/db/anyowl-$(echo "$version" | tr - _)-1-$cpu"
+    mkdir -p "$tmp/db-$cpu/anyowl-$(echo "$version" | tr - _)-1"
     "$tmp/sign" file "$tmp/$file.sig" "dist/$file"
-    cat > "$tmp/db/anyowl-$(echo "$version" | tr - _)-1-$cpu/desc" <<END
+    cat > "$tmp/db-$cpu/anyowl-$(echo "$version" | tr - _)-1/desc" <<END
 %FILENAME%
 $file
 
@@ -83,12 +84,10 @@ AnyOwl <noreply@github.com>
 ca-certificates: to reach the companies of your AIs
 xdg-utils: to open the AnyOwl page in your browser
 END
+    tar --sort=name --owner=0 --group=0 --numeric-owner -czf "dist/anyowl-$cpu.db" -C "$tmp/db-$cpu" "anyowl-$(echo "$version" | tr - _)-1"
+    "$tmp/sign" file "dist/anyowl-$cpu.db.sig" "dist/anyowl-$cpu.db"
   fi
 done
-if [ -f "$tmp/anyowl.asc" ]; then
-  tar --sort=name --owner=0 --group=0 --numeric-owner -czf dist/anyowl.db -C "$tmp/db" $(ls "$tmp/db")
-  "$tmp/sign" file dist/anyowl.db.sig dist/anyowl.db
-  cp "$tmp/anyowl.asc" dist/anyowl.asc
-fi
+if [ -f "$tmp/anyowl.asc" ]; then cp "$tmp/anyowl.asc" dist/anyowl.asc; fi
 cd dist && rm -f SHA256SUMS && sums=$(sha256sum *) && echo "$sums" > SHA256SUMS
 ls -l
