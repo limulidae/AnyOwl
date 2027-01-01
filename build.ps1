@@ -66,9 +66,18 @@
     $when = "$(Run git -C $at log -1 --format=%cd --date=format-local:%Y-%m-%d-%H%M)"
     Done "The newest code: $commit, $(Run git -C $at log -1 --format=%s)"
     if ($own) { Say "There are changes of your own in $at. They are a part of this." Yellow }
-    # Already on this code: nothing to build, and the one that runs stays running.
+    # Already on this code: nothing to build. The one that runs stays running; one that was closed starts again.
     if (-not $own -and (Test-Path $owl) -and "$(Run $owl version)" -eq "anyowl code-$when-$commit") {
-      Done "Already on the newest code ($commit). Nothing to do."
+      if ("$(Run $owl status)" -match ' runs at ') {
+        Done "Already on the newest code ($commit). Nothing to do."
+      } else {
+        Say 'Already on the newest code, and AnyOwl was not running. Starting it...'
+        if (Test-Path "$to\anyowlw.exe") { Start-Process "$to\anyowlw.exe" run } else { $null = Run $owl start }
+        for ($i = 0; $i -lt 80 -and "$(Run $owl status)" -notmatch ' runs at '; $i++) { Start-Sleep -Milliseconds 250 }
+        if ("$(Run $owl status)" -notmatch ' runs at ') { throw "It does not start: $(Run $owl status)" }
+        Done "It runs: AnyOwl from the newest code ($commit)."
+        if (-not $env:ANYOWL_NO_BROWSER) { $null = Run $owl open; Done 'Its page is open in your browser.' }
+      }
       Write-Host ''
       $global:LASTEXITCODE = 0
       return
