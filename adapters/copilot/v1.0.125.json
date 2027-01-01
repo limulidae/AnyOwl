@@ -84,7 +84,6 @@
     { "if": "folder !yes write", "add": ["--allow-tool=write"] },
     { "if": "web !yes", "add": ["--allow-tool=web_search"] },
     { "if": "yes", "add": ["--allow-all"] },
-    { "if": "yes !write", "add": ["--excluded-tools=create,edit,apply_patch"] },
     { "if": "!continue", "add": ["--session-id", "{{uuid}}", "--name", "{{name}}"] },
     { "if": "continue", "add": ["--resume={{session}}"] },
     { "if": "model", "add": ["--model", "{{model}}"] },
