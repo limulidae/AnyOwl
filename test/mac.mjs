@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 
 if (!process.env.CI || process.platform !== 'darwin') throw new Error('this is for a Mac that may be thrown away')
-const env = { ...process.env, ANYOWL_NO_BROWSER: '1', HOMEBREW_NO_AUTO_UPDATE: '1', HOMEBREW_NO_ENV_HINTS: '1', HOMEBREW_NO_INSTALL_CLEANUP: '1' }
+const env = { ...process.env, ANYOWL_NO_BROWSER: '1', ANYOWL_NO_SAMPLES: '1', HOMEBREW_NO_AUTO_UPDATE: '1', HOMEBREW_NO_ENV_HINTS: '1', HOMEBREW_NO_INSTALL_CLEANUP: '1' }
 const run = (c, a, more) => execFileSync(c, a, { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 180_000, ...more })
 const sh = (line, more) => run('sh', ['-c', line], more).trim()
 const home = homedir(), exe = join(home, '.local/bin/anyowl'), app = '/Applications/AnyOwl.app', plist = join(home, 'Library/LaunchAgents/dev.anyowl.plist')
@@ -44,7 +44,7 @@ mkdirSync(join(cask, '..'), { recursive: true })
 spawnSync('brew', ['trust', tap])
 const offer = version => writeFileSync(cask, sh(`sh pack/mac/homebrew/make.sh ${version} ways/${version}/AnyOwl-Mac.zip`).replace(/url ".*"/, `url "file://${resolve('ways', version, 'AnyOwl-Mac.zip')}"`) + '\n')
 
-const open = version => sh(`open -W --env ANYOWL_NO_BROWSER=1 "ways/${version}/open/Install AnyOwl.app" 2>&1 || true`) // "open" complains when it is over before it began to wait.
+const open = version => sh(`open -W --env ANYOWL_NO_BROWSER=1 --env ANYOWL_NO_SAMPLES=1 "ways/${version}/open/Install AnyOwl.app" 2>&1 || true`) // "open" complains when it is over before it began to wait.
 const line = version => sh('cat install.sh | sh', { env: { ...env, ANYOWL_FROM: resolve('ways', version) } })
 const brew = (...a) => run('brew', a)
 const all = () => sh(`pgrep -u ${process.getuid()} -x anyowl || true`).split('\n').filter(Boolean)
@@ -130,7 +130,7 @@ await step('with sudo it installs nothing, and says why', () => {
 
 // Two more people. Nobody is signed in on a screen as one of them, so theirs is started without the list of what starts at sign-in.
 const secret = 'Pa55-' + Math.random().toString(36).slice(2)
-const as = (who, line) => sh(`sudo -u ${who} -H env -u TMPDIR ANYOWL_NO_BROWSER=1 ANYOWL_FROM=/tmp/ways sh -c '${line}'`, { cwd: '/' })
+const as = (who, line) => sh(`sudo -u ${who} -H env -u TMPDIR ANYOWL_NO_BROWSER=1 ANYOWL_NO_SAMPLES=1 ANYOWL_FROM=/tmp/ways sh -c '${line}'`, { cwd: '/' })
 const has = who => as(who, 'cd; ls -d ~/Applications/AnyOwl.app ~/.local/bin/anyowl 2>/dev/null; ~/.local/bin/anyowl status 2>/dev/null | grep -c " runs at " || true')
 sh(`rm -rf /tmp/ways && cp -R ways/${newer} /tmp/ways && cp install.sh /tmp/ways/ && chmod -R a+rX /tmp/ways`)
 sh(`sudo sysadminctl -addUser sam -password ${secret} -fullName Sam && sudo sysadminctl -addUser kim -admin -password ${secret} -fullName Kim`)
