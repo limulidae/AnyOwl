@@ -41,7 +41,7 @@
     "linux": "curl -fsSL https://antigravity.google/cli/install.sh | bash"
   },
   "mentions": true,
-  "models": { "args": ["models"], "line": "^(?P<id>[a-z0-9][\\w.:-]*)\\t+(?P<name>.*\\S)", "each": "", "id": "id", "title": "name" },
+  "models": { "args": ["models"], "efforts": true, "line": "^(?P<id>[a-z0-9][\\w.:-]*)\\t+(?P<name>.*\\S)", "each": "", "id": "id", "title": "name" },
   "lists": {
     "search": [{ "if": "web", "add": ["search_web"] }]
   },
