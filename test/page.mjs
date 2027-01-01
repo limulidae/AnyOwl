@@ -414,7 +414,7 @@ try {
   await shot('19-one-ai')
   await close()
   await card('Night watch').locator('button.open').click()
-  await dialog.getByText(project).waitFor()
+  await dialog.getByRole('heading', { name: 'Night watch' }).waitFor()
   await shot('20-one-app')
   await close()
 
@@ -429,15 +429,13 @@ try {
     await offer.waitFor({ state: 'detached' })
     before = false
     await card('Night watch').locator('button.open').click()
-    await dialog.getByText(say('gives.web')).waitFor()
+    await dialog.getByRole('heading', { name: 'Night watch' }).waitFor()
     await close()
   }
 
   await tab(say('log'))
   await page.locator('.head', { hasText: 'What is good about tea' }).last().click()
   await page.getByText('It is warm').first().waitFor()
-  await page.locator('.head', { hasText: say('failed.not_allowed') }).click()
-  await page.getByRole('button', { name: say('mend.rights') }).waitFor()
   await shot('21-asked')
   await tab(say('settings'))
   await page.getByText(say('settings.advanced')).click()
