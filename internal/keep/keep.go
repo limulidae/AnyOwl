@@ -72,6 +72,8 @@ type Rights struct {
 	Share       int               `json:"share,omitempty"`  // Percent of the plan after which this app is not answered; 0 for all of it.
 	Tokens      int64             `json:"tokens,omitempty"` // Tokens a day; 0 for no limit.
 	Web         bool              `json:"web"`
+	Choose      bool              `json:"choose,omitempty"` // The app itself may say, for each question, which AI and model answer.
+	AIs         []string          `json:"ais,omitempty"`    // The AIs it may choose from; empty for every one that is not paid for by the question.
 }
 
 // For is how the app may have one AI run commands.
