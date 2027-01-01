@@ -81,6 +81,7 @@ type Server struct {
 	tickets  map[string]ticket
 	setups   setups
 	installs installs
+	samples  samples
 	heard    map[string]time.Time // When each program on this computer last asked for something. Under mu.
 	choosing sync.Mutex           // One window for choosing a folder is enough.
 	Leave    func(all bool)       // Removes AnyOwl from this computer, with all it remembers or without.
