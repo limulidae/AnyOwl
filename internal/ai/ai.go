@@ -130,6 +130,9 @@ type Model struct {
 	// Usual is whether it is the one that answers when none is named. Its id may be another name for it than State.Usual.
 	Usual bool   `json:"usual,omitempty"`
 	Use   string `json:"use,omitempty"` // InUse or AtRest: whether it is in the memory. Empty where that is not known.
+	// Efforts are the efforts this model comes in, where the program lists each effort as a model of its own. The id is
+	// then the model itself, and the effort of a question picks the one that is asked.
+	Efforts []string `json:"efforts,omitempty"`
 }
 
 // Whether a model on this computer answers at once, or is first read into the memory.
