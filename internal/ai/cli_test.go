@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -1096,6 +1097,13 @@ createInterface({ input: process.stdin }).on('line', l => {
 		return nil
 	})
 	// One that is kept stays, and those of the person are never touched.
+	count := func() int {
+		said, _ := short(context.Background(), command, b.c.environmentOf(b.specs[0], b.set, ""), "conversations", "list")
+		n := 0
+		_, _ = fmt.Sscanf(said[strings.Index(said, "conversations: ")+len("conversations: "):], "%d", &n)
+		return n
+	}
+	before := count()
 	job.Keep, job.Text = true, "This one is kept. <<say Yes.>>"
 	if _, bad := b.run(job, (&told{}).hooks(true)); bad != nil {
 		t.Fatal(bad)
@@ -1105,8 +1113,8 @@ createInterface({ input: process.stdin }).on('line', l => {
 		t.Fatal(bad)
 	}
 	b.c.Rest(20 * time.Second)
-	if said, _ := short(context.Background(), command, b.c.environmentOf(b.specs[0], b.set, ""), "conversations", "list"); !strings.Contains(said, "conversations: 1 ") {
-		t.Errorf("not just the one that was not kept is gone: %s", said)
+	if n := count(); n != before+1 {
+		t.Errorf("not just the one that was not kept is gone: %d before, %d after", before, n)
 	}
 }
 
