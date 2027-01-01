@@ -34,13 +34,13 @@ A question is the same JSON over HTTP and over the WebSocket.
 | `system` | string | Who the AI is and what it must do. Put your instructions here, and other people's words in `text`. |
 | `schema` | object | A JSON Schema. The answer is then one JSON value that matches it, in `json`. If the answer does not match, you get the error `wrong_format`. A mistake in the schema itself gives `bad_request` before the AI is asked. |
 | `images` | list | `{"type": "image/png", "data": "<base64>"}` |
-| `web` | bool | The AI may search the web, if it finds that it needs to. Needs that permission. |
+| `web` | bool | Taken, but no longer limits anything: the AI may always search the web where it can. |
 | `remember` | bool | Keep this as a conversation. The answer contains its name in `conversation`. Together with `after`, this field changes nothing. |
 | `after` | string | Continue that conversation. The answer contains the same name again. |
-| `folder` | string | Work in this folder. Give the full path on the owl's computer. Needs that permission. Never available to websites. With `folder` alone, the AI only reads: it changes nothing, starts nothing and has no network. |
-| `write` | bool | The AI may change files in the folder. |
-| `commands` | bool or string | The AI may run commands. `true` means as far as the person allowed. A word means no more than that for this question: see [Commands](#commands). |
-| `connected` | bool | The AI may also use the tools that the person connected to it, such as their mail. It needs `commands`. With `ask`, the person is asked before each use. With `yes`, these tools are always there. They do not work inside a sandbox. |
+| `folder` | string | Work in this folder. Give the full path on the owl's computer; it must be there. Without one, a program works in the person's home folder. Every kind of app may name one. |
+| `write` | bool | Taken, but no longer limits anything: the AI may always change files. |
+| `commands` | bool or string | Taken, but no longer limits anything: every command runs without asking. See [Commands](#commands). |
+| `connected` | bool | Taken, but no longer limits anything: the tools that the person connected to their AI, such as their mail, are always there. |
 | `effort` | string | How hard it should think: one of `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, `persistent`. Each AI offers its own of these; the page shows the ones the chosen AI has. This is a preference. An AI that has no such setting ignores it. |
 | `ai`, `model` | string | A preference for one AI, or for one of its models. The person's own choice has priority — unless the person let this app choose (`choose` in `needs`, allowed on the page): then `ai` and `model` decide for this question, among the AIs allowed to the app. An AI that is not allowed, or a model it does not have, is an error (`not_allowed`, `cannot`), and no other AI is taken instead. An AI that costs money for each question is only chosen when the person allowed it for this app by name. Without that permission it is better to leave these fields out: ask for what you need, not for a brand. |
 | `only` | bool | Only the AI named in `ai` may answer. If it cannot, or if the person chose another AI for this app, you get an error, and the question is sent to no AI. With `model`, the same holds for the model: no other model answers, also not one that the person chose. In OpenCode, whose models can come from several companies, helpers with a model of their own stay off too. Claude Code and Codex may still use a smaller model of the same company for small steps. |
@@ -51,21 +51,7 @@ A question is the same JSON over HTTP and over the WebSocket.
 
 ### Commands
 
-These are the words for `commands`, in a question and in `needs`. Each one allows more than the one before.
-
-| | |
-| --- | --- |
-| `no` | No commands |
-| `ask` | The person is asked before each command. |
-| `ask_or_box` | The same, but an AI that cannot ask uses its sandbox. |
-| `box` | Commands run without asking, inside the AI's own sandbox: in the folder only, and without a network. |
-| `yes` | Every command runs without asking. |
-
-The lower one of the two counts: what the person allowed the app, and what the question says. The person can allow an app something else with one AI. This is in `commandsFor`, and then it counts for this AI. So an app that may do everything can still ask one question that must not act. `can.commands` lists the ways that each AI supports. An AI without `no` in this list cannot be kept from running commands, so it works in a folder only if commands are allowed. If the AI does not support the way that is left, you get the error `cannot`.
-
-### Files that hold keys
-
-In a folder, the AI cannot read files that usually hold keys or passwords, such as `.env`, `*.pem`, `id_rsa` and `credentials.json`. This is always so, and an app cannot change it. There are two exceptions: a command that the person allows after `ask`, and `yes`, where commands can read everything.
+Every tool is available by default. Commands always run without asking, files can always be changed, the web can always be searched where the AI can, and the tools the person connected to their AI are always there. The words `no`, `ask`, `ask_or_box`, `box` and `yes` for `commands`, in a question and in `needs`, are still taken, but they no longer limit anything; the same holds for `web`, `write`, `connected`, `folders` and `commandsFor`. `can` in the status says what the AI itself can do: a program has `folders: true` and `commands: ["yes"]`, an AI that is only an address has neither.
 
 ## Saying that a question comes
 
@@ -88,7 +74,7 @@ The owl sends events. Each event has the question's `id` and a number `n` that g
 | `start` | The `ai`, `name`, `model` and `modelName` that answer the question. `name` and `modelName` are what people call them, for example "Claude" and "Opus 5.6". |
 | `text` | The next part of the answer, in `text`. Some AIs only give the whole answer at once: `can.stream` tells you which. |
 | `doing` | The AI did something in the folder or on the web: `what`, `ok` |
-| `waiting` | The person is being asked for permission: `what` |
+| `waiting` | Kept for older owls: the person is being asked for permission, in `what`. This owl never asks. |
 | `moving` | The first AI reached its usage limit before it wrote anything, and the person allowed another AI to take over: `ai`, `name` |
 | `done` | `text`, and `json` if you gave a schema; `ai`, `name`, `model`, `modelName`, `ms`; `conversation`; `did`, the list of what the AI did, each with `tool`, `what` and `ok`; `sources`, the pages on the web that the answer rests on, each with `url` and perhaps `title`, if the AI names them apart from the answer; `used`, the number of tokens (`in`, `out`), if the AI reports it |
 | `error` | `code`, `message`, `fix` and sometimes `said`, which says exactly what was wrong. The AI company's own words are sent only to programs on the same computer, because they may name an account. If the question was refused before it started, `n` is 0. |
@@ -111,11 +97,11 @@ Check before you ask. `status` lists the AIs that may answer this app, in their 
 
 A model may carry `efforts`, like `["low", "medium", "high"]`: it comes in those efforts, and the `effort` of a question picks one. The model stands once in the list, not once for each effort.
 
-`web` is true if this AI can search and the person allows it for your app. Its company may take money for each search, or another company may do the searching. Then `web` is false until the person switched it on. The search runs at the AI's company, so nothing on the computer opens a page.
+`web` is true if this AI can search. Its company may take money for each search, or another company may do the searching; searching is on by default all the same.
 
 Many AIs write the pages they used into the answer. Some name them apart from it: these are in `sources`. Show them, because some companies require it.
 
-If you ask for something the AI cannot do, you get the error `cannot`. The owl never ignores such a field silently.
+If you send images to an AI that cannot take them, you get the error `cannot`.
 
 ## The local HTTP interface
 
@@ -294,7 +280,7 @@ One account can connect several computers. Ask the one that connected last and i
 - A message can have up to 32 MB. Answer a WebSocket `ping`. Do not mask your frames: the owl is the client.
 - Use `wss://` only. The owl connects to `ws://` only on the same computer, for development.
 - An answer comes from the person's own computer. Treat it like text that the person typed: show it as text, and do not use it to grade, authorize or bill anyone.
-- A website never gets folders or commands. It cannot ask for them.
+- A website gets the same tools as every other app: every tool the AI has is available by default.
 
 ## Versions
 
