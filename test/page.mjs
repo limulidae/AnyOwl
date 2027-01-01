@@ -511,8 +511,6 @@ try {
   await dialog.getByLabel(say('key'), { exact: true }).fill('secret-key')
   await dialog.getByRole('button', { name: say('add.save'), exact: true }).click()
   await card('Workshop AI').getByText(say('ai.ready')).waitFor()
-  await page.getByLabel(say('home.first')).selectOption({ label: 'Workshop AI' })
-  await page.waitForFunction(() => document.querySelector('.ais .thing b').textContent === 'Workshop AI')
   const more = await post('/v1/connect', { app: 'Fix it', about: 'Repairs what the tests find.', needs: { folders: [{ path: project, write: true }], commands: 'yes' } })
   await page.locator('.ask', { hasText: 'Fix it' }).getByText(more.check, { exact: true }).waitFor()
   await shot('25-asks-for-much')

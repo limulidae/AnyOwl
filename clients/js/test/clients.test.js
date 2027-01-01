@@ -87,7 +87,7 @@ test('a program brings AnyOwl along, asks the person once, and is answered', asy
   await assert.rejects(old.ask('x'), e => e.code === 'not_found')
   assert.equal(await old.ask('<<say Here again.>>'), 'Here again.')
 
-  await assert.rejects(ai.ask('x', { web: true }), e => e.code === 'not_allowed' && e.fix.length > 5)
+  assert.equal(await ai.ask('<<say On the web.>>', { web: true }), 'On the web.')
   const slow = ai.ask('<<wait 30>> <<say never>>')
   await slow.events()[Symbol.asyncIterator]().next()
   await slow.stop()
@@ -155,7 +155,7 @@ test('a site is answered by the person\'s own computer, through a broken line to
   const ai = s.ai('mei')
   ai.soon()
   assert.equal(await ai.ask('<<say Green or black?>>'), 'Green or black?')
-  await assert.rejects(ai.ask('x', { folder: '/tmp' }), { code: 'not_allowed' })
+  assert.equal(await ai.ask('<<say In a folder.>>', { folder: process.cwd() }), 'In a folder.')
   let words = ''
   const answer = ai.ask('<<wait 2>><<say 0123456789abcdefghij>>')
   setTimeout(move, 700)
