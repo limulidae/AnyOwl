@@ -605,6 +605,7 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 	ids := d.Shelf.IDs()
 	for _, id := range ids {
 		if !d.Shelf.Looked(id) {
+			d.k.Debug().Log("ask_looking", "app", a.ID, "id", q.ID, "ai", id)
 			d.Shelf.LookAll(ctx)
 			break
 		}
@@ -671,6 +672,7 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 		}
 		if st := d.Shelf.State(one); !d.Shelf.Ready(one) {
 			// It may have been set up since. One look, before the person is told.
+			d.k.Debug().Log("ask_looking", "app", a.ID, "id", q.ID, "ai", one)
 			st = d.Shelf.Look(ctx, one)
 			switch {
 			case d.k.AI(one).Off:
@@ -769,6 +771,9 @@ func (d *Desk) enter(r *Run) bool {
 		select {
 		case <-wait:
 		case <-r.ctx.Done():
+			d.mu.Lock()
+			d.queue = slices.DeleteFunc(d.queue, func(w chan struct{}) bool { return w == wait })
+			d.mu.Unlock()
 			return false
 		}
 	}
