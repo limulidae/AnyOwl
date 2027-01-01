@@ -38,7 +38,7 @@ put(at('.codex', 'auth.json'), JSON.stringify({ OPENAI_API_KEY: 'stand-in' }))
 const token = 'owl_' + 'x'.repeat(43), other = 'owl_' + 'y'.repeat(43)
 const app = (id, token) => ({ id, kind: 'local', name: id, token: createHash('sha256').update(token).digest('hex'), paused: false, rights: { commands: 'no', folders: [], most: 100000, web: false }, since: new Date(), used: { day: '', count: 0 } })
 put(join(home, 'state.json'), JSON.stringify({ ais, apps: [app('chat', token), app('other', other)], paths: (process.env.ANYOWL_TEST_PATH ?? process.env.PATH).split(delimiter), order: [], paused: false }))
-const env = { ...process.env, ANYOWL_HOME: home, ANYOWL_NO_BROWSER: '1' }
+const env = { ...process.env, ANYOWL_HOME: home, ANYOWL_NO_BROWSER: '1', ANYOWL_NO_SAMPLES: '1' }
 const owl = spawn(exe, ['run'], { env, stdio: ['ignore', 'inherit', 'inherit'] })
 let base
 for (let i = 0; !base; i++) { if (i > 100) throw new Error('it does not start'); await wait(100); try { base = `http://127.0.0.1:${JSON.parse(readFileSync(join(home, 'daemon.json'))).port}` } catch {} }
