@@ -508,6 +508,17 @@ func (s *Server) rightsFrom(in keep.Rights, kind string) (keep.Rights, string) {
 	if kind != keep.Local {
 		in.Folders = nil
 	}
+	seen := map[string]bool{}
+	in.AIs = slices.DeleteFunc(in.AIs, func(id string) bool {
+		if seen[id] || len(s.d.Shelf.Specs(id)) == 0 {
+			return true
+		}
+		seen[id] = true
+		return false
+	})
+	if !in.Choose {
+		in.AIs = nil
+	}
 	return in, ""
 }
 
@@ -687,7 +698,7 @@ func (s *Server) changeApp(w http.ResponseWriter, r *http.Request) {
 
 // less tells whether the new rights take anything away.
 func less(now, was keep.Rights) bool {
-	if was.Web && !now.Web || slices.Index(keep.Commands, now.Commands) < slices.Index(keep.Commands, was.Commands) {
+	if was.Web && !now.Web || was.Choose && !now.Choose || slices.Index(keep.Commands, now.Commands) < slices.Index(keep.Commands, was.Commands) {
 		return true
 	}
 	for _, f := range was.Folders {
