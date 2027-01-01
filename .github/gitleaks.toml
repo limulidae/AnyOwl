@@ -5,3 +5,8 @@ useDefault = true
 description = "The example that stands in the WebSocket standard, RFC 6455. It opens nothing."
 regexTarget = "secret"
 regexes = ['''^dGhlIHNhbXBsZSBub25jZQ==$''']
+
+[[allowlists]]
+description = "Made-up secrets in the debug log tests, there to prove they are hidden. They open nothing."
+regexTarget = "secret"
+regexes = ['''abcdefgh12345678''', '''ABCD2345''', '''xyz-abcdefgh''']

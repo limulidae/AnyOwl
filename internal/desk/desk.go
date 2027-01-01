@@ -1127,7 +1127,6 @@ func (d *Desk) ask(r *Run, a keep.App, id, folder string, talk *keep.Talk) (ai.R
 		r.add(Event{Type: "start", AI: id, Model: model, ModelName: d.Shelf.State(id).CalledBy(spec, model), Name: d.Shelf.told(id)})
 		d.Changed()
 	}
-	begin(model) // The app hears at once which AI and model took it, even while the program is still starting.
 	got, bad := d.Shelf.drivers[spec.Speaks].Run(r.ctx, d.Shelf.Specs(id), d.Shelf.set(id), job, ai.Hooks{
 		Began: begin,
 		Said: func(w string) {
