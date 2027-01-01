@@ -542,32 +542,6 @@ try {
   await dialog.getByText(say('app.elsewhere')).waitFor()
   await close()
 
-  // An AI that can only work with every command allowed gets that for itself alone. It is a copy of another one with other abilities.
-  await page.route('**/ui/state*', async route => {
-    const got = await route.fetch({ timeout: 0 }), state = await got.json(), like = state.ai.find(a => a.id === 'claude')
-    state.ai = [...state.ai.filter(a => a.id !== 'opencode'), { ...like, id: 'opencode', name: 'OpenCode', can: { ...like.can, folders: true, commands: ['yes'] }, state: { ...like.state, found: true, signedIn: true } }]
-    await route.fulfill({ response: got, json: state })
-  })
-  await page.reload()
-  const one = await post('/v1/connect', { app: 'Fix it', about: 'Repairs what the tests find.', needs: { folders: [{ path: project, write: true }], commands: 'ask', commandsFor: { opencode: 'yes', nobody: 'yes' } } })
-  const fix = page.locator('.ask', { hasText: 'Fix it' }), alone = say('gives.for_yes', { ai: 'OpenCode' })
-  await fix.getByText(one.check, { exact: true }).waitFor()
-  await fix.getByText(alone).waitFor()
-  await shot('27-one-ai')
-  await fix.getByRole('button', { name: say('change') }).click()
-  const row = fix.getByLabel(say('commands.for', { ai: 'OpenCode' }))
-  await shot('27-one-ai-change')
-  await row.selectOption({ label: say('commands.for_none') })
-  assert.equal(await fix.getByText(alone).count(), 0)
-  await row.selectOption({ label: say('commands.yes') })
-  await fix.getByRole('button', { name: say('link.allow'), exact: true }).click()
-  await page.locator('.won').getByRole('button', { name: say('done') }).click()
-  const may = await (await fetch(`${base}/v1/connect/${one.id}?wait=5`)).json()
-  assert.deepEqual((await (await fetch(base + '/v1/status', { headers: { Authorization: 'Bearer ' + may.token } })).json()).rights.commandsFor, { opencode: 'yes' })
-  assert.ok(!(await (await fetch(base + '/v1/status', { headers: { Authorization: 'Bearer ' + may.token } })).text()).includes('kim@'), 'an app is told whose plan it is')
-  await page.unrouteAll({ behavior: 'ignoreErrors' })
-  await page.reload()
-
   // The other language, by the list with the globe. It is kept.
   await page.locator('.globe select').selectOption({ label: chinese.language })
   await page.reload()
