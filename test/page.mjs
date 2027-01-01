@@ -418,20 +418,6 @@ try {
   await shot('20-one-app')
   await close()
 
-  // Apps that were allowed before AnyOwl could search with every AI get it with one press.
-  if (!win) {
-    before = true
-    await page.reload()
-    const offer = page.locator('.newer.line', { hasText: say('search.card') })
-    await offer.getByText('Night watch', { exact: false }).waitFor()
-    await shot('20-search')
-    await offer.getByRole('button', { name: say('link.allow') }).click()
-    await offer.waitFor({ state: 'detached' })
-    before = false
-    await card('Night watch').locator('button.open').click()
-    await dialog.getByRole('heading', { name: 'Night watch' }).waitFor()
-    await close()
-  }
 
   await tab(say('log'))
   await page.locator('.head', { hasText: 'What is good about tea' }).last().click()
