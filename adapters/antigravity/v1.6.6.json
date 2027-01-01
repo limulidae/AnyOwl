@@ -22,7 +22,7 @@
     "from": "1.6.6",
     "tested": ["1.6.6"],
     "check": [
-      { "run": ["--help"], "has": ["--agent", "--conversation", "--dangerously-skip-permissions", "--disable-slash-commands", "--no-server", "--output-format", "--settings"] },
+      { "run": ["--help"], "has": ["--agent", "--conversation", "--dangerously-skip-permissions", "--no-server", "--output-format", "--settings"] },
       { "run": ["conversations", "clean", "--help"], "has": ["--yes"] }
     ]
   },
@@ -44,13 +44,7 @@
   "mentions": true,
   "models": { "args": ["models"], "efforts": true, "line": "^(?P<id>[a-z0-9][\\w.:-]*)\\t+(?P<name>.*\\S)", "each": "", "id": "id", "title": "name" },
   "lists": {
-    "search": [{ "if": "web", "add": ["search_web"] }],
-    "tools": [
-      { "if": "web", "add": ["search_web"] },
-      { "if": "folder", "add": ["read_file", "list_dir", "find_by_name", "grep_search"] },
-      { "if": "folder write", "add": ["write_file", "edit_file", "multi_replace_file_content", "sed_file", "notebook_edit"] },
-      { "if": "folder commands", "add": ["run_command", "send_command_input"] }
-    ]
+    "search": [{ "if": "web", "add": ["search_web"] }]
   },
   "files": {
     "agent.md": {
@@ -70,11 +64,11 @@
         "useG1Credits": false
       }
     },
-    "write.json": { "if": "folder write", "json": { "disableSlashCommands": true, "useG1Credits": false } },
+    "write.json": { "if": "folder write", "json": { "useG1Credits": false } },
     "look.json": { "if": "folder !write", "json": { "permissions": { "deny": ["write_file(*)"] }, "disableSlashCommands": true, "useG1Credits": false } }
   },
   "args": [
-    { "add": ["--no-server", "--output-format", "stream-json", "--disable-slash-commands"] },
+    { "add": ["--no-server", "--output-format", "stream-json"] },
     { "if": "!folder", "add": ["--agent", "anyowl", "--settings", "{{file_settings}}"] },
     { "if": "folder write", "add": ["--dangerously-skip-permissions", "--settings", "{{file_write}}"] },
     { "if": "folder !write", "add": ["--dangerously-skip-permissions", "--settings", "{{file_look}}"] },
