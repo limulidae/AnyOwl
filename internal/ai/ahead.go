@@ -54,7 +54,7 @@ func (c *CLI) Ready(specs []Spec, set Set, job Job, clean func()) {
 		clean()
 		return
 	}
-	h := c.hold(context.Background(), specs, set, all[0])
+	h := c.chosen(context.Background(), specs, set, all)
 	r := c.new(h, job)
 	if h.trouble != nil || h.spec.Ahead == nil || r.able() != nil {
 		clean()
