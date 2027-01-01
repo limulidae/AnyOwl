@@ -37,8 +37,15 @@ type Logger struct {
 	closed bool
 }
 
-// Open makes ready in dir, which is there already. Nothing is written until the first line.
-func Open(dir string) *Logger { return &Logger{dir: dir, most: Most, files: Files} }
+// Open makes ready in dir, which is there already, starting from an empty record: what is copied out is
+// always this run's, never an older one's. Nothing is written until the first line.
+func Open(dir string) *Logger {
+	l := &Logger{dir: dir, most: Most, files: Files}
+	for i := 0; i < l.files; i++ {
+		_ = os.Remove(l.name(i))
+	}
+	return l
+}
 
 // Path is where the newest part of the record is.
 func (l *Logger) Path() string {
