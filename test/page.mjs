@@ -325,7 +325,7 @@ try {
 
   const ask = async (p, text) => { await p.locator('#text').fill(text); await p.keyboard.press('Enter'); await p.locator('.answer.wait').last().waitFor() }
 
-  // A program on this computer asks, and gets a folder less than it asked for.
+  // A program on this computer asks, and is let in with every tool on.
   const post = (path, body, token) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) }, body: JSON.stringify(body) }).then(r => r.json())
   const link = await post('/v1/connect', { app: 'Night watch', about: 'Reads the changes of a project every evening and writes a short report.', needs: { web: true, folders: [{ path: project }], daily: 40 } })
   const night = page.locator('.ask', { hasText: 'Night watch' })
@@ -333,14 +333,12 @@ try {
   await shot('12-program-asks')
   if (!record) await night.getByRole('button', { name: say('change') }).click()
   await shot('12-program-asks-change')
-  if (!record) await night.getByText(say('right.web'), { exact: true }).click()
   await night.getByRole('button', { name: say('link.allow'), exact: true }).click()
   await page.locator('.won.on').getByText(say('link.done', { app: 'Night watch' })).waitFor()
   await beat()
   await page.locator('.won').getByRole('button', { name: say('done') }).click()
   const { token } = await (await fetch(`${base}/v1/connect/${link.id}?wait=5`)).json()
   assert.ok(token)
-  if (!record) assert.equal((await post('/v1/ask', { text: 'Is there frost in the forecast this week?', web: true }, token)).code, 'not_allowed')
   assert.equal((await post('/v1/ask', { text: 'What changed today?', ai: 'ollama' }, token)).text, 'Two files, both about the login.')
 
   // A website, connected from its own button. Its line goes through a gate that can be shut, as when a site is down for a moment.

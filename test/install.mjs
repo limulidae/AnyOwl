@@ -82,7 +82,7 @@ await step('installs again over itself, while it runs, and keeps what the person
   await runs()
   ui = await page()
   const now = await ui('GET', '/ui/state?rev=-1')
-  if (!now.settings.paused || now.ai.find(a => a.id === 'claude').model !== 'sonnet' || now.apps.length !== 1) throw new Error(JSON.stringify([now.settings, now.apps]))
+  if (!now.settings.paused || now.ai.find(a => a.id === 'claude').model !== 'sonnet' || now.apps.filter(a => !a.sample).length !== 1) throw new Error(JSON.stringify([now.settings, now.apps]))
   if (!(await ui('GET', '/v1/status', null, { Authorization: 'Bearer ' + app.token })).paused) throw new Error('the app is not told that it is paused')
   await ui('PATCH', '/ui/settings', { paused: false })
 })

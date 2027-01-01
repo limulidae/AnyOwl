@@ -227,7 +227,7 @@ if (win || mac) { // The owl beside the clock came along, and the old one did no
   ok('shows one owl, that of the new one')
 }
 ok(`is updated by one press, in ${Math.round((Date.now() - began) / 1000)} s, and says that ${next} runs`)
-assert.deepEqual([now.settings.moveOn, now.settings.noWords, now.ai.find(a => a.id === 'claude').model, now.apps.map(a => a.name)], [true, true, 'sonnet', ['Notes']])
+assert.deepEqual([now.settings.moveOn, now.settings.noWords, now.ai.find(a => a.id === 'claude').model, now.apps.filter(a => !a.sample).map(a => a.name)], [true, true, 'sonnet', ['Notes']])
 await until('the AI is ready again', async () => (await state()).ai.find(a => a.id === 'ollama').ready)
 assert.equal((await ask('POST', '/v1/ask', { text: 'How long does it take?', ai: 'ollama' }, its)).text, 'Six seconds.')
 ok('keeps the settings and the app, which gets its next answer with the key that it had, and the page stays signed in')
