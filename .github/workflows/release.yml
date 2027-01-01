@@ -122,6 +122,7 @@ jobs:
             dist/*.deb
             dist/*.rpm
             dist/*.pkg.tar.zst
+            dist/*.pkg.tar.zst.sig
             dist/anyowl-*.db
             dist/anyowl-*.db.sig
             dist/anyowl.asc
