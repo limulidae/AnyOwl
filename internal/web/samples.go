@@ -83,6 +83,13 @@ func (s *Server) Samples(ctx context.Context) {
 	if os.Getenv("ANYOWL_NO_SAMPLES") != "" {
 		return
 	}
+	for _, name := range s.wantedSamples() {
+		for _, a := range s.k.Apps() {
+			if a.Kind == keep.Local && a.Name == name {
+				s.linkSample(name) // One linked before it could choose is given the choice.
+			}
+		}
+	}
 	go func() {
 		// GitHub may answer no more questions for a while. Trying again later costs nothing and asks nobody.
 		for _, wait := range []time.Duration{0, 20 * time.Second, time.Minute, 3 * time.Minute, 10 * time.Minute} {
@@ -212,11 +219,15 @@ func (s *Server) sampleViews() []Sample {
 	return out
 }
 
-// linkSample links a sample app before it is first opened, with the least it needs, and leaves its token where the app itself
-// keeps it. One that is linked already, or that has a token of its own from before, is left as it is.
+// linkSample links a sample app before it is first opened, and leaves its token where the app itself keeps it. It may choose
+// the AI and model for each question: its page has the choice on it. One that is linked already is given that choice if it
+// has not got it yet; one that has a token of its own from before is left as it is.
 func (s *Server) linkSample(name string) {
 	for _, a := range s.k.Apps() {
 		if a.Kind == keep.Local && a.Name == name {
+			if !a.Rights.Choose {
+				_ = s.k.Change(a.ID, func(a *keep.App) { a.Rights.Choose = true })
+			}
 			return
 		}
 	}
@@ -234,7 +245,7 @@ func (s *Server) linkSample(name string) {
 		}
 	}
 	a, token, err := s.k.Add(keep.App{About: about, Kind: keep.Local, Name: name,
-		Rights: keep.Rights{Commands: keep.CommandsEither, Folders: []keep.Folder{}, Most: sampleDaily, Web: true}})
+		Rights: keep.Rights{Choose: true, Commands: keep.CommandsEither, Folders: []keep.Folder{}, Most: sampleDaily, Web: true}})
 	if err != nil {
 		return
 	}
