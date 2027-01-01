@@ -29,6 +29,9 @@ type Spec struct {
 	Official string `json:"official"`
 	Terms    Terms  `json:"terms"`
 	Can      Can    `json:"can"`
+	// Efforts are the reasoning efforts this AI itself offers, in its own order, as its program or its owner names
+	// them. Empty where it has no such setting that AnyOwl knows of: no effort is offered for it then.
+	Efforts []string `json:"efforts,omitempty"`
 	// Direct is for an owner whose rules allow questions and forbid passing a program on as a model for others. Then it is asked only where a
 	// question comes to it as a question: never through the door in OpenAI's format, and never in the place of another AI.
 	Direct bool `json:"direct,omitempty"`
@@ -351,6 +354,9 @@ var ToolKinds = []string{KindWeb, KindRead, KindFile, KindCommand, KindBrowser, 
 // The meanings a Rule can have.
 var meanings = []string{"ask", "asks", "delta", "done", "fail", "model", "result", "session", "sums", "text", "tool", "tools", "unknown", "used"}
 
+// EffortLevels is every effort any AI is known to offer, weakest first. Each adapter names the ones its own AI has.
+var EffortLevels = []string{"none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra", "persistent"}
+
 var (
 	idShape    = regexp.MustCompile(`^[a-z][a-z0-9-]{1,30}$`)
 	conditions = []string{"ask", "box", "commands", "connected", "continue", "effort", "folder", "images", "instruction", "keep", "listed", "long", "mac", "model", "only", "schema", "web", "windows", "write", "yes"}
@@ -368,6 +374,11 @@ func (s Spec) Valid() error {
 	}
 	if !slices.Contains([]string{"subscription", "key", "local"}, s.Way) {
 		no("way %q must be subscription, key or local", s.Way)
+	}
+	for _, e := range s.Efforts {
+		if !slices.Contains(EffortLevels, e) {
+			no("efforts: %q is not an effort AnyOwl knows", e)
+		}
 	}
 	if s.Manage != "" && !strings.HasPrefix(s.Manage, "https://") {
 		no("manage must be an https address")
