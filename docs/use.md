@@ -34,7 +34,9 @@ Press **Test** to see that it answers. If the AI needs an update, press **Update
 
 ## Add an app
 
-There are four ways, one for each kind of app. The picture shows them all; the words under it say the same, with the parts to watch.
+Two sample apps come with AnyOwl, so that there is something to try at once: **Small talk**, a small chat with your own AI, and **Sum up**, which tells you in a few sentences what a text file says. At the first start AnyOwl downloads them from [their repository on GitHub](https://github.com/limulidae/anyowl-sample-apps) and connects them with the least they need: questions and answers, and a limit of questions a day. Open one from its card. You can pause or remove a sample app like any other app, and one you remove does not come back. If GitHub cannot be reached at the first start, its card says so and offers to try again. (In the Microsoft Store version they do not come, because the Store does not let AnyOwl install apps of others.)
+
+For your own apps there are four ways, one for each kind of app. The picture shows them all; the words under it say the same, with the parts to watch.
 
 <p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/add-dark.svg">
