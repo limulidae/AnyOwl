@@ -415,3 +415,36 @@ func TestAppChooses(t *testing.T) {
 		t.Error("the person's choice did not come first", ids, code)
 	}
 }
+
+// A start is said when the question is handed to the AI, before any word comes back: some programs never
+// say their model, and a question with no first event looks lost on every door, the phone included.
+func TestStartIsSaidAtOnce(t *testing.T) {
+	k, err := keep.Open(filepath.Join(t.TempDir(), "keep"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer k.Close()
+	model := httptest.NewServer(&standin.Server{})
+	defer model.Close()
+	all, _ := ai.Load(adapters.Files)
+	d := New(k, map[string][]ai.Spec{"ollama": all["ollama"]})
+	defer d.Halt()
+	_ = k.SetAI("ollama", keep.AI{Address: model.URL + "/v1"})
+	a, _, err := k.Add(keep.App{Kind: keep.Phone, Name: "Phone", Rights: keep.Rights{Most: 10}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, bad := d.Ask(a, Question{Text: "<<wait 3>> <<say hello>>", AI: "ollama"})
+	if bad != nil {
+		t.Fatal(bad)
+	}
+	ctx, end := context.WithTimeout(context.Background(), time.Second)
+	defer end()
+	got := r.After(ctx, 0)
+	if len(got) == 0 || got[0].Type != "start" || got[0].AI != "ollama" {
+		t.Fatal("no start event at once", got)
+	}
+	if e, _ := r.Wait(context.Background()); e.Type != "done" {
+		t.Error(e)
+	}
+}
