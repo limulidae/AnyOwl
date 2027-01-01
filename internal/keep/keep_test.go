@@ -84,3 +84,32 @@ func TestShades(t *testing.T) {
 		t.Errorf("%d and %d", a.Shade, b.Shade)
 	}
 }
+
+// The sample apps are for a first start. A folder that was here before them gets none, and one that was decided stays decided.
+func TestSamplesOnlyAtAFirstStart(t *testing.T) {
+	dir := t.TempDir()
+	k := open(t, dir)
+	if k.Settings().Samples != nil {
+		t.Fatal("a fresh folder has decided already")
+	}
+	n := k.Settings()
+	n.Samples = []string{"Small talk"}
+	if err := k.Set(n); err != nil {
+		t.Fatal(err)
+	}
+	k.Close()
+	k = open(t, dir)
+	if got := k.Settings().Samples; len(got) != 1 || got[0] != "Small talk" {
+		t.Fatalf("samples = %v, want what was decided", got)
+	}
+	k.Close()
+
+	old := t.TempDir()
+	if err := os.WriteFile(filepath.Join(old, "state.json"), []byte(`{"ais":{},"apps":[]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	k = open(t, old)
+	if got := k.Settings().Samples; got == nil || len(got) != 0 {
+		t.Fatalf("samples = %v, want none for one that was here before", got)
+	}
+}
