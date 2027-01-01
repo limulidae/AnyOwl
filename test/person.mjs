@@ -57,7 +57,7 @@ for (const f of found) {
 // AnyOwl with these first on PATH, as in a terminal of Visual Studio Code.
 const exe = join(temp, 'anyowl.exe')
 execFileSync('go', ['build', '-o', exe, '.'], { stdio: 'inherit' })
-const own = { ...process.env, ANYOWL_HOME: join(temp, 'home'), ANYOWL_NO_BROWSER: '1' }
+const own = { ...process.env, ANYOWL_HOME: join(temp, 'home'), ANYOWL_NO_BROWSER: '1', ANYOWL_NO_SAMPLES: '1' }
 const name_ = Object.keys(own).find(k => k.toUpperCase() === 'PATH')
 own[name_] = [...new Set(found.map(dirname)), own[name_]].join(delimiter)
 async function copilot() {
