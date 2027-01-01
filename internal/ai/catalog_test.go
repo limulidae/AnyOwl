@@ -58,7 +58,9 @@ func TestCatalog(t *testing.T) {
 		}))
 		st := OpenAI().Look(context.Background(), all[one.ai], Set{Address: srv.URL + "/v1"})
 		srv.Close()
-		if !slices.Equal(st.Models, one.models) || st.SignedIn != (len(one.models) > 0) || !st.Found {
+		if !slices.EqualFunc(st.Models, one.models, func(a, b Model) bool {
+			return a.ID == b.ID && a.Name == b.Name && a.Size == b.Size && a.Usual == b.Usual && a.Use == b.Use && slices.Equal(a.Efforts, b.Efforts)
+		}) || st.SignedIn != (len(one.models) > 0) || !st.Found {
 			t.Errorf("%s:\n%+v\nnot\n%+v (%v)", name, st.Models, one.models, st.SignedIn)
 		}
 	}
