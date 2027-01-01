@@ -21,7 +21,7 @@
     "from": "0.180.0",
     "tested": ["0.180.0"],
     "check": [
-      { "run": ["exec", "--help"], "has": ["--json", "--ignore-user-config", "--ignore-rules", "--no-subagents", "--web-search", "--ephemeral", "--sandbox", "--skip-git-repo-check", "resume"] },
+      { "run": ["exec", "--help"], "has": ["--json", "--web-search", "--ephemeral", "--sandbox", "--skip-git-repo-check", "resume"] },
       { "run": ["features", "list"], "has": ["shell_tool", "unified_exec"] }
     ],
     "box": { "mac": {}, "linux": {}, "windows": { "reads": true } }
@@ -86,7 +86,6 @@
     "must": ["shell_tool"],
     "flag": "--disable",
     "off": [
-      { "add": ["apps", "auth_elicitation", "browser_use", "browser_use_external", "browser_use_full_cdp_access", "computer_use", "enable_fanout", "hooks", "in_app_browser", "memories", "multi_agent", "multi_agent_v2", "plugins", "remote_plugin", "request_permissions_tool", "skill_mcp_dependency_install", "tool_suggest"] },
       { "if": "!folder", "add": ["code_mode", "code_mode_host", "goals", "image_generation", "js_repl", "model_catalog_in_context", "model_catalog_lookup", "shell_snapshot", "shell_tool", "sleep_tool", "unified_exec", "view_image", "workspace_dependencies"] }
     ]
   },
@@ -95,24 +94,18 @@
     "instruction.txt": { "if": "long", "text": "{{instruction}}" }
   },
   "args": [
-    { "add": ["exec", "--json", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check", "-c", "approval_policy=\"never\"", "{{switches}}"] },
-    { "add": ["-c", "skills.include_instructions=false"] },
+    { "add": ["exec", "--json", "--skip-git-repo-check", "-c", "approval_policy=\"never\"", "{{switches}}"] },
     { "if": "!folder", "add": ["-c", "include_environment_context=false", "-c", "project_doc_max_bytes=0"] },
-    { "if": "!continue", "add": ["--no-subagents"] },
-    { "if": "continue", "add": ["-c", "agents.enabled=false"] },
     { "if": "web", "add": ["--web-search", "live"] },
     { "if": "!web", "add": ["--web-search", "disabled"] },
     { "if": "!folder", "add": ["--sandbox", "read-only"] },
     { "if": "folder !yes !windows", "add": ["-c", "default_permissions=\"anyowl\""] },
     { "if": "folder !yes !windows !write", "add": ["-c", "permissions.anyowl={filesystem={\":minimal\"=\"read\",{{programToml}}=\"read\",\":workspace_roots\"={\".\"=\"read\",{{keysTogether}}}},network={enabled=false}}"] },
     { "if": "folder !yes !windows write", "add": ["-c", "permissions.anyowl={filesystem={\":minimal\"=\"read\",{{programToml}}=\"read\",\":workspace_roots\"={\".\"=\"write\",\".git\"=\"read\",\".codex\"=\"read\",\".agents\"=\"read\",{{keysTogether}}}},network={enabled=false}}"] },
-    { "if": "folder !write yes", "add": ["--sandbox", "read-only"] },
+    { "if": "folder yes", "add": ["--sandbox", "danger-full-access"] },
     { "if": "folder !write !yes windows", "add": ["--sandbox", "read-only"] },
-    { "if": "folder write yes", "add": ["--sandbox", "workspace-write"] },
     { "if": "folder write !yes windows", "add": ["--sandbox", "workspace-write"] },
-    { "if": "folder write", "add": ["-c", "sandbox_workspace_write.exclude_slash_tmp=true", "-c", "sandbox_workspace_write.exclude_tmpdir_env_var=true"] },
-    { "if": "folder windows", "add": ["-c", "windows.sandbox=\"unelevated\""] },
-    { "if": "folder write yes", "add": ["-c", "sandbox_workspace_write.network_access=true"] },
+    { "if": "folder write !yes", "add": ["-c", "sandbox_workspace_write.exclude_slash_tmp=true", "-c", "sandbox_workspace_write.exclude_tmpdir_env_var=true"] },
     { "if": "!keep", "add": ["--ephemeral"] },
     { "if": "model", "add": ["--model", "{{model}}"] },
     { "if": "effort", "add": ["--effort", "{{effort}}"] },
