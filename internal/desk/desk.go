@@ -150,6 +150,9 @@ type Run struct {
 	spent    time.Duration
 	wishes   int
 	writing  bool // The first words of the answer are there.
+	firstAt  time.Time
+	textN    int
+	textB    int64
 }
 
 // Desk is where everything meets.
@@ -242,6 +245,7 @@ func key(app, id string) string { return app + " " + id }
 // Ask takes a question. The same id asked again is the same question: it is answered once, however often the line breaks.
 func (d *Desk) Ask(a keep.App, q Question) (*Run, *Event) {
 	no := func(code, said string) (*Run, *Event) {
+		d.k.Debug().Log("ask_refused", "app", a.ID, "id", q.ID, "code", code, "text_bytes", len(q.Text))
 		e := Say(code, said)
 		e.ID = q.ID
 		return nil, &e
@@ -259,6 +263,7 @@ func (d *Desk) Ask(a keep.App, q Question) (*Run, *Event) {
 	defer d.mu.Unlock()
 	d.sweep()
 	if r := d.runs[key(a.ID, q.ID)]; r != nil {
+		d.k.Debug().Log("ask_again", "app", a.ID, "id", q.ID, "seen", q.Seen)
 		return r, nil
 	}
 	if d.halted {
@@ -275,6 +280,9 @@ func (d *Desk) Ask(a keep.App, q Question) (*Run, *Event) {
 	if mine >= waiting {
 		return no(Busy, "")
 	}
+	d.k.Debug().Log("ask_received", "app", a.ID, "app_name", a.Name, "kind", a.Kind, "id", q.ID,
+		"ai", q.AI, "model", q.Model, "effort", q.Effort, "text_bytes", len(q.Text), "system_bytes", len(q.System),
+		"images", len(q.Images), "minutes", q.Minutes, "folder", q.Folder, "remember", q.Remember, "after", q.After != "")
 	ctx, cancel := context.WithCancel(context.Background())
 	r := &Run{App: a, At: time.Now(), Q: q, cancel: cancel, ctx: ctx, more: make(chan struct{})}
 	d.runs[key(a.ID, q.ID)] = r
@@ -776,6 +784,14 @@ func (d *Desk) answer(r *Run) {
 	last := d.run(r)
 	last.Ms = time.Since(r.At).Milliseconds()
 	r.mu.Lock()
+	firstMs, textN, textB, aiID, model := int64(-1), r.textN, r.textB, r.ai, r.model
+	if !r.firstAt.IsZero() {
+		firstMs = r.firstAt.Sub(r.At).Milliseconds()
+	}
+	r.mu.Unlock()
+	d.k.Debug().Log("ask_done", "app", r.App.ID, "id", r.Q.ID, "ai", aiID, "model", model, "code", last.Code,
+		"ms", last.Ms, "first_text_ms", firstMs, "text_events", textN, "text_bytes", textB, "answer_bytes", len(last.Text))
+	r.mu.Lock()
 	last.Did = slices.Clone(r.did)
 	line := keep.Done{App: r.App.ID, At: r.At, AI: r.ai, Code: last.Code, Did: last.Did, Folder: r.Q.Folder, ID: r.Q.ID, Model: r.model, Ms: last.Ms, Name: r.App.Name, Title: r.title()}
 	if last.Used != nil {
@@ -893,6 +909,7 @@ func (d *Desk) run(r *Run) Event {
 					r.mu.Lock()
 					late = true
 					r.mu.Unlock()
+					d.k.Debug().Log("ask_timeout", "app", r.App.ID, "id", r.Q.ID, "minutes", minutes)
 					r.cancel()
 					return
 				}
@@ -925,6 +942,7 @@ func (d *Desk) run(r *Run) Event {
 		if bad == nil || bad.Code != ai.Limit || began || i == len(ids)-1 {
 			break
 		}
+		d.k.Debug().Log("ask_moving", "app", r.App.ID, "id", r.Q.ID, "from", id, "to", ids[i+1], "code", bad.Code)
 		r.add(Event{Type: "moving", AI: ids[i+1], Name: d.Shelf.told(ids[i+1]), Said: bad.Words})
 	}
 	took := keep.Took{Day: day, In: got.Used.In, Out: got.Used.Out, Cached: got.Used.Cached}
@@ -1059,7 +1077,7 @@ func (d *Desk) job(a keep.App, q Question, id, folder string, talk *keep.Talk) (
 		work, web = "", spec.Can.Web
 	}
 	job := ai.Job{
-		App: a.ID, Commands: keep.CommandsYes, Connected: true, Effort: effort, Folder: work, Images: q.Images,
+		App: a.ID, ID: q.ID, AI: id, Commands: keep.CommandsYes, Connected: true, Effort: effort, Folder: work, Images: q.Images,
 		Keep: q.Remember || talk != nil, Model: model, Only: q.Only && q.Model != "",
 		Room: empty, Schema: string(q.Schema), Scratch: scratch, System: q.System, Text: q.Text, Web: web, Write: true,
 	}
@@ -1102,12 +1120,14 @@ func (d *Desk) ask(r *Run, a keep.App, id, folder string, talk *keep.Talk) (ai.R
 			return
 		}
 		began = true
+		d.k.Debug().Log("ask_start", "app", a.ID, "id", q.ID, "ai", id, "model", model, "effort", job.Effort, "ms", time.Since(r.At).Milliseconds())
 		r.mu.Lock()
 		r.model = model
 		r.mu.Unlock()
 		r.add(Event{Type: "start", AI: id, Model: model, ModelName: d.Shelf.State(id).CalledBy(spec, model), Name: d.Shelf.told(id)})
 		d.Changed()
 	}
+	begin(model) // The app hears at once which AI and model took it, even while the program is still starting.
 	got, bad := d.Shelf.drivers[spec.Speaks].Run(r.ctx, d.Shelf.Specs(id), d.Shelf.set(id), job, ai.Hooks{
 		Began: begin,
 		Said: func(w string) {
@@ -1115,6 +1135,10 @@ func (d *Desk) ask(r *Run, a keep.App, id, folder string, talk *keep.Talk) (ai.R
 			r.mu.Lock()
 			first := !r.writing
 			r.writing = true
+			if r.firstAt.IsZero() {
+				r.firstAt = time.Now()
+			}
+			r.textN, r.textB = r.textN+1, r.textB+int64(len(w))
 			r.mu.Unlock()
 			r.add(Event{Type: "text", Text: w})
 			if first {
