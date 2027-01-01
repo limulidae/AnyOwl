@@ -444,6 +444,15 @@ func (s *Server) status(w http.ResponseWriter, _ *http.Request, a keep.App) {
 			usual = b.ID
 		}
 	}
+	choose := []string{}
+	for _, b := range ais {
+		if b.Choose {
+			choose = append(choose, b.ID)
+		}
+	}
+	// Noted every time, even when nothing changed: an app that asks again and again and still sees the old list
+	// leaves no trace otherwise, and "did it ask, and what was it told" is the whole question.
+	s.k.Debug().Log("status", "via", "http", "app", a.ID, "app_name", a.Name, "ais", len(ais), "choose", strings.Join(choose, ","), "ready", ready, "paused", paused, "default", usual)
 	give(w, 200, map[string]any{"app": a.Name, "ready": ready, "paused": paused, "left": max(0, a.Rights.Most-a.UsedToday()), "rights": rights(a.Rights), "ai": ais, "default": map[string]any{"ai": usual, "model": a.Model}})
 }
 
