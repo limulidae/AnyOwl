@@ -165,6 +165,7 @@ type Done struct {
 	In     int64     `json:"in,omitempty"`     // The tokens it took, where the AI says.
 	Cached int64     `json:"cached,omitempty"` // Those among In that came from the AI's cache.
 	Model  string    `json:"model,omitempty"`
+	Effort string    `json:"effort,omitempty"` // How hard it thought, where one was chosen.
 	Ms     int64     `json:"ms"`
 	Out    int64     `json:"out,omitempty"`
 	Name   string    `json:"name"`

@@ -99,6 +99,8 @@ function mend(d) {
 // desired is what an app was refused, as far as it is one of the few things that can be allowed.
 const desired = said => { const w = Object.entries({ web: 'web', commands: 'commands', 'changing files': 'write', folder: 'read' }).find(([k]) => String(said).startsWith(k)); return w ? ': ' + t('desired.' + w[1]) : '' }
 
+const effortName = e => (text('effort.' + e) || e).split(' — ')[0]
+
 function logRow(d) {
   const id = d.app + d.id + d.at, on = unfolded.has(id)
   return h('li', { class: 'row' + (on ? ' on' : ''), key: id },
@@ -112,7 +114,7 @@ function logRow(d) {
       d.answer && [h('h3', {}, t('log.answered')), h('pre', {}, d.answer)],
       d.code && d.code !== 'stopped' && h('div', { class: 'careful' }, h('span', {}, failed(d.code), d.code === 'not_allowed' && desired(d.said)), mend(d)),
       !d.text && !d.answer && !d.code && h('p', { class: 'note' }, t('log.no_words')),
-      h('p', { class: 'note' }, [d.ai && nameOf(d.ai), d.ms > 99 && took(d.ms), (d.in || d.out) && t('usage.tokens', { n: number(newTokens(d)) }), d.code !== 'not_allowed' && d.said].filter(Boolean).join(' · '))))
+      h('p', { class: 'note' }, [d.ai && nameOf(d.ai), d.model && modelName(S.ai.find(a => a.id === d.ai) || { state: { models: [] } }, d.model), d.effort && t('log.effort', { effort: effortName(d.effort) }), d.ms > 99 && took(d.ms), (d.in || d.out) && t('usage.tokens', { n: number(newTokens(d)) }), d.code !== 'not_allowed' && d.said].filter(Boolean).join(' · '))))
 }
 
 const log = () => h('div', {},

@@ -278,6 +278,7 @@
     "log.clear_title": "要刪除所有問題和回答嗎？",
     "log.clear_words": "會從這台電腦刪掉。「用量」裡的數字會留著，裡面沒有任何內容。",
     "log.did": "AI 做了什麼",
+    "log.effort": "effort {effort}",
     "log.empty": "還沒有 App 問過問題。",
     "log.no_words": "沒有保留內容。",
     "log.private": "私密的問題",

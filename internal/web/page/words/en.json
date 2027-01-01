@@ -278,6 +278,7 @@
     "log.clear_title": "Delete all questions and answers?",
     "log.clear_words": "They are deleted from this computer. The numbers under Usage stay, without any words.",
     "log.did": "What the AI did",
+    "log.effort": "effort {effort}",
     "log.empty": "No app has asked anything yet.",
     "log.no_words": "The text was not kept.",
     "log.private": "A private question",

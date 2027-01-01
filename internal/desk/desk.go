@@ -143,6 +143,7 @@ type Run struct {
 	ended    time.Time
 	events   []Event
 	model    string
+	effort   string
 	more     chan struct{} // Closed and made anew whenever something happened.
 	mu       sync.Mutex
 	pausedAt time.Time // Set while it waits for the person: their time does not count.
@@ -830,7 +831,7 @@ func (d *Desk) answer(r *Run) {
 		"ms", last.Ms, "first_text_ms", firstMs, "text_events", textN, "text_bytes", textB, "answer_bytes", len(last.Text))
 	r.mu.Lock()
 	last.Did = slices.Clone(r.did)
-	line := keep.Done{App: r.App.ID, At: r.At, AI: r.ai, Code: last.Code, Did: last.Did, Folder: r.Q.Folder, ID: r.Q.ID, Model: r.model, Ms: last.Ms, Name: r.App.Name, Title: r.title()}
+	line := keep.Done{App: r.App.ID, At: r.At, AI: r.ai, Code: last.Code, Did: last.Did, Folder: r.Q.Folder, ID: r.Q.ID, Model: r.model, Effort: r.effort, Ms: last.Ms, Name: r.App.Name, Title: r.title()}
 	if last.Used != nil {
 		line.In, line.Out, line.Cached = last.Used.In, last.Used.Out, last.Used.Cached
 	}
@@ -1157,6 +1158,9 @@ func (d *Desk) ask(r *Run, a keep.App, id, folder string, talk *keep.Talk) (ai.R
 			clean()
 		}()
 	}()
+	r.mu.Lock()
+	r.effort = job.Effort
+	r.mu.Unlock()
 	began := false
 	begin := func(model string) {
 		if began {
