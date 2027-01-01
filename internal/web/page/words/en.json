@@ -606,6 +606,12 @@
     "effort.low": "Low — faster, uses less",
     "effort.medium": "Medium",
     "effort.high": "High — thinks longer, uses more",
+    "effort.none": "None — no thinking",
+    "effort.minimal": "Minimal",
+    "effort.xhigh": "Extra high",
+    "effort.max": "Max — thinks longest, uses most",
+    "effort.ultra": "Ultra",
+    "effort.persistent": "Persistent — keeps working",
     "gives.folders_default": "Work in folders you choose for it, read and change. None is allowed yet.",
     "gives.commands_default": "Run commands in those folders, asking you each time (or staying inside the folder where an AI cannot ask)."
   }
