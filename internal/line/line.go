@@ -577,6 +577,13 @@ func (l *Lines) tell(ctx context.Context, c Wire, id string) {
 			if c.Send(b) != nil {
 				return
 			}
+			choose := []string{}
+			for _, one := range m.AI {
+				if one.Choose {
+					choose = append(choose, one.ID)
+				}
+			}
+			l.k.Debug().Log("status", "via", a.Kind, "app", a.ID, "app_name", a.Name, "ais", len(m.AI), "choose", strings.Join(choose, ","), "ready", m.Ready, "paused", m.Paused)
 			last = string(b)
 		}
 		select {
