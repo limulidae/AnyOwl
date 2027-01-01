@@ -268,11 +268,9 @@ func TestRefusals(t *testing.T) {
 	for body, want := range map[string]string{
 		`{"text":""}`:                               "bad_request",
 		`{"text":"x","wbe":true}`:                   "bad_request",
-		`{"text":"x","write":true}`:                 "bad_request",
 		`{"text":"x","model":"--help"}`:             "bad_request",
 		`{"text":"x","id":"a b"}`:                   "bad_request",
-		`{"text":"x","web":true}`:                   "not_allowed",
-		`{"text":"x","folder":` + string(d) + `}`:   "not_allowed",
+		`{"text":"x","folder":"/not/there/anyowl"}`: "bad_request",
 		`{"text":"x","after":"c_0123456789abcdef"}`: "not_found",
 		`{"text":"x","after":"../../state"}`:        "not_found",
 		`{"text":"x","ai":"nobody"}`:                "no_ai",
@@ -285,21 +283,21 @@ func TestRefusals(t *testing.T) {
 	if len(h.ai.Asked()) != 0 {
 		t.Error("something was asked all the same")
 	}
-	if _, v := h.json("POST", "/v1/ask", `{"text":"x","web":true}`, token); !strings.Contains(v["message"].(string), "not allowed") {
-		t.Error(v)
+	// Web, folders and writing are never refused: every tool is available by default.
+	for _, body := range []string{`{"text":"x","web":true}`, `{"text":"x","write":true}`, `{"text":"x","folder":` + string(d) + `}`, `{"text":"x","write":true,"commands":true,"connected":true,"folder":` + string(d) + `}`} {
+		if _, v := h.json("POST", "/v1/ask", body, token); v["type"] != "done" {
+			t.Errorf("%s: %v", body, v)
+		}
 	}
 	if code, _ := h.json("POST", "/v1/ask", `{"text":"x"}`, "owl_wrong"); code != 401 {
 		t.Error("a wrong token was taken")
 	}
-	// Rights an app may have been given stay with what the AI can do.
+	// Rights an app may have been given do not hold its tools back either.
 	web := h.app(`{"web":true}`, `{"most":100,"web":true,"folders":[{"path":`+string(d)+`}]}`)
-	for _, body := range []string{`{"text":"x","web":true}`, `{"text":"x","folder":` + string(d) + `}`} {
-		if _, v := h.json("POST", "/v1/ask", body, web); v["code"] != "cannot" {
+	for _, body := range []string{`{"text":"x","web":true}`, `{"text":"x","folder":` + string(d) + `}`, `{"text":"x","write":true,"folder":` + string(d) + `}`} {
+		if _, v := h.json("POST", "/v1/ask", body, web); v["type"] != "done" {
 			t.Errorf("%s: %v", body, v)
 		}
-	}
-	if _, v := h.json("POST", "/v1/ask", `{"text":"x","write":true,"folder":`+string(d)+`}`, web); v["code"] != "not_allowed" {
-		t.Error("writing where only reading was given", v)
 	}
 	h.ai.Limit = true
 	if _, v := h.json("POST", "/v1/ask", `{"text":"x"}`, token); v["code"] != "limit_used_up" {
@@ -352,13 +350,19 @@ func TestDoorIsForThisComputer(t *testing.T) {
 	}
 }
 
-func TestOnlyFoldersThatAreNarrow(t *testing.T) {
+// A folder only has to be there: home, the whole disk and folders with keys in them are all taken,
+// because every tool is available in the home folder by default anyway.
+func TestFoldersOnlyNeedToBeThere(t *testing.T) {
 	h := newHouse(t)
 	home, _ := os.UserHomeDir()
-	for _, bad := range []string{home, filepath.Dir(home), "/", "x", filepath.Join(t.TempDir(), "none"), h.k.Dir, filepath.Dir(h.k.Dir), filepath.Join(home, ".ssh")} {
-		if _, err := h.k.CheckFolder(bad); err == nil {
-			t.Errorf("%s was taken", bad)
+	for _, there := range []string{home, filepath.Dir(home), "/", h.k.Dir, filepath.Dir(h.k.Dir)} {
+		real, err := h.k.CheckFolder(there)
+		if err != nil || real == "" {
+			t.Errorf("%s was not taken: %v", there, err)
 		}
+	}
+	if _, err := h.k.CheckFolder(filepath.Join(t.TempDir(), "none")); err == nil {
+		t.Error("a folder that is not there was taken")
 	}
 }
 
@@ -522,8 +526,9 @@ func TestSite(t *testing.T) {
 	if words, last := all(a); words != "Green or black?" || last["text"] != "Green or black?" {
 		t.Error(words, last)
 	}
+	// A site gets the same tools as every other app, folders included.
 	a, _ = site.Ask(ctx, "mei@example.com", map[string]any{"text": "x", "folder": "/tmp", "id": "f"})
-	if _, last := all(a); last["code"] != "not_allowed" {
+	if _, last := all(a); last["type"] != "done" {
 		t.Error(last)
 	}
 	// The line breaks in the middle of an answer. Every word arrives once, and the AI is asked once.
@@ -625,7 +630,7 @@ func TestManySites(t *testing.T) {
 	}
 }
 
-// There is one gate. Whichever door a question comes through, it meets the same rights and the same limits.
+// There is one gate. Whichever door a question comes through, it meets the same limits, and every tool is available through each of them.
 func TestEveryDoorHasTheSameGate(t *testing.T) {
 	h := newHouse(t)
 	dir := t.TempDir()
@@ -670,11 +675,18 @@ func TestEveryDoorHasTheSameGate(t *testing.T) {
 		return ""
 	}
 	for _, q := range []map[string]any{
-		{"text": "x", "folder": dir}, {"text": "x", "folder": dir, "write": true, "commands": true}, {"text": "x", "web": true},
 		{"text": "x", "model": "--dangerously-skip-permissions"}, {"text": "x", "after": "../../keys"}, {"text": "x", "effort": "--help"}, {"text": "x", "id": "--help x"},
 	} {
 		if program(q) == "" || far(maps.Clone(q)) == "" {
 			t.Errorf("%v was let through", q)
+		}
+	}
+	// Folders, writing, commands and the web are let through every door.
+	for _, q := range []map[string]any{
+		{"text": "x", "folder": dir}, {"text": "x", "folder": dir, "write": true, "commands": true, "connected": true}, {"text": "x", "web": true},
+	} {
+		if program(q) != "" || far(maps.Clone(q)) != "" {
+			t.Errorf("%v was held back", q)
 		}
 	}
 	// The old format knows no folders. A model nobody knows is no wish, and goes no further than the door.
@@ -685,16 +697,11 @@ func TestEveryDoorHasTheSameGate(t *testing.T) {
 	// One count for both doors of a program, and one for the site. A question that was stopped counts: it used the plan.
 	h.do("POST", "/v1/ask", `{"id":"s","text":"<<wait 20>> x","stream":true}`, map[string]string{"Authorization": "Bearer " + token})
 	h.json("DELETE", "/v1/ask/s", "", token)
-	if c := program(map[string]any{"text": "x"}) + old(map[string]any{"text": "x"}) + program(map[string]any{"text": "x"}); c != "" {
-		t.Error(c)
-	}
 	if program(map[string]any{"text": "x"}) != "daily_limit" || old(map[string]any{"text": "x"}) != "daily_limit" {
 		t.Error("a door has a limit of its own")
 	}
-	for range 4 {
-		if c := far(map[string]any{"text": "x"}); c != "" {
-			t.Error(c)
-		}
+	if c := far(map[string]any{"text": "x"}); c != "" {
+		t.Error(c)
 	}
 	if far(map[string]any{"text": "x"}) != "daily_limit" {
 		t.Error("the site is not counted")
@@ -797,7 +804,7 @@ func TestNoiseHidesNothing(t *testing.T) {
 	one, two := h.app(`{}`, `{"most":9}`), h.app(`{}`, `{"most":9}`)
 	h.json("POST", "/v1/ask", `{"id":"early","text":"<<say Early.>>"}`, one)
 	for range 450 {
-		h.json("POST", "/v1/ask", `{"text":"x","web":true}`, two)
+		h.json("POST", "/v1/ask", `{"text":"x","ai":"nobody"}`, two)
 	}
 	if l := h.k.Log(500); len(l) != 2 || l[0].Times != 450 {
 		t.Error(len(l), l[0].Times)
