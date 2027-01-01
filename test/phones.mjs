@@ -10,7 +10,7 @@ import { promisify } from 'node:util'
 
 const root = mkdtempSync(join(tmpdir(), 'AnyOwl-')), pictures = resolve('test/pictures'), programs = join(root, 'programs'), exe = join(root, 'anyowl')
 const port = 8900 + process.pid % 90, meet = `http://localhost:${port}`, kinds = process.argv.slice(2)
-const env = { ...process.env, ANYOWL_HOME: join(root, 'home'), ANYOWL_NO_BROWSER: '1', ANYOWL_MEET: meet, PATH: programs + ':' + process.env.PATH }
+const env = { ...process.env, ANYOWL_HOME: join(root, 'home'), ANYOWL_NO_BROWSER: '1', ANYOWL_NO_SAMPLES: '1', ANYOWL_MEET: meet, PATH: programs + ':' + process.env.PATH }
 const wait = ms => new Promise(r => setTimeout(r, ms)), owl = (...a) => execFileSync(exe, a, { env, encoding: 'utf8' }), run = async (...a) => (await promisify(execFile)(a[0], a.slice(1), { encoding: 'utf8', maxBuffer: 1e8 })).stdout
 for (const d of [programs, pictures]) mkdirSync(d, { recursive: true })
 execFileSync('go', ['build', '-o', exe, '.'], { stdio: 'inherit' })
