@@ -98,9 +98,9 @@ try {
   await row('Night watch').getByText(say('usage.full')).waitFor()
   await shot('29-usage')
   await page.locator('.tile', { hasText: 'Claude' }).click()
-  await heading(say('usage.most_of', { app: 'Recipe box', ai: 'Claude' }))
+  await heading(say('usage.most_of', { app: 'Recipe box', ai: 'Claude Code' }))
   const [some, all] = [sum(x => week(x) && x.ai === 'claude' && x.app === 'recipes', fresh), sum(x => week(x) && x.ai === 'claude', fresh)]
-  await row('Recipe box').getByText(say('usage.part_tokens', { part: Math.round(100 * some / all) + '%', ai: 'Claude' })).waitFor()
+  await row('Recipe box').getByText(say('usage.part_tokens', { part: Math.round(100 * some / all) + '%', ai: 'Claude Code' })).waitFor()
   await shot('29-usage-one-ai')
   await page.locator('.tile').first().click()
   await press(say('usage.days', { n: 30 }))
