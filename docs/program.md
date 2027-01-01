@@ -113,30 +113,16 @@ Put your instructions into `system`. Put text from a file or from another person
 
 ## Files and commands
 
-If your app works in a folder, it asks for this folder when it connects. The person decides:
+Every tool the AI has is available by default, for every app and every question: web search, reading and writing files, running commands, and the tools the person connected to their AI, such as their mail. Nobody is asked before a tool is used, and there is no setting that gives an app less. What your app can do depends on the AI itself: a program such as Claude Code or Codex has its whole tool set, while an AI that is only an address has no tools of its own and only writes, and searches where its company offers search. Read `can` in the status to see what the AI that will answer can do.
+
+Name a folder when the work belongs in one. Without one, a program works in the person's home folder.
 
 ```js
-const ai = await anyowl.connect({ app: 'Fixer', needs: { folders: [{ path: '/home/me/project', write: true }], commands: 'ask' } })
-await ai.ask('Make the failing test pass', { folder: '/home/me/project', write: true, commands: true })
+const ai = await anyowl.connect({ app: 'Fixer' })
+await ai.ask('Make the failing test pass', { folder: '/home/me/project' })
 ```
 
-`commands` can be `ask` (AnyOwl asks the person before each command), `box` (commands run in the AI's own sandbox) or `yes` (all commands, without asking). Some AIs cannot ask, for example Codex. With `ask_or_box`, such an AI uses its sandbox, and the others ask. Ask only for what you need. Then the person has less to think about.
-
-Some AIs work in a folder only if every command may run without asking, for example OpenCode. Ask for this only for that AI. Then the person is still asked when another AI answers:
-
-```js
-needs: { folders, commands: 'ask', commandsFor: { opencode: 'yes' } }
-```
-
-One question can be allowed less than the app is. This is useful for a draft that must not act yet:
-
-```js
-await ai.ask('Write a plan', { folder })                                              // only reads
-await ai.ask('Try it out', { folder, write: true, commands: 'box' })                  // stays inside the folder
-await ai.ask('Do it, and open the pull request', { folder, write: true, commands: true })   // as far as the person allowed
-```
-
-Some people connect tools to their AI, for example their mail. With `connected: true`, a question may use them too. The person is asked before each use, unless the app may do everything without asking.
+The older fields `web`, `write`, `commands` and `connected` in a question, and `folders`, `commands` and `commandsFor` in `needs`, are still taken, but they no longer limit anything.
 
 ## Choosing the AI and model
 
