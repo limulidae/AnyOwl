@@ -21,15 +21,16 @@ for arch in amd64 arm64; do
   mkdir -p "$at/usr/share/licenses/anyowl" && cp LICENSE "$at/usr/share/licenses/anyowl/"
   find "$at" -type f ! -path "$at/usr/bin/*" -exec chmod 644 {} +
   find "$at" -type d -exec chmod 755 {} +
+  builddate=$(date +%s) size=$(du -sb "$at" | cut -f1)
   cat > "$at/.PKGINFO" <<END
 pkgname = anyowl
 pkgbase = anyowl
 pkgver = $(echo "$version" | tr - _)-1
 pkgdesc = Lets any app use the AI you already have
 url = https://github.com/limulidae/AnyOwl
-builddate = $(date +%s)
+builddate = $builddate
 packager = AnyOwl <noreply@github.com>
-size = $(du -sb "$at" | cut -f1)
+size = $size
 arch = $cpu
 license = Apache-2.0
 optdepend = ca-certificates: to reach the companies of your AIs
@@ -57,7 +58,7 @@ Lets any app use the AI you already have
 $(stat -c %s "dist/$file")
 
 %ISIZE%
-$(du -sb "$at" | cut -f1)
+$size
 
 %SHA256SUM%
 $(sha256sum "dist/$file" | cut -d' ' -f1)
@@ -75,7 +76,7 @@ Apache-2.0
 $cpu
 
 %BUILDDATE%
-$(date +%s)
+$builddate
 
 %PACKAGER%
 AnyOwl <noreply@github.com>
