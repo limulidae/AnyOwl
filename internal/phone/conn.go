@@ -198,8 +198,12 @@ func answer(ctx context.Context, offer string, servers []webrtc.ICEServer, log *
 		return "", err
 	}
 	var once sync.Once
+	var arrivingTimer *time.Timer
 	done := func(c *conn) {
 		once.Do(func() {
+			if arrivingTimer != nil {
+				arrivingTimer.Stop() // It arrived: no timeout is logged for a line that is open.
+			}
 			if c == nil {
 				log.Log("phone_no_line", "conn", id, "ms", time.Since(began).Milliseconds(),
 					"ice", peer.ICEConnectionState().String(), "peer", peer.ConnectionState().String())
@@ -208,6 +212,10 @@ func answer(ctx context.Context, offer string, servers []webrtc.ICEServer, log *
 			take(c)
 		})
 	}
+	arrivingTimer = time.AfterFunc(arriving, func() {
+		log.Log("phone_timeout", "conn", id, "after_ms", arriving.Milliseconds())
+		done(nil)
+	})
 	over := make(chan struct{})
 	var ended sync.Once
 	peer.OnConnectionStateChange(func(s webrtc.PeerConnectionState) {
@@ -303,10 +311,6 @@ func answer(ctx context.Context, offer string, servers []webrtc.ICEServer, log *
 		case <-time.After(300 * time.Millisecond):
 		}
 	}
-	time.AfterFunc(arriving, func() {
-		log.Log("phone_timeout", "conn", id, "after_ms", arriving.Milliseconds())
-		done(nil)
-	})
 	log.Log("phone_answer", "conn", id, "ms", time.Since(began).Milliseconds(), "answer_bytes", len(peer.LocalDescription().SDP))
 	return peer.LocalDescription().SDP, nil
 }
