@@ -94,3 +94,24 @@ func TestTurnAndExport(t *testing.T) {
 		t.Error("a nil logger said something")
 	}
 }
+
+func TestOpenStartsEmpty(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{Name, Name + ".1", Name + ".2"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("old\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	l := Open(dir)
+	defer l.Close()
+	for _, name := range []string{Name, Name + ".1", Name + ".2"} {
+		if _, err := os.Stat(filepath.Join(dir, name)); !os.IsNotExist(err) {
+			t.Fatal(name, "still there after Open")
+		}
+	}
+	l.Log("fresh")
+	b, err := os.ReadFile(filepath.Join(dir, Name))
+	if err != nil || !strings.Contains(string(b), "fresh") || strings.Contains(string(b), "old") {
+		t.Fatal(string(b), err)
+	}
+}
