@@ -1233,3 +1233,33 @@ func TestLauncherIsLeftOut(t *testing.T) {
 		t.Errorf("%v", got)
 	}
 }
+
+func TestModelEfforts(t *testing.T) {
+	m := &Models{Efforts: true}
+	got := m.grouped([]Model{
+		{ID: "gemini-4-neon-high", Name: "Gemini Neon (High)"},
+		{ID: "gemini-4-neon-xhigh", Name: "Gemini Neon (XHigh)"},
+		{ID: "gemini-4-neon-medium", Name: "Gemini Neon (Medium)"},
+		{ID: "gemini-4-neon-low", Name: "Gemini Neon (Low)"},
+		{ID: "gemini-pro-orchestrator-neon", Name: "Orchestrator (Neon)"},
+		{ID: "claude-opus-5-5-low", Name: "Claude Opus 5.5 (Low)"},
+		{ID: "claude-opus-5-5-high", Name: "Claude Opus 5.5 (High)"},
+	})
+	if len(got) != 3 || got[0].ID != "gemini-4-neon" || got[0].Name != "Gemini Neon" || !slices.Equal(got[0].Efforts, []string{"high", "xhigh", "medium", "low"}) {
+		t.Fatalf("grouped: %+v", got)
+	}
+	if got[1].ID != "gemini-pro-orchestrator-neon" || len(got[1].Efforts) != 0 {
+		t.Fatalf("orchestrator stands as it is: %+v", got[1])
+	}
+	for effort, want := range map[string]string{"": "gemini-4-neon-medium", "low": "gemini-4-neon-low", "high": "gemini-4-neon-high"} {
+		if v := got[0].Variant(effort); v != want {
+			t.Errorf("Variant(%q) = %q, want %q", effort, v, want)
+		}
+	}
+	if v := got[2].Variant("high"); v != "claude-opus-5-5-high" {
+		t.Errorf("opus high = %q", v)
+	}
+	if v := got[1].Variant("high"); v != got[1].ID {
+		t.Errorf("no efforts stands: %q", v)
+	}
+}
