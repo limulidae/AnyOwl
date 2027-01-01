@@ -997,7 +997,10 @@ func (r *run) aside(ask Probe, env []string) {
 		listen(r.h.command, env, ask, r.values, nil)
 		return
 	}
-	_, _ = short(context.Background(), r.h.command, env, ask.Run...)
+	if _, err := short(context.Background(), r.h.command, env, ask.Run...); err != nil {
+		time.Sleep(2 * time.Second) // Its files may still be held by the program that just ended.
+		_, _ = short(context.Background(), r.h.command, env, ask.Run...)
+	}
 }
 
 // gone tells whether the program's own words say that it no longer has the conversation.
