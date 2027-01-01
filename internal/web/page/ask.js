@@ -132,8 +132,8 @@ function rightsForm(key, r, kind) {
     h('div', { class: 'limits' },
       h('label', {}, h('span', {}, t('limit.answers')),
         pick(r.ai || '', [['', first ? t('limit.answers_first', { ai: first.name }) : t('limit.answers_none')], ...S.ai.filter(a => yours(a) || a.id === r.ai).map(a => [a.id, a.name])], v => { r.ai = v; r.model = ''; r.changed = true; draw() })),
-      who && h('label', {}, h('span', {}, t('model')), modelPick(who, who.model, r.ai ? r.model : '', v => { r.ai = who.id; r.model = v; r.changed = true; draw() })),
-      who && (who.efforts || []).length > 0 && h('label', {}, h('span', {}, t('effort')), effortPick(who, r.effort || '', v => set(r, 'effort', v))),
+      who && h('label', {}, h('span', {}, t('model')), modelPick(who, who.model, r.ai ? r.model : '', v => { r.ai = who.id; r.model = v; if (r.effort && !effortsOf(who, v || who.model).includes(r.effort)) r.effort = ''; r.changed = true; draw() })),
+      who && effortRow(who, r.model || who.model, r.effort || '', v => set(r, 'effort', v)),
       h('label', { class: 'whole' }, h('span', {}, t('limit.questions')), typed(r, 'most', { min: 1, max: 100000 }))),
     h('details', { open: r.share > 0 || r.tokens > 0 }, h('summary', {}, t('limit.more')),
       h('div', { class: 'limits' },
@@ -156,12 +156,26 @@ function modelPick(a, own, value, chosen) {
 }
 const modelName = (a, id) => id ? (a.state.models.find(m => m.id === id) || { name: id }).name : a.state.called || (a.state.models.find(m => m.usual) || { name: a.state.usual }).name
 
-// effortPick offers the efforts this AI itself has, as its adapter names them. A value it does not offer any more
-// stays there, so nothing chosen is silently dropped.
-function effortPick(a, value, chosen) {
-  const rows = [['', t('effort.own', { ai: a.name })], ...(a.efforts || []).map(e => [e, t('effort.' + e)])]
-  if (value && !(a.efforts || []).includes(value)) rows.push([value, value])
-  return pick(value || '', rows, chosen, t('effort'))
+// effortsOf is the efforts the chosen model really comes in. Where the program lists each effort as a model of its
+// own, the model carries its efforts: one with none has no effort to choose. With no model chosen, every effort
+// some model comes in stands there. An AI whose models carry no efforts offers the ones its adapter names.
+const effortOrder = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent']
+function effortsOf(a, model) {
+  const models = a.state.models || [], carried = models.some(m => (m.efforts || []).length > 0)
+  const sort = list => [...new Set(list)].sort((x, y) => effortOrder.indexOf(x) - effortOrder.indexOf(y))
+  const chosen = model && models.find(m => m.id === model)
+  if (chosen) return (chosen.efforts || []).length > 0 ? sort(chosen.efforts) : carried ? [] : a.efforts || []
+  const union = sort(models.flatMap(m => m.efforts || []))
+  return union.length > 0 ? union : a.efforts || []
+}
+
+// effortRow is the Default effort choice for one AI and model, or nothing where that model has no effort.
+function effortRow(a, model, value, chosen) {
+  const levels = effortsOf(a, model)
+  if (levels.length === 0) return false
+  const rows = [['', t('effort.own', { ai: a.name })], ...levels.map(e => [e, t('effort.' + e)])]
+  if (value && !levels.includes(value)) rows.push([value, value])
+  return h('label', {}, h('span', {}, t('effort')), pick(value || '', rows, chosen, t('effort')))
 }
 
 // same asks the person to compare the code: nobody else can stand in for the app then.
