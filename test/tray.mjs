@@ -12,7 +12,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 if (!process.env.CI) throw new Error('this is for a computer that may be thrown away')
 const win = process.platform === 'win32'
 const root = mkdtempSync(join(tmpdir(), 'owl-')), home = join(root, 'home'), exe = join(root, 'bin', win ? 'anyowlw.exe' : 'anyowl')
-const env = { ...process.env, ANYOWL_HOME: home, ANYOWL_NO_BROWSER: '1', ANYOWL_OWL: '1', SIGNING_KEY: 'made up for this test, 0123456789 abcdefghijklmnopqrstuvwxyz' }
+const env = { ...process.env, ANYOWL_HOME: home, ANYOWL_NO_BROWSER: '1', ANYOWL_NO_SAMPLES: '1', ANYOWL_OWL: '1', SIGNING_KEY: 'made up for this test, 0123456789 abcdefghijklmnopqrstuvwxyz' }
 const run = (c, a, more) => execFileSync(c, a, { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], timeout: 120_000, maxBuffer: 1 << 26, ...more })
 const until = async (what, f, seconds = 30) => {
   for (let i = 0; i < seconds * 4; i++) { const v = await f(); if (v) return v; await wait(250) }
