@@ -13,7 +13,7 @@
   },
   "direct": true,
   "can": { "web": true, "stream": true, "continue": true, "folders": true, "commands": ["yes"] },
-  "efforts": ["none", "low", "medium", "high", "xhigh", "max"],
+  "efforts": ["low", "medium", "high", "xhigh"],
   "program": {
     "names": ["agy"],
     "folders": ["~/.local/bin", "~/AppData/Local/agy/bin"],
