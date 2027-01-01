@@ -26,6 +26,8 @@ function wanted(l) {
   if (has) {
     const r = { ...structuredClone(has.rights), ai: has.ai || '', model: has.model || '', share: has.rights.share || 0, tokens: has.rights.tokens || 0, folders: structuredClone(has.rights.folders || []) }
     r.web ||= !!n.web
+    if (n.choose && !r.choose) { r.choose = true; r.ais = (n.ais || []).filter(id => S.ai.some(a => a.id === id)) }
+    r.ais = r.ais || []
     for (const f of n.folders || []) {
       const old = r.folders.find(x => x.path === f.path)
       old ? old.write ||= !!f.write : r.folders.push({ path: f.path, write: !!f.write })
@@ -37,12 +39,12 @@ function wanted(l) {
   }
   // One that is paid for by the question gets a limit from the start.
   const paid = S.ai.find(ready)?.way === 'key', commands = (n.folders || []).length ? n.commands || 'no' : 'no'
-  return { ai: '', commands, commandsFor: (n.folders || []).length ? Object.fromEntries(asked({ ai: '', commands }, n)) : {}, folders: (n.folders || []).map(f => ({ path: f.path, write: !!f.write })), most: Math.min(n.daily || 100, usual), model: '', share: 0, tokens: paid ? 200000 : 0, web: true }
+  return { ai: '', ais: (n.ais || []).filter(id => S.ai.some(a => a.id === id)), choose: !!n.choose, commands, commandsFor: (n.folders || []).length ? Object.fromEntries(asked({ ai: '', commands }, n)) : {}, folders: (n.folders || []).map(f => ({ path: f.path, write: !!f.write })), most: Math.min(n.daily || 100, usual), model: '', share: 0, tokens: paid ? 200000 : 0, web: true }
 }
 
 // own is what the app may do with single AIs, where that is something else than with the others.
 const own = r => Object.entries(r.folders.length && r.commandsFor || {}).filter(([, way]) => way !== r.commands)
-const plain = r => ({ commands: r.commands, commandsFor: Object.fromEntries(own(r)), folders: r.folders, most: Number(r.most) || 1, share: Number(r.share) || 0, tokens: Number(r.tokens) || 0, web: r.web })
+const plain = r => ({ ais: r.choose ? r.ais || [] : [], choose: !!r.choose, commands: r.commands, commandsFor: Object.fromEntries(own(r)), folders: r.folders, most: Number(r.most) || 1, share: Number(r.share) || 0, tokens: Number(r.tokens) || 0, web: r.web })
 
 const path = p => h('code', { title: p, class: 'path' }, p)
 // workers are the AIs that may work in a folder for an app.
@@ -88,6 +90,7 @@ function gives(r, before) {
   const run = r.folders.length ? r.commands : 'no'
   return h('ul', { class: 'gives' },
     line('chat', t('gives.ask')),
+    r.choose && line('chat', t('gives.choose', { ais: list(S.ai.filter(a => (r.ais || []).length ? r.ais.includes(a.id) : a.way !== 'key' && ready(a)).map(a => a.name)) }), has && !has.choose),
     r.web && line('site', searching(r), has && !has.web),
     r.folders.map(f => line('folder', parts(f.write ? 'gives.write' : 'gives.read', { folder: path(f.path) }), !held(f))),
     run !== 'no' && line('run', runs(r)[0], has && has.commands !== run, runs(r)[1]),
@@ -120,6 +123,11 @@ function rightsForm(key, r, kind) {
   const first = S.ai.find(ready), who = r.ai ? S.ai.find(a => a.id === r.ai) : first
   return h('div', { class: 'rights', key: 'rights' },
     sw(t('right.web'), r.web, v => set(r, 'web', v)),
+    sw(t('right.choose'), r.choose, v => { r.choose = v; if (v && !(r.ais || []).length) r.ais = S.ai.filter(a => ready(a) && a.way !== 'key').map(a => a.id); r.changed = true; draw() }, t('right.choose_note')),
+    r.choose && h('div', { class: 'folders' }, h('div', { class: 'label' }, t('right.choose_from')),
+      S.ai.filter(a => yours(a)).map(a => h('label', { class: 'folder', key: 'choose ' + a.id },
+        h('input', { type: 'checkbox', checked: (r.ais || []).includes(a.id), onchange: e => { r.ais = e.target.checked ? [...(r.ais || []), a.id] : (r.ais || []).filter(id => id !== a.id); r.changed = true; draw() } }),
+        h('span', {}, a.name + (a.way === 'key' ? ' · ' + t('right.choose_paid') : ''))))),
     kind === 'local' && h('div', { class: 'folders' },
       h('div', { class: 'label' }, t('folders')),
       r.folders.map((f, i) => h('div', { class: 'folder', key: f.path }, h('code', { title: f.path }, '\u200e' + f.path),
