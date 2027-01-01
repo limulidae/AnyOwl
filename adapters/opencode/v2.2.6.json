@@ -12,6 +12,7 @@
     "read": "2026-12-28"
   },
   "can": { "continue": true, "folders": true, "commands": ["yes"] },
+  "efforts": ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
   "program": {
     "names": ["opencode"],
     "scripts": ["@opencode/cli/bin/opencode.exe", "opencode-ai/bin/opencode.exe"],
