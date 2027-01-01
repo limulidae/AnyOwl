@@ -16,7 +16,11 @@ if [ "${1:-}" = in ]; then
   pacman-key --lsign-key AnyOwl >/dev/null
   cat >> /etc/pacman.conf <<'END'
 
-[anyowl]
+[anyowl-x86_64]
+SigLevel = Required DatabaseRequired
+Server = file:///srv
+
+[anyowl-aarch64]
 SigLevel = Required DatabaseRequired
 Server = file:///srv
 END
@@ -47,7 +51,7 @@ for version in 0.0.1 0.0.2; do
   TARGETS="linux/amd64 linux/arm64" sh pack/build.sh "$version" >/dev/null
   sh pack/linux/pacman/make.sh "$version" >/dev/null
   mkdir -p "$at/$version"
-  cp dist/*.pkg.tar.zst dist/anyowl.db dist/anyowl.db.sig dist/anyowl.asc "$at/$version/"
+  cp dist/*.pkg.tar.zst dist/anyowl-*.db dist/anyowl-*.db.sig dist/anyowl.asc "$at/$version/"
 done
 docker run --rm -v "$at/0.0.1:/srv" -v "$at/0.0.2:/srv2" -v "$PWD/test/pacman.sh:/pacman.sh:ro" archlinux:latest \
   sh -c 'useradd -m sam && sh /pacman.sh in'
