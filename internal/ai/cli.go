@@ -1140,7 +1140,7 @@ func (r *run) prepare(ctx context.Context, env []string, set Set) ([]string, map
 	}
 	values := map[string]any{
 		"closing": closing, "effort": job.Effort, "folder": job.Folder, "instruction": told, "instructionToml": toml(told),
-		"model": job.Model, "name": keep.Name, "random": keep.Random(24), "report": filepath.Join(job.Scratch, "report.json"), "scratch": job.Scratch, "session": job.Resume, "shut": shut, "uuid": keep.UUID(),
+		"model": job.Model, "name": keep.Name, "sandbox": map[bool]string{true: "danger-full-access", false: map[bool]string{true: "workspace-write", false: "read-only"}[job.Write]}[job.Commands == keep.CommandsYes], "random": keep.Random(24), "report": filepath.Join(job.Scratch, "report.json"), "scratch": job.Scratch, "session": job.Resume, "shut": shut, "uuid": keep.UUID(),
 	}
 	real := r.h.command[len(r.h.command)-1]
 	if p, err := filepath.EvalSymlinks(real); err == nil {

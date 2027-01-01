@@ -98,13 +98,18 @@
     ],
     "read": [
       { "when": { "result.sessionId": "*" }, "is": "session", "get": { "id": "result.sessionId" } },
+      { "when": { "method": "session/request_permission" }, "is": "ask", "get": { "id": "id", "name": "params.toolCall.title", "input": "params.toolCall.rawInput" }, "what": ["params.toolCall.rawInput.query", "params.toolCall.rawInput.command", "params.toolCall.title"] },
       { "when": { "method": "*", "id": "*" }, "is": "unknown", "get": { "id": "id" } },
       { "when": { "method": "session/update", "params.update.sessionUpdate": "agent_message_chunk" }, "is": "delta", "get": { "text": "params.update.content.text" } },
       { "when": { "method": "session/update", "params.update.sessionUpdate": ["tool_call", "tool_call_update"] }, "is": "tool", "get": { "id": "params.update.toolCallId", "name": "params.update.title" } },
       { "when": { "id": 6, "error.message": "*" }, "is": "fail", "get": { "words": "error.message" } },
       { "when": { "id": 6, "result.stopReason": "*" }, "is": "done", "get": { "in": "result.usage.inputTokens+result.usage.cachedReadTokens+result.usage.cachedWriteTokens", "cached": "result.usage.cachedReadTokens", "out": "result.usage.outputTokens" } }
     ],
-    "reply": { "else": { "jsonrpc": "2.0", "id": "{{id}}", "error": { "code": -32601, "message": "AnyOwl does not offer this" } } },
+    "reply": {
+      "yes": { "jsonrpc": "2.0", "id": "{{id}}", "result": { "outcome": { "outcome": "selected", "optionId": "allow_once" } } },
+      "no": { "jsonrpc": "2.0", "id": "{{id}}", "result": { "outcome": { "outcome": "selected", "optionId": "reject_once" } } },
+      "else": { "jsonrpc": "2.0", "id": "{{id}}", "error": { "code": -32601, "message": "AnyOwl does not offer this" } }
+    },
     "forget": { "run": ["session", "delete", "--standalone", "{{session}}"] },
     "after": { "run": ["api", "session.update", "--standalone", "--param", "sessionID={{session}}", "--data", "{\"title\":\"{{name}}\",\"archived\":true}"] }
   },
