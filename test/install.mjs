@@ -12,7 +12,7 @@ if (!process.env.CI) throw new Error('this is for a computer that may be thrown 
 const win = process.platform === 'win32', mac = process.platform === 'darwin'
 const os = win ? 'windows' : process.platform
 const arch = process.arch === 'x64' ? 'amd64' : 'arm64'
-const env = { ...process.env, ANYOWL_FROM: resolve('dist'), ANYOWL_NO_BROWSER: '1' }
+const env = { ...process.env, ANYOWL_FROM: resolve('dist'), ANYOWL_NO_BROWSER: '1', ANYOWL_NO_SAMPLES: '1' }
 const run = (c, a, more) => execFileSync(c, a, { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], timeout: 90_000, ...more })
 const exe = win ? join(process.env.LOCALAPPDATA, 'Programs', 'AnyOwl', 'anyowl.exe') : join(homedir(), '.local', 'bin', 'anyowl')
 const ps = line => run('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', line]).trim()
@@ -145,7 +145,7 @@ const app = '/Applications/AnyOwl.app'
 if (mac) {
   if (!process.env.MADE) run('sh', ['pack/mac/make.sh', version])
   const opened = async () => {
-    run('sh', ['-c', 'rm -rf /tmp/got && mkdir /tmp/got && ditto -x -k dist/AnyOwl-Mac.zip /tmp/got && codesign --verify --strict "/tmp/got/Install AnyOwl.app" && open -W --env ANYOWL_NO_BROWSER=1 "/tmp/got/Install AnyOwl.app"'])
+    run('sh', ['-c', 'rm -rf /tmp/got && mkdir /tmp/got && ditto -x -k dist/AnyOwl-Mac.zip /tmp/got && codesign --verify --strict "/tmp/got/Install AnyOwl.app" && open -W --env ANYOWL_NO_BROWSER=1 --env ANYOWL_NO_SAMPLES=1 "/tmp/got/Install AnyOwl.app"'])
     await until('it runs', alive)
   }
   // What a Mac asks itself about a file that a browser brought. Who signed it stays out of the log.
