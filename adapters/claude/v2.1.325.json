@@ -12,6 +12,7 @@
     "read": "2026-12-28"
   },
   "can": { "web": true, "images": true, "stream": true, "continue": true, "folders": true, "commands": ["no", "ask", "box", "yes"], "connected": true },
+  "efforts": ["low", "medium", "high", "xhigh", "max"],
   "program": {
     "names": ["claude"],
     "scripts": ["@anthropic-ai/claude-code/bin/claude.exe", "@anthropic-ai/claude-code/cli.js"],
