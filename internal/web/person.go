@@ -197,6 +197,8 @@ func (s *Server) page(m *http.ServeMux) {
 	m.HandleFunc("POST /ui/install", mine(s.installApp))
 	m.HandleFunc("POST /ui/installed/{id}/open", mine(s.openApp))
 	m.HandleFunc("DELETE /ui/installed/{id}", mine(s.removeInstalled))
+	m.HandleFunc("POST /ui/samples/retry", mine(s.retrySamples))
+	m.HandleFunc("DELETE /ui/samples/{name}", mine(s.dropSample))
 	m.HandleFunc("DELETE /ui/browsers", mine(func(w http.ResponseWriter, r *http.Request) {
 		// All but the one that asks.
 		if keep.WriteFile(filepath.Join(s.k.Dir, "browsers"), []byte(digest(r.Header.Get(pageKey)))) != nil {
@@ -264,6 +266,7 @@ type AppView struct {
 	Last   time.Time   `json:"last"`
 	Line   *line.State `json:"line,omitempty"`
 	Open   string      `json:"open,omitempty"` // Of a program on this computer: "open", "closed", or nothing where AnyOwl cannot know.
+	Sample bool        `json:"sample,omitempty"`
 	Today  int         `json:"today"`
 	Tokens int64       `json:"tokensToday"`
 }
@@ -331,7 +334,8 @@ func (s *Server) everything() map[string]any {
 	apps := []AppView{}
 	installed, open := s.opened()
 	for _, a := range s.k.Apps() {
-		v := AppView{App: a, Open: open[a.ID], Today: a.UsedToday(), Tokens: a.TokensToday()}
+		v := AppView{App: a, Open: open[a.ID], Today: a.UsedToday(), Tokens: a.TokensToday(),
+			Sample: a.Kind == keep.Local && isSample(a.Name) && slices.Contains(s.wantedSamples(), a.Name)}
 		v.Last = s.k.Last(a.ID)
 		v.Token, v.Secret = "", ""
 		if v.Rights.Commands == "" {
@@ -406,7 +410,7 @@ func (s *Server) everything() map[string]any {
 	slices.SortFunc(links, func(a, b Link) int { return a.At.Compare(b.At) })
 	_, newer := s.Newer.Now()
 	return map[string]any{
-		"adapters": newer, "ai": ais, "apps": apps, "day": keep.Today(), "ended": s.d.Answered(), "going": s.d.Going(), "installed": installed, "installing": s.installs.show(), "store": boot.Way() == boot.ByStore, "links": links, "owl": tray.Place(), "mended": s.k.Mended, "name": keep.Name, "port": s.port, "renew": s.renewal(), "renewed": s.renewed(), "settings": s.k.Settings(),
+		"adapters": newer, "ai": ais, "apps": apps, "day": keep.Today(), "ended": s.d.Answered(), "going": s.d.Going(), "installed": installed, "installing": s.installs.show(), "samples": s.sampleViews(), "store": boot.Way() == boot.ByStore, "links": links, "owl": tray.Place(), "mended": s.k.Mended, "name": keep.Name, "port": s.port, "renew": s.renewal(), "renewed": s.renewed(), "settings": s.k.Settings(),
 		"screen": boot.HasScreen(), "system": ai.System(), "version": keep.Version, "new": s.new, "newest": s.isNewest(), "managed": boot.Manager(), "phone": s.phoneView(), "wishes": s.d.Wishes(),
 	}
 }
