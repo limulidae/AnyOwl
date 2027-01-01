@@ -441,10 +441,54 @@ func TestStartIsSaidAtOnce(t *testing.T) {
 	ctx, end := context.WithTimeout(context.Background(), time.Second)
 	defer end()
 	got := r.After(ctx, 0)
-	if len(got) == 0 || got[0].Type != "start" || got[0].AI != "ollama" {
-		t.Fatal("no start event at once", got)
+	if len(got) == 0 || got[0].Type != "waiting" {
+		t.Fatal("no waiting event at once", got)
+	}
+	started := false
+	for n := 0; !started; {
+		for _, e := range r.After(ctx, n) {
+			n = e.N
+			started = started || (e.Type == "start" && e.AI == "ollama")
+		}
+		if ctx.Err() != nil {
+			t.Fatal("no start event at once")
+		}
 	}
 	if e, _ := r.Wait(context.Background()); e.Type != "done" {
 		t.Error(e)
+	}
+}
+
+// Seats full: a fourth question still says waiting at once, before any probe.
+func TestWaitingSaidWhenSeatsFull(t *testing.T) {
+	k, err := keep.Open(filepath.Join(t.TempDir(), "keep"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer k.Close()
+	model := httptest.NewServer(&standin.Server{})
+	defer model.Close()
+	all, _ := ai.Load(adapters.Files)
+	d := New(k, map[string][]ai.Spec{"ollama": all["ollama"]})
+	defer d.Halt()
+	_ = k.SetAI("ollama", keep.AI{Address: model.URL + "/v1"})
+	a, _, err := k.Add(keep.App{Kind: keep.Phone, Name: "Phone", Rights: keep.Rights{Most: 10}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < perApp; i++ {
+		if _, bad := d.Ask(a, Question{Text: "<<wait 3>> <<say hello>>", AI: "ollama"}); bad != nil {
+			t.Fatal(bad)
+		}
+	}
+	r, bad := d.Ask(a, Question{Text: "fourth", AI: "ollama"})
+	if bad != nil {
+		t.Fatal(bad)
+	}
+	ctx, end := context.WithTimeout(context.Background(), time.Second)
+	defer end()
+	got := r.After(ctx, 0)
+	if len(got) == 0 || got[0].Type != "waiting" {
+		t.Fatal("fourth question said nothing at once", got)
 	}
 }
