@@ -340,11 +340,8 @@ func usual(spec Spec, models []Model) string {
 
 func (c remote) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks Hooks) (Result, *Trouble) {
 	spec := specs[0]
+	// An address has no tools of its own to hold back; it searches where its company offers search.
 	switch {
-	case job.Folder != "":
-		return Result{}, &Trouble{Cannot, spec.Name + " gives only text answers; it cannot work in folders"}
-	case job.Web && !spec.Can.Web:
-		return Result{}, &Trouble{Cannot, spec.Name + " cannot search the web here"}
 	case len(job.Images) > 0 && !spec.Can.Images:
 		return Result{}, &Trouble{Cannot, spec.Name + " cannot take images here"}
 	case spec.Way == "key" && set.Key == "":
