@@ -295,7 +295,7 @@ func (s *Server) connect(w http.ResponseWriter, r *http.Request) {
 	for _, way := range in.Needs.CommandsFor {
 		odd = odd || !slices.Contains(keep.Commands, way)
 	}
-	if odd || in.Needs.Daily < 0 || len(in.Needs.Folders) > 50 {
+	if odd || in.Needs.Daily < 0 || len(in.Needs.Folders) > 50 || len(in.Needs.AIs) > 50 {
 		refuse(w, r, desk.BadRequest, "needs: commands, and each one in commandsFor, must be no, ask, ask_or_box, box or yes; daily must be a number; at most 50 folders")
 		return
 	}
@@ -437,7 +437,13 @@ func (s *Server) status(w http.ResponseWriter, _ *http.Request, a keep.App) {
 	ais := s.d.Shelf.For(a)
 	paused := a.Paused || s.k.Settings().Paused
 	ready := slices.ContainsFunc(ais, func(b desk.About) bool { return b.Ready }) && !paused
-	give(w, 200, map[string]any{"app": a.Name, "ready": ready, "paused": paused, "left": max(0, a.Rights.Most-a.UsedToday()), "rights": rights(a.Rights), "ai": ais})
+	usual := ""
+	for _, b := range ais {
+		if b.Usual {
+			usual = b.ID
+		}
+	}
+	give(w, 200, map[string]any{"app": a.Name, "ready": ready, "paused": paused, "left": max(0, a.Rights.Most-a.UsedToday()), "rights": rights(a.Rights), "ai": ais, "default": map[string]any{"ai": usual, "model": a.Model}})
 }
 
 func rights(r keep.Rights) map[string]any {
@@ -454,6 +460,10 @@ func rights(r keep.Rights) map[string]any {
 	}
 	if r.Tokens > 0 {
 		out["tokens"] = r.Tokens
+	}
+	out["choose"] = r.Choose
+	if len(r.AIs) > 0 {
+		out["ais"] = r.AIs
 	}
 	return out
 }
