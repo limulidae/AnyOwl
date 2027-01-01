@@ -282,6 +282,7 @@ type AIView struct {
 	KeyPage  string     `json:"keyPage,omitempty"`
 	Model    string     `json:"model"`
 	Effort   string     `json:"effort,omitempty"`
+	Efforts  []string   `json:"efforts,omitempty"` // The efforts this AI itself offers.
 	Place    string     `json:"place,omitempty"`
 	Looking  bool       `json:"looking"`
 	Looked   bool       `json:"looked"`
@@ -364,7 +365,7 @@ func (s *Server) everything() map[string]any {
 				spec = one
 			}
 		}
-		v := AIView{Effort: set.Effort, Address: set.Address, Can: spec.Can, Direct: spec.Direct, Company: spec.Company, HasKey: s.k.Key(id) != "", ID: id, Install: spec.Install[ai.System()], KeyPage: spec.KeyPage, Model: set.Model, Place: spec.Place, Looked: s.d.Shelf.Looked(id), Name: s.d.Shelf.Name(id), Program: spec.Name, Off: set.Off, Official: spec.Official, Ready: s.d.Shelf.Ready(id), State: st, Terms: spec.Terms, Way: spec.Way}
+		v := AIView{Effort: set.Effort, Efforts: spec.Efforts, Address: set.Address, Can: spec.Can, Direct: spec.Direct, Company: spec.Company, HasKey: s.k.Key(id) != "", ID: id, Install: spec.Install[ai.System()], KeyPage: spec.KeyPage, Model: set.Model, Place: spec.Place, Looked: s.d.Shelf.Looked(id), Name: s.d.Shelf.Name(id), Program: spec.Name, Off: set.Off, Official: spec.Official, Ready: s.d.Shelf.Ready(id), State: st, Terms: spec.Terms, Way: spec.Way}
 		if v.Address == "" {
 			v.Address = spec.Address
 		}
@@ -682,7 +683,7 @@ func (s *Server) changeApp(w http.ResponseWriter, r *http.Request) {
 		if in.Model != nil {
 			a.Model = *in.Model
 		}
-		if in.Effort != nil && slices.Contains([]string{"", "low", "medium", "high"}, *in.Effort) {
+		if in.Effort != nil && (*in.Effort == "" || slices.Contains(ai.EffortLevels, *in.Effort)) {
 			a.Effort = *in.Effort
 		}
 		if in.Name != nil && line.Line(*in.Name, 60) != "" {
@@ -830,7 +831,7 @@ func (s *Server) changeAI(w http.ResponseWriter, r *http.Request) {
 	if in.Search != nil {
 		set.Search = *in.Search
 	}
-	if in.Effort != nil && slices.Contains([]string{"", "low", "medium", "high"}, *in.Effort) {
+	if in.Effort != nil && (*in.Effort == "" || slices.Contains(ai.EffortLevels, *in.Effort)) {
 		set.Effort = *in.Effort
 	}
 	if in.ToolsOff != nil {
