@@ -24,7 +24,7 @@ Server = file:///srv
 SigLevel = Required DatabaseRequired
 Server = file:///srv
 END
-  pacman -Sy --noconfirm anyowl >/tmp/said 2>&1 || { tail -20 /tmp/said; bsdtar -tvf /srv/anyowl-0.0.1-1-x86_64.pkg.tar.zst; bsdtar -xOf /srv/anyowl-0.0.1-1-x86_64.pkg.tar.zst .PKGINFO; pacman --debug -U --noconfirm /srv/anyowl-0.0.1-1-x86_64.pkg.tar.zst 2>&1 | tail -30; no "it does not install"; }
+  pacman -Sy --noconfirm anyowl >/tmp/said 2>&1 || { tail -20 /tmp/said; no "it does not install"; }
   has 0.0.1-1
   sam anyowl >/dev/null
   until_ "it does not run after it was opened" runs 0.0.1
