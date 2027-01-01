@@ -13,7 +13,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 if (!process.env.CI) throw new Error('this is for a computer that may be thrown away')
 const win = process.platform === 'win32', mac = process.platform === 'darwin', brew = process.argv[2] === 'brew', no = process.argv[2] === 'no', everyone = no || process.argv[2] === 'everyone'
 const os = win ? 'windows' : process.platform, arch = process.arch === 'x64' ? 'amd64' : 'arm64'
-const env = { ...process.env, ANYOWL_FROM: resolve('dist'), ANYOWL_NO_BROWSER: '1', ANYOWL_OWL: '1', SIGNING_KEY: 'made up for this test, 0123456789 abcdefghijklmnopqrstuvwxyz' }
+const env = { ...process.env, ANYOWL_FROM: resolve('dist'), ANYOWL_NO_BROWSER: '1', ANYOWL_NO_SAMPLES: '1', ANYOWL_OWL: '1', SIGNING_KEY: 'made up for this test, 0123456789 abcdefghijklmnopqrstuvwxyz' }
 const run = (c, a, more) => execFileSync(c, a, { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], timeout: 300_000, maxBuffer: 1 << 26, ...more })
 const exe = everyone ? join(process.env.ProgramFiles, 'AnyOwl', 'anyowl.exe') : win ? join(process.env.LOCALAPPDATA, 'Programs', 'AnyOwl', 'anyowl.exe') : join(homedir(), '.local', 'bin', 'anyowl')
 const until = async (what, f, seconds = 60) => {
@@ -92,7 +92,7 @@ async function saidNo() {
   // The account of these computers has every right at all times, so Windows would ask nothing. Another one has AnyOwl here, as most people have
   // theirs: it may change the computer, and is asked first.
   const kept = join(homedir(), '.anyowl')
-  ps(`$p = ConvertTo-SecureString ('a1-' + [guid]::NewGuid()) -AsPlainText -Force; New-LocalUser owl -Password $p | Out-Null; Add-LocalGroupMember Administrators owl; icacls '${kept}' /grant 'owl:(OI)(CI)F' /T | Out-Null; Start-Process cmd -Credential ([pscredential]::new('owl', $p)) -WorkingDirectory C:\\ -ArgumentList '/c set "ANYOWL_HOME=${kept}"&& set "ANYOWL_NO_BROWSER=1"&& "${exe.replace('.exe', 'w.exe')}" run'`)
+  ps(`$p = ConvertTo-SecureString ('a1-' + [guid]::NewGuid()) -AsPlainText -Force; New-LocalUser owl -Password $p | Out-Null; Add-LocalGroupMember Administrators owl; icacls '${kept}' /grant 'owl:(OI)(CI)F' /T | Out-Null; Start-Process cmd -Credential ([pscredential]::new('owl', $p)) -WorkingDirectory C:\\ -ArgumentList '/c set "ANYOWL_HOME=${kept}"&& set "ANYOWL_NO_BROWSER=1"&& set "ANYOWL_NO_SAMPLES=1"&& "${exe.replace('.exe', 'w.exe')}" run'`)
   await until('it runs as a person has it', state)
   serve.set(there, readFileSync(join(out, file)))
   await press()
