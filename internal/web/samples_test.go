@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -61,5 +62,22 @@ func TestSampleAppsAreLinkedWithTheLeastAndForgottenWhenRemoved(t *testing.T) {
 	}
 	if _, err := os.Stat(file); !os.IsNotExist(err) {
 		t.Fatal("the token of a removed sample stays")
+	}
+}
+
+// With ANYOWL_NO_SAMPLES, a first start decides that none come and fetches nothing, so a test that starts from nothing
+// stays starting from nothing.
+func TestNoSamplesWhenToldNoneCome(t *testing.T) {
+	h := newHouse(t)
+	t.Setenv("ANYOWL_NO_SAMPLES", "1")
+	h.s.Samples(context.Background())
+	if got := h.s.wantedSamples(); got == nil || len(got) != 0 {
+		t.Fatalf("wanted = %v, want none decided", got)
+	}
+	if got := h.s.sampleViews(); len(got) != 0 {
+		t.Fatalf("views = %+v, want none coming", got)
+	}
+	if got := h.k.Apps(); len(got) != 0 {
+		t.Fatalf("apps = %+v, want none linked", got)
 	}
 }
