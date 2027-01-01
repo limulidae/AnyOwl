@@ -39,7 +39,7 @@ END
   tar --sort=name --owner=0 --group=0 --numeric-owner -cf - -C "$at" .PKGINFO usr | zstd -q -19 -T0 > "dist/$file"
   if [ -f "$tmp/anyowl.asc" ]; then
     mkdir -p "$tmp/db-$cpu/anyowl-$(echo "$version" | tr - _)-1"
-    "$tmp/sign" file "$tmp/$file.sig" "dist/$file"
+    "$tmp/sign" file "dist/$file.sig" "dist/$file"
     cat > "$tmp/db-$cpu/anyowl-$(echo "$version" | tr - _)-1/desc" <<END
 %FILENAME%
 $file
@@ -63,7 +63,7 @@ $(du -sb "$at" | cut -f1)
 $(sha256sum "dist/$file" | cut -d' ' -f1)
 
 %PGPSIG%
-$(base64 -w0 "$tmp/$file.sig")
+$(base64 -w0 "dist/$file.sig")
 
 %URL%
 https://github.com/limulidae/AnyOwl
