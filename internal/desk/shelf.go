@@ -668,7 +668,8 @@ func (s *Shelf) unsearched(id string) string {
 	return ""
 }
 
-// Name is what the person calls an AI. A service of their own has the name they gave it, or else that of its address.
+// Name is what the person calls an AI: the product's own name (Grok Build, not Grok; Claude Code, not Claude). A service of
+// their own has the name they gave it, or else that of its address.
 func (s *Shelf) Name(id string) string {
 	if set := s.k.AI(id); s.spec(id).Place != "" {
 		if set.Name != "" {
@@ -678,7 +679,7 @@ func (s *Shelf) Name(id string) string {
 			return u.Host
 		}
 	}
-	return s.told(id)
+	return s.spec(id).Name
 }
 
 // told is what apps hear: the same name, by what the person pays for and not by the program that it goes through, but never where a
