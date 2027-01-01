@@ -82,13 +82,13 @@ export interface AI {
 }
 
 export interface Can { stream?: boolean; images?: boolean; web?: boolean; continue?: boolean; folders?: boolean; commands?: string[]; connected?: boolean }
-export interface About { id: string; name: string; way: 'subscription' | 'key' | 'local'; ready: boolean; can: Can; models: { id: string; name: string }[] }
+export interface About { id: string; name: string; way: 'subscription' | 'key' | 'local'; ready: boolean; can: Can; models: { id: string; name: string }[]; /** This app may choose this AI for a question. */ choose?: boolean; /** Answers when the app names none. */ default?: boolean }
 /** ask: the person is asked before each command. box: inside the AI's own sandbox. ask_or_box: an AI that cannot ask uses its sandbox. yes: without asking. */
 export type Commands = 'no' | 'ask' | 'ask_or_box' | 'box' | 'yes'
-export interface Needs { web?: boolean; folders?: { path: string; write?: boolean }[]; commands?: Commands; /** Instead of commands, for single AIs by their id. */ commandsFor?: Record<string, Commands>; daily?: number }
+export interface Needs { web?: boolean; folders?: { path: string; write?: boolean }[]; commands?: Commands; /** Instead of commands, for single AIs by their id. */ commandsFor?: Record<string, Commands>; daily?: number; /** Choose the AI and model for each question yourself, with ai and model. */ choose?: boolean; /** The AIs you would like to choose from, by id. */ ais?: string[] }
 
 export interface Owl extends AI {
-  status(): Promise<{ app: string; ready: boolean; paused: boolean; left: number; rights: object; ai: About[] }>
+  status(): Promise<{ app: string; ready: boolean; paused: boolean; left: number; rights: object; ai: About[]; default: { ai: string; model: string } }>
   needs(more: Needs): Promise<void>
   forget(conversation: string): Promise<void>
   stopAll(): Promise<{ stopped: number }>
