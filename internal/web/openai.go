@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -82,7 +83,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request, a keep.App) {
 		return
 	}
 	q := desk.Question{Door: true, Web: in.WebSearch != nil}
-	if e := in.ReasoningEffort; e == "low" || e == "medium" || e == "high" {
+	if e := in.ReasoningEffort; slices.Contains(ai.EffortLevels, e) {
 		q.Effort = e
 	}
 	if f := in.ResponseFormat; f != nil {
