@@ -193,6 +193,21 @@ func key(specs []Spec, command []string) string {
 	return k
 }
 
+// chosen is the copy that is used: the first that can be, so an old copy first in the path does not hide a newer one that fits.
+func (c *CLI) chosen(ctx context.Context, specs []Spec, set Set, all [][]string) *held {
+	var first *held
+	for _, command := range all {
+		h := c.hold(ctx, specs, set, command)
+		if h.trouble == nil {
+			return h
+		}
+		if first == nil {
+			first = h
+		}
+	}
+	return first
+}
+
 // hold finds out which version a program is and which adapter fits it. It is asked before every question, and costs nothing
 // while the program is the same.
 func (c *CLI) hold(ctx context.Context, specs []Spec, set Set, command []string) *held {
@@ -358,6 +373,7 @@ func (c *CLI) Look(ctx context.Context, specs []Spec, set Set) State {
 		return s
 	}
 	var first, broken *held
+	var firstAt string
 	for _, command := range all {
 		h, at := c.hold(ctx, specs, set, command), command[len(command)-1]
 		s.Slow = s.Slow || h.slow > 0
@@ -370,13 +386,14 @@ func (c *CLI) Look(ctx context.Context, specs []Spec, set Set) State {
 			}
 			continue
 		}
-		if first == nil {
-			first = h
+		// An old copy first in the path does not hide a newer one that fits: the first copy that can be used is the one.
+		if first == nil || first.trouble != nil && h.trouble == nil {
+			first, firstAt = h, at
 		}
 		s.Copies = append(s.Copies, Copy{Path: at, Version: h.version})
 	}
 	if first == nil && broken != nil {
-		first = broken
+		first, firstAt = broken, set.Here
 		s.Copies = []Copy{{Path: set.Here}}
 	}
 	if first == nil {
@@ -386,7 +403,7 @@ func (c *CLI) Look(ctx context.Context, specs []Spec, set Set) State {
 	c.mu.Lock()
 	s.Whole = first.whole
 	c.mu.Unlock()
-	s.Path, s.Version, s.Fit, s.Trouble = s.Copies[0].Path, first.version, first.fit, first.trouble
+	s.Path, s.Version, s.Fit, s.Trouble = firstAt, first.version, first.fit, first.trouble
 	if first.trouble != nil {
 		return s
 	}
@@ -560,7 +577,7 @@ func (c *CLI) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks Hoo
 	if len(all) == 0 {
 		return Result{}, &Trouble{NoAI, specs[0].Name + " is not on this computer"}
 	}
-	h := c.hold(ctx, specs, set, all[0])
+	h := c.chosen(ctx, specs, set, all)
 	if h.trouble != nil {
 		return Result{}, h.trouble
 	}
