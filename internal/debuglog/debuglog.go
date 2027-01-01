@@ -28,12 +28,13 @@ const (
 // Logger writes one line of JSON for each thing that happened. It is safe to use from everywhere at once, and a
 // nil one writes nothing.
 type Logger struct {
-	dir   string
-	most  int64
-	files int
-	mu    sync.Mutex
-	file  *os.File
-	size  int64
+	dir    string
+	most   int64
+	files  int
+	mu     sync.Mutex
+	file   *os.File
+	size   int64
+	closed bool
 }
 
 // Open makes ready in dir, which is there already. Nothing is written until the first line.
@@ -91,6 +92,9 @@ func (l *Logger) Log(kind string, pairs ...any) {
 	b = append(b, '\n')
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if l.closed {
+		return
+	}
 	if l.file == nil {
 		f, err := os.OpenFile(l.name(0), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 		if err != nil {
@@ -134,13 +138,14 @@ func (l *Logger) turn() {
 	}
 }
 
-// Close lets go of the file. What is logged after it opens it again.
+// Close lets go of the file, for good: what is logged after it is not written.
 func (l *Logger) Close() {
 	if l == nil {
 		return
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.closed = true
 	if l.file != nil {
 		_ = l.file.Close()
 		l.file = nil
