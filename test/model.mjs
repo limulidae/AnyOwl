@@ -9,6 +9,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 const root = mkdtempSync(join(tmpdir(), 'owl-model-')), exe = join(root, 'anyowl.exe')
 process.env.ANYOWL_HOME = join(root, 'home')
 process.env.ANYOWL_NO_BROWSER = '1'
+process.env.ANYOWL_NO_SAMPLES = '1'
 execFileSync('go', ['build', '-o', exe, '.'], { stdio: 'inherit' })
 execFileSync(exe, ['start'], { stdio: 'inherit' })
 const { default: anyowl } = await import('../clients/js/index.js')
