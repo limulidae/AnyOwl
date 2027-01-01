@@ -34,16 +34,30 @@ Press **Test** to see that it answers. If the AI needs an update, press **Update
 
 ## Add an app
 
+There are four ways, one for each kind of app. The picture shows them all; the words under it say the same, with the parts to watch.
+
 <p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/add-dark.svg">
-  <img src="images/add.svg" width="800" alt="Four ways to add an app. A website or program: press its owl button, check the four characters match, press Allow. Your phone: Add an app, scan the QR code, press Allow on the computer. Address and key: Add an app, Other ways, copy and paste. An app on GitHub: Add an app, enter the repo address, press Install.">
+  <img src="images/add.svg" width="800" alt="Four ways to add an app. A website or program: press its owl button, check the four characters match, press Allow. Your phone: Add an app, scan the QR code, press Allow on the computer. An app that asks for an OpenAI key: Add an app, Other ways, copy and paste. AnyOwl answers instead. An app on GitHub: Add an app, enter the repo address, press Install.">
 </picture></p>
 
-- **A website or a program:** its request appears on the AnyOwl page. If the page shows a code with four characters, the app must show the same code.
-- **Your phone:** a page opens on the phone, and you can ask from anywhere. The computer must be on and awake. If your phone says that there is no direct connection, [this helps](phone.md#when-no-direct-connection-is-possible).
-- **An app that its maker offers on GitHub:** AnyOwl says whose app it is before it installs it. It does not check what an app does, so install only what you trust. To open it again later, press **Open** on its card, or take it from the Start menu, the Applications folder of your home folder on a Mac, or the menu of your Linux desktop. To take it away again, click the app and press **Remove from this computer**.
+### 1. A website or program
 
-The page says in a few sentences what the app can do. Press **Change** to give it less, or more. Click an app at any time to change this, to pause it, or to remove it.
+Choose this when the app has an AnyOwl button. Press it, and the request appears on the AnyOwl page. If the page shows a code with four characters, the app must show the same code — that is how you know the request really comes from that app. Then press **Allow**.
+
+### 2. Your phone
+
+Choose this to ask from your phone, from anywhere. Press **Add an app**, then **An app on your phone**, and scan the picture with the camera of the phone. A page opens there; press **Allow** on the computer. The computer must be on and awake. If your phone says that there is no direct connection, [this helps](phone.md#when-no-direct-connection-is-possible).
+
+### 3. An app that asks for an OpenAI key
+
+Choose this when an app only lets you type an address and a key, the way it would ask OpenAI. Press **Add an app**, then **Other ways**. AnyOwl gives you an address and a key of its own — copy both into the app. The app thinks it asks OpenAI; AnyOwl answers instead, with your AI. Your OpenAI account is not part of it.
+
+### 4. An app on GitHub
+
+Choose this when the maker of an app offers it on GitHub. Press **Add an app**, then **Install an app**, and enter the address that you got from its maker. AnyOwl says whose app it is before it installs it. It does not check what an app does, so install only what you trust. To open it again later, press **Open** on its card, or take it from the Start menu, the Applications folder of your home folder on a Mac, or the menu of your Linux desktop. To take it away again, click the app and press **Remove from this computer**.
+
+Whichever way you chose, the page says in a few sentences what the app can do. Press **Change** to give it less, or more. Click an app at any time to change this, to pause it, or to remove it.
 
 ## What each AI can do
 
