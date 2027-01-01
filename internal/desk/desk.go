@@ -1087,9 +1087,13 @@ func (d *Desk) job(a keep.App, q Question, id, folder string, talk *keep.Talk) (
 		clean()
 		return ai.Job{}, nil, err
 	}
+	model := d.model(a, q, id)
+	if i := slices.IndexFunc(d.Shelf.State(id).Models, func(m ai.Model) bool { return m.ID == model }); i >= 0 {
+		model = d.Shelf.State(id).Models[i].Variant(q.Effort)
+	}
 	job := ai.Job{
 		App:      a.ID,
-		Commands: keep.CommandsNo, Effort: q.Effort, Folder: folder, Images: q.Images, Keep: q.Remember || talk != nil, Model: d.model(a, q, id),
+		Commands: keep.CommandsNo, Effort: q.Effort, Folder: folder, Images: q.Images, Keep: q.Remember || talk != nil, Model: model,
 		Only: q.Only && q.Model != "",
 		Room: empty, Schema: string(q.Schema), Scratch: scratch, System: q.System, Text: q.Text, Web: q.Web, Write: q.Write,
 	}
