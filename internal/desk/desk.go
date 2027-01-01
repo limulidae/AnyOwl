@@ -629,6 +629,23 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 	switch {
 	case talk != nil:
 		one = talk.AI // A conversation is with the one it began with.
+	case a.Rights.Choose && q.AI != "":
+		// The person let this app choose for each question. Its choice counts, within the AIs allowed to it.
+		one = q.AI
+		if !slices.Contains(ids, one) {
+			return nil, ai.NoAI, "AnyOwl does not know an AI named " + q.AI
+		}
+		if len(a.Rights.AIs) > 0 && !slices.Contains(a.Rights.AIs, one) {
+			return nil, NotAllowed, name(one) + " is not among the AIs this app may choose"
+		}
+		if len(a.Rights.AIs) == 0 && d.Shelf.spec(one).Way == "key" {
+			return nil, NotAllowed, name(one) + " costs money for each question, so the person must allow it for this app by name"
+		}
+		if q.Model != "" {
+			if models := d.Shelf.State(one).Models; len(models) > 0 && !slices.ContainsFunc(models, func(m ai.Model) bool { return m.ID == q.Model }) {
+				return nil, ai.Cannot, name(one) + " has no model named " + q.Model
+			}
+		}
 	case a.AI != "":
 		one = a.AI
 	case q.AI != "":
@@ -689,7 +706,7 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 			}
 		}
 		out = append(out, one)
-		if !set.MoveOn || talk != nil || q.Only {
+		if !set.MoveOn || talk != nil || q.Only || a.Rights.Choose && q.AI != "" {
 			return out, "", ""
 		}
 	}
@@ -1043,11 +1060,13 @@ func (d *Desk) remember(r *Run, id, folder string, got ai.Result, talk *keep.Tal
 // model is the one that will answer, or nothing where the AI takes its own.
 func (d *Desk) model(a keep.App, q Question, id string) string {
 	model := q.Model
-	if a.Model != "" && (a.AI == "" || a.AI == id) {
+	if a.Rights.Choose && q.Model != "" && (q.AI == "" || q.AI == id) {
+		// The app chose this model for this question, and the person allowed it to.
+	} else if a.Model != "" && (a.AI == "" || a.AI == id) {
 		model = a.Model
 	} else if q.AI != "" && q.AI != id {
 		model = "" // It was meant for another AI.
-	} else if d.Shelf.spec(id).Way == "key" && a.AI != id {
+	} else if d.Shelf.spec(id).Way == "key" && a.AI != id && !slices.Contains(a.Rights.AIs, id) {
 		model = "" // Models differ in price a hundredfold. The person chooses, unless they gave this app this AI.
 	}
 	if model == "" {
