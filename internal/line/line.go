@@ -174,10 +174,13 @@ func (l *Lines) Knock(ctx context.Context, site, code string) (*Waiting, error) 
 	if err != nil {
 		var r ws.Refused
 		if errors.As(err, &r) {
+			l.k.Debug().Log("pairing_site", "stage", "knock", "site", door, "code", "site_no_door")
 			return nil, errors.New("site_no_door")
 		}
+		l.k.Debug().Log("pairing_site", "stage", "knock", "site", door, "code", "site_unreachable", "error", err.Error())
 		return nil, errors.New("site_unreachable")
 	}
+	l.k.Debug().Log("pairing_site", "stage", "knock", "site", door)
 	if err := say(c, map[string]any{"type": "hello", "protocol": keep.Protocol, "version": keep.Version, "code": code}); err != nil {
 		return nil, errors.New("site_unreachable")
 	}
@@ -192,6 +195,7 @@ func (l *Lines) Knock(ctx context.Context, site, code string) (*Waiting, error) 
 		c.Close(1002, "expected who")
 		return nil, errors.New("site_odd")
 	}
+	l.k.Debug().Log("pairing_site", "stage", "waiting", "site", door, "app_name", line(m.App, 60))
 	w := &Waiting{About: line(m.About, 200), Account: line(m.Account, 200), App: line(m.App, 60), Site: door, answer: make(chan bool, 1), conn: c, done: make(chan error, 1)}
 	if m.Needs != nil {
 		// A site may ask for the web and for a number a day. Folders and commands it cannot even ask for.
@@ -242,6 +246,7 @@ func (l *Lines) Yes(w *Waiting, rights keep.Rights) (keep.App, error) {
 	if err != nil {
 		return keep.App{}, err
 	}
+	l.k.Debug().Log("pairing_site", "stage", "linked", "app", a.ID, "site", w.Site)
 	l.Open(a.ID)
 	return a, nil
 }
@@ -330,6 +335,7 @@ func (l *Lines) keep(ctx context.Context, id string) {
 			// Cut at the site. It stays on the page until the person has seen it, but nothing is tried any more.
 			_ = l.k.Change(id, func(a *keep.App) { a.Secret = "" })
 			l.d.StopApp(id)
+			l.k.Debug().Log("line_cut", "app", id, "via", keep.Site)
 			l.set(ctx, id, State{Trouble: "site_cut"})
 			return
 		}
@@ -338,6 +344,7 @@ func (l *Lines) keep(ctx context.Context, id string) {
 		}
 		// Not all at the same moment when a site comes back.
 		pause := time.Duration(float64(wait) * (0.5 + rand.Float64()))
+		l.k.Debug().Log("line_down", "app", id, "via", keep.Site, "code", reason(err), "retry_in_ms", pause.Milliseconds(), "stood_ms", time.Since(began).Milliseconds())
 		l.set(ctx, id, State{Next: time.Now().Add(pause), Trouble: reason(err)})
 		select {
 		case <-time.After(pause):
@@ -369,23 +376,27 @@ func (l *Lines) talk(ctx context.Context, id string) error {
 	if !ok || a.Secret == "" {
 		return errGone
 	}
+	began := time.Now()
 	c, err := dial(ctx, a.Site)
 	if err != nil {
+		l.k.Debug().Log("line_dial", "app", id, "via", keep.Site, "site", a.Site, "ms", time.Since(began).Milliseconds(), "error", err.Error())
 		return err
 	}
+	l.k.Debug().Log("line_dial", "app", id, "via", keep.Site, "site", a.Site, "ms", time.Since(began).Milliseconds())
+	w := Logged(c, l.k.Debug(), id, keep.Site)
 	over, end := context.WithCancel(ctx)
 	defer end()
 	go func() {
 		<-over.Done()
 		if _, still := l.k.App(id); !still {
-			_ = say(c, map[string]any{"type": "bye"})
+			_ = say(w, map[string]any{"type": "bye"})
 		}
 		c.Close(1000, "")
 	}()
-	if err := say(c, map[string]any{"type": "hello", "protocol": keep.Protocol, "version": keep.Version, "token": a.Secret}); err != nil {
+	if err := say(w, map[string]any{"type": "hello", "protocol": keep.Protocol, "version": keep.Version, "token": a.Secret}); err != nil {
 		return err
 	}
-	m, _, err := hear(c)
+	m, _, err := hear(w)
 	if err != nil {
 		return err
 	}
@@ -397,12 +408,22 @@ func (l *Lines) talk(ctx context.Context, id string) error {
 		return errors.New("site_odd")
 	}
 	// Green from here on: the site itself has answered, over the whole way.
+	l.k.Debug().Log("line_open", "app", id, "via", keep.Site, "ms", time.Since(began).Milliseconds())
 	l.set(ctx, id, State{On: true})
-	return l.Serve(over, c, id)
+	return l.Serve(over, w, id)
 }
 
 // Serve answers what an app asks over a line, until the line ends.
 func (l *Lines) Serve(ctx context.Context, c Wire, id string) error {
+	via := keep.Site
+	if a, ok := l.k.App(id); ok && a.Kind != "" {
+		via = a.Kind
+	}
+	lw, _ := Logged(c, l.k.Debug(), id, via).(*logged)
+	lw.app, lw.via = id, via
+	l.k.Debug().Log("line_serve", "app", id, "via", via)
+	defer func() { l.k.Debug().Log("line_close", lw.summary()...) }()
+	c = lw
 	over, end := context.WithCancel(ctx)
 	defer end()
 	go l.tell(over, c, id)
