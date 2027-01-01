@@ -109,6 +109,8 @@ Check before you ask. `status` lists the AIs that may answer this app, in their 
   "models": [ { "id": "opus", "name": "Opus" } ] }
 ```
 
+A model may carry `efforts`, like `["low", "medium", "high"]`: it comes in those efforts, and the `effort` of a question picks one. The model stands once in the list, not once for each effort.
+
 `web` is true if this AI can search and the person allows it for your app. Its company may take money for each search, or another company may do the searching. Then `web` is false until the person switched it on. The search runs at the AI's company, so nothing on the computer opens a page.
 
 Many AIs write the pages they used into the answer. Some name them apart from it: these are in `sources`. Show them, because some companies require it.
