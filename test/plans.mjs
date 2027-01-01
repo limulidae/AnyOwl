@@ -105,7 +105,7 @@ try {
     for (const w of words) if (!said.includes(w)) wrong.push(`${id}${of} does not say ${w}: ${said.replaceAll('\n', ' | ')}`)
     if (/undefined|null|NaN|\{|plan\.|money\.|0001/.test(said)) wrong.push(`${id}${of}: ${said}`)
     if (id === 'antigravity') await page.locator('dialog').getByText(say('rules.antigravity')).waitFor()
-    if (id !== 'own') assert.match(await page.locator('dialog .plan .own a').getAttribute('href'), /^https:\/\//)
+    if (id !== 'own') assert.match(await page.locator('dialog .own.foot a').last().getAttribute('href'), /^https:\/\//)
     await shot(`41-plan-${id}${of}`)
   }
   assert.deepEqual(wrong, [])
