@@ -606,6 +606,12 @@
     "effort.low": "低 — 較快、用量較少",
     "effort.medium": "中",
     "effort.high": "高 — 想更久、用量較多",
+    "effort.none": "無 — 不思考",
+    "effort.minimal": "極低",
+    "effort.xhigh": "非常高",
+    "effort.max": "最高 — 想最久、用量最多",
+    "effort.ultra": "Ultra",
+    "effort.persistent": "Persistent — 持續工作",
     "gives.folders_default": "在你為它選的資料夾裡讀寫。目前還沒允許任何資料夾。",
     "gives.commands_default": "在那些資料夾裡跑指令，每次先問你（不能問的 AI 就關在資料夾裡）。"
   }
