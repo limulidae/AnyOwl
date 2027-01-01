@@ -268,6 +268,7 @@ details dl { margin-bottom: 14px } details .two { margin-bottom: 4px } details .
 .thing > .again { display: block; padding: 0 9px 9px; color: var(--wait); font-size: 13px }
 .purse { grid-template-columns: 1fr; gap: 7px; margin: 0 } .purse div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px } .purse dt { color: var(--soft); font-size: 14px } .purse dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums } .purse dd small { font-weight: 400 }
 .own { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-size: 14px } .own small { font-size: 13px }
+.own.foot { margin-top: 26px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--soft); font-size: 13px }
 .ask h2 + .from { margin-top: 5px }
 .ask .actions button { min-height: 44px; padding: 8px 22px }
 @keyframes in { from { opacity: 0; transform: translateY(-6px) } }
