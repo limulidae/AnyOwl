@@ -11,7 +11,7 @@
     "clear": false,
     "read": "2026-12-28"
   },
-  "can": { "continue": true, "folders": true, "commands": ["yes"] },
+  "can": { "web": true, "continue": true, "folders": true, "commands": ["yes"] },
   "efforts": ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
   "program": {
     "names": ["opencode"],
@@ -59,9 +59,7 @@
   "env": {
     "OPENCODE_CONFIG_CONTENT": "{{config}}",
     "OPENCODE_DISABLE_AUTOUPDATE": "1",
-    "OPENCODE_DISABLE_CLAUDE_CODE": "1",
-    "OPENCODE_DISABLE_FILEWATCHER": "1",
-    "OPENCODE_DISABLE_PROJECT_CONFIG": "1"
+    "OPENCODE_DISABLE_FILEWATCHER": "1"
   },
   "args": [
     { "add": ["run", "--standalone", "--format", "json", "--title", "{{name}}", "--archived"] },
