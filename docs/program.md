@@ -138,6 +138,10 @@ await ai.ask('Do it, and open the pull request', { folder, write: true, commands
 
 Some people connect tools to their AI, for example their mail. With `connected: true`, a question may use them too. The person is asked before each use, unless the app may do everything without asking.
 
+## Choosing the AI and model
+
+Usually the person chooses which AI answers your app. If your app should choose itself, for each question, ask for it when you connect: `needs: { choose: true, ais: ['claude', 'grok-build'] }`. The person ticks which of their AIs you may take; an AI that costs money for each question is only taken when they tick it. `status()` then lists those AIs with their models (`choose: true` on each), and which one answers when you name none (`default`). Name your pick per question: `ai.ask('…', { ai: 'grok-build', model: 'grok-4' })`. An AI or model you may not take is an error, and no other AI answers instead. At the OpenAI address, the model name does this: `grok-build/grok-4`, and `models` lists what you may take.
+
 If a question may go only to one company, name its AI and add `only`: `{ ai: 'claude', only: true }`. If that AI cannot answer, you get an error, and the question goes nowhere else. Some AIs offer models of several companies, for example OpenCode. There, name the model too: `{ ai: 'opencode', model: 'company/llama', only: true }`.
 
 ## Ship AnyOwl with your app
