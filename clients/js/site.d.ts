@@ -52,4 +52,4 @@ export interface Site {
 
 export function memoryStore(): Store
 export function memoryBus(): Bus
-export function owlSite(options: { app: string; url: string; about?: string; needs?: Pick<Needs, 'web' | 'daily'>; store?: Store; bus?: Bus; patience?: number }): Site
+export function owlSite(options: { app: string; url: string; about?: string; needs?: Pick<Needs, 'web' | 'daily' | 'choose' | 'ais'>; store?: Store; bus?: Bus; patience?: number }): Site
