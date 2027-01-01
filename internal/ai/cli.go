@@ -455,7 +455,7 @@ func (c *CLI) models(command, env []string, m *Models) (out []Model, usual strin
 				out = append(out, Model{ID: id, Name: words(at(e, m.Title))})
 			}
 		}
-		return out, ""
+		return m.grouped(out), ""
 	}
 	listen(command, env, Probe{Run: m.Args, Say: m.Say, When: m.When}, nil, func(v any) {
 		list, _ := at(v, m.Each).([]any)
@@ -478,7 +478,67 @@ func (c *CLI) models(command, env []string, m *Models) (out []Model, usual strin
 			}
 		}
 	})
-	return out, usual
+	return m.grouped(out), usual
+}
+
+// grouped stands the efforts of one model as that one model, where the adapter says the list names them apart. A name
+// ending in an effort in brackets, with the id ending in that effort, is one of them; anything else stands as it is.
+func (m *Models) grouped(out []Model) []Model {
+	if !m.Efforts {
+		return out
+	}
+	var done []Model
+	for _, one := range out {
+		base, effort, ok := effortOf(one)
+		if !ok {
+			done = append(done, one)
+			continue
+		}
+		if i := slices.IndexFunc(done, func(x Model) bool { return x.ID == base.ID }); i >= 0 {
+			if !slices.Contains(done[i].Efforts, effort) {
+				done[i].Efforts = append(done[i].Efforts, effort)
+			}
+			done[i].Usual = done[i].Usual || one.Usual
+		} else {
+			base.Efforts, base.Usual = []string{effort}, one.Usual
+			done = append(done, base)
+		}
+	}
+	return done
+}
+
+var effortName = regexp.MustCompile(`^(.*\S) \((Low|Medium|High|XHigh)\)$`)
+
+func effortOf(one Model) (Model, string, bool) {
+	parts := effortName.FindStringSubmatch(one.Name)
+	if parts == nil {
+		return one, "", false
+	}
+	effort := strings.ToLower(parts[2])
+	if !strings.HasSuffix(one.ID, "-"+effort) {
+		return one, "", false
+	}
+	return Model{ID: strings.TrimSuffix(one.ID, "-"+effort), Name: parts[1], Size: one.Size, Use: one.Use}, effort, true
+}
+
+// Variant is the id to ask a program for: the model itself, with the effort of the question where it comes in efforts.
+// Without an effort, or with one it does not come in, the nearest it has stands.
+func (m Model) Variant(effort string) string {
+	if len(m.Efforts) == 0 {
+		return m.ID
+	}
+	order := []string{"low", "medium", "high", "xhigh"}
+	want := slices.Index(order, effort)
+	if want < 0 {
+		want = slices.Index(order, "medium")
+	}
+	best, near := "", len(order)+1
+	for _, e := range m.Efforts {
+		if d := slices.Index(order, e) - want; d >= 0 && d < near || d < 0 && -d < near {
+			best, near = e, max(d, -d)
+		}
+	}
+	return m.ID + "-" + best
 }
 
 // bored is how long a program may take to say what it is listened to for.
