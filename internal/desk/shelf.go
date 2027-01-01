@@ -303,7 +303,11 @@ func (s *Shelf) look(ctx context.Context, id string, quiet bool) ai.State {
 	s.mu.Lock()
 	if at := s.looking[id]; at != nil {
 		s.mu.Unlock()
-		<-at.done
+		select {
+		case <-at.done:
+		case <-ctx.Done():
+		case <-time.After(2 * time.Minute): // A look that never ends must not hold a question in silence.
+		}
 		return s.State(id)
 	}
 	at := &looking{done: make(chan struct{}), quiet: quiet}
@@ -537,13 +541,18 @@ func (s *Shelf) Measure(id string) {
 	}
 	if at := s.asking[id]; at != nil {
 		s.mu.Unlock()
-		<-at
+		select {
+		case <-at:
+		case <-time.After(90 * time.Second):
+		}
 		return
 	}
 	at := make(chan struct{})
 	s.asking[id] = at
 	s.mu.Unlock()
-	said := c.Tell(context.Background(), s.Specs(id), s.set(id), func(spec ai.Spec) []ai.Tell { return spec.Usage })
+	ctx, end := context.WithTimeout(context.Background(), 90*time.Second)
+	said := c.Tell(ctx, s.Specs(id), s.set(id), func(spec ai.Spec) []ai.Tell { return spec.Usage })
+	end()
 	s.noteFields(id, "usage", said)
 	s.mu.Lock()
 	delete(s.asking, id)
