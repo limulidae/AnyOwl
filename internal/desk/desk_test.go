@@ -384,3 +384,45 @@ func TestOldAnswersGo(t *testing.T) {
 		t.Error(len(d.runs), "are kept")
 	}
 }
+
+// An app the person let choose picks the AI and model for each question, within what was allowed to it, and nothing else.
+func TestAppChooses(t *testing.T) {
+	k, err := keep.Open(filepath.Join(t.TempDir(), "keep"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer k.Close()
+	all, _ := ai.Load(adapters.Files)
+	d := New(k, map[string][]ai.Spec{"ollama": all["ollama"], "openrouter": all["openrouter"]})
+	defer d.Halt()
+	for _, id := range []string{"ollama", "openrouter"} {
+		d.Shelf.states[id] = ai.State{Found: true, SignedIn: true, Models: []ai.Model{{ID: "m1", Name: "M1"}}}
+	}
+	app := keep.App{Kind: keep.Local, Name: "Notes", AI: "ollama", Rights: keep.Rights{Most: 10, Choose: true, AIs: []string{"ollama"}}}
+	if ids, code, _ := d.choose(context.Background(), app, Question{Text: "x", AI: "ollama", Model: "m1"}, nil); code != "" || len(ids) != 1 || ids[0] != "ollama" {
+		t.Error("allowed choice refused", ids, code)
+	}
+	if got := d.model(app, Question{AI: "ollama", Model: "m1"}, "ollama"); got != "m1" {
+		t.Error("chosen model not taken", got)
+	}
+	if _, code, _ := d.choose(context.Background(), app, Question{Text: "x", AI: "openrouter"}, nil); code != NotAllowed {
+		t.Error("an AI not allowed to it was let through", code)
+	}
+	if _, code, _ := d.choose(context.Background(), app, Question{Text: "x", AI: "ollama", Model: "nope"}, nil); code != ai.Cannot {
+		t.Error("a model that is not there was let through", code)
+	}
+	// Paid for by the question: only when the person allowed it by name.
+	app.Rights.AIs = nil
+	if _, code, _ := d.choose(context.Background(), app, Question{Text: "x", AI: "openrouter"}, nil); code != NotAllowed {
+		t.Error("a paid AI was chosen without being allowed by name", code)
+	}
+	app.Rights.AIs = []string{"openrouter"}
+	if ids, code, _ := d.choose(context.Background(), app, Question{Text: "x", AI: "openrouter", Model: "m1"}, nil); code != "" || len(ids) != 1 {
+		t.Error("a paid AI allowed by name was refused", ids, code)
+	}
+	// Without the right, the person's choice for the app still comes first.
+	app.Rights.Choose = false
+	if ids, code, _ := d.choose(context.Background(), app, Question{Text: "x", AI: "openrouter"}, nil); code != "" || len(ids) == 0 || ids[0] != "ollama" {
+		t.Error("the person's choice did not come first", ids, code)
+	}
+}
