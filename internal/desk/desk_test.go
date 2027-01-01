@@ -541,3 +541,31 @@ func TestAskHeldBeforeRegisteringIsNoted(t *testing.T) {
 		t.Fatal("question never registered after the lock was let go")
 	}
 }
+
+// A paid AI the person checked for an app is choosable in its status, not "choose it in AnyOwl" forever.
+func TestCheckedPaidAIIsChoosable(t *testing.T) {
+	k, err := keep.Open(filepath.Join(t.TempDir(), "keep"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer k.Close()
+	all, _ := ai.Load(adapters.Files)
+	d := New(k, map[string][]ai.Spec{"ollama": all["ollama"], "openrouter": all["openrouter"]})
+	defer d.Halt()
+	for _, id := range []string{"ollama", "openrouter"} {
+		d.Shelf.states[id] = ai.State{Found: true, SignedIn: true, Models: []ai.Model{{ID: "m1", Name: "M1"}}}
+	}
+	app := keep.App{Kind: keep.Local, Name: "Small talk", AI: "ollama", Rights: keep.Rights{Most: 10, Choose: true, AIs: []string{"ollama", "openrouter"}}}
+	found := false
+	for _, b := range d.Shelf.For(app) {
+		if b.ID == "openrouter" {
+			found = true
+			if !b.Choose {
+				t.Error("checked paid AI not choosable in status", b)
+			}
+		}
+	}
+	if !found {
+		t.Error("checked paid AI missing from status")
+	}
+}
