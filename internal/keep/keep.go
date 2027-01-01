@@ -223,6 +223,10 @@ func Open(dir string) (*Keeper, error) {
 		} else {
 			_ = WriteFile(filepath.Join(dir, "state.last-good.json"), b)
 		}
+		// The sample apps come with a first start only. One that was here before them is not given any.
+		if k.now.Samples == nil {
+			k.now.Samples = []string{}
+		}
 	}
 	if k.now.AIs == nil {
 		k.now.AIs = map[string]AI{}
@@ -524,6 +528,7 @@ type Settings struct {
 	WebSeen bool     `json:"webSeen"` // The person was asked whether the apps from before may search the web. New ones are asked about when they come.
 	Order   []string `json:"order"`   // Which AI is taken first where the person chose none for an app.
 	Paused  bool     `json:"paused"`
+	Samples []string `json:"samples"` // The sample apps the person still has. Nil only before the first start has decided; one taken away is struck out and never brought back.
 }
 
 func (k *Keeper) Settings() Settings {
@@ -531,6 +536,9 @@ func (k *Keeper) Settings() Settings {
 	defer k.mu.Unlock()
 	s := k.now.Settings
 	s.Order = append([]string{}, s.Order...)
+	if s.Samples != nil {
+		s.Samples = append([]string{}, s.Samples...)
+	}
 	return s
 }
 
