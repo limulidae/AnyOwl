@@ -86,7 +86,6 @@
     { "if": "!folder !web", "add": ["--tools", "read_file", "--disallowed-tools", "read_file,search_tool,use_tool", "--no-subagents", "--no-plan", "--disable-web-search", "--system-prompt-file", "{{file_system}}"] },
     { "if": "!folder web", "add": ["--tools", "{{tools}}", "--disallowed-tools", "read_file,search_tool,use_tool", "--no-subagents", "--no-plan", "--system-prompt-file", "{{file_system}}"] },
     { "if": "folder", "add": ["--always-approve"] },
-    { "if": "folder !write", "add": ["--disallowed-tools", "write,search_replace"] },
     { "if": "!continue", "add": ["--session-id", "{{uuid}}"] },
     { "if": "continue", "add": ["--resume", "{{session}}"] },
     { "if": "model", "add": ["--model", "{{model}}"] },
