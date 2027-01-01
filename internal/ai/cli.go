@@ -527,7 +527,7 @@ func (m Model) Variant(effort string) string {
 	if len(m.Efforts) == 0 {
 		return m.ID
 	}
-	order := []string{"low", "medium", "high", "xhigh"}
+	order := EffortLevels
 	want := slices.Index(order, effort)
 	if want < 0 {
 		want = slices.Index(order, "medium")
