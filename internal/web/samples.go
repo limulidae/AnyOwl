@@ -67,16 +67,21 @@ func (s *Server) setSamples(names []string) {
 
 // Samples decides at the first start which sample apps come, and puts the wanted ones here in the background. Nothing waits
 // for it: where there is no way to GitHub, the page says so and offers to try again, and the next start tries again too.
+// ANYOWL_NO_SAMPLES says that none come, and none are fetched: what a test that starts from nothing sets, so that two apps
+// arriving from GitHub in the background do not change what it is looking at halfway through.
 func (s *Server) Samples(ctx context.Context) {
 	if s.wantedSamples() == nil {
 		names := []string{}
 		// The Microsoft Store does not allow an app to install programs of others, samples included.
-		if boot.Way() != boot.ByStore {
+		if boot.Way() != boot.ByStore && os.Getenv("ANYOWL_NO_SAMPLES") == "" {
 			for _, a := range sampleApps {
 				names = append(names, a.Name)
 			}
 		}
 		s.setSamples(names)
+	}
+	if os.Getenv("ANYOWL_NO_SAMPLES") != "" {
+		return
 	}
 	go func() {
 		// GitHub may answer no more questions for a while. Trying again later costs nothing and asks nobody.
@@ -190,6 +195,9 @@ func (s *Server) sampleFailed(name string, err error) {
 // sampleViews are the sample apps that are still coming, or could not come, for the page. One that is here is an ordinary card.
 func (s *Server) sampleViews() []Sample {
 	out := []Sample{}
+	if os.Getenv("ANYOWL_NO_SAMPLES") != "" {
+		return out
+	}
 	s.samples.mu.Lock()
 	defer s.samples.mu.Unlock()
 	for _, name := range s.missingSamples() {
