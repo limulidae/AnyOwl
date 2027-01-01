@@ -320,6 +320,9 @@ type Models struct {
 	Usual string            `json:"usual,omitempty"` // The id that stands for the model it takes when none is named.
 	// Called turns a full name into what people call that model: a pattern, and what is written for it.
 	Called [2]string `json:"called,omitzero"`
+	// Efforts says the list names each effort of a model as a model of its own, like "Gemini Neon (High)" with the id
+	// ending "-high". They stand as one model with its efforts, and a question's effort picks the one that is asked.
+	Efforts bool `json:"efforts,omitempty"`
 }
 
 // Update is how a program is brought up to date: by itself, or by WinGet when it came from there and does not see to that.
