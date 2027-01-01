@@ -89,7 +89,7 @@ function home() {
   return h('div', { class: 'home' },
     won && S.apps.some(a => a.id === won) ? wonCard() : !away && (S.renewed || S.renew && S.renew.code) ? null : h('div', { class: 'say', role: 'status', key: 'say' }, h('h1', {}, head), away ? wake() : lead && h('p', { class: 'lead' + (asked ? ' one' : '') }, lead)),
     !away && !S.renewed && S.renew && !S.renew.code && newerCard(true),
-    !mine.length && !searched.length && !S.apps.length && !S.installed.length && !asleep ? h('section', { class: 'hub start', key: 'start' },
+    !mine.length && !searched.length && !S.apps.length && !S.installed.length && !S.samples.length && !asleep ? h('section', { class: 'hub start', key: 'start' },
       h('div', { class: 'nest ' + mood }, owl(mood)), looking ? null : addWays())
     : h('section', { class: 'hub' + (asleep ? ' asleep' : '') + (goes.length || flows.size ? ' talks' : ''), key: 'hub', inert: away },
       h('svg', { class: 'wires', 'aria-hidden': 'true' }, [...mine, ...searched].map(aiWire), S.apps.map(appWire)),
@@ -100,10 +100,10 @@ function home() {
         good.length > 1 && h('label', { class: 'first', key: 'first' }, h('span', {}, t('home.first')), pick(good[0].id, good.map(a => [a.id, a.name]), id => act('order', () => call('PATCH', '/ui/settings', { order: [id, ...S.ai.map(a => a.id).filter(x => x !== id)] })), t('home.first'))),
         h('button', { class: 'quiet small add', key: 'add', onclick: addAI }, icon('plus'), t('add.title'))),
       h('div', { class: 'middle', 'data-at': 'owl' }, h('div', { class: 'nest ' + mood }, owl(mood + all)), h('b', {}, 'AnyOwl'), h('small', {}, t('home.here'))),
-      h('div', { class: 'side apps' }, (good.length > 0 || S.apps.length > 0 || S.installed.length > 0) && h('h2', {}, t('home.your_apps')),
-        S.apps.map(appCard), alone_().map(installedCard),
-        !S.apps.length && !S.installed.length && good.length > 0 && h('div', { class: 'slot', key: 'slot' }, h('p', {}, t('new.words')), button([icon('plus'), t('new.title')], addApp, 'main')),
-        S.apps.length + S.installed.length > 0 && h('button', { class: 'quiet small add', key: 'add', onclick: addApp }, icon('plus'), t('new.title')))),
+      h('div', { class: 'side apps' }, (good.length > 0 || S.apps.length > 0 || S.installed.length > 0 || S.samples.length > 0) && h('h2', {}, t('home.your_apps')),
+        S.apps.map(appCard), alone_().map(installedCard), S.samples.map(sampleCard),
+        !S.apps.length && !S.installed.length && !S.samples.length && good.length > 0 && h('div', { class: 'slot', key: 'slot' }, h('p', {}, t('new.words')), button([icon('plus'), t('new.title')], addApp, 'main')),
+        S.apps.length + S.installed.length + S.samples.length > 0 && h('button', { class: 'quiet small add', key: 'add', onclick: addApp }, icon('plus'), t('new.title')))),
     h('p', { class: 'foot promise' }, icon('shield'), t('home.promise')))
 }
 
@@ -184,7 +184,7 @@ function appCard(a, i) {
   return h('article', { class: 'thing app' + (still ? ' still' : '') + (isFresh(id) ? ' fresh' : '') + (linked(a) && !a.paused && a.open !== 'closed' ? '' : ' none') + (now.length || arriving('app', a.id) ? ' talk ' + shadeOf(a) : ''), key: a.id, 'data-at': id },
     h('button', { class: 'open', onclick: () => sheet(() => appSheet(a.id)) },
       face(a.name),
-      h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, whereOf(a))),
+      h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, a.sample ? t('sample.tag') : whereOf(a))),
       light(...appState(a))),
     now.map(g => h('div', { class: 'asking', key: g.id }, h('span', { class: 'title' }, g.ai && h('b', {}, nameOf(g.ai) + ' '), g.title || t('log.private')), button(t('stop'), () => act(g.id, () => call('POST', '/ui/stop', { app: a.id, id: g.id })), 'small'))),
     down && h('div', { class: 'next' }, h('p', {}, cut ? t('app.cut') : wrong(l.trouble)), h('div', {}, cut ? button(t('remove'), () => removeApp(a), 'small') : button(t('state.again'), () => act('again ' + a.id, () => call('POST', `/ui/apps/${a.id}/again`)), 'small'))),
@@ -213,6 +213,7 @@ function appSheet(id) {
   if (r.changed && !r.timer) r.timer = setTimeout(keepRights, 800, id, r)
   return h('div', { class: 'about' }, h('h2', {}, a.name), h('p', { class: 'from' }, light(...appState(a)), h('span', {}, whereOf(a))),
     h('div', { class: 'does' }, has ? opens(has, 'main small') : a.kind === 'site' ? toSite(a) : h('small', {}, t('app.elsewhere'))),
+    a.sample && h('p', { class: 'note' }, t('sample.words')),
     h('h3', {}, t('gives.title')),
     allowed(id, r, a.kind),
     has && installedRow(has),
