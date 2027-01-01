@@ -16,6 +16,8 @@ line() { sh < build.sh; }
 sh install.sh; echo "ok   the version that is out: $("$owl" version)"
 line; is "$(newest)"; echo "ok   over that one"
 change main.go '// one more'; line; is "$(newest)"; echo "ok   again, after a change"
+was=$(pgrep -x anyowl); said=$(line); case $said in *"Already on the newest code"*) ;; *) no "it built again: $said" ;; esac
+[ "$(pgrep -x anyowl)" = "$was" ] || no "it started again"; echo "ok   again, with nothing new: it does nothing"
 change main.go '// two more'; sh "$code/build.sh"; is "$(newest)"; echo "ok   from the folder with the code"
 was=$("$owl" version | cut -d' ' -f2)
 echo mine >> "$code/README.md"; change README.md theirs

@@ -53,6 +53,12 @@ if ($what -eq 'all') {
     $s.version
   }
   Step 'again, after a change' { Change main.go '// one more'; Line; Is (Newest) 1 }
+  Step 'again, with nothing new: it does nothing' {
+    $was = (Get-Process anyowlw).Id; $said = Line
+    if ($said -notmatch 'Already on the newest code') { throw "it built again: $said" }
+    if ((Get-Process anyowlw).Id -ne $was) { throw 'it started again' }
+    Is (Newest) 1; $said
+  }
   Step 'again, from the folder with the code' { Change main.go '// two more'; powershell -NoProfile -ExecutionPolicy Bypass -File "$code\build.ps1"; if ($LASTEXITCODE) { throw 'it did not work' }; Is (Newest) 1 }
   Step 'the line that installs brings back the version that is out' {
     [IO.File]::WriteAllText("$PWD\dist\SHA256SUMS", "$((Get-FileHash "dist\AnyOwl-$as.msi").Hash.ToLower())  AnyOwl-$as.msi`n")

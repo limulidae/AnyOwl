@@ -57,6 +57,12 @@ main() {
   if [ -n "$(git -C "$at" status --porcelain --untracked-files=no)" ]; then commit=$commit+; fi
   done_ "The newest code: $commit, $(git -C "$at" log -1 --format=%s)"
   case $commit in *+) say "There are changes of your own in $at. They are a part of this." ;; esac
+  # Already on this code: nothing to build, and the one that runs stays running.
+  if [ -x "$owl" ] && [ "$commit" = "${commit%+}" ] && [ "$("$owl" version 2>/dev/null)" = "anyowl code-$when-$commit" ]; then
+    done_ "Already on the newest code ($commit). Nothing to do."
+    echo
+    return
+  fi
 
   # Go, as new as the code asks for. One that this script got lies in a folder of its own, and changes nothing else on the computer.
   need=$(sed -n 's/^go \([0-9]*\.[0-9]*\).*/\1/p' "$at/go.mod")

@@ -66,6 +66,13 @@
     $when = "$(Run git -C $at log -1 --format=%cd --date=format-local:%Y-%m-%d-%H%M)"
     Done "The newest code: $commit, $(Run git -C $at log -1 --format=%s)"
     if ($own) { Say "There are changes of your own in $at. They are a part of this." Yellow }
+    # Already on this code: nothing to build, and the one that runs stays running.
+    if (-not $own -and (Test-Path $owl) -and "$(Run $owl version)" -eq "anyowl code-$when-$commit") {
+      Done "Already on the newest code ($commit). Nothing to do."
+      Write-Host ''
+      $global:LASTEXITCODE = 0
+      return
+    }
 
     # Go, as new as the code asks for.
     $need = [version]((Select-String -Path (Join-Path $at 'go.mod') -Pattern '^go (\d+\.\d+)').Matches[0].Groups[1].Value)
