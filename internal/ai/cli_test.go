@@ -94,7 +94,7 @@ func newBench(t *testing.T, name string) *bench {
 		}
 	}
 	at := os.Getenv("ANYOWL_TEST_ROOT")
-	if at == "" && name == "codex" { // Codex will not make its sandbox helpers under the system temporary folder.
+	if at == "" && name == "codex" && runtime.GOOS != "windows" { // Codex will not make its sandbox helpers under the system temporary folder.
 		if h, err := os.UserHomeDir(); err == nil {
 			at = filepath.Join(h, ".cache", "anyowl-test")
 			_ = os.MkdirAll(at, 0o700)
@@ -1104,6 +1104,7 @@ createInterface({ input: process.stdin }).on('line', l => {
 	if _, bad := b.run(job, (&told{}).hooks(true)); bad != nil {
 		t.Fatal(bad)
 	}
+	b.c.Rest(20 * time.Second)
 	if said, _ := short(context.Background(), command, b.c.environmentOf(b.specs[0], b.set, ""), "conversations", "list"); !strings.Contains(said, "conversations: 1 ") {
 		t.Errorf("not just the one that was not kept is gone: %s", said)
 	}
