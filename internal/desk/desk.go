@@ -289,6 +289,9 @@ func (d *Desk) Ask(a keep.App, q Question) (*Run, *Event) {
 	if _, early := d.stops[key(a.ID, q.ID)]; early {
 		cancel()
 	}
+	// Said at once, before any queue or probe: a question that waits in silence looks lost.
+	d.k.Debug().Log("ask_entered", "app", a.ID, "id", q.ID, "ms", time.Since(r.At).Milliseconds())
+	r.add(Event{Type: "waiting", What: "received"})
 	go d.answer(r)
 	return r, nil
 }
@@ -861,7 +864,7 @@ func (d *Desk) run(r *Run) Event {
 		return Say(ai.Stopped, "")
 	}
 	defer d.leave(r)
-	d.k.Debug().Log("ask_entered", "app", r.App.ID, "id", q.ID, "ms", time.Since(r.At).Milliseconds())
+	d.k.Debug().Log("ask_seated", "app", r.App.ID, "id", q.ID, "ms", time.Since(r.At).Milliseconds())
 	r.mu.Lock()
 	r.Began = time.Now()
 	r.mu.Unlock()
