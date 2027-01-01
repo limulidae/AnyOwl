@@ -12,7 +12,7 @@ import { chromium } from 'playwright-core'
 
 const root = mkdtempSync(join(tmpdir(), 'AnyOwl-')), pictures = resolve('test/pictures'), record = !!process.env.RECORD, win = process.platform === 'win32'
 const exe = join(root, win ? 'anyowl.exe' : 'anyowl'), programs = join(root, 'programs')
-const env = { ...process.env, ANYOWL_HOME: join(root, 'home'), ANYOWL_NO_BROWSER: '1', PATH: programs + (win ? ';' : ':') + process.env.PATH }
+const env = { ...process.env, ANYOWL_HOME: join(root, 'home'), ANYOWL_NO_BROWSER: '1', ANYOWL_NO_SAMPLES: '1', PATH: programs + (win ? ';' : ':') + process.env.PATH }
 const project = process.env.GARDEN || join(process.env.CI ? homedir() : root, 'garden')
 for (const d of [project, programs]) mkdirSync(d, { recursive: true })
 rmSync(pictures, { recursive: true, force: true })
