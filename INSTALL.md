@@ -6,7 +6,13 @@
 
 For Windows 10 and 11. Choose one way, and only one. The Store puts AnyOwl in a place of its own, and the other three ways all put it in the same place, so either take the Store, or take one of the other three. Taking the Store and another way leaves you with AnyOwl twice. The Store is the easiest:
 
-[![Store: From Microsoft](docs/images/store.svg)](https://apps.microsoft.com/detail/9P47D3XTPWPW) [![Download: A file to open](docs/images/windows-download.svg)](https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-x64.msi) [![PowerShell: One line to copy](docs/images/powershell.svg)](#powershell) [![WinGet: Not ready yet](docs/images/winget.svg)](#winget)
+**Either the Store:**
+
+[![Store: From Microsoft](docs/images/store.svg)](https://apps.microsoft.com/detail/9P47D3XTPWPW)
+
+**Or one of these three:**
+
+[![Download: A file to open](docs/images/windows-download.svg)](https://github.com/limulidae/AnyOwl/releases/latest/download/AnyOwl-x64.msi) [![PowerShell: One line to copy](docs/images/powershell.svg)](#powershell) [![WinGet: Not ready yet](docs/images/winget.svg)](#winget)
 
 ### Microsoft Store
 
