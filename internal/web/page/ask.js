@@ -133,7 +133,7 @@ function rightsForm(key, r, kind) {
       h('label', {}, h('span', {}, t('limit.answers')),
         pick(r.ai || '', [['', first ? t('limit.answers_first', { ai: first.name }) : t('limit.answers_none')], ...S.ai.filter(a => yours(a) || a.id === r.ai).map(a => [a.id, a.name])], v => { r.ai = v; r.model = ''; r.changed = true; draw() })),
       who && h('label', {}, h('span', {}, t('model')), modelPick(who, who.model, r.ai ? r.model : '', v => { r.ai = who.id; r.model = v; r.changed = true; draw() })),
-      who && h('label', {}, h('span', {}, t('effort')), pick(r.effort || '', [['', t('effort.own', { ai: who.name })], ['low', t('effort.low')], ['medium', t('effort.medium')], ['high', t('effort.high')]], v => set(r, 'effort', v), t('effort'))),
+      who && (who.efforts || []).length > 0 && h('label', {}, h('span', {}, t('effort')), effortPick(who, r.effort || '', v => set(r, 'effort', v))),
       h('label', { class: 'whole' }, h('span', {}, t('limit.questions')), typed(r, 'most', { min: 1, max: 100000 }))),
     h('details', { open: r.share > 0 || r.tokens > 0 }, h('summary', {}, t('limit.more')),
       h('div', { class: 'limits' },
@@ -155,6 +155,14 @@ function modelPick(a, own, value, chosen) {
   return [pick(first && value === first.id ? '' : value || '', rows, chosen, t('model')), now && now.use === 'at_rest' && h('small', { class: 'loads' }, t('model.loads', { ai: a.name }))]
 }
 const modelName = (a, id) => id ? (a.state.models.find(m => m.id === id) || { name: id }).name : a.state.called || (a.state.models.find(m => m.usual) || { name: a.state.usual }).name
+
+// effortPick offers the efforts this AI itself has, as its adapter names them. A value it does not offer any more
+// stays there, so nothing chosen is silently dropped.
+function effortPick(a, value, chosen) {
+  const rows = [['', t('effort.own', { ai: a.name })], ...(a.efforts || []).map(e => [e, t('effort.' + e)])]
+  if (value && !(a.efforts || []).includes(value)) rows.push([value, value])
+  return pick(value || '', rows, chosen, t('effort'))
+}
 
 // same asks the person to compare the code: nobody else can stand in for the app then.
 const same = (check, words) => h('div', { class: 'same' }, h('b', { class: 'tag' }, h('span', { class: 'hole', 'aria-hidden': 'true' }), check), h('p', {}, words))
