@@ -21,7 +21,7 @@
     "from": "0.180.0",
     "tested": ["0.180.0"],
     "check": [
-      { "run": ["exec", "--help"], "has": ["--json", "--web-search", "--ephemeral", "--sandbox", "--skip-git-repo-check", "resume"] },
+      { "run": ["exec", "--help"], "has": ["--json", "--ignore-user-config", "--ignore-rules", "--web-search", "--ephemeral", "--sandbox", "--skip-git-repo-check", "resume"] },
       { "run": ["features", "list"], "has": ["shell_tool", "unified_exec"] }
     ],
     "box": { "mac": {}, "linux": {}, "windows": { "reads": true } }
@@ -94,7 +94,7 @@
     "instruction.txt": { "if": "long", "text": "{{instruction}}" }
   },
   "args": [
-    { "add": ["exec", "--json", "--skip-git-repo-check", "-c", "approval_policy=\"never\"", "{{switches}}"] },
+    { "add": ["exec", "--json", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check", "-c", "approval_policy=\"never\"", "{{switches}}"] },
     { "if": "!folder", "add": ["-c", "include_environment_context=false", "-c", "project_doc_max_bytes=0"] },
     { "if": "web", "add": ["--web-search", "live"] },
     { "if": "!web", "add": ["--web-search", "disabled"] },
