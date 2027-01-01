@@ -87,7 +87,6 @@
   "gone": { "says": "conversation \"[^\"]*\" not found" },
   "input": { "text": "{{instruction}}\n\nTHE MESSAGE\n\n{{text}}\n\n{{closing}}" },
   "read": [
-    { "when": { "event": "init" }, "is": "tools", "get": { "list": "init.tools" }, "name": "ask_permission ask_custom_permission ask_question finish wait wait_5_seconds send_message" },
     { "when": { "event": "init" }, "is": "session", "get": { "id": "conversation_id" } },
     { "when": { "event": "init" }, "is": "model", "get": { "id": "init.model" } },
     { "when": { "event": "step_update", "step_update.step_type": "agent_response", "step_update.text_delta": "*" }, "is": "delta", "get": { "text": "step_update.text_delta" } },
