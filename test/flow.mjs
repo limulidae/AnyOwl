@@ -9,7 +9,7 @@ import { chromium } from 'playwright-core'
 
 const root = mkdtempSync(join(tmpdir(), 'AnyOwl-')), pictures = resolve('test/pictures'), win = process.platform === 'win32'
 const exe = join(root, win ? 'anyowl.exe' : 'anyowl'), home = join(root, 'home')
-const env = { ...process.env, ANYOWL_HOME: home, ANYOWL_NO_BROWSER: '1' }
+const env = { ...process.env, ANYOWL_HOME: home, ANYOWL_NO_BROWSER: '1', ANYOWL_NO_SAMPLES: '1' }
 for (const d of [home, pictures]) mkdirSync(d, { recursive: true })
 execFileSync('go', ['build', '-o', exe, '.'], { stdio: 'inherit' })
 const owl = (...args) => execFileSync(exe, args, { env, encoding: 'utf8' }), wait = ms => new Promise(r => setTimeout(r, ms))
