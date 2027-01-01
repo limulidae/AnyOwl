@@ -352,7 +352,7 @@ const (
 var ToolKinds = []string{KindWeb, KindRead, KindFile, KindCommand, KindBrowser, KindSubagent, KindMCP, KindImage, KindOther}
 
 // The meanings a Rule can have.
-var meanings = []string{"ask", "asks", "delta", "done", "fail", "model", "result", "session", "sums", "text", "tool", "tools", "unknown", "used"}
+var meanings = []string{"ask", "asks", "delta", "done", "fail", "model", "result", "session", "sums", "text", "thinking", "tool", "tools", "unknown", "used"}
 
 // EffortLevels is every effort any AI is known to offer, weakest first. Each adapter names the ones its own AI has.
 var EffortLevels = []string{"none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra", "persistent"}
