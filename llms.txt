@@ -12,7 +12,7 @@ Rules for all of them:
 
 - JavaScript: `anyowl`, `anyowl/site` and `anyowl/phone`. Python: `anyowl` and `anyowl.site`. They are not on npm or PyPI yet. Install them from a clone: `npm install ./clients/js` or `pip install ./clients/python`. In any other language, copy the example. It needs no package.
 - Show the `message` and `fix` of an error to the person without changes. They are written for the person. `said` is for you, the developer. Use `code` for decisions in your program.
-- Ask for permissions only if the app cannot work without them. Text needs no permission. A website or an app on a phone can never get folders or commands.
+- Every tool the AI has is available by default, for every kind of app: web search, files, commands and connected tools. Name a `folder` when the work belongs in one; without one, a program works in the person's home folder.
 - Do not set `ai` or `model` unless the user of the app chose it. Before you use images, web search or a longer conversation, read `can` in the status. If an answer has `sources`, show them.
 - The `text` of `done` is the complete answer. The `text` events before it contain the same text, piece by piece. Show one or the other, not both.
 - An answer is text from the user's own computer. Show it as text, never as HTML. Do not use it to decide grades, permissions or money.
