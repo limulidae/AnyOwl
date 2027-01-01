@@ -92,7 +92,7 @@ const get = v => {
 for (const v of process.env.GIVEN ? out : [...out, 'now']) {
   console.log(`--- AnyOwl ${v}`)
   const exe = get(v), home = join(dir, v + ' home'), sep = win ? ';' : ':'
-  const env = { ...process.env, ANYOWL_HOME: home, ANYOWL_NO_BROWSER: '1', ...(!process.env.REAL && { PATH: made + sep + process.env.PATH, Path: undefined }) }
+  const env = { ...process.env, ANYOWL_HOME: home, ANYOWL_NO_BROWSER: '1', ANYOWL_NO_SAMPLES: '1', ...(!process.env.REAL && { PATH: made + sep + process.env.PATH, Path: undefined }) }
   let base, key, child
   const ask = async (method, path, body, more = { 'X-Page-Key': key }) => {
     const r = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', Connection: 'close', ...more }, body: body && JSON.stringify(body) })
