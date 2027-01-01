@@ -1213,3 +1213,27 @@ func TestModelEfforts(t *testing.T) {
 		t.Errorf("no efforts stands: %q", v)
 	}
 }
+
+// A program that never answers and does not end when its input closes must not hold listen (and whoever waits
+// behind it: a look, a measure, a question) for ever.
+func TestListenEndsWhatNeverAnswers(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in here is a shell script")
+	}
+	defer func(was time.Duration) { bored = was }(bored)
+	bored = 200 * time.Millisecond
+	script := filepath.Join(t.TempDir(), "never.sh")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\ntrap '' HUP\nwhile :; do sleep 1; done\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		listen([]string{script}, os.Environ(), Probe{Run: []string{}, Say: []json.RawMessage{json.RawMessage(`{"id":1}`)}}, nil, nil)
+	}()
+	select {
+	case <-done:
+	case <-time.After(20 * time.Second):
+		t.Fatal("listen never returned")
+	}
+}
