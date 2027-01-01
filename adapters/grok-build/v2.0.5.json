@@ -44,6 +44,7 @@
   }],
   "signIn": "grok login",
   "signedIn": { "run": ["models"], "has": ["Default model"], "not": ["You are not authenticated"] },
+  "models": { "args": ["models"], "line": "^\\s+[-*]\\s+(?P<id>[a-z0-9][\\w.:-]*[-.][\\w.:-]*)", "each": "", "id": "id", "title": "id" },
   "install": {
     "windows": "powershell -ExecutionPolicy ByPass -c \"irm https://x.ai/cli/unified/install.ps1 | iex\"",
     "mac": "curl -fsSL https://x.ai/cli/unified/install.sh | bash",
