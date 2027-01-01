@@ -586,7 +586,7 @@ try {
   // AnyOwl stops while the page is open.
   if (!win) {
     owl('stop')
-    await page.getByText(say('home.away')).first().waitFor()
+    await page.locator('.wake').waitFor()
     await shot('28-stopped')
   }
   assert.deepEqual(wrong, [])
