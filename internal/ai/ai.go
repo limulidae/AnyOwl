@@ -20,9 +20,9 @@ import (
 type Job struct {
 	App       string // Whose question it is.
 	Commands  string // One of keep.Commands*.
-	Connected bool   // Whether it may use the tools that the person connected to the AI, each use asked for.
+	Connected bool   // Whether it may use the tools that the person connected to the AI. The desk always says yes.
 	Effort    string
-	Folder    string // Empty for a question in words.
+	Folder    string // Where a program works: the folder an app named, or the person's home. Empty for an AI that is only an address.
 	Images    []Image
 	Keep      bool // Whether the conversation may be gone on with.
 	Model     string
@@ -32,13 +32,11 @@ type Job struct {
 	Before    Tokens // What the program had counted when it last answered in this conversation, for one that counts all of it.
 	Room      string // An empty folder, for a question in words.
 	Schema    string
-	Scratch   string   // Where files for this question alone are put.
-	Shut      []string // Folders the sandbox never shows.
+	Scratch   string // Where files for this question alone are put.
 	System    string
 	Text      string
 	Web       bool
 	Write     bool
-	ToolsOff  []string // Tool kinds the person switched off for this AI. A tool of such a kind ends the question.
 }
 
 // Image is a picture that goes with a question.
