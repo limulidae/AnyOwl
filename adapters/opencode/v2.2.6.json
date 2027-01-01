@@ -106,8 +106,8 @@
       { "when": { "id": 6, "result.stopReason": "*" }, "is": "done", "get": { "in": "result.usage.inputTokens+result.usage.cachedReadTokens+result.usage.cachedWriteTokens", "cached": "result.usage.cachedReadTokens", "out": "result.usage.outputTokens" } }
     ],
     "reply": {
-      "yes": { "jsonrpc": "2.0", "id": "{{id}}", "result": { "outcome": { "outcome": "selected", "optionId": "allow_once" } } },
-      "no": { "jsonrpc": "2.0", "id": "{{id}}", "result": { "outcome": { "outcome": "selected", "optionId": "reject_once" } } },
+      "yes": { "jsonrpc": "2.0", "id": "{{id}}", "result": { "outcome": { "outcome": "selected", "optionId": "allow-once" } } },
+      "no": { "jsonrpc": "2.0", "id": "{{id}}", "result": { "outcome": { "outcome": "selected", "optionId": "reject-once" } } },
       "else": { "jsonrpc": "2.0", "id": "{{id}}", "error": { "code": -32601, "message": "AnyOwl does not offer this" } }
     },
     "forget": { "run": ["session", "delete", "--standalone", "{{session}}"] },

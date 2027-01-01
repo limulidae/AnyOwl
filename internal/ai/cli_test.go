@@ -93,7 +93,14 @@ func newBench(t *testing.T, name string) *bench {
 			all[name][i].Program = &p
 		}
 	}
-	base, err := os.MkdirTemp(os.Getenv("ANYOWL_TEST_ROOT"), "bench-")
+	at := os.Getenv("ANYOWL_TEST_ROOT")
+	if at == "" && name == "codex" { // Codex will not make its sandbox helpers under the system temporary folder.
+		if h, err := os.UserHomeDir(); err == nil {
+			at = filepath.Join(h, ".cache", "anyowl-test")
+			_ = os.MkdirAll(at, 0o700)
+		}
+	}
+	base, err := os.MkdirTemp(at, "bench-")
 	if err != nil {
 		t.Fatal(err)
 	}
