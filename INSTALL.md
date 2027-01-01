@@ -149,10 +149,14 @@ curl -fsSL https://github.com/limulidae/AnyOwl/releases/latest/download/anyowl.a
 sudo pacman-key --lsign-key AnyOwl
 ```
 
-Then add these lines at the end of `/etc/pacman.conf`:
+Then add these lines at the end of `/etc/pacman.conf`. Both kinds of processor are there; pacman takes the one that is yours:
 
 ```ini
-[anyowl]
+[anyowl-x86_64]
+SigLevel = Required DatabaseRequired
+Server = https://github.com/limulidae/AnyOwl/releases/latest/download
+
+[anyowl-aarch64]
 SigLevel = Required DatabaseRequired
 Server = https://github.com/limulidae/AnyOwl/releases/latest/download
 ```
