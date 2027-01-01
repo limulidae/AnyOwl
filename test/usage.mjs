@@ -154,7 +154,7 @@ try {
   assert.equal(await page.locator('button.tile').count(), 0)
   await shot('29-usage-single')
   await as(u => ({ ...u, took: u.took.filter(x => x.ai === 'codex' || x.app === 'desk').map(x => x.ai === 'codex' ? { ...x, in: 0, out: 0, cached: 0, untold: x.count } : x) }))
-  await row('Night watch').getByText(say('usage.ai_untold', { ai: 'ChatGPT' })).waitFor()
+  await row('Night watch').getByText(say('usage.ai_untold', { ai: 'Codex' })).waitFor()
   await shot('29-usage-untold')
   await as(u => ({ ...u, took: [] }))
   await heading(say('usage.none', { n: 7 }))

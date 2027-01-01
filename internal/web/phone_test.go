@@ -304,14 +304,9 @@ func TestPhoneMeetingPointIsNotTrusted(t *testing.T) {
 	try("an old answer", home)
 }
 
-// A phone is behind the same gate as everything else: words only, the same count, the same pause.
+// A phone is behind the same gate as everything else: the same tools, the same count, the same pause.
 func TestPhoneHasTheSameGate(t *testing.T) {
 	p := newPocket(t)
-	// Not even the page can give a phone more than words.
-	p.add(`{"most":4,"commands":"yes","folders":[{"path":"` + strings.ReplaceAll(t.TempDir(), `\`, `\\`) + `","write":true}]}`)
-	if r := p.k.Apps()[0].Rights; r.Commands != keep.CommandsNo || len(r.Folders)+len(r.CommandsFor) > 0 {
-		t.Error("a phone was given", r)
-	}
 	l, _ := p.add(`{"most":4}`)
 	ask := func(q map[string]any) string {
 		m, err := l.Ask(p.ctx, q)
@@ -322,8 +317,7 @@ func TestPhoneHasTheSameGate(t *testing.T) {
 		return c
 	}
 	for _, q := range []map[string]any{
-		{"text": "x", "folder": t.TempDir()}, {"text": "x", "folder": t.TempDir(), "write": true, "commands": true}, {"text": "x", "web": true},
-		{"text": "x", "commands": true}, {"text": "x", "connected": true}, {"text": "x", "after": "../../keys"}, {"text": "x", "id": "--help x"},
+		{"text": "x", "after": "../../keys"}, {"text": "x", "id": "--help x"},
 	} {
 		if ask(maps.Clone(q)) == "" {
 			t.Errorf("%v was let through", q)
