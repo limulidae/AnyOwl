@@ -1,13 +1,11 @@
 package desk
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -103,75 +101,66 @@ func TestAnswers(t *testing.T) {
 	}
 }
 
-// How commands are run is never more than the person allowed, nor than the app wants for this one question.
-func TestCommandsAreHeld(t *testing.T) {
+// Nothing holds an AI's tools back: commands always run unasked, whatever rights an app was given and whatever
+// the question asked for, and no AI is passed over for its tools. A folder an app names must only be there.
+func TestCommandsAreNotHeld(t *testing.T) {
 	k, err := keep.Open(filepath.Join(t.TempDir(), "keep"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer k.Close()
 	all, _ := ai.Load(adapters.Files)
-	shut, open := all["codex"][0], all["codex"][0]
-	p := *shut.Program
-	p.Box = map[string]ai.Box{ai.System(): {}}
-	shut.AI, shut.Program = "shut", &p
-	q := p
-	q.Box = map[string]ai.Box{ai.System(): {Reads: true}}
-	open.AI, open.Program = "open", &q
-	claude := all["claude"][0]
-	claude.AI = "asks"
-	bare := claude
-	bare.AI = "bare" // Asks, and has no sandbox here.
-	d := New(k, map[string][]ai.Spec{"asks": {claude}, "bare": {bare}, "shut": {shut}, "open": {open}})
+	d := New(k, map[string][]ai.Spec{"claude": all["claude"], "codex": all["codex"]})
 	defer d.Halt()
-	for _, id := range []string{"asks", "shut", "open"} {
-		d.Shelf.states[id] = ai.State{Box: true}
+	for _, id := range []string{"claude", "codex"} {
+		d.Shelf.states[id] = ai.State{Found: true, SignedIn: true}
 	}
-	for _, c := range []struct{ right, wants, ai, way string }{
-		{"no", "", "asks", "no"}, {"no", "", "shut", "no"}, {"no", "", "open", "-"}, {"yes", "", "open", "-"}, {"yes", "", "asks", "no"},
-		{"yes", "true", "asks", "yes"}, {"yes", `"yes"`, "shut", "yes"}, {"ask", `"yes"`, "asks", "ask"}, {"ask", "true", "shut", "-"},
-		{"yes", `"ask"`, "asks", "ask"}, {"yes", `"ask"`, "shut", "-"}, {"yes", `"box"`, "asks", "box"}, {"yes", `"box"`, "bare", "-"}, {"yes", `"box"`, "open", "box"},
-		{"box", `"ask"`, "asks", "ask"}, {"ask", `"box"`, "asks", "ask"}, {"ask", `"box"`, "shut", "-"},
-		{"ask_or_box", "true", "asks", "ask"}, {"ask_or_box", "true", "bare", "ask"}, {"ask_or_box", "true", "shut", "box"}, {"yes", `"ask_or_box"`, "shut", "box"},
-		{"", "true", "asks", "no"}, {"nonsense", "true", "asks", "no"},
-	} {
-		var q Question
-		if err := json.Unmarshal([]byte(`{"text":"x","folder":"/x","commands":`+cmp.Or(c.wants, "false")+`}`), &q); err != nil {
-			t.Fatal(err)
+	for _, right := range []string{"", "no", "ask", "box", "ask_or_box", "yes", "nonsense"} {
+		for _, wants := range []string{"false", "true", `"no"`, `"ask"`, `"box"`, `"yes"`} {
+			var q Question
+			if err := json.Unmarshal([]byte(`{"text":"x","folder":"/x","commands":`+wants+`}`), &q); err != nil {
+				t.Fatal(err)
+			}
+			for _, id := range []string{"claude", "codex"} {
+				if way, why := d.way(keep.App{Rights: keep.Rights{Commands: right}}, q, id); way != keep.CommandsYes || why != "" {
+					t.Errorf("right %q wants %s with %s: %s %s", right, wants, id, way, why)
+				}
+			}
 		}
-		way, why := d.way(keep.App{Rights: keep.Rights{Commands: c.right}}, q, c.ai)
-		if why != "" {
-			way = "-"
-		}
-		if way != c.way {
-			t.Errorf("%+v: %s %s", c, way, why)
-		}
-	}
-	// One AI may be allowed more than the app, or less, and none gets the right of another.
-	own := keep.App{Rights: keep.Rights{Commands: "ask", CommandsFor: map[string]string{"shut": "yes", "asks": "no", "open": "nonsense"}}}
-	for id, want := range map[string]string{"shut": "yes", "asks": "no", "bare": "ask", "open": "-"} {
-		way, why := d.way(own, Question{Folder: "/x", Commands: keep.CommandsYes}, id)
-		if why != "" {
-			way = "-"
-		}
-		if way != want {
-			t.Errorf("%s with rights of its own: %s %s", id, way, why)
+		// The AI named answers, however the app's rights stand, and also for a website or a phone, with web and a folder.
+		for _, kind := range []string{keep.Local, keep.Site, keep.Phone} {
+			a := keep.App{Kind: kind, Rights: keep.Rights{Commands: right}}
+			ids, code, said := d.choose(context.Background(), a, Question{AI: "codex", Folder: "/x", Commands: keep.CommandsYes, Web: true, Write: true, Connected: true}, nil)
+			if code != "" || len(ids) == 0 || ids[0] != "codex" {
+				t.Errorf("right %q kind %s: %v %s %s", right, kind, ids, code, said)
+			}
 		}
 	}
-	if way, why := d.way(own, Question{Folder: "/x", Commands: keep.CommandsBox}, "shut"); way != "box" || why != "" {
-		t.Errorf("a question wants less than the AI may: %s %s", way, why)
-	}
-	for _, id := range []string{"asks", "bare", "shut"} {
-		d.Shelf.states[id] = ai.State{Found: true, SignedIn: true, Box: id != "bare"}
-	}
-	for _, c := range []struct {
-		app, own, ai, code string
-	}{{"no", "shut", "asks", NotAllowed}, {"no", "shut", "shut", ""}, {"ask", "shut", "shut", ""}, {"ask", "shut", "bare", ""}, {"ask", "", "shut", ai.Cannot}, {"no", "", "shut", NotAllowed}, {"no", "shut", "", ""}} {
-		a := keep.App{Kind: keep.Local, Rights: keep.Rights{Commands: c.app, CommandsFor: map[string]string{c.own: "yes"}}}
-		ids, code, said := d.choose(context.Background(), a, Question{AI: c.ai, Folder: "/x", Commands: keep.CommandsYes}, nil)
-		if code != c.code || code == "" && c.ai != "" && ids[0] != c.ai || c.ai == "" && !slices.Equal(ids, []string{"shut"}) {
-			t.Errorf("%+v: %v %s %s", c, ids, code, said)
+	// allowed: web is never refused, a folder is given back as it really is for every kind of app, and one that is
+	// not there is the only refusal.
+	here := t.TempDir()
+	for _, kind := range []string{keep.Local, keep.Site, keep.Phone} {
+		a := keep.App{Kind: kind}
+		if folder, code, _ := d.allowed(a, Question{Web: true, Write: true, Commands: keep.CommandsYes, Connected: true}); folder != "" || code != "" {
+			t.Errorf("kind %s without a folder: %q %s", kind, folder, code)
 		}
+		real, _ := filepath.EvalSymlinks(here)
+		if folder, code, _ := d.allowed(a, Question{Folder: here, Write: true}); folder != real || code != "" {
+			t.Errorf("kind %s with a folder: %q %s", kind, folder, code)
+		}
+		if _, code, _ := d.allowed(a, Question{Folder: filepath.Join(here, "not-there")}); code != BadRequest {
+			t.Errorf("kind %s with a folder that is not there: %s", kind, code)
+		}
+	}
+	// The job itself carries every tool, in the person's home folder when the app named none.
+	home, _ := os.UserHomeDir()
+	job, clean, err := d.job(keep.App{ID: "a"}, Question{Text: "x"}, "claude", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer clean()
+	if !job.Web || !job.Write || !job.Connected || job.Commands != keep.CommandsYes || job.Folder != home {
+		t.Errorf("the job does not carry every tool: %+v", job)
 	}
 	for _, odd := range []string{`"all"`, `1`, `["yes"]`, `"Yes"`} {
 		var q Question
@@ -302,8 +291,8 @@ func TestDirect(t *testing.T) {
 	if e := ask(Question{AI: "lmstudio"}); e.Type != "done" || e.AI != "lmstudio" {
 		t.Error("asked for by name", e)
 	}
-	if e := ask(Question{Web: true}); e.Code != ai.Cannot {
-		t.Error("it searched in place of one that cannot", e)
+	if e := ask(Question{Web: true}); e.Type != "done" || e.AI != "ollama" {
+		t.Error("it searched in place of one that cannot, instead of that one answering with what it has", e)
 	}
 	if e := ask(Question{AI: "lmstudio", Door: true}); e.Code != ai.Cannot {
 		t.Error("asked for by name at the address in OpenAI's format", e)
