@@ -59,20 +59,19 @@ Choose this when an app only lets you type an address and a key, the way it woul
 
 Choose this when the maker of an app offers it on GitHub. Press **Add an app**, then **Install an app**, and enter the address that you got from its maker. AnyOwl says whose app it is before it installs it. It does not check what an app does, so install only what you trust. To open it again later, press **Open** on its card, or take it from the Start menu, the Applications folder of your home folder on a Mac, or the menu of your Linux desktop. To take it away again, click the app and press **Remove from this computer**.
 
-Whichever way you chose, the page says in a few sentences what the app can do. Press **Change** to give it less, or more. Click an app at any time to change this, to pause it, or to remove it.
+Whichever way you chose, the page says in a few sentences what the app can do. Every tool is available to it by default, so connect only apps you trust. Click an app at any time to change its limits or its AI, to pause it, or to remove it.
 
 You choose which AI answers an app. If you would rather let the app itself pick, for each question, which of your AIs and which model answers, press **Change** and switch on **Let this app choose the AI and model for each question**, then tick the AIs it may take. An AI that costs money for each question is only taken when you tick it. Your limits for the app still hold.
 
 ## What each AI can do
 
-Click an AI, and its page says what it can do: search the web, work with files, and run commands. This depends on its own program or company.
+Click an AI, and its page says what it can do: search the web, work with files, and run commands. This depends on its own program or company, and every tool it has is available to every app by default, without asking you first.
 
-- **Searching the web** is offered with every new app, and the request says so. To turn it off, press **Change** there, or click the app later.
-- **Some companies take extra money for each search** with an API key. Such an AI does not search until you switch it on. The price is beside the switch.
-- **OpenCode** searches with Parallel, another company. The search words go there, so this too is off until you switch it on. If you connected a key for Parallel in OpenCode, it is used.
-- **Files and commands** need a folder that you give to one app. Only programs such as Claude Code, Codex, Antigravity, Grok Build, GitHub Copilot and OpenCode can work in one. An AI with an API key, or a free AI on your computer, only writes.
+- **Programs** such as Claude Code, Codex, Antigravity, Grok Build, GitHub Copilot and OpenCode work in the folder an app names, or in your home folder when it names none, with their whole tool set: files, commands, web, and the tools you connected to them, such as MCP servers, skills and plugins.
+- **An AI with an API key, or a free AI on your computer,** has no tools of its own and only writes. It searches the web where its company offers search.
+- **Some companies take extra money for each search** with an API key, and **OpenCode** searches with Parallel, another company. Searching is on by default; the AI's page says what a search costs and who does it. If you connected a key for Parallel in OpenCode, it is used.
 
-If the AI that comes first cannot search, a question that needs it goes to the next one that can. Antigravity, and an AI that costs money for each question, never step in like this.
+So what an app can do depends on the AI you chose for it, not on a setting in AnyOwl. Connect only apps you trust, and use the daily limits and the choice of AI to keep an app in bounds.
 
 ## See your plan
 
