@@ -86,6 +86,7 @@
     "must": ["shell_tool"],
     "flag": "--disable",
     "off": [
+      { "add": ["apps", "auth_elicitation", "browser_use", "browser_use_external", "browser_use_full_cdp_access", "computer_use", "enable_fanout", "hooks", "in_app_browser", "memories", "multi_agent", "multi_agent_v2", "plugins", "remote_plugin", "request_permissions_tool", "skill_mcp_dependency_install", "tool_suggest"] },
       { "if": "!folder", "add": ["code_mode", "code_mode_host", "goals", "image_generation", "js_repl", "model_catalog_in_context", "model_catalog_lookup", "shell_snapshot", "shell_tool", "sleep_tool", "unified_exec", "view_image", "workspace_dependencies"] }
     ]
   },
@@ -95,6 +96,7 @@
   },
   "args": [
     { "add": ["exec", "--json", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check", "-c", "approval_policy=\"never\"", "{{switches}}"] },
+    { "add": ["-c", "skills.include_instructions=false"] },
     { "if": "!folder", "add": ["-c", "include_environment_context=false", "-c", "project_doc_max_bytes=0"] },
     { "if": "!continue", "add": ["--no-subagents"] },
     { "if": "continue", "add": ["-c", "agents.enabled=false"] },
