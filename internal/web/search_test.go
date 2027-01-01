@@ -14,7 +14,7 @@ import (
 	"github.com/limulidae/AnyOwl/internal/standin"
 )
 
-// An app searches the web when the person allowed it, with an AI that can. A search that costs extra waits until they switched it on.
+// Every app searches the web by default, with an AI that can: also where a search costs extra, and without a switch.
 func TestSearch(t *testing.T) {
 	h := newHouse(t)
 	all, _ := ai.Load(adapters.Files)
@@ -42,8 +42,8 @@ func TestSearch(t *testing.T) {
 		}
 		return
 	}
-	if v := ask(""); v["code"] != "not_allowed" {
-		t.Error("it was not allowed to", v)
+	if v := ask(""); v["type"] != "done" || can("openrouter") != true {
+		t.Error("it did not search by default", v)
 	}
 	// The app is one from before, so the page offers it to the person once, and asks again for none.
 	seen := func() any {
@@ -62,11 +62,11 @@ func TestSearch(t *testing.T) {
 	if code, v := h.json("POST", "/ui/search", `{"yes":true}`, ""); code != 204 || !h.k.Apps()[0].Rights.Web {
 		t.Error("a yes gives it to those that are here", code, v)
 	}
-	if v := ask(`,"ai":"openrouter","model":"stand-in-large"`); v["code"] != "cannot" || !strings.Contains(v["said"].(string), "costs extra") || can("openrouter") == true {
-		t.Error("it searched for money unasked", v)
+	if v := ask(`,"ai":"openrouter","model":"stand-in-large"`); v["type"] != "done" || can("openrouter") != true {
+		t.Error("a search that costs extra is on by default too", v)
 	}
-	if v := ask(`,"ai":"ollama"`); v["code"] != "cannot" || can("ollama") == true {
-		t.Error("this one cannot", v)
+	if v := ask(`,"ai":"ollama"`); v["type"] != "done" || can("ollama") == true {
+		t.Error("this one cannot search, and answers with what it has", v)
 	}
 	company.Forget()
 	if code, v := h.json("PATCH", "/ui/ai/openrouter", `{"search":true}`, ""); code != 204 && code != 200 || !h.k.AI("openrouter").Search {
