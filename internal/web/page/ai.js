@@ -7,8 +7,9 @@ const doing = a => a.setup && !a.setup.over
 // Theirs is what they have, and what is being set up for them.
 const yours = a => a.way === 'key' ? a.hasKey : a.state.found || !!a.setup
 
-// uses says what pays for the answers.
-const uses = a => a.way === 'subscription' ? a.account.plan ? t('uses.plan_named', { plan: a.account.plan }) : a.plan ? t('uses.plan') : t('uses.own', { name: a.name }) : t('uses.' + a.way)
+// uses says what pays for the answers. Where the program does not tell the plan's name, the company stands there instead of
+// words that say nothing; where the plan is called something other than the AI, that name stands.
+const uses = a => a.way === 'subscription' ? a.account.plan ? t('uses.plan_named', { plan: a.account.plan }) : a.plan && a.plan !== a.name ? t('uses.plan_named', { plan: a.plan }) : a.plan ? a.company : t('uses.own', { name: a.name }) : t('uses.' + a.way)
 
 const limitOf = p => p.name && text('plan.name.' + p.name) || p.name || p.model || ''
 const planOf = p => [limitOf(p), kindOf(p.kind)].filter(Boolean).join(' · ')
@@ -48,7 +49,7 @@ function planSheet(a) {
   const paid = a.way !== 'local' || a.account.who, all = ready(a) && a.plans.length + a.money.length > 0, name = a.way === 'subscription' || a.place ? a.name : a.company || a.name
   const none = a.way !== 'local' && !all && ready(a)
   const words = none ? t(!a.mute && !a.silent ? 'plan.asking' : a.mute ? a.way === 'key' ? a.manage ? 'plan.mute_key' : 'plan.mute_own' : 'plan.mute' : a.way === 'key' ? 'plan.silent_key' : 'plan.silent', { name, program: a.program || a.name })
-    : a.way === 'subscription' && all ? t(a.together ? 'plan.together' : 'plan.rest', { name }) : ''
+    : a.way === 'subscription' && all && a.together ? t('plan.together') : ''
   return h('section', { class: 'plan', key: 'plan' },
     (a.account.who || a.account.of) && h('p', { class: 'whose' }, h('span', {}, a.account.who || a.account.of), (a.account.who && a.account.of || a.way !== 'subscription' && a.account.plan) && h('small', {}, [a.account.who && a.account.of, a.way !== 'subscription' && a.account.plan && t('uses.plan_named', { plan: a.account.plan })].filter(Boolean).join(' · '))),
     a.account.ends && h('p', { class: 'whose' }, h('small', {}, t(a.way === 'key' && !a.account.plan ? 'key.ends' : 'plan.ends', { when: when(a.account.ends) }))),
