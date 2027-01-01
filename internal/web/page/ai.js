@@ -172,7 +172,7 @@ function aiSheet(id) {
     next(a), newer(a),
     planSheet(a),
     ready(a) && s.models.length > 0 && h('label', {}, h('span', {}, t('model')), modelPick(a, '', a.model, v => change('model', { model: v }))),
-    ready(a) && h('label', {}, h('span', {}, t('effort')), pick(a.effort || '', [['', t('effort.own', { ai: a.name })], ['low', t('effort.low')], ['medium', t('effort.medium')], ['high', t('effort.high')]], v => change('effort', { effort: v }), t('effort'))),
+    ready(a) && (a.efforts || []).length > 0 && h('label', {}, h('span', {}, t('effort')), effortPick(a, a.effort || '', v => change('effort', { effort: v }))),
     ready(a) && h('div', { class: 'does' }, testButton(a), testSaid(a)),
     last && last.text && h('p', { class: 'quote' }, last.text),
     h('details', {}, h('summary', {}, t('details')),
