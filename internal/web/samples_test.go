@@ -28,7 +28,7 @@ func TestSampleAppsAreLinkedWithTheLeastAndForgottenWhenRemoved(t *testing.T) {
 		t.Fatalf("apps = %d, want the one sample", len(apps))
 	}
 	a := apps[0]
-	if a.Name != "Small talk" || a.Kind != keep.Local || a.Rights.Commands != keep.CommandsEither || len(a.Rights.Folders) != 0 || a.Rights.Most != sampleDaily || !a.Rights.Web {
+	if a.Name != "Small talk" || a.Kind != keep.Local || a.Rights.Commands != keep.CommandsEither || len(a.Rights.Folders) != 0 || a.Rights.Most != sampleDaily || !a.Rights.Web || !a.Rights.Choose {
 		t.Fatalf("linked as %+v, want every tool on by default", a)
 	}
 	file, err := sampleTokenFile("Small talk")
@@ -41,6 +41,13 @@ func TestSampleAppsAreLinkedWithTheLeastAndForgottenWhenRemoved(t *testing.T) {
 	}
 	if _, ok := h.k.ByToken(string(token)); !ok {
 		t.Fatal("the token left for the app does not link it")
+	}
+
+	// One linked before it could choose is given the choice.
+	_ = h.k.Change(a.ID, func(a *keep.App) { a.Rights.Choose = false })
+	h.s.linkSample("Small talk")
+	if got, _ := h.k.App(a.ID); !got.Rights.Choose {
+		t.Fatal("a sample linked before choosing was not given the choice")
 	}
 
 	// One that is installed is no longer still coming.
