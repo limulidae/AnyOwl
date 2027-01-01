@@ -137,7 +137,7 @@ type AI struct {
 	Model    string            `json:"model,omitempty"` // The one it uses when neither the app nor the person chose one for it.
 	Name     string            `json:"name,omitempty"`  // What the person calls it, where it is a service of their own.
 	Off      bool              `json:"off,omitempty"`
-	Effort   string            `json:"effort,omitempty"`   // How hard it thinks when neither the app nor the question said: low, medium or high.
+	Effort   string            `json:"effort,omitempty"`   // How hard it thinks when neither the app nor the question said: one of the efforts that AI offers.
 	ToolsOff []string          `json:"toolsOff,omitempty"` // Tool kinds the person switched off for this AI, for every app. Empty: all on.
 	Path     string            `json:"path,omitempty"`
 	Search   bool              `json:"search,omitempty"` // Whether it may search the web where its company takes money for each search, or another company searches.
