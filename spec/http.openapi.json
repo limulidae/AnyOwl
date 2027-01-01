@@ -276,6 +276,15 @@
                         "tokens": {
                           "type": "integer",
                           "description": "Tokens per day"
+                        },
+                        "choose": {
+                          "type": "boolean",
+                          "description": "The app itself may say, for each question, which AI and model answer"
+                        },
+                        "ais": {
+                          "type": "array",
+                          "items": { "type": "string" },
+                          "description": "The AIs it may choose from; empty for every one that is not paid for by the question"
                         }
                       }
                     },
