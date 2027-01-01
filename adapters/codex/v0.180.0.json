@@ -137,6 +137,7 @@
   ],
   "live": {
     "official": "https://learn.chatgpt.com/docs/app-server.md",
+    "if": "live",
     "args": [
       { "add": ["app-server", "-c", "approval_policy=\"never\"", "{{switches}}"] },
       { "if": "yes", "add": ["-c", "sandbox_mode=\"danger-full-access\""] },

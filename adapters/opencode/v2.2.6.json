@@ -101,7 +101,8 @@
       { "when": { "method": "session/request_permission" }, "is": "ask", "get": { "id": "id", "name": "params.toolCall.title", "input": "params.toolCall.rawInput" }, "what": ["params.toolCall.rawInput.query", "params.toolCall.rawInput.command", "params.toolCall.title"] },
       { "when": { "method": "*", "id": "*" }, "is": "unknown", "get": { "id": "id" } },
       { "when": { "method": "session/update", "params.update.sessionUpdate": "agent_message_chunk" }, "is": "delta", "get": { "text": "params.update.content.text" } },
-      { "when": { "method": "session/update", "params.update.sessionUpdate": ["tool_call", "tool_call_update"] }, "is": "tool", "get": { "id": "params.update.toolCallId", "name": "params.update.title" } },
+      { "when": { "method": "session/update", "params.update.sessionUpdate": "tool_call_update", "params.update.status": ["completed", "failed"] }, "is": "result", "get": { "id": "params.update.toolCallId", "name": "params.update.title", "failed": "params.update.status" }, "what": ["params.update.rawInput.query", "params.update.rawInput.command", "params.update.rawInput.filePath", "params.update.rawInput.url", "params.update.title"] },
+      { "when": { "method": "session/update", "params.update.sessionUpdate": ["tool_call", "tool_call_update"] }, "is": "tool", "get": { "id": "params.update.toolCallId", "name": "params.update.title" }, "what": ["params.update.rawInput.query", "params.update.rawInput.command", "params.update.rawInput.filePath", "params.update.rawInput.url", "params.update.title"] },
       { "when": { "id": 6, "error.message": "*" }, "is": "fail", "get": { "words": "error.message" } },
       { "when": { "id": 6, "result.stopReason": "*" }, "is": "done", "get": { "in": "result.usage.inputTokens+result.usage.cachedReadTokens+result.usage.cachedWriteTokens", "cached": "result.usage.cachedReadTokens", "out": "result.usage.outputTokens" } }
     ],

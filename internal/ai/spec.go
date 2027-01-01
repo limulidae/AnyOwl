@@ -359,7 +359,7 @@ var EffortLevels = []string{"none", "minimal", "low", "medium", "high", "xhigh",
 
 var (
 	idShape    = regexp.MustCompile(`^[a-z][a-z0-9-]{1,30}$`)
-	conditions = []string{"ask", "box", "commands", "connected", "continue", "effort", "folder", "images", "instruction", "keep", "listed", "long", "mac", "model", "only", "schema", "web", "windows", "write", "yes"}
+	conditions = []string{"ask", "box", "commands", "connected", "continue", "effort", "folder", "images", "instruction", "keep", "listed", "live", "long", "mac", "model", "only", "schema", "web", "windows", "write", "yes"}
 )
 
 // Valid finds what would make an adapter fail, or hold less than it says, before it is ever used.
@@ -678,7 +678,7 @@ func Parse(b []byte) (Spec, error) {
 
 // Flows tells whether its words come as they are written, when all is well.
 func (s Spec) Flows(folder bool) bool {
-	return s.Can.Stream || s.Live != nil && holds(s.Live.If, map[string]bool{"folder": folder})
+	return s.Can.Stream || s.Live != nil && holds(s.Live.If, map[string]bool{"folder": folder, "live": true})
 }
 
 func holds(cond string, on map[string]bool) bool {

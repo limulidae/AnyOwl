@@ -1112,7 +1112,7 @@ func (job Job) on() map[string]bool {
 	return map[string]bool{
 		"ask": job.Commands == keep.CommandsAsk, "box": job.Commands == keep.CommandsBox, "commands": job.Folder != "" && job.Commands != keep.CommandsNo,
 		"continue": job.Resume != "", "effort": job.Effort != "", "folder": job.Folder != "", "images": len(job.Images) > 0,
-		"keep": job.Keep, "mac": runtime.GOOS == "darwin", "model": job.Model != "", "only": job.Only, "schema": job.Schema != "",
+		"keep": job.Keep, "live": job.Folder == "" || job.Commands == keep.CommandsYes, "mac": runtime.GOOS == "darwin", "model": job.Model != "", "only": job.Only, "schema": job.Schema != "",
 		"web": job.Web, "windows": runtime.GOOS == "windows", "write": job.Write, "yes": job.Commands == keep.CommandsYes,
 	}
 }
