@@ -11,7 +11,7 @@ export interface Question {
   commands?: boolean | Commands
   /** The AI may also use the tools that the person connected to it, such as their mail. Needs commands. */
   connected?: boolean
-  effort?: 'low' | 'medium' | 'high'
+  effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra' | 'persistent'
   ai?: string
   /** Only the AI named in `ai` may answer, and with `model` only that model. Otherwise there is an error, and the question is sent to no AI. */
   only?: boolean
