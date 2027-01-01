@@ -869,8 +869,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	k.Debug().Log("start", "version", keep.Version, "system", runtime.GOOS+"/"+runtime.GOARCH, "pid", os.Getpid())
 	specs, wrong := ai.Load(adapters.Files)
 	for _, w := range wrong {
+		k.Debug().Log("adapter_not_loaded", "error", w)
 		fmt.Fprintln(os.Stderr, "AnyOwl: an adapter was not loaded:", w)
 	}
 	newer := update.Adapters{Dir: dir, BuiltIn: specs}
@@ -943,6 +945,7 @@ func run() error {
 	if p, err := phone.New(ctx, k, d, lines); err == nil {
 		s.UsePhones(p)
 	} else {
+		k.Debug().Log("phone_unavailable", "error", err.Error())
 		fmt.Fprintln(os.Stderr, "AnyOwl: phones cannot connect:", err)
 	}
 	owl := make(chan struct{})
@@ -955,6 +958,7 @@ func run() error {
 		return err
 	case <-ctx.Done():
 	}
+	k.Debug().Log("stop")
 	d.Halt()
 	k.Close()
 	last, cancel := context.WithTimeout(context.Background(), 2*time.Second)
