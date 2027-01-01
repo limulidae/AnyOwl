@@ -632,7 +632,7 @@ func (p *Phones) newcomer(n *pairing, c *conn) {
 	w, back := n.w, n.w != nil
 	if !back {
 		n.me = h.Me
-		w = &Waiting{About: line.Line(h.About, 200), App: app, Device: line.Line(h.Phone, 40), Meet: n.meet, Needs: line.Needs{Daily: max(0, h.Needs.Daily), Web: h.Needs.Web}, kept: make(chan *conn, 1), p: p, pair: n}
+		w = &Waiting{About: line.Line(h.About, 200), App: app, Device: line.Line(h.Phone, 40), Meet: n.meet, Needs: line.Needs{Daily: max(0, h.Needs.Daily), Web: h.Needs.Web, Choose: h.Needs.Choose, AIs: h.Needs.AIs}, kept: make(chan *conn, 1), p: p, pair: n}
 		n.w = w
 	}
 	if w.conn != nil {
