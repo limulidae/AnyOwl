@@ -59,17 +59,27 @@ const openApp = id => act('open ' + id, async () => { await call('POST', `/ui/in
 const installedOf = a => a.kind !== 'local' ? null : S.installed.find(i => i.name === a.name)
 const alone_ = () => S.installed.filter(i => !S.apps.some(a => installedOf(a) === i))
 
+// A card for a sample app that is still coming, or could not come. It is never shown as here before it is.
+const sampleCard = v => h('article', { class: 'thing app none', key: 'sample ' + v.name },
+  h('div', { class: 'open' },
+    face(v.name), h('span', { class: 'who' }, h('b', {}, v.name), h('small', {}, t('sample.tag'))),
+    v.code ? light('bad', t('install.failed')) : light('look', t('install.now'))),
+  v.code ? h('div', { class: 'next' }, h('p', {}, wrong(v.code)),
+      h('div', {}, button(t('state.again'), () => act('samples', () => call('POST', '/ui/samples/retry')), 'small'),
+        button(t('remove'), () => act('sample ' + v.name, () => call('DELETE', '/ui/samples/' + encodeURIComponent(v.name))), 'small')))
+    : h('div', { class: 'does' }, h('small', {}, t('sample.coming')), h('span', { class: 'bar', fill: v.done + '%' })))
+
 // A card for one that is installed and has not asked for anything yet.
 const installedCard = i => h('article', { class: 'thing app none', key: 'installed ' + i.id },
   h('button', { class: 'open', onclick: () => sheet(() => installedSheet(i.id)) },
-    face(i.name), h('span', { class: 'who' }, h('b', {}, i.name), h('small', {}, t('app.local'))), i.runs ? light('good', t('state.open')) : light('off', t('state.closed'))),
+    face(i.name), h('span', { class: 'who' }, h('b', {}, i.name), h('small', {}, i.sample ? t('sample.tag') : t('app.local'))), i.runs ? light('good', t('state.open')) : light('off', t('state.closed'))),
   h('div', { class: 'does' }, h('small', {}, t('app.never')), opens(i)))
 
 function installedSheet(id) {
   const i = S.installed.find(x => x.id === id)
   if (!i) { setTimeout(shut); return h('div', {}) }
   return h('div', { class: 'about' }, h('h2', {}, i.name), h('p', { class: 'from' }, i.runs ? light('good', t('state.open')) : light('off', t('state.closed')), h('span', {}, t('app.local'))),
-    i.about && h('p', {}, i.about), h('div', { class: 'does' }, opens(i, 'main small')), h('p', { class: 'note' }, t('install.then')), installedRow(i), h('div', { class: 'actions' }, uninstall(i)))
+    i.about && h('p', {}, i.about), i.sample && h('p', { class: 'note' }, t('sample.words')), h('div', { class: 'does' }, opens(i, 'main small')), h('p', { class: 'note' }, t('install.then')), installedRow(i), h('div', { class: 'actions' }, uninstall(i)))
 }
 // installedRow says where an app came from, and where else it is found.
 const installedRow = i => h('div', { class: 'installed' }, h('small', {}, away_(i.repo, `https://github.com/${i.repo}`), ` · ${i.tag}`), i.menu && h('small', {}, t(also[S.system])))
