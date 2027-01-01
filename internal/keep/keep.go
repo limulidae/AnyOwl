@@ -22,6 +22,8 @@ import (
 	"sync"
 	"time"
 	"unicode"
+
+	"github.com/limulidae/AnyOwl/internal/debuglog"
 )
 
 const (
@@ -193,6 +195,7 @@ type Keeper struct {
 	now    state
 	log    []Done
 	file   *os.File
+	debug  *debuglog.Logger
 	usage  usage
 }
 
@@ -215,7 +218,7 @@ func Open(dir string) (*Keeper, error) {
 	}
 	// It may have been there with wider doors.
 	_ = os.Chmod(dir, 0o700)
-	k := &Keeper{Dir: dir}
+	k := &Keeper{Dir: dir, debug: debuglog.Open(dir)}
 	b, err := os.ReadFile(filepath.Join(dir, "state.json"))
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
@@ -869,7 +872,12 @@ func (k *Keeper) Close() {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	k.rewrite()
+	k.debug.Close()
 }
+
+// Debug is the record of how lines were built and AIs were started, for when something does not work. It holds
+// no question, no answer and no secret: see internal/debuglog.
+func (k *Keeper) Debug() *debuglog.Logger { return k.debug }
 
 // ClearLog empties the log, on the disk too.
 func (k *Keeper) ClearLog() {
