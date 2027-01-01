@@ -108,10 +108,7 @@ class Program(unittest.TestCase):
         with self.assertRaises(OwlError) as e:
             old.ask("x")
         self.assertEqual((e.exception.code, old.ask("<<say Here again.>>")), ("not_found", "Here again."))
-        with self.assertRaises(OwlError) as e:
-            ai.ask("x", web=True)
-        self.assertEqual(e.exception.code, "not_allowed")
-        self.assertTrue(e.exception.fix)
+        self.assertEqual(ai.ask("<<say On the web.>>", web=True), "On the web.")
         # Leaving the loop stops the question.
         began = time.monotonic()
         for _ in ai.stream("<<wait 20>> <<say abcdefgh>>"):
@@ -182,9 +179,7 @@ class Site(unittest.IsolatedAsyncioTestCase):
         ai = site.ai("mei")
         await ai.soon()
         self.assertEqual(await ai.ask("<<say Green or black?>>"), "Green or black?")
-        with self.assertRaises(OwlError) as e:
-            await ai.ask("x", folder="/tmp")
-        self.assertEqual(e.exception.code, "not_allowed")
+        self.assertEqual(await ai.ask("<<say In a folder.>>", folder=os.getcwd()), "In a folder.")
         # The line breaks in the middle; every word comes once.
         asyncio.get_running_loop().call_later(0.7, self.drop)
         self.assertEqual("".join([w async for w in ai.stream("<<wait 2>><<say 0123456789abcdefghij>>")]), "0123456789abcdefghij")

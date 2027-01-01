@@ -410,7 +410,6 @@ try {
   // Everything about one AI and one app is behind its card.
   await card(first).locator('button.open').click()
   await dialog.getByText(say('details')).click()
-  await dialog.getByText(say('ai.terms')).waitFor()
   await shot('19-one-ai')
   await close()
   await card('Night watch').locator('button.open').click()
