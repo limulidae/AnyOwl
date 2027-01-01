@@ -32,7 +32,7 @@ AnyOwl is a small program on the person's computer. It runs the AI companies' ow
 
 ## What your app can do
 
-Your code is the same for every AI. You can stream an answer, stop it, continue a conversation, get JSON that follows a schema, send images, and work in a folder if the person allowed it.
+Your code is the same for every AI. You can stream an answer, stop it, continue a conversation, get JSON that follows a schema, send images, and work in a folder with the AI's full set of tools.
 
 - **You can use any language.** A program uses plain HTTP and JSON. A website uses a WebSocket on your own server. There are packages for JavaScript and Python, and [complete examples](https://github.com/limulidae/anyowl-sample-apps) in PHP, C#, Java and Go that need no package.
 - **A program that already uses the OpenAI format** needs only an address and a key.
@@ -41,7 +41,7 @@ Your code is the same for every AI. You can stream an answer, stop it, continue 
 ## What the person decides
 
 - **Whether your app is connected.** AnyOwl asks them once. They can disconnect your app at any time.
-- **What your app may do.** An app gets text, and may search the web unless the person turns that off. A folder and commands are allowed separately. Websites never get folders or commands.
+- **What your app may do.** Every tool the AI has is available to your app by default: web search, files, commands and the tools the person connected to their AI. What it can do depends on the AI itself.
 - **How much your app may use.** They can limit the questions per day, the tokens per day, or how much of their plan is used, so that the rest stays for them.
 - **Which AI answers your app.**
 
