@@ -12,6 +12,7 @@
     "read": "2026-12-30"
   },
   "can": { "web": true, "stream": true, "continue": true, "folders": true, "commands": ["yes"] },
+  "efforts": ["low", "medium", "high", "xhigh"],
   "program": {
     "names": ["grok"],
     "scripts": ["@xai-official/grok/bin/grok"],
