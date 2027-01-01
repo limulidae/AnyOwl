@@ -15,6 +15,8 @@
 <a href="INSTALL.md#linux"><img src="docs/images/linux.svg" width="263" alt="Linux: How to install"></a>
 <!-- end of downloads -->
 
+Two sample apps come with it, connected and ready to try: a small chat, and one that sums up a text file.
+
 ## Supports the AI you have
 
 Claude, ChatGPT, GitHub Copilot, Grok, Antigravity, Ollama and many more. [See them all](docs/ways.md)
