@@ -894,6 +894,7 @@ func run() error {
 	s := web.New(k, d, lines, at, end)
 	s.New(whatIsNew)
 	s.TidyApps()
+	s.Samples(ctx)
 	s.Newer = newer
 	s.Program = update.Program{Dir: dir}
 	left := make(chan bool, 1)
