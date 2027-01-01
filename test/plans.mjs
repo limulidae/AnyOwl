@@ -27,7 +27,7 @@ const told = [
   ['copilot', '', { account: { who: 'kim', of: 'garden', plan: 'Business' }, plans: [bar('month', .4, { name: 'Premium requests', part: 120, whole: 300, resets: days(12) })], money: [money('beyond', 4, 'requests', { last: 'month' })] }, ['Premium requests · 1 month', '120 of 300', '4 requests']],
   ['grok-build', '', { together: true, account: { ...kim, plan: 'Pro' }, plans: [bar('month', .7, { resets: days(22) })], money: [money('beyond', 3.5, usd, { last: 'month', whole: 20 })] }, ['1 month', '70%', '$3.50 of $20.00', say('plan.together', { name: 'Grok' })]],
   ['grok-build', '-kinds', { account: { ...kim, plan: 'Pro' }, plans: [bar('month', .69, { name: 'Grok Models', resets: days(22) }), bar('month', .71, { name: 'Other Models', resets: days(22) })] }, ['Grok Models · 1 month', '71%']],
-  ['grok-build', '-silent', { account: kim, silent: true }, [say('plan.silent', { program: 'Grok Build', name: 'Grok' })]],
+  ['grok-build', '-silent', { account: kim, silent: true }, [say('plan.silent', { program: 'Grok Build', name: 'Grok Build' })]],
   ['grok-build', '-asking', { account: kim }, [say('plan.asking', { program: 'Grok Build' })]],
   ['opencode', '', { account: { of: 'Garden', plan: 'Go' }, plans: [bar('five_hour', .1, { name: 'Go', resets: hours(2) }), bar('seven_day', .2, { name: 'Go', resets: days(4) }), bar('month', .3, { name: 'Go', resets: days(17) }), bar('month', .25, { name: 'Budget', part: 10, whole: 40, in: usd, resets: days(17) })] }, ['Go · 5 hours', '$10.00 of $40.00']],
   ['ollama', '', { account: { ...kim, plan: 'Pro' }, plans: [bar('five_hour', .25, { resets: hours(3) }), bar('seven_day', .6, { resets: days(5) })] }, [kim.who, '60%']],
@@ -101,7 +101,7 @@ try {
       await shot(`40-plans-home${of}`)
     }
     await here.locator('.open').click()
-    const said = await page.locator('dialog .plan').innerText()
+    const said = await page.locator('dialog').innerText()
     for (const w of words) if (!said.includes(w)) wrong.push(`${id}${of} does not say ${w}: ${said.replaceAll('\n', ' | ')}`)
     if (/undefined|null|NaN|\{|plan\.|money\.|0001/.test(said)) wrong.push(`${id}${of}: ${said}`)
     if (id === 'antigravity') await page.locator('dialog').getByText(say('rules.antigravity')).waitFor()

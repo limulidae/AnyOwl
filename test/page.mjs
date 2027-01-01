@@ -585,6 +585,7 @@ try {
   assert.equal((await post('/v1/ask', { text: 'x' }, token)).code, 'not_linked')
   // AnyOwl stops while the page is open.
   if (!win) {
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
     owl('stop')
     await page.locator('.wake').waitFor()
     await shot('28-stopped')
