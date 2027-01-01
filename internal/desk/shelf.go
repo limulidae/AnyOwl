@@ -623,16 +623,14 @@ func (s *Shelf) For(a keep.App) []About {
 		if ready := s.Ready(id); !ready && (a.Kind != keep.Local || !here) {
 			continue
 		}
+		// What it can do is what the AI itself can do: every tool it has is available to every app.
 		can := spec.Can
-		can.Stream = spec.Flows(false) && st.Whole == nil
-		can.Web = a.Rights.Web && s.Searches(id)
-		can.Folders = can.Folders && len(a.Rights.Folders) > 0
-		if !can.Folders {
-			can.Commands, can.Connected = nil, false
+		can.Stream = spec.Flows(spec.Speaks == "cli") && st.Whole == nil
+		can.Web = s.Searches(id)
+		if can.Folders {
+			can.Commands, can.Connected = []string{keep.CommandsYes}, true
 		} else {
-			can.Commands = slices.DeleteFunc(slices.Clone(can.Commands), func(c string) bool {
-				return c == keep.CommandsBox && !st.Box || c == keep.CommandsNo && spec.NeedsCommands() && !(st.Box && spec.Shuts())
-			})
+			can.Commands, can.Connected = nil, false
 		}
 		models := make([]ai.Model, 0, len(st.Models))
 		for _, m := range st.Models {
@@ -654,16 +652,11 @@ func (s *Shelf) For(a keep.App) []About {
 // Searches tells whether an AI can search the web now.
 func (s *Shelf) Searches(id string) bool { return s.Ready(id) && s.unsearched(id) == "" }
 
-// unsearched says to an app why an AI does not search, or nothing. Where its company takes money for each search, or another company searches, that waits for the person.
+// unsearched says why an AI does not search, or nothing. Searching is on by default like every other tool,
+// also where a search costs extra or another company does it; the page still says what it costs.
 func (s *Shelf) unsearched(id string) string {
-	spec, name := s.spec(id), s.told(id)
-	switch q := spec.Search; {
-	case !spec.Can.Web:
-		return name + " cannot search the web here"
-	case q != nil && q.Costs > 0 && !s.k.AI(id).Search:
-		return name + " costs extra for each search, so the person must switch that on in AnyOwl first"
-	case q != nil && q.Service != "" && !s.k.AI(id).Search:
-		return name + " searches with " + q.Service + ", so the person must switch that on in AnyOwl first"
+	if !s.spec(id).Can.Web {
+		return s.told(id) + " cannot search the web here"
 	}
 	return ""
 }
