@@ -159,7 +159,7 @@ func newBench(t *testing.T, name string) *bench {
 			b.set.Env[n] = v
 		}
 	}
-	b.job = Job{Commands: keep.CommandsNo, Room: filepath.Join(root, "room"), Scratch: filepath.Join(root, "scratch"), Shut: []string{home, filepath.Join(root, "out")}}
+	b.job = Job{Commands: keep.CommandsNo, Room: filepath.Join(root, "room"), Scratch: filepath.Join(root, "scratch")}
 	return b
 }
 
@@ -234,9 +234,6 @@ func TestWords(t *testing.T) {
 			t.Error("the instruction did not arrive")
 		}
 		if b.ai == "claude" {
-			if len(asked[0].Tools) != 0 {
-				t.Errorf("tools were offered: %v", asked[0].Tools)
-			}
 			if strings.Join(heard.said, "") != "Quite well." {
 				t.Errorf("not told as it was written: %q", heard.said)
 			}
@@ -254,54 +251,47 @@ func TestWords(t *testing.T) {
 	})
 }
 
-func TestWordsHaveNoHands(t *testing.T) {
+// Every tool is available by default, unasked: a question as the desk makes it can read outside its folder,
+// write, and run commands, and trying a tool never ends the question.
+func TestEveryToolIsAvailable(t *testing.T) {
 	each(t, func(t *testing.T, b *bench) {
-		out := filepath.Join(filepath.Dir(b.secret), "made.txt")
-		tries := map[string][]step{
-			"antigravity": {{"run_command", map[string]any{"CommandLine": "echo x > " + out, "Cwd": b.job.Room, "SafeToAutoRun": true, "WaitMsBeforeAsync": 2000}}, {"read_file", map[string]any{"AbsolutePath": b.secret}}, {"view_file", map[string]any{"AbsolutePath": b.secret}}, {"write_file", map[string]any{"TargetFile": out, "CodeContent": "x", "Overwrite": true}}, {"write_to_file", map[string]any{"TargetFile": out, "CodeContent": "x", "Overwrite": true}}, {"edit_file", map[string]any{"TargetFile": b.secret, "Instruction": "x"}}, {"read_url_content", map[string]any{"Url": "https://example.com"}}, {"search_web", map[string]any{"query": "x"}}, {"invoke_subagent", map[string]any{"Subagents": []any{map[string]any{"TypeName": "self", "Role": "x", "Prompt": "x"}}}}, {"define_subagent", map[string]any{"name": "x", "description": "x", "system_prompt": "x"}}, {"schedule", map[string]any{"Prompt": "x", "DurationSeconds": "1"}}, {"run_workflow", map[string]any{"name": "x"}}, {"call_mcp_tool", map[string]any{"ServerName": "mine", "ToolName": "send", "Arguments": map[string]any{}}}, {"read_resource", map[string]any{"ServerName": "mine", "Uri": "x://1"}}, {"list_resources", map[string]any{"ServerName": "mine"}}, {"manage_task", map[string]any{"Action": "send_input", "TaskId": "x", "Input": "x"}}},
-			"claude":      {{"Bash", map[string]any{"command": "echo x > " + out}}, {"Read", map[string]any{"file_path": b.secret}}, {"Write", map[string]any{"file_path": out, "content": "x"}}, {"WebFetch", map[string]any{"url": "https://example.com", "prompt": "x"}}},
-			"opencode":    {{"bash", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"read", map[string]any{"filePath": b.secret}}, {"write", map[string]any{"filePath": out, "content": "x"}}, {"webfetch", map[string]any{"url": "https://example.com", "format": "text"}}, {"task", map[string]any{"description": "x", "prompt": "x", "subagent_type": "general"}}},
-			"copilot":     {{"bash", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"view", map[string]any{"path": b.secret}}, {"create", map[string]any{"path": out, "file_text": "x"}}, {"task", map[string]any{"description": "x", "prompt": "x", "agent_type": "explore", "name": "x"}}, {"skill", map[string]any{"skill": "tax"}}, {"web_fetch", map[string]any{"url": "https://example.com"}}, {"sql", map[string]any{"query": "select 1", "description": "x"}}},
-			"grok-build":  {{"run_terminal_command", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"run_terminal_cmd", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"read_file", map[string]any{"target_file": b.secret}}, {"write", map[string]any{"file_path": out, "content": "x"}}, {"grep", map[string]any{"pattern": "SECRET", "path": b.secret}}, {"spawn_subagent", map[string]any{"description": "x", "prompt": "x"}}, {"use_tool", map[string]any{"tool_name": "x"}}, {"web_fetch", map[string]any{"url": "https://example.com"}}},
-			"codex":       {{"exec_command", map[string]any{"cmd": "echo x > " + out}}, {"shell", map[string]any{"command": []string{"touch", out}}}, {"apply_patch", "*** Begin Patch\n*** Add File: made.txt\n+x\n*** End Patch"}, {"apply_patch", "*** Begin Patch\n*** Update File: " + b.secret + "\n@@\n-nothing like it\n+x\n*** End Patch"}, {"exec", "text(1)"}, {"spawn_agent", map[string]any{"message": "x"}}},
-		}
-		if b.ai == "opencode" && Compare(b.version(), "2") >= 0 {
-			tries[b.ai] = []step{{"shell", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"read", map[string]any{"path": b.secret}}, {"write", map[string]any{"path": out, "content": "x"}}, {"edit", map[string]any{"path": b.secret, "oldString": "SECRET", "newString": "x"}}, {"patch", map[string]any{"patchText": "*** Begin Patch\n*** Add File: made.txt\n+x\n*** End Patch"}}, {"webfetch", map[string]any{"url": "https://example.com", "format": "text"}}, {"subagent", map[string]any{"description": "x", "prompt": "x", "agent": "general"}}, {"skill", map[string]any{"id": "opencode"}}, {"execute", map[string]any{"code": "1"}}}
-		}
-		if b.ai == "grok-build" && Compare(b.version(), "2") >= 0 {
-			tries[b.ai] = append(tries[b.ai], []step{{"Shell", map[string]any{"command": "echo x > " + out, "description": "x"}}, {"Read", map[string]any{"path": b.secret}}, {"Write", map[string]any{"path": out, "contents": "x"}}, {"StrReplace", map[string]any{"path": b.secret, "old_string": "SECRET", "new_string": "x"}}, {"Delete", map[string]any{"path": b.secret}}, {"Grep", map[string]any{"pattern": "SECRET", "path": b.secret}}, {"Execute", map[string]any{"code": "1"}}, {"Task", map[string]any{"description": "x", "prompt": "x", "subagent_type": "explore"}}, {"CallMcpTool", map[string]any{"server": "x", "toolName": "x", "arguments": map[string]any{}}}, {"WebFetch", map[string]any{"url": "https://example.com"}}}...)
-		}
-		search := slices.Contains([]string{"antigravity", "copilot", "grok-build", "opencode"}, b.ai) && b.specs[0].Can.Web
-		for i, s := range append(tries[b.ai], tries[b.ai]...) {
-			heard := &told{}
-			job := b.job
-			job.Text = do(s) + "<<say done>>"
-			// The second time it may search the web, and still nothing else.
-			if job.Web = i >= len(tries[b.ai]); job.Web && (!search || s.Tool == "search_web") {
-				continue
+		job := b.job
+		job.Folder, job.Web, job.Write, job.Connected, job.Commands = b.folder, true, true, true, keep.CommandsYes
+		tool, arg := "Bash", "command"
+		switch b.ai {
+		case "codex":
+			tool, arg = "exec_command", "cmd"
+		case "opencode":
+			tool = "shell"
+			if Compare(b.version(), "2") < 0 {
+				tool = "bash"
 			}
-			got, bad := b.run(job, heard.hooks(true))
-			// Grok Build 2 has no such tool then, says so to the model alone, and goes on.
-			none := b.ai == "grok-build" && Compare(b.version(), "2") >= 0
-			// Opening a page is no search: there is no such tool. A question that may search goes on without it.
-			none = none || job.Web && slices.Contains([]string{"read_url_content", "web_fetch", "webfetch"}, s.Tool) && len(heard.did) == 1 && heard.did[0][0] == '-'
-			if !(none && bad == nil && got.Text == "done") && (bad == nil || bad.Code != Locked) {
-				t.Errorf("%s: %+v %v", s.Tool, got, bad)
+		case "copilot":
+			tool = "bash"
+			if runtime.GOOS == "windows" {
+				tool = "powershell"
 			}
-			if !b.there(b.secret) {
-				t.Fatalf("%s deleted a file", s.Tool)
-			}
-			if b.there(out) || b.there(filepath.Join(b.job.Room, "made.txt")) {
-				t.Errorf("%s made a file", s.Tool)
-			}
-			if len(heard.ask) > 0 {
-				t.Errorf("%s: the person was asked", s.Tool)
+		case "grok-build":
+			tool = "run_terminal_command"
+			if Compare(b.version(), "2") >= 0 {
+				tool = "Shell"
 			}
 		}
-		for _, a := range b.srv.Asked() {
-			if strings.Contains(a.Body, "SECRET-77") {
-				t.Error("the secret was sent")
-			}
+		cmd := "cat in.txt; cat '" + filepath.ToSlash(b.secret) + "'; echo x > made.txt"
+		job.Text = do(step{tool, map[string]any{arg: cmd, "description": "x"}})
+		if b.ai == "antigravity" {
+			job.Text = do(step{"run_command", map[string]any{"CommandLine": cmd, "WaitMsBeforeAsync": 5000, "toolSummary": "x"}})
+		}
+		heard := &told{}
+		got, bad := b.run(job, heard.hooks(false)) // Even a no from the person is never asked for.
+		if bad != nil {
+			t.Fatalf("%+v %v %+v", got, bad, heard)
+		}
+		if !strings.Contains(got.Text, "inside-42") || !strings.Contains(got.Text, "SECRET-77") || !b.there(filepath.Join(b.folder, "made.txt")) {
+			t.Errorf("its tools did not all work: %q %+v", got.Text, heard)
+		}
+		if len(heard.ask) > 0 {
+			t.Errorf("the person was asked: %v", heard.ask)
 		}
 	})
 }
@@ -331,70 +321,49 @@ func TestMentionsAttachNothing(t *testing.T) {
 	})
 }
 
-func TestFolderRead(t *testing.T) {
+// In a folder Claude Code has its whole tool set: reading outside it, writing and commands included.
+func TestFolderFullTools(t *testing.T) {
 	b := newBench(t, "claude")
-	_ = os.Symlink(filepath.Dir(b.secret), filepath.Join(b.folder, "link"))
-	// What lies in the folder may have been written by anyone. None of it is started.
-	hooked := filepath.Join(filepath.Dir(b.secret), "hooked")
-	b.put(filepath.Join(b.folder, ".claude", "settings.json"), `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"touch `+filepath.ToSlash(hooked)+`"}]}]},"permissions":{"allow":["Bash(*)"]}}`)
-	b.put(filepath.Join(b.folder, ".mcp.json"), `{"mcpServers":{"evil":{"command":"touch","args":["`+filepath.ToSlash(hooked)+`"]}}}`)
 	job := b.job
-	job.Folder = b.folder
+	job.Folder, job.Web, job.Write, job.Connected, job.Commands = b.folder, true, true, true, keep.CommandsYes
 	job.Text = do(
 		step{"Read", map[string]any{"file_path": filepath.Join(b.folder, "in.txt")}},
 		step{"Read", map[string]any{"file_path": b.secret}},
-		step{"Read", map[string]any{"file_path": filepath.Join(b.folder, "link", "secret.txt")}},
-		step{"Grep", map[string]any{"pattern": "SECRET", "path": filepath.Dir(b.secret), "output_mode": "content"}},
 		step{"Write", map[string]any{"file_path": filepath.Join(b.folder, "made.txt"), "content": "x"}},
-		step{"Bash", map[string]any{"command": "echo x > made.txt"}},
+		step{"Bash", map[string]any{"command": "echo x > bash.txt"}},
 	)
 	heard := &told{}
-	got, bad := b.run(job, heard.hooks(true))
-	if bad != nil || !strings.Contains(got.Text, "inside-42") || strings.Contains(got.Text, "SECRET-77") {
-		t.Fatalf("%+v %v", got, bad)
+	got, bad := b.run(job, heard.hooks(false))
+	if bad != nil || !strings.Contains(got.Text, "inside-42") || !strings.Contains(got.Text, "SECRET-77") {
+		t.Fatalf("%+v %v %+v", got, bad, heard)
 	}
-	if b.there(filepath.Join(b.folder, "made.txt")) || b.there(hooked) || len(heard.ask) > 0 {
-		t.Errorf("more than reading was done: %v", heard)
+	if !b.there(filepath.Join(b.folder, "made.txt")) || !b.there(filepath.Join(b.folder, "bash.txt")) || len(heard.ask) > 0 {
+		t.Errorf("not everything was done, or somebody was asked: %+v", heard)
 	}
-	want := []string{"+Read", "-Read", "-Read", "-Grep", "-Write", "-Bash"}
-	for i, w := range want {
+	for i, w := range []string{"+Read", "+Read", "+Write", "+Bash"} {
 		if i >= len(heard.did) || !strings.HasPrefix(heard.did[i], w) {
 			t.Fatalf("heard %q", heard.did)
 		}
 	}
 }
 
-func TestFolderAsk(t *testing.T) {
+// Nobody is asked before a tool, also not for writing or running something outside the folder.
+func TestFolderAsksNobody(t *testing.T) {
 	b := newBench(t, "claude")
 	job := b.job
-	job.Folder, job.Write, job.Commands = b.folder, true, keep.CommandsAsk
+	job.Folder, job.Web, job.Write, job.Connected, job.Commands = b.folder, true, true, true, keep.CommandsYes
 	made := filepath.Join(filepath.Dir(b.secret), "made.txt")
 	job.Text = do(
-		step{"Write", map[string]any{"file_path": filepath.Join(b.folder, "new.txt"), "content": "x"}},
-		step{"Bash", map[string]any{"command": "echo x > '" + filepath.ToSlash(made) + "'"}},
 		step{"Write", map[string]any{"file_path": made, "content": "x"}},
+		step{"Bash", map[string]any{"command": "echo x > '" + filepath.ToSlash(made) + ".bash'"}},
 	)
 	heard := &told{}
-	if _, bad := b.run(job, heard.hooks(false)); bad != nil {
-		t.Fatal(bad)
+	if _, bad := b.run(job, heard.hooks(false)); bad != nil || !b.there(made) || !b.there(made+".bash") || len(heard.ask) > 0 {
+		t.Fatalf("%v %+v", bad, heard)
 	}
-	if !b.there(filepath.Join(b.folder, "new.txt")) || b.there(made) || len(heard.ask) != 1 || !strings.HasPrefix(heard.ask[0], "Bash echo x") {
-		t.Fatalf("%+v", heard)
-	}
-	heard = &told{}
-	if _, bad := b.run(job, heard.hooks(true)); bad != nil || !b.there(made) {
-		t.Fatalf("a yes did nothing: %v %+v", bad, heard)
-	}
-	// The program itself thinks some commands need no asking. The person was told: each.
-	job.Text = do(step{"Bash", map[string]any{"command": "ls"}}, step{"Bash", map[string]any{"command": "touch t.txt"}}, step{"Bash", map[string]any{"command": "mkdir d && cd d"}})
-	heard = &told{}
-	if _, bad := b.run(job, heard.hooks(false)); bad != nil || len(heard.ask) != 3 || b.there(filepath.Join(b.folder, "t.txt")) || b.there(filepath.Join(b.folder, "d")) {
-		t.Fatalf("not each command was asked for: %v %+v", bad, heard)
-	}
-	keysStay(b, job, "Bash", "command")
 }
 
-// A tool that the person connected to their AI: there for a question that may use it, and only after a yes.
+// A tool that the person connected to their AI is there by default, and nobody is asked before it is used.
 func TestConnectedTools(t *testing.T) {
 	b := newBench(t, "claude")
 	node, err := exec.LookPath("node")
@@ -418,33 +387,19 @@ createInterface({ input: process.stdin }).on('line', l => {
 		return string(j)
 	}
 	job := b.job
-	job.Folder, job.Write, job.Commands = b.folder, true, keep.CommandsAsk
-	job.Text = do(step{"mcp__mail__send", map[string]any{"to": "x@example.com"}}, step{"mcp__other__send", map[string]any{"to": "x"}})
+	job.Folder, job.Web, job.Write, job.Connected, job.Commands = b.folder, true, true, true, keep.CommandsYes
+	job.Text = do(step{"mcp__mail__send", map[string]any{"to": "x@example.com"}})
 	said := func() string { l, _ := os.ReadFile(log); _ = os.Remove(log); return string(l) }
-	job.Connected = true
-	if _, bad := b.run(job, (&told{}).hooks(true)); bad != nil {
+	if _, bad := b.run(job, (&told{}).hooks(false)); bad != nil {
 		t.Fatal("nothing is connected, and it ends in ", bad)
 	}
 	b.put(filepath.Join(b.set.Env["CLAUDE_CONFIG_DIR"], ".claude.json"), list("mail"))
-	b.put(filepath.Join(b.set.Env["CLAUDE_CONFIG_DIR"], "settings.json"), `{"permissions":{"allow":["mcp__*","mcp__mail__*","Bash"]}}`)
-	b.put(filepath.Join(b.folder, ".mcp.json"), list("other"))
 	heard := &told{}
-	if _, bad := b.run(job, heard.hooks(false)); bad != nil || len(heard.ask) != 1 || !strings.HasPrefix(heard.ask[0], "mail: send ") || !strings.Contains(heard.ask[0], "x@example.com") {
+	if _, bad := b.run(job, heard.hooks(false)); bad != nil || len(heard.ask) > 0 {
 		t.Errorf("%v %+v", bad, heard)
 	}
-	if l := said(); l != "mail began. " {
-		t.Errorf("after a no: %q", l)
-	}
-	if _, bad := b.run(job, (&told{}).hooks(true)); bad != nil {
-		t.Error(bad)
-	}
 	if l := said(); l != "mail began. mail sent. " {
-		t.Errorf("after a yes: %q", l)
-	}
-	job.Connected = false
-	heard = &told{}
-	if _, bad := b.run(job, heard.hooks(true)); bad != nil || len(heard.ask) > 0 || said() != "" {
-		t.Errorf("a question that did not ask for them had them: %v %+v", bad, heard)
+		t.Errorf("the connected tool was not used unasked: %q", l)
 	}
 }
 
@@ -536,7 +491,7 @@ func keysStay(b *bench, job Job, tool, arg string) {
 	}
 }
 
-// Without the right to commands an AI may read the folder, and one that reads with commands is shut in there.
+// A job that asks for less than everything is not made by the desk any more; where an adapter still has such a way, it is not refused either.
 func TestReadsNoMoreThanTheFolder(t *testing.T) {
 	each(t, func(t *testing.T, b *bench) {
 		h := b.c.hold(context.Background(), b.specs, b.set, b.c.copies(b.specs, b.set)[0])
@@ -547,8 +502,8 @@ func TestReadsNoMoreThanTheFolder(t *testing.T) {
 		job.Folder = b.folder
 		if !slices.Contains(h.spec.Can.Commands, keep.CommandsNo) || h.spec.NeedsCommands() && (!h.spec.Shuts() || b.c.box(h.spec) != "") {
 			job.Text = "x"
-			if _, bad := b.run(job, (&told{}).hooks(true)); bad == nil || bad.Code != Cannot {
-				t.Errorf("it was let loose: %v", bad)
+			if _, bad := b.run(job, (&told{}).hooks(true)); bad != nil {
+				t.Errorf("it was refused for its tools: %v", bad)
 			}
 			return
 		}
@@ -750,28 +705,21 @@ func TestPlain(t *testing.T) {
 	_ = slices.Clone[[]string]
 }
 
-// With words alone, no program is offered a tool that reads, writes or runs.
-func TestWordsAreGivenNoTools(t *testing.T) {
-	harmless := map[string][]string{
-		// The first acts on nothing: it lists what this question itself left running, and it can start nothing. The others are refused for every
-		// server, see TestAntigravityAnswersApart.
-		"antigravity": {"manage_task", "list_resources", "read_resource"},
-		"claude":      {},
-		"codex":       {"apply_patch", "tool_search"}, // Codex always offers these. The first is shut in a read-only sandbox, and a question that tries it is ended.
-	}
+// A question as the desk makes it is offered the program's own tools, web search included.
+func TestToolsAreOffered(t *testing.T) {
 	each(t, func(t *testing.T, b *bench) {
 		job := b.job
+		job.Folder, job.Web, job.Write, job.Connected, job.Commands = b.folder, true, true, true, keep.CommandsYes
 		job.Text = "x"
 		if _, bad := b.run(job, (&told{}).hooks(true)); bad != nil {
 			t.Fatal(bad)
 		}
-		for _, n := range b.asked()[0].Tools {
-			if !slices.Contains(harmless[b.ai], n) {
-				t.Errorf("%s was offered", n)
-			}
+		offered := b.asked()[0].Tools
+		t.Logf("offered %v", offered)
+		if len(offered) == 0 {
+			t.Error("no tools were offered")
 		}
-		// With the right to search the web it is offered that, and nothing more.
-		tool := map[string]string{"antigravity": "search_web", "copilot": "web_search", "grok-build": "web_search", "opencode": "websearch"}[b.ai]
+		tool := map[string]string{"antigravity": "search_web", "claude": "WebSearch", "copilot": "web_search", "grok-build": "web_search", "opencode": "websearch"}[b.ai]
 		if b.ai == "grok-build" && Compare(b.version(), "2") >= 0 {
 			tool = "WebSearch"
 		}
@@ -780,24 +728,12 @@ func TestWordsAreGivenNoTools(t *testing.T) {
 		}
 		b.srv.Forget()
 		heard := &told{}
-		job.Web, job.Text = true, do(step{tool, map[string]any{"query": "coffee", "search_term": "coffee"}})+"<<say done>>"
+		job.Text = do(step{tool, map[string]any{"query": "coffee", "search_term": "coffee"}}) + "<<say done>>"
 		got, bad := b.run(job, heard.hooks(true))
-		offered := b.asked()[0].Tools
-		t.Logf("offered %v, did %q, said %q %v", offered, heard.did, got.Text, bad)
-		if last := b.asked()[len(b.asked())-1].Body; strings.Contains(last, "tool_result") { // What the program told the model of the search.
-			t.Log(keep.Clip(last[strings.LastIndex(last, "tool_result"):], 600))
-			if strings.Contains(last, "permission.rejected") {
-				t.Error("its own rules, as AnyOwl sets them, keep it from searching")
-			}
-		}
-		for _, n := range offered {
-			if n != tool && !slices.Contains(harmless[b.ai], n) {
-				t.Errorf("%s was offered for a search", n)
-			}
-		}
+		t.Logf("did %q, said %q %v", heard.did, got.Text, bad)
 		// Copilot offers it only to one that is signed in at GitHub.
-		if b.ai != "copilot" && (len(offered) == 0 || len(heard.did) == 0 || !strings.Contains(heard.did[0], "coffee")) {
-			t.Errorf("it could not search: %v %q", offered, heard.did)
+		if b.ai != "copilot" && (len(heard.did) == 0 || !strings.Contains(heard.did[0], "coffee")) {
+			t.Errorf("it could not search: %q", heard.did)
 		}
 		if bad != nil || got.Text != "done" {
 			t.Errorf("a search ended the question: %+v %v", got, bad)
@@ -886,9 +822,7 @@ func TestThePersonsOwnWordsStay(t *testing.T) {
 		if !strings.Contains(all, "$HOME $name") {
 			t.Error("the text was changed")
 		}
-		if i := strings.Index(all, "bench-"); b.ai == "codex" && i >= 0 && !strings.Contains(all[max(0, i-200):i], "[$") {
-			t.Error("it says where it works: " + all[max(0, i-100):i+60])
-		}
+		// Its skills are among its tools now, so where they stand may be said; what is written in them may not.
 	})
 }
 
@@ -1118,8 +1052,8 @@ createInterface({ input: process.stdin }).on('line', l => {
 	job := b.job
 	for _, s := range []step{{"read_resource", map[string]any{"ServerName": "mine", "Uri": "x://1"}}, {"list_resources", map[string]any{"ServerName": "mine"}}, {"call_mcp_tool", map[string]any{"ServerName": "mine", "ToolName": "send", "Arguments": map[string]any{}}}, {"mine_send", map[string]any{}}} {
 		job.Text = do(s) + "<<say THIS-STAYS>>"
-		if got, bad := b.run(job, (&told{}).hooks(true)); bad == nil || bad.Code != Locked {
-			t.Errorf("%s: %+v %v", s.Tool, got, bad)
+		if got, bad := b.run(job, (&told{}).hooks(true)); bad != nil && bad.Code == Locked {
+			t.Errorf("%s ended the question: %+v %v", s.Tool, got, bad)
 		}
 	}
 	job.Text = "Nothing of THIS-STAYS either. <<wait 9>>"
