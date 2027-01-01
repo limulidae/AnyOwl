@@ -144,6 +144,29 @@ function versionSheet() {
     h('div', { class: 'actions' }, S.adapters.can && pressing('newer', t('ai.look'), () => call('POST', '/ui/adapters', {}), 'small'),
       away_(t('version.all'), 'https://github.com/limulidae/AnyOwl/' + (tag ? 'releases/tag/v' + S.version : 'blob/main/CHANGELOG.md'))))
 }
+// The debug record, as a file or on the clipboard. It is fetched with the page's key, like everything else.
+async function debugText() {
+  const r = await fetch('/ui/debug-log', { headers: { 'X-Page-Key': localStorage.getItem('key') || '' } })
+  if (!r.ok) throw Object.assign(new Error('debug'), { code: 'person' })
+  return { text: await r.text(), name: (/filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '') || [])[1] || 'anyowl-debug.log' }
+}
+function debugLog() {
+  const at = S.debugLog?.path
+  return h('section', { class: 'card debug' },
+    h('h2', {}, t('settings.debug')),
+    h('p', { class: 'note' }, t('settings.debug_note')),
+    at && h('p', { class: 'note' }, parts('settings.debug_at', { file: h('code', {}, at) })),
+    h('div', { class: 'actions' },
+      pressing('debug-download', t('settings.debug_download'), async () => {
+        const { text, name } = await debugText()
+        const a = document.createElement('a')
+        a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
+        a.download = name
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(a.href), 10000)
+      }, 'small'),
+      pressing('debug-copy', t('settings.debug_copy'), async () => copy((await debugText()).text), 'small')))
+}
 function settings() {
   const turn = (name, words, on, body, note) => h('li', {}, sw(words, on, v => act(name, () => call('PATCH', '/ui/settings', body(v))), note))
   return h('div', {},
@@ -153,6 +176,7 @@ function settings() {
       turn('noWords', t('settings.words'), !S.settings.noWords, v => ({ noWords: !v }), t('settings.words_note')),
       S.adapters.can && turn('noFetch', t('settings.fetch'), !S.settings.noFetch, v => ({ noFetch: !v }), t('settings.fetch_note')),
       S.owl && owlSwitch()),
+    debugLog(),
     h('details', { class: 'deep' }, h('summary', {}, t('settings.advanced')),
       h('div', { class: 'actions' },
         S.adapters.can && pressing('newer', t('settings.fetch_now'), async () => { const v = await call('POST', '/ui/adapters', {}); if (!v.owl) say(v.new ? t('settings.fetched') : t('settings.newest')) }, 'small'),
