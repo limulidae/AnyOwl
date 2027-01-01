@@ -84,7 +84,9 @@
             "connected": { "type": "boolean" }
           }
         },
-        "models": { "type": "array", "items": { "type": "object", "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } } }
+        "models": { "type": "array", "items": { "type": "object", "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } } },
+        "choose": { "type": "boolean", "description": "This app may choose this AI for a question, with `ai` and `model`." },
+        "default": { "type": "boolean", "description": "The one that answers when the app names none." }
       }
     },
     "needs": {
@@ -94,7 +96,9 @@
         "daily": { "type": "integer", "minimum": 1 },
         "folders": { "type": "array", "items": { "type": "object", "required": ["path"], "properties": { "path": { "type": "string" }, "write": { "type": "boolean" } } } },
         "commands": { "enum": ["no", "ask", "ask_or_box", "box", "yes"] },
-        "commandsFor": { "type": "object", "additionalProperties": { "enum": ["no", "ask", "ask_or_box", "box", "yes"] }, "description": "The same for single AIs, by their id: they get this instead of `commands`." }
+        "commandsFor": { "type": "object", "additionalProperties": { "enum": ["no", "ask", "ask_or_box", "box", "yes"] }, "description": "The same for single AIs, by their id: they get this instead of `commands`." },
+        "choose": { "type": "boolean", "description": "It would like to choose the AI and model for each question itself, with `ai` and `model`." },
+        "ais": { "type": "array", "items": { "type": "string" }, "description": "The AIs it would like to choose from, by their id. The person ticks which of them it may take." }
       }
     },
     "owl says": {
