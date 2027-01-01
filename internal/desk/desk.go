@@ -211,8 +211,8 @@ func (q *Question) check() string {
 		return "id can have only letters, digits and . : _ - and at most 80 characters"
 	case q.Minutes < 0 || q.Minutes > longest:
 		return "minutes must be from 1 to 240"
-	case q.Effort != "" && !slices.Contains([]string{"low", "medium", "high"}, q.Effort):
-		return "effort must be low, medium or high"
+	case q.Effort != "" && !slices.Contains(ai.EffortLevels, q.Effort):
+		return "effort must be one of " + strings.Join(ai.EffortLevels, ", ")
 	case q.Model != "" && !regexp.MustCompile(`^[A-Za-z0-9][\w.:/@+\[\]-]{0,150}$`).MatchString(q.Model):
 		return "model is not a valid model name"
 	case len(q.Images) > 20:
