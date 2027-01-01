@@ -527,7 +527,7 @@ func TestSite(t *testing.T) {
 		t.Error(words, last)
 	}
 	// A site gets the same tools as every other app, folders included.
-	a, _ = site.Ask(ctx, "mei@example.com", map[string]any{"text": "x", "folder": "/tmp", "id": "f"})
+	a, _ = site.Ask(ctx, "mei@example.com", map[string]any{"text": "x", "folder": t.TempDir(), "id": "f"})
 	if _, last := all(a); last["type"] != "done" {
 		t.Error(last)
 	}

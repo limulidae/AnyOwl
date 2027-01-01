@@ -21,7 +21,7 @@
     "from": "0.180.0",
     "tested": ["0.180.0"],
     "check": [
-      { "run": ["exec", "--help"], "has": ["--json", "--ignore-user-config", "--ignore-rules", "--web-search", "--ephemeral", "--sandbox", "--skip-git-repo-check", "resume"] },
+      { "run": ["exec", "--help"], "has": ["--json", "--ignore-user-config", "--ignore-rules", "--no-subagents", "--web-search", "--ephemeral", "--sandbox", "--skip-git-repo-check", "resume"] },
       { "run": ["features", "list"], "has": ["shell_tool", "unified_exec"] }
     ],
     "box": { "mac": {}, "linux": {}, "windows": { "reads": true } }
@@ -96,6 +96,8 @@
   "args": [
     { "add": ["exec", "--json", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check", "-c", "approval_policy=\"never\"", "{{switches}}"] },
     { "if": "!folder", "add": ["-c", "include_environment_context=false", "-c", "project_doc_max_bytes=0"] },
+    { "if": "!continue", "add": ["--no-subagents"] },
+    { "if": "continue", "add": ["-c", "agents.enabled=false"] },
     { "if": "web", "add": ["--web-search", "live"] },
     { "if": "!web", "add": ["--web-search", "disabled"] },
     { "if": "!folder", "add": ["--sandbox", "read-only"] },
