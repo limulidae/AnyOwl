@@ -42,7 +42,7 @@ A question is the same JSON over HTTP and over the WebSocket.
 | `commands` | bool or string | The AI may run commands. `true` means as far as the person allowed. A word means no more than that for this question: see [Commands](#commands). |
 | `connected` | bool | The AI may also use the tools that the person connected to it, such as their mail. It needs `commands`. With `ask`, the person is asked before each use. With `yes`, these tools are always there. They do not work inside a sandbox. |
 | `effort` | string | `low`, `medium` or `high`. This is a preference. An AI that has no such setting ignores it. |
-| `ai`, `model` | string | A preference for one AI, or for one of its models. The person's own choice has priority. An AI that costs money for each question is never used because of this preference. It is better to leave these fields out: ask for what you need, not for a brand. |
+| `ai`, `model` | string | A preference for one AI, or for one of its models. The person's own choice has priority — unless the person let this app choose (`choose` in `needs`, allowed on the page): then `ai` and `model` decide for this question, among the AIs allowed to the app. An AI that is not allowed, or a model it does not have, is an error (`not_allowed`, `cannot`), and no other AI is taken instead. An AI that costs money for each question is only chosen when the person allowed it for this app by name. Without that permission it is better to leave these fields out: ask for what you need, not for a brand. |
 | `only` | bool | Only the AI named in `ai` may answer. If it cannot, or if the person chose another AI for this app, you get an error, and the question is sent to no AI. With `model`, the same holds for the model: no other model answers, also not one that the person chose. In OpenCode, whose models can come from several companies, helpers with a model of their own stay off too. Claude Code and Codex may still use a smaller model of the same company for small steps. |
 | `minutes` | number | The time limit, from 1 to 240. The default is 20. Time spent waiting for the person or for other questions does not count. |
 | `title` | string | What the person sees in their list. Without it, they see the beginning of `text`. |
@@ -157,6 +157,8 @@ You get the token only once. Keep it where only this person can read it. Send it
 | `commands` | `ask`, `ask_or_box`, `box` or `yes`: see [Commands](#commands) |
 | `commandsFor` | Another permission for single AIs, by `id`: `{ "opencode": "yes" }`. It is used instead of `commands` when this AI answers. |
 | `daily` | Number of questions per day |
+| `choose` | Choose the AI and model for each question yourself, with `ai` and `model` |
+| `ais` | The AIs you would like to choose from, by `id`: `[ "claude", "grok-build" ]`. The person ticks which of them you may take. |
 
 To ask for more permissions later, connect again and send the token.
 
@@ -173,7 +175,7 @@ With `"stream": true`, you get one event per line (`application/x-ndjson`), as t
 
 | | |
 | --- | --- |
-| `GET /v1/status` | `ready`, `paused`, `left` (questions left today), `rights` (the permissions; with `share`, the percentage of the plan this app may use, and `tokens`, the number of tokens per day, if the person set them), `ai` |
+| `GET /v1/status` | `ready`, `paused`, `left` (questions left today), `rights` (the permissions; with `share`, the percentage of the plan this app may use, `tokens`, the number of tokens per day, and `choose` with `ais`, whether and among which AIs this app may choose for each question), `ai` (each with `id`, `name`, `way`, `ready`, `can`, `models` with `id` and `name`, `choose` where this app may take it, and `default` on the one that answers when none is named), `default` |
 | `POST /v1/soon` | Say that a question comes soon: see [Saying that a question comes](#saying-that-a-question-comes) |
 | `GET /v1/ask/{id}?stream=1&seen=4` | Get a question that was asked before |
 | `DELETE /v1/ask/{id}` | Stop the question. The response comes when nothing of it runs any more. A stop that arrives before its question also works. |
@@ -183,7 +185,7 @@ With `"stream": true`, you get one event per line (`application/x-ndjson`), as t
 
 ### For programs that use OpenAI's format
 
-Set the base address to `http://127.0.0.1:7717/openai/v1` and the key to the app's token. The person can create such a key on the AnyOwl page. `chat/completions` (also streamed) and `models` are available. With the model `default`, the person chooses the AI. `claude` or `claude/opus` is a preference. Tools and functions are refused with `cannot`.
+Set the base address to `http://127.0.0.1:7717/openai/v1` and the key to the app's token. The person can create such a key on the AnyOwl page. `chat/completions` (also streamed) and `models` are available. With the model `default`, the person chooses the AI. `claude` or `claude/opus` is a preference, and decides when the person let this app choose; `models` then lists exactly the combinations it may take. Tools and functions are refused with `cannot`.
 
 ## The door of a website
 
