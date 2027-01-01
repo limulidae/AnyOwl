@@ -138,7 +138,13 @@
   "live": {
     "official": "https://learn.chatgpt.com/docs/app-server.md",
     "args": [
-      { "add": ["app-server", "-c", "approval_policy=\"never\"", "-c", "sandbox_mode=\"danger-full-access\"", "{{switches}}"] },
+      { "add": ["app-server", "-c", "approval_policy=\"never\"", "{{switches}}"] },
+      { "if": "yes", "add": ["-c", "sandbox_mode=\"danger-full-access\""] },
+      { "if": "folder box windows", "add": ["-c", "sandbox_mode=\"workspace-write\""] },
+      { "if": "folder box !windows", "add": ["-c", "default_permissions=\"anyowl\""] },
+      { "if": "folder box !windows !write", "add": ["-c", "permissions.anyowl={filesystem={\":minimal\"=\"read\",{{programToml}}=\"read\",\":workspace_roots\"={\".\"=\"read\",{{keysTogether}}},network={enabled=false}}"] },
+      { "if": "folder box !windows write", "add": ["-c", "permissions.anyowl={filesystem={\":minimal\"=\"read\",{{programToml}}=\"read\",\":workspace_roots\"={\".\"=\"write\",\".git\"=\"read\",\".codex\"=\"read\",\".agents\"=\"read\",{{keysTogether}}},network={enabled=false}}"] },
+      { "if": "!folder", "add": ["-c", "sandbox_mode=\"read-only\""] },
       { "add": ["-c", "skills.include_instructions=false", "-c", "include_environment_context=false", "-c", "project_doc_max_bytes=0", "-c", "agents.enabled=false", "-c", "notify=[]"] },
       { "if": "web", "add": ["-c", "web_search=\"live\""] },
       { "if": "!web", "add": ["-c", "web_search=\"disabled\""] },
@@ -157,11 +163,11 @@
           "closed": { "closed": { "each": "result.config.mcp_servers", "as": { "enabled": false } } }
         } },
       { "if": "ownModel !model", "say": { "method": "model/list", "id": 3, "params": {} }, "find": [{ "each": "result.data", "where": { "isDefault": true }, "get": { "model": "model" } }] },
-      { "if": "!continue !keep", "say": { "method": "thread/start", "id": 4, "params": { "model": "{{model}}", "cwd": "{{dir}}", "approvalPolicy": "never", "sandbox": "danger-full-access", "environments": [], "ephemeral": true, "developerInstructions": "{{instruction}}", "config": { "mcp_servers": "{{closed}}" } } } },
-      { "if": "!continue keep", "say": { "method": "thread/start", "id": 4, "params": { "model": "{{model}}", "cwd": "{{dir}}", "approvalPolicy": "never", "sandbox": "danger-full-access", "environments": [], "developerInstructions": "{{instruction}}", "config": { "mcp_servers": "{{closed}}" } } } },
-      { "if": "continue", "say": { "method": "thread/resume", "id": 4, "params": { "threadId": "{{session}}", "model": "{{model}}", "cwd": "{{dir}}", "approvalPolicy": "never", "sandbox": "danger-full-access", "developerInstructions": "{{instruction}}", "config": { "mcp_servers": "{{closed}}" } } } },
+      { "if": "!continue !keep", "say": { "method": "thread/start", "id": 4, "params": { "model": "{{model}}", "cwd": "{{dir}}", "approvalPolicy": "never", "ephemeral": true, "developerInstructions": "{{instruction}}", "config": { "mcp_servers": "{{closed}}" } } } },
+      { "if": "!continue keep", "say": { "method": "thread/start", "id": 4, "params": { "model": "{{model}}", "cwd": "{{dir}}", "approvalPolicy": "never", "developerInstructions": "{{instruction}}", "config": { "mcp_servers": "{{closed}}" } } } },
+      { "if": "continue", "say": { "method": "thread/resume", "id": 4, "params": { "threadId": "{{session}}", "model": "{{model}}", "cwd": "{{dir}}", "approvalPolicy": "never", "developerInstructions": "{{instruction}}", "config": { "mcp_servers": "{{closed}}" } } } },
       { "if": "ownEffort !effort", "say": { "method": "model/list", "id": 5, "params": {} }, "find": [{ "each": "result.data", "where": { "model": "{{answering}}" }, "get": { "effort": "defaultReasoningEffort" } }] },
-      { "ask": true, "say": { "method": "turn/start", "id": 6, "params": { "threadId": "{{session}}", "input": [{ "type": "text", "text": "{{text}}" }], "effort": "{{effort}}", "environments": [] } } }
+      { "ask": true, "say": { "method": "turn/start", "id": 6, "params": { "threadId": "{{session}}", "input": [{ "type": "text", "text": "{{text}}" }], "effort": "{{effort}}" } } }
     ],
     "read": [
       { "when": { "result.thread.id": "*" }, "is": "session", "get": { "id": "result.thread.id" } },

@@ -1131,7 +1131,10 @@ func (r *run) prepare(ctx context.Context, env []string, set Set) ([]string, map
 		listed = spec.Connected.list(env)
 	}
 	r.on["connected"], r.on["listed"] = job.Connected, listed != ""
-	shut := []any{} // Nothing is shut away from the AI any more; an old adapter may still name it.
+	shut := []any{} // Nothing is shut away from the AI by default; a box job shuts everything outside its folder.
+	if job.Commands == keep.CommandsBox {
+		shut = []any{"/"}
+	}
 	values := map[string]any{
 		"closing": closing, "effort": job.Effort, "folder": job.Folder, "instruction": told, "instructionToml": toml(told),
 		"model": job.Model, "name": keep.Name, "random": keep.Random(24), "report": filepath.Join(job.Scratch, "report.json"), "scratch": job.Scratch, "session": job.Resume, "shut": shut, "uuid": keep.UUID(),
