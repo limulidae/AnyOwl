@@ -99,7 +99,7 @@ def _tell(asked: dict) -> None:
 def connect(app: str, about: str | None = None, needs: dict | None = None, *, exe: str | None = None, token_file: str | os.PathLike | None = None, on_ask: Callable[[dict], None] = _tell) -> "AI":
     """Connects this program with the person's AnyOwl. The first time the person is asked; after that it goes by itself.
 
-    needs: what you would like beyond words: {"web": True, "folders": [{"path": "/home/me/project", "write": True}], "commands": "ask", "daily": 100}.
+    needs: what you would like beyond words: {"web": True, "folders": [{"path": "/home/me/project", "write": True}], "commands": "ask", "daily": 100, "choose": True, "ais": ["claude", "grok-build"]}. With "choose", ask(ai=..., model=...) decides for that question, among the AIs the person ticked; status() lists them with their models.
         "commandsFor": {"opencode": "yes"} asks for something else for one AI.
     exe: an AnyOwl you bring along, started when none runs.
     on_ask: shows the person the code. Usually it is written to the terminal.
