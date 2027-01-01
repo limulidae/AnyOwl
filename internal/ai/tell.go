@@ -160,7 +160,7 @@ func (c *CLI) Tell(ctx context.Context, specs []Spec, set Set, asks func(Spec) [
 	if len(all) == 0 {
 		return out
 	}
-	h := c.hold(ctx, specs, set, all[0])
+	h := c.chosen(ctx, specs, set, all)
 	if h.trouble != nil {
 		return out
 	}
