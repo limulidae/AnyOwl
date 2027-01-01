@@ -75,6 +75,7 @@ nav button.here { color: var(--ink); border-color: var(--main) }
 nav .icon { width: 16px; height: 16px }
 .globe { position: relative; display: flex; align-items: center; color: var(--soft) } .globe .icon { position: absolute; left: 9px; width: 17px; height: 17px; stroke-width: 1.7; pointer-events: none }
 .globe select { border-color: transparent; background-color: transparent; height: 32px; min-height: 32px; padding: 3px 28px 3px 33px; font-size: 13px; width: auto; border-radius: 8px; background-position: right 7px center } .globe select:hover { background-color: var(--sunk) }
+.debug { margin-top: 22px } .debug .actions { margin-top: 14px } .debug code { overflow-wrap: anywhere }
 .deep { margin-top: 22px } .deep .note { margin-top: 16px }
 .logo.big { display: block; width: 52px; height: 52px } .alone .globe { margin: 22px 0 -8px -9px; justify-self: start }
 .back { margin-bottom: 18px } .about > label { display: block; margin-top: 18px !important }
