@@ -259,8 +259,11 @@ func (p *Phones) stay(ctx context.Context, r *room, door, secret string, open fu
 	c, err := ws.Dial(in, door, http.Header{"Authorization": {"Bearer " + secret}, "User-Agent": {keep.Name + "/" + keep.Version}})
 	end()
 	if err != nil {
+		p.k.Debug().Log("meet_room", "state", "refused", "door", doorHost(door), "error", err.Error())
 		return err
 	}
+	p.k.Debug().Log("meet_room", "state", "in", "door", doorHost(door))
+	defer func() { p.k.Debug().Log("meet_room", "state", "out", "door", doorHost(door)) }()
 	over, end := context.WithCancel(ctx)
 	defer end()
 	go func() { <-over.Done(); c.Close(1000, "") }()
@@ -280,10 +283,12 @@ func (p *Phones) stay(ctx context.Context, r *room, door, secret string, open fu
 		}
 		go func() {
 			defer func() { <-p.busy }()
+			began := time.Now()
 			out := map[string]any{"id": m.ID}
 			if a := open(m.Body); a != "" {
 				out["body"] = a
 			}
+			p.k.Debug().Log("meet_letter", "bytes", len(m.Body), "answered", out["body"] != nil, "ms", time.Since(began).Milliseconds())
 			_ = line.Say(c, out)
 		}()
 	}
@@ -354,15 +359,18 @@ func (p *Phones) open(k keys, room, letter string, take func(*conn)) string {
 	name, sealed, _ := split(letter)
 	words, err := unseal(k.from, sealed, room+" "+name)
 	if err != nil || !p.once(letter) {
+		p.k.Debug().Log("meet_letter", "stage", "unseal", "code", "refused")
 		return ""
 	}
 	var in struct{ Offer string }
 	if json.Unmarshal(words, &in) != nil {
+		p.k.Debug().Log("meet_letter", "stage", "offer", "code", "bad_request")
 		return ""
 	}
 	all, relays := p.servers()
-	sdp, err := answer(p.all, in.Offer, all, take)
+	sdp, err := answer(p.all, in.Offer, all, p.k.Debug(), take)
 	if err != nil {
+		p.k.Debug().Log("meet_letter", "stage", "answer", "error", err.Error())
 		return ""
 	}
 	out := map[string]any{"answer": sdp}
@@ -397,8 +405,10 @@ func (p *Phones) known_(room, letter string) string {
 			continue
 		}
 		if k, ok := p.keysOf(a); ok && k.name == name {
+			p.k.Debug().Log("phone_letter", "app", a.ID)
 			return p.open(k, room, letter, func(c *conn) {
 				if c == nil {
+					p.k.Debug().Log("phone_missed", "app", a.ID)
 					p.miss(a.ID)
 				} else {
 					p.talk(c, a.ID)
@@ -417,20 +427,39 @@ func (p *Phones) miss(id string) {
 }
 
 // first hears what a phone says first. One that says nothing is hung up on.
-func first(c *conn) (hello, bool) {
+func (p *Phones) first(c *conn) (hello, bool) {
 	late := time.AfterFunc(helloIn, c.end)
-	_, raw, err := line.Hear(c)
+	_, raw, err := line.Hear(line.Logged(c, p.k.Debug(), "", keep.Phone))
 	var h hello
 	if !late.Stop() || err != nil || json.Unmarshal(raw, &h) != nil || h.Type != "hello" {
+		p.k.Debug().Log("phone_hello", "conn", c.id, "code", "refused", "error", errText(err))
 		c.end()
 		return h, false
 	}
+	p.k.Debug().Log("phone_hello", "conn", c.id, "app_name", line.Line(h.App, 60), "device", line.Line(h.Phone, 40), "protocol", h.Protocol)
 	return h, true
+}
+
+// doorHost is where a room is, without the room's name: that is worked out from a secret.
+func doorHost(door string) string {
+	if i := strings.Index(door, "://"); i >= 0 {
+		if j := strings.Index(door[i+3:], "/"); j >= 0 {
+			return door[:i+3+j]
+		}
+	}
+	return door
+}
+
+func errText(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
 }
 
 // talk is a line to a phone that is known, from its first word to the end.
 func (p *Phones) talk(c *conn, id string) {
-	if _, ok := first(c); !ok {
+	if _, ok := p.first(c); !ok {
 		return
 	}
 	p.serve(c, id, true)
@@ -439,10 +468,11 @@ func (p *Phones) talk(c *conn, id string) {
 func (p *Phones) serve(c *conn, id string, welcome bool) {
 	a, ok := p.k.App(id)
 	if !ok {
-		_ = line.Say(c, map[string]any{"type": "bye"})
+		_ = line.Say(line.Logged(c, p.k.Debug(), id, keep.Phone), map[string]any{"type": "bye"})
 		c.Close(0, "")
 		return
 	}
+	p.k.Debug().Log("phone_serve", "app", id, "conn", c.id)
 	p.mu.Lock()
 	if p.lines[id] == nil {
 		p.lines[id] = map[*conn]bool{}
@@ -466,7 +496,7 @@ func (p *Phones) serve(c *conn, id string, welcome bool) {
 	_ = p.k.Change(id, func(a *keep.App) { a.Came = time.Now() })
 	p.d.Changed()
 	if welcome {
-		_ = line.Say(c, map[string]any{"type": "welcome", "computer": computer(), "app": a.Name})
+		_ = line.Say(line.Logged(c, p.k.Debug(), id, keep.Phone), map[string]any{"type": "welcome", "computer": computer(), "app": a.Name})
 	}
 	over, end := context.WithCancel(p.all)
 	go func() {
@@ -477,6 +507,7 @@ func (p *Phones) serve(c *conn, id string, welcome bool) {
 		end()
 	}()
 	err := p.l.Serve(over, c, id)
+	p.k.Debug().Log("phone_serve_end", "app", id, "conn", c.id, "gone", line.Gone(err), "error", errText(err))
 	end()
 	c.end()
 	p.mu.Lock()
@@ -505,7 +536,7 @@ func (p *Phones) Close(id string) {
 	p.mu.Unlock()
 	for c := range all {
 		go func() {
-			_ = line.Say(c, map[string]any{"type": "bye"})
+			_ = line.Say(line.Logged(c, p.k.Debug(), id, keep.Phone), map[string]any{"type": "bye"})
 			c.Close(0, "")
 		}()
 	}
@@ -546,6 +577,7 @@ func (p *Phones) Begin(anew bool) (Adding, error) {
 		return *now, nil
 	}
 	code := keep.Code(codeLetters)
+	p.k.Debug().Log("pairing_phone", "stage", "code_issued", "meet", at, "good_for_ms", codeGood.Milliseconds())
 	n := &pairing{Adding: Adding{Address: at + "/#" + code, Code: code, Until: time.Now().Add(codeGood)}, keys: derive(fromCode(code)), meet: at}
 	p.mu.Lock()
 	p.drop()
@@ -554,8 +586,11 @@ func (p *Phones) Begin(anew bool) (Adding, error) {
 		if name, _, _ := split(letter); name != n.keys.name || time.Now().After(n.Until) {
 			return ""
 		}
+		p.k.Debug().Log("pairing_phone", "stage", "letter", "meet", at)
 		return p.open(n.keys, room, letter, func(c *conn) {
-			if c != nil {
+			if c == nil {
+				p.k.Debug().Log("pairing_phone", "stage", "no_line", "meet", at)
+			} else {
 				p.newcomer(n, c)
 			}
 		})
@@ -610,12 +645,14 @@ func (p *Phones) Now() *Adding {
 
 // newcomer is a phone that came with the code.
 func (p *Phones) newcomer(n *pairing, c *conn) {
-	h, ok := first(c)
+	h, ok := p.first(c)
 	if !ok {
 		return
 	}
+	wire := line.Logged(c, p.k.Debug(), "", keep.Phone)
 	no := func(code string) {
-		_ = line.Say(c, map[string]any{"type": "no", "code": code})
+		p.k.Debug().Log("pairing_phone", "stage", "refused", "conn", c.id, "code", code)
+		_ = line.Say(wire, map[string]any{"type": "no", "code": code})
 		c.Close(0, "")
 	}
 	app := line.Line(h.App, 60)
@@ -641,6 +678,7 @@ func (p *Phones) newcomer(n *pairing, c *conn) {
 	w.conn = c
 	give := w.give
 	p.mu.Unlock()
+	p.k.Debug().Log("pairing_phone", "stage", "waiting", "conn", c.id, "app_name", app, "device", w.Device, "back", back)
 	if !back && !p.Arrive(w) {
 		p.mu.Lock()
 		p.drop()
@@ -648,12 +686,12 @@ func (p *Phones) newcomer(n *pairing, c *conn) {
 		no("busy")
 		return
 	}
-	_ = line.Say(c, map[string]any{"type": "waiting", "computer": computer()})
+	_ = line.Say(wire, map[string]any{"type": "waiting", "computer": computer()})
 	if give != nil {
-		_ = line.Say(c, give) // It was away in the moment of the yes.
+		_ = line.Say(wire, give) // It was away in the moment of the yes.
 	}
 	for {
-		m, _, err := line.Hear(c)
+		m, _, err := line.Hear(wire)
 		if err != nil {
 			if c.gone() {
 				break
@@ -662,7 +700,7 @@ func (p *Phones) newcomer(n *pairing, c *conn) {
 		}
 		switch m.Type {
 		case "ping":
-			_ = line.Say(c, map[string]any{"type": "pong"})
+			_ = line.Say(wire, map[string]any{"type": "pong"})
 		case "kept":
 			p.mu.Lock()
 			given := w.give != nil
@@ -696,11 +734,13 @@ func (w *Waiting) Yes(rights keep.Rights, ai, model string) (keep.App, error) {
 	c, give := w.conn, w.give
 	p.mu.Unlock()
 	if c != nil {
-		_ = line.Say(c, give)
+		_ = line.Say(line.Logged(c, p.k.Debug(), a.ID, keep.Phone), give)
 	}
 	select {
 	case c = <-w.kept:
+		p.k.Debug().Log("pairing_phone", "stage", "linked", "app", a.ID)
 	case <-time.After(20 * time.Second):
+		p.k.Debug().Log("pairing_phone", "stage", "gone", "app", a.ID)
 		// The phone is gone, and never got its secret.
 		_ = p.k.Drop(a.ID)
 		p.Tend()
@@ -736,8 +776,9 @@ func (w *Waiting) No() {
 		w.p.drop()
 	}
 	w.p.mu.Unlock()
+	w.p.k.Debug().Log("pairing_phone", "stage", "refused_by_person")
 	if c != nil {
-		_ = line.Say(c, map[string]any{"type": "no", "code": "refused"})
+		_ = line.Say(line.Logged(c, w.p.k.Debug(), "", keep.Phone), map[string]any{"type": "no", "code": "refused"})
 		c.Close(0, "")
 	}
 }
