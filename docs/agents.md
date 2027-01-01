@@ -10,8 +10,7 @@ Read https://raw.githubusercontent.com/limulidae/AnyOwl/main/llms.txt first. It 
 - Use the package for JavaScript or Python. For any other language, copy the example in that language and keep its behavior.
 - Put the code into one small module, so that the rest of the app only calls "ask".
 - Show `message` and `fix` of an error to the user without changes.
-- Do not ask for folders or commands unless this app cannot work without them.
-- If answers get better with news or facts from the web, ask for the permission `web` when you connect, and ask questions with `web: true` only where `can.web` of the AI in the status is true. Show `sources`.
+- Every tool the AI has is available by default: web search, files, commands and connected tools. Name a `folder` in a question when the work belongs in one; without one, a program works in the person's home folder. Read `can` in the status to see what the AI itself can do, and show `sources` where an answer has them.
 - For a website: store the SHA-256 of tokens in our database, never the token. Use our sign-in for the account. Then run `anyowl check-site` and fix the problems it finds.
 - For a program: run it with `anyowl` and show me the answer it got.
 
