@@ -555,6 +555,10 @@ func listen(command, env []string, ask Probe, values map[string]any, hear func(a
 	// With nothing more to come it ends by itself. One that says nothing is not waited for forever.
 	end := time.AfterFunc(bored, func() { _ = in.Close() })
 	defer end.Stop()
+	// One that does not end when its input closes is ended anyway: whoever waits for this (a look, a measure, and
+	// behind them a question) must not wait in silence for ever.
+	hard := time.AfterFunc(bored+5*time.Second, func() { p.stop(nil) })
+	defer hard.Stop()
 	values = maps.Clone(values)
 	if values == nil {
 		values = map[string]any{}
