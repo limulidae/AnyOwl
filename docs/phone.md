@@ -59,7 +59,7 @@ An app must be made for this. An app from the App Store or Google Play that you 
 
 ## What the person sees
 
-Your app is on the AnyOwl page like every other app, with the name of the phone and when it was last there. The person decides how many questions it may ask, pauses it, or removes it. It then loses the connection at once. An app on a phone gets answers as text. It can never get folders or commands.
+Your app is on the AnyOwl page like every other app, with the name of the phone and when it was last there. The person decides how many questions it may ask, pauses it, or removes it. It then loses the connection at once. An app on a phone gets the same answers, and the same tools, as every other app: every tool the AI has is available by default.
 
 ## When no direct connection is possible
 
