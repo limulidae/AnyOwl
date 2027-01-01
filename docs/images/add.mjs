@@ -16,7 +16,7 @@ const WAYS = [
   ['Your phone', 'Ask from anywhere', '#4fd98a', '#1fa860',
     '<rect x="-10" y="-17" width="20" height="34" rx="4"/><path d="M-3.5 12.5h7"/><rect x="-6" y="-12" width="5" height="5"/><rect x="1" y="-12" width="5" height="5"/><rect x="-6" y="-5" width="5" height="5"/><path d="M2.5-2.5h.1M5.5.5h.1M2.5 3.5h.1" stroke-width="3"/>',
     [['Add an app', 96], ['Scan the QR', 108], ['Allow ✓', 88]]],
-  ['Address + key', 'OpenAI-style programs', '#ffa95c', '#ee7422',
+  ['An app that asks\nfor an OpenAI key', 'It thinks it asks OpenAI', '#ffa95c', '#ee7422',
     '<circle cx="-7" cy="7" r="8"/><path d="M-1.5 1.5L13-13M8.5-8.5l4.5 4.5M4-4l3.5 3.5"/><circle cx="-7" cy="7" r="2.6"/>',
     [['Add an app', 96], ['Other ways', 96], ['Copy + paste', 100]]],
   ['An app on GitHub', 'From its maker', '#8f7bff', '#5a3fe0',
@@ -42,11 +42,11 @@ const draw = c => {
     return `<g><rect x="${x}" y="${y + 5}" width="380" height="200" rx="24" fill="#0a1330" opacity="${night ? .35 : .12}"/>
 <rect x="${x}" y="${y}" width="380" height="200" rx="24" fill="${card}" stroke="${edge}" stroke-width="1.5"/>
 <g transform="translate(${x + 56} ${y + 60})"><rect x="-32" y="-32" width="64" height="64" rx="18" fill="url(#way${i})"/><g fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${picture}</g></g>
-<text x="${x + 108}" y="${y + 58}" font-size="23" font-weight="700">${title}</text>
-<text x="${x + 108}" y="${y + 86}" font-size="16.5" fill="${soft}">${under}</text>
+${title.split('\n').map((line, j, lines) => `<text x="${x + 108}" y="${y + (lines.length > 1 ? 44 + j * 27 : 58)}" font-size="23" font-weight="700">${line}</text>`).join('\n')}
+<text x="${x + 108}" y="${y + (title.includes('\n') ? 98 : 86)}" font-size="16.5" fill="${soft}">${under}</text>
 ${flow}</g>`
   }).join('\n')
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Four ways to add an app. A website or program: press its owl button, check the four characters match, press Allow. Your phone: Add an app, scan the QR code, press Allow on the computer. Address and key: Add an app, Other ways, copy and paste. An app on GitHub: Add an app, enter the repo address, press Install.">
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Four ways to add an app. A website or program: press its owl button, check the four characters match, press Allow. Your phone: Add an app, scan the QR code, press Allow on the computer. An app that asks for an OpenAI key: Add an app, Other ways, copy and paste. AnyOwl answers instead. An app on GitHub: Add an app, enter the repo address, press Install.">
 <style>text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;fill:${c.text}}</style>
 <defs><linearGradient id="sky" x2="0" y2="1">${c.sky.map((k, i) => stop(i / 2, k)).join('')}</linearGradient>
 ${WAYS.map((w, i) => `<linearGradient id="way${i}" x2="0" y2="1">${stop(0, w[2])}${stop(1, w[3])}</linearGradient>`).join('')}</defs>
