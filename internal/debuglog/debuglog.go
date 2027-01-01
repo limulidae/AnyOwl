@@ -87,7 +87,8 @@ func (l *Logger) Log(kind string, pairs ...any) {
 	line := map[string]any{"at": time.Now().Format(time.RFC3339Nano), "kind": kind}
 	for i := 0; i+1 < len(pairs); i += 2 {
 		name, _ := pairs[i].(string)
-		if name == "" || pairs[i+1] == nil {
+		// at and kind are the line's own: a pair under either name would silently rename the line.
+		if name == "" || name == "at" || name == "kind" || pairs[i+1] == nil {
 			continue
 		}
 		line[name] = clean(name, pairs[i+1])

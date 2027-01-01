@@ -242,8 +242,35 @@ func (q *Question) check() string {
 
 func key(app, id string) string { return app + " " + id }
 
+// stuckAfter is how long Ask may take to register a question before it says so, with every goroutine's
+// stack: registering is a lock and a map, so a question held here is held by whatever holds the lock.
+var stuckAfter = 15 * time.Second
+
 // Ask takes a question. The same id asked again is the same question: it is answered once, however often the line breaks.
 func (d *Desk) Ask(a keep.App, q Question) (*Run, *Event) {
+	if q.ID == "" {
+		q.ID = "q_" + keep.Random(9)
+	}
+	// Noted before any check or lock: a question that vanishes between the line and here, or waits on the
+	// lock below, must still leave a line saying it arrived.
+	d.k.Debug().Log("ask_received", "app", a.ID, "app_name", a.Name, "app_kind", a.Kind, "id", q.ID,
+		"ai", q.AI, "model", q.Model, "effort", q.Effort, "text_bytes", len(q.Text), "system_bytes", len(q.System),
+		"images", len(q.Images), "minutes", q.Minutes, "folder", q.Folder, "remember", q.Remember, "after", q.After != "")
+	registered := make(chan struct{})
+	defer close(registered)
+	time.AfterFunc(stuckAfter, func() {
+		select {
+		case <-registered:
+			return
+		default:
+		}
+		buf := make([]byte, 64<<10)
+		stack := string(buf[:runtime.Stack(buf, true)])
+		if len(stack) > 16_000 {
+			stack = stack[:16_000]
+		}
+		d.k.Debug().Log("ask_stuck", "app", a.ID, "id", q.ID, "after_ms", stuckAfter.Milliseconds(), "stack", stack)
+	})
 	no := func(code, said string) (*Run, *Event) {
 		d.k.Debug().Log("ask_refused", "app", a.ID, "id", q.ID, "code", code, "text_bytes", len(q.Text))
 		e := Say(code, said)
@@ -255,9 +282,6 @@ func (d *Desk) Ask(a keep.App, q Question) (*Run, *Event) {
 			return no(TooLong, bad)
 		}
 		return no(BadRequest, bad)
-	}
-	if q.ID == "" {
-		q.ID = "q_" + keep.Random(9)
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -280,9 +304,6 @@ func (d *Desk) Ask(a keep.App, q Question) (*Run, *Event) {
 	if mine >= waiting {
 		return no(Busy, "")
 	}
-	d.k.Debug().Log("ask_received", "app", a.ID, "app_name", a.Name, "kind", a.Kind, "id", q.ID,
-		"ai", q.AI, "model", q.Model, "effort", q.Effort, "text_bytes", len(q.Text), "system_bytes", len(q.System),
-		"images", len(q.Images), "minutes", q.Minutes, "folder", q.Folder, "remember", q.Remember, "after", q.After != "")
 	ctx, cancel := context.WithCancel(context.Background())
 	r := &Run{App: a, At: time.Now(), Q: q, cancel: cancel, ctx: ctx, more: make(chan struct{})}
 	d.runs[key(a.ID, q.ID)] = r

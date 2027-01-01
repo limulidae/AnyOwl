@@ -492,3 +492,52 @@ func TestWaitingSaidWhenSeatsFull(t *testing.T) {
 		t.Fatal("fourth question said nothing at once", got)
 	}
 }
+
+// A question held before it is registered still leaves ask_received at once, and says ask_stuck with the
+// stacks when the hold goes on: registering is a lock and a map, so silence here hides whoever holds it.
+func TestAskHeldBeforeRegisteringIsNoted(t *testing.T) {
+	k, err := keep.Open(filepath.Join(t.TempDir(), "keep"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer k.Close()
+	all, _ := ai.Load(adapters.Files)
+	d := New(k, map[string][]ai.Spec{"ollama": all["ollama"]})
+	defer d.Halt()
+	a, _, err := k.Add(keep.App{Kind: keep.Phone, Name: "Phone", Rights: keep.Rights{Most: 10}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	was := stuckAfter
+	stuckAfter = 200 * time.Millisecond
+	defer func() { stuckAfter = was }()
+
+	d.mu.Lock()
+	asked := make(chan *Event, 1)
+	go func() {
+		_, bad := d.Ask(a, Question{ID: "held", Text: "x", AI: "ollama"})
+		asked <- bad
+	}()
+	record := func() string {
+		raw, _ := os.ReadFile(k.Debug().Path())
+		return string(raw)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for !strings.Contains(record(), `"ask_stuck"`) {
+		if time.Now().After(deadline) {
+			d.mu.Unlock()
+			t.Fatal("no ask_stuck while held\n", record())
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if !strings.Contains(record(), `"ask_received"`) {
+		d.mu.Unlock()
+		t.Fatal("no ask_received while held\n", record())
+	}
+	d.mu.Unlock()
+	select {
+	case <-asked:
+	case <-time.After(5 * time.Second):
+		t.Fatal("question never registered after the lock was let go")
+	}
+}

@@ -157,10 +157,17 @@ func hear(c Wire) (Message, json.RawMessage, error) {
 	if err != nil {
 		return Message{}, nil, err
 	}
-	var m Message
-	if err := json.Unmarshal(b, &m); err != nil {
+	// The ai of a status is the list of AIs; the ai of a question is the one AI named. Hearing a question
+	// as a status must not fail on that: the question is read again from the raw words by whoever serves it.
+	var heard struct {
+		Message
+		AI json.RawMessage `json:"ai,omitempty"`
+	}
+	if err := json.Unmarshal(b, &heard); err != nil {
 		return Message{}, nil, errOdd
 	}
+	m := heard.Message
+	_ = json.Unmarshal(heard.AI, &m.AI) // A named AI is not a list; that is the question's business, not an error.
 	return m, b, nil
 }
 
@@ -431,13 +438,22 @@ func (l *Lines) Serve(ctx context.Context, c Wire, id string) error {
 	for {
 		m, raw, err := hear(c)
 		if errors.Is(err, errOdd) {
-			continue // Not a word of the protocol. The site may be newer, or broken; its other questions go on.
+			// Not a word of the protocol. The site may be newer, or broken; its other questions go on.
+			// Noted, though: a question eaten here in silence looks exactly like one that was never sent.
+			l.k.Debug().Log("message_odd", "app", id, "via", via)
+			continue
 		}
 		if err != nil {
 			return err
 		}
 		switch m.Type {
 		case "ask":
+			// Noted and answered at once, before anything is checked or looked up: a question that waits
+			// in silence looks lost, and one that vanishes must leave a line saying where it was last seen.
+			l.k.Debug().Log("ask_seen", "app", id, "via", via, "id", m.ID, "bytes", len(raw))
+			if m.ID != "" {
+				_ = say(c, desk.Event{Type: "waiting", What: "received", ID: m.ID})
+			}
 			var q desk.Question
 			if err := json.Unmarshal(raw, &q); err != nil || q.ID == "" {
 				why := "ask needs an id and text"
