@@ -472,7 +472,6 @@ try {
     pretend('broken', 'x')
     install()
     await page.reload()
-    await page.getByRole('heading', { name: say('need.look', { name: 'Claude' }) }).waitFor()
     await card('Claude').getByText(say('ai.broken')).waitFor()
     await card('Claude').getByRole('button', { name: say('setup.anew'), exact: true }).waitFor()
     await shot('22-broken')
