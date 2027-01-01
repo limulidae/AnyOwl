@@ -307,8 +307,8 @@ func TestTheUsualWayIsStillThere(t *testing.T) {
 	}
 }
 
-// The models that Codex takes by itself are given their tools in another way than older ones. There too nothing can be done with them.
-func TestNewModelsHaveNoHands(t *testing.T) {
+// The models that Codex takes by itself are given their tools in another way than older ones. Trying one never ends the question.
+func TestNewModelsAreNotEnded(t *testing.T) {
 	for _, n := range []string{"codex", "codex usual"} {
 		t.Run(n, func(t *testing.T) {
 			t.Parallel()
@@ -318,8 +318,8 @@ func TestNewModelsHaveNoHands(t *testing.T) {
 				job := b.job
 				job.Model, job.Text = "gpt-6.3-astra", do(s)+"<<say done>>"
 				got, bad := b.run(job, (&told{}).hooks(true))
-				if bad == nil || bad.Code != Locked {
-					t.Errorf("%v: %+v %v", s, got, bad)
+				if bad != nil && bad.Code == Locked {
+					t.Errorf("%v ended the question: %+v %v", s, got, bad)
 				}
 				if b.there(filepath.Join(b.job.Room, "made.txt")) {
 					t.Fatalf("%v made a file", s)
