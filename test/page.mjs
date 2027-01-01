@@ -91,7 +91,7 @@ try {
   const press = (name, p = page) => p.getByRole('button', { name, exact: true }).click()
 
   // Which version of Claude Code is the newest is not asked of its maker here: this says it.
-  let newest = { state: 'latest' }, models = null, before = false, own = { version: '0.1.1', newest: 'latest' }, opened = {}
+  let newest = { state: 'latest' }, models = null, modelAI = 'ollama', before = false, own = { version: '0.1.1', newest: 'latest' }, opened = {}
   await page.route('**/ui/state*', async route => {
     try {
       const got = await route.fetch({ timeout: 0 }), state = await got.json()
@@ -99,7 +99,11 @@ try {
       Object.assign(state, own)
       if (before) state.settings.webSeen = false
       for (const a of state.apps) if (a.name in opened) a.open = opened[a.name]
-      if (models) Object.assign(state.ai.find(a => a.id === 'ollama').state, { models, usual: models.find(m => m.usual).id })
+      if (models) {
+        const ai = state.ai.find(a => a.id === modelAI)
+        Object.assign(ai, { looked: true, ready: true })
+        Object.assign(ai.state, { found: true, signedIn: true, models, usual: models.find(m => m.usual)?.id || '' })
+      }
       await route.fulfill({ response: got, json: state })
     } catch { /* The page went on. */ }
   })
@@ -292,7 +296,25 @@ try {
     await shot('04-models-chosen')
     await list.selectOption('')
     await dialog.getByText(say('model.loads', { ai: 'Ollama' })).waitFor({ state: 'detached' })
+    await close()
+
+    // A long list from another maker stands by family, newest first, with this AI's own models before the others.
+    modelAI = 'grok-build'
+    models = ['claude-opus-5-5', 'grok-4.6', 'gemini-4-carbon', 'gpt-6.1-sol', 'composer-2.5', 'grok-4.7', 'claude-fable-5-2',
+      'gemini-helium', 'gpt-6.3-astra', 'claude-opus-5-6', 'gemini-4-neon', 'gpt-6.2-sol', 'grok-4.5', 'claude-sonnet-5-5',
+      'gemini-3.8-flash', 'claude-sonnet-5-6'].map(id => ({ id, name: id }))
+    await page.reload()
+    await card('Grok Build').locator('.open').click()
+    const grok = dialog.getByLabel(say('model'))
+    await grok.locator('option', { hasText: 'grok-4.7' }).waitFor({ state: 'attached' })
+    assert.deepEqual(await grok.locator('option').allTextContents(), [say('model.own', { ai: 'Grok Build' }),
+      'grok-4.7', 'grok-4.6', 'grok-4.5', 'claude-opus-5-6', 'claude-opus-5-5', 'claude-fable-5-2',
+      'claude-sonnet-5-6', 'claude-sonnet-5-5', 'gemini-4-neon', 'gemini-4-carbon', 'gemini-helium', 'gemini-3.8-flash',
+      'gpt-6.3-astra', 'gpt-6.2-sol', 'gpt-6.1-sol', 'composer-2.5'])
+    await shot('04-models-sorted')
+    await close()
     models = null
+    modelAI = 'ollama'
     await page.reload()
   }
 
