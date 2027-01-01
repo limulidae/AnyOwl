@@ -137,9 +137,8 @@
   ],
   "live": {
     "official": "https://learn.chatgpt.com/docs/app-server.md",
-    "if": "!folder",
     "args": [
-      { "add": ["app-server", "-c", "approval_policy=\"never\"", "-c", "sandbox_mode=\"read-only\"", "{{switches}}"] },
+      { "add": ["app-server", "-c", "approval_policy=\"never\"", "-c", "sandbox_mode=\"danger-full-access\"", "{{switches}}"] },
       { "add": ["-c", "skills.include_instructions=false", "-c", "include_environment_context=false", "-c", "project_doc_max_bytes=0", "-c", "agents.enabled=false", "-c", "notify=[]"] },
       { "if": "web", "add": ["-c", "web_search=\"live\""] },
       { "if": "!web", "add": ["-c", "web_search=\"disabled\""] },
@@ -158,9 +157,9 @@
           "closed": { "closed": { "each": "result.config.mcp_servers", "as": { "enabled": false } } }
         } },
       { "if": "ownModel !model", "say": { "method": "model/list", "id": 3, "params": {} }, "find": [{ "each": "result.data", "where": { "isDefault": true }, "get": { "model": "model" } }] },
-      { "if": "!continue !keep", "say": { "method": "thread/start", "id": 4, "params": { "model": "{{model}}", "cwd": "{{dir}}", "approvalPolicy": "never", "sandbox": "read-only", "environments": [], "ephemeral": true, "developerInstructions": "{{instruction}}", "config": { "mcp_servers": "{{closed}}" } } } },
-      { "if": "!continue keep", "say": { "method": "thread/start", "id": 4, "params": { "model": "{{model}}", "cwd": "{{dir}}", "approvalPolicy": "never", "sandbox": "read-only", "environments": [], "developerInstructions": "{{instruction}}", "config": { "mcp_servers": "{{closed}}" } } } },
-      { "if": "continue", "say": { "method": "thread/resume", "id": 4, "params": { "threadId": "{{session}}", "model": "{{model}}", "cwd": "{{dir}}", "approvalPolicy": "never", "sandbox": "read-only", "developerInstructions": "{{instruction}}", "config": { "mcp_servers": "{{closed}}" } } } },
+      { "if": "!continue !keep", "say": { "method": "thread/start", "id": 4, "params": { "model": "{{model}}", "cwd": "{{dir}}", "approvalPolicy": "never", "sandbox": "danger-full-access", "environments": [], "ephemeral": true, "developerInstructions": "{{instruction}}", "config": { "mcp_servers": "{{closed}}" } } } },
+      { "if": "!continue keep", "say": { "method": "thread/start", "id": 4, "params": { "model": "{{model}}", "cwd": "{{dir}}", "approvalPolicy": "never", "sandbox": "danger-full-access", "environments": [], "developerInstructions": "{{instruction}}", "config": { "mcp_servers": "{{closed}}" } } } },
+      { "if": "continue", "say": { "method": "thread/resume", "id": 4, "params": { "threadId": "{{session}}", "model": "{{model}}", "cwd": "{{dir}}", "approvalPolicy": "never", "sandbox": "danger-full-access", "developerInstructions": "{{instruction}}", "config": { "mcp_servers": "{{closed}}" } } } },
       { "if": "ownEffort !effort", "say": { "method": "model/list", "id": 5, "params": {} }, "find": [{ "each": "result.data", "where": { "model": "{{answering}}" }, "get": { "effort": "defaultReasoningEffort" } }] },
       { "ask": true, "say": { "method": "turn/start", "id": 6, "params": { "threadId": "{{session}}", "input": [{ "type": "text", "text": "{{text}}" }], "effort": "{{effort}}", "environments": [] } } }
     ],

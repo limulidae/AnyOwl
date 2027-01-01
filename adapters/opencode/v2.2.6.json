@@ -86,7 +86,6 @@
   ],
   "live": {
     "official": "https://opencode.ai/docs/acp/",
-    "if": "!folder !web",
     "args": [{ "add": ["acp"] }],
     "talk": [
       { "say": { "jsonrpc": "2.0", "method": "initialize", "id": 1, "params": { "protocolVersion": 1, "clientCapabilities": {} } } },
