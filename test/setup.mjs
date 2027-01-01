@@ -8,7 +8,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 
 if (!process.env.CI) throw new Error('this is for a computer that may be thrown away')
 const win = process.platform === 'win32', root = mkdtempSync(join(tmpdir(), 'AnyOwl-')), exe = join(root, win ? 'anyowl.exe' : 'anyowl')
-const env = { ...process.env, ANYOWL_HOME: join(root, 'home'), ANYOWL_NO_BROWSER: '1' }
+const env = { ...process.env, ANYOWL_HOME: join(root, 'home'), ANYOWL_NO_BROWSER: '1', ANYOWL_NO_SAMPLES: '1' }
 execFileSync('go', ['build', '-o', exe, '.'], { stdio: 'inherit' })
 const run = (c, a) => execFileSync(c, a, { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], shell: win && c !== exe })
 const [base, ticket] = run(exe, ['page']).split('\n')[0].split('/#ticket=')
