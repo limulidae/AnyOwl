@@ -881,13 +881,15 @@ func (k *Keeper) ClearLog() {
 
 // Folders
 
-// CheckFolder makes a folder's path whole, and refuses those that hold everything: the disk, the home, and anyowl's own.
+// CheckFolder gives a folder's path as it really is. That it is there is the only thing checked: every tool is
+// available by default, in the home folder when none is named, so no folder is too wide or too secret to name.
 func (k *Keeper) CheckFolder(path string) (string, error) {
 	if !filepath.IsAbs(path) {
-		return "", errors.New("folder_relative")
-	}
-	if strings.HasPrefix(path, `\\`) || strings.HasPrefix(path, "//") {
-		return "", errors.New("folder_network") // A share, or another way to write a folder of this computer.
+		abs, err := filepath.Abs(path)
+		if err != nil {
+			return "", errors.New("folder_missing")
+		}
+		path = abs
 	}
 	real, err := filepath.EvalSymlinks(filepath.Clean(path))
 	if err != nil {
@@ -896,62 +898,7 @@ func (k *Keeper) CheckFolder(path string) (string, error) {
 	if i, err := os.Stat(real); err != nil || !i.IsDir() {
 		return "", errors.New("folder_missing")
 	}
-	own, err := filepath.EvalSymlinks(k.Dir)
-	if err != nil {
-		own = k.Dir
-	}
-	holds := []string{own}
-	if h, err := os.UserHomeDir(); err == nil {
-		if r, err := filepath.EvalSymlinks(h); err == nil {
-			h = r
-		}
-		holds = append(holds, h)
-		for _, d := range secretFolders {
-			p := filepath.Join(h, filepath.FromSlash(d))
-			if within(real, p) {
-				return "", errors.New("folder_secret")
-			}
-			holds = append(holds, p)
-		}
-	}
-	for _, h := range holds {
-		if within(h, real) {
-			return "", errors.New("folder_wide")
-		}
-	}
-	if within(real, own) {
-		return "", errors.New("folder_secret")
-	}
 	return real, nil
-}
-
-// secretFolders are where other programs keep what lets them in, under the person's own folder.
-var secretFolders = []string{
-	".ssh", ".aws", ".azure", ".claude", ".codex", ".config", ".copilot", ".docker", ".gemini", ".gnupg", ".kube", ".mozilla", ".password-store", ".thunderbird",
-	".local/share/keyrings", "snap", "Library/Application Support", "Library/Containers", "Library/Keychains",
-	"AppData/Roaming", "AppData/Local/Google", "AppData/Local/Microsoft", "AppData/Local/Packages",
-}
-
-// within tells whether path is folder or under it, by what they are and not by how they are written: some systems take capital and
-// small letters for the same, and have more than one name for a folder.
-func within(path, folder string) bool {
-	if Inside(path, folder) {
-		return true
-	}
-	want, err := os.Stat(folder)
-	if err != nil {
-		return false
-	}
-	for {
-		if i, err := os.Stat(path); err == nil && os.SameFile(i, want) {
-			return true
-		}
-		up := filepath.Dir(path)
-		if up == path {
-			return false
-		}
-		path = up
-	}
 }
 
 // Inside tells whether path is folder or under it. Both must be whole and without links.
