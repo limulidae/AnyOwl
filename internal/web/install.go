@@ -44,7 +44,8 @@ func (s *Server) store() apps.Store { return apps.Store{Dir: filepath.Join(s.k.D
 // Has is an installed app as the page shows it.
 type Has struct {
 	apps.Installed
-	Runs bool `json:"runs"`
+	Runs   bool `json:"runs"`
+	Sample bool `json:"sample,omitempty"`
 }
 
 // What AnyOwl knows of a program on this computer. It says so only of what it sees: an app that it installed runs or does not, and any
@@ -59,7 +60,7 @@ func (s *Server) opened() (installed []Has, local map[string]string) {
 	runs, linked := s.store().Running(), s.k.Apps()
 	installed, local = []Has{}, map[string]string{}
 	for _, a := range s.store().All() {
-		installed = append(installed, Has{a, runs[a.ID]})
+		installed = append(installed, Has{Installed: a, Runs: runs[a.ID], Sample: a.Repo == sampleRepo && isSample(a.Name)})
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -242,6 +243,9 @@ func (s *Server) removeInstalled(w http.ResponseWriter, r *http.Request) {
 		if linked.Kind == keep.Local && linked.Name == a.Name {
 			_ = s.cut(linked.ID)
 		}
+	}
+	if a.Repo == sampleRepo {
+		s.forgetSample(a.Name)
 	}
 	s.d.Changed()
 	w.WriteHeader(http.StatusNoContent)
