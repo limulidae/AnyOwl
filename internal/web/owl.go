@@ -217,8 +217,8 @@ func (s *Server) mood(say says) (tray.Look, string) {
 		}
 		return tray.Asking, say(words, "ai", who, "app", name(going[0].App))
 	default:
-		if words := s.lacks(say, apps); words != "" {
-			return tray.Needs, words
+		if look, words := s.lacks(say, apps); words != "" {
+			return look, words
 		}
 		if renew != nil {
 			return tray.Newer, say("newer.title", "version", renew.Version)
@@ -228,7 +228,7 @@ func (s *Server) mood(say says) (tray.Look, string) {
 }
 
 // lacks says what is wrong with an AI that should answer: the first of them, and those that an app was given to.
-func (s *Server) lacks(say says, apps []keep.App) string {
+func (s *Server) lacks(say says, apps []keep.App) (tray.Look, string) {
 	answers := false
 	for _, id := range s.d.Shelf.IDs() {
 		st, set := s.d.Shelf.State(id), s.k.AI(id)
@@ -238,7 +238,7 @@ func (s *Server) lacks(say says, apps []keep.App) string {
 		wanted := !answers || slices.ContainsFunc(apps, func(a keep.App) bool { return a.AI == id })
 		if s.d.Shelf.Ready(id) {
 			if used, known := s.d.Shelf.Used(id, set.Model); wanted && known && used >= 100 && !answers {
-				return say("tray.limit", "name", s.d.Shelf.Name(id))
+				return tray.Full, say("tray.limit", "name", s.d.Shelf.Name(id))
 			}
 			answers = true
 			continue
@@ -261,7 +261,7 @@ func (s *Server) lacks(say says, apps []keep.App) string {
 		} else if specs[0].Way == "local" {
 			what = "model"
 		}
-		return say("need."+what, "name", s.d.Shelf.Name(id))
+		return tray.Needs, say("need."+what, "name", s.d.Shelf.Name(id))
 	}
-	return ""
+	return tray.Here, ""
 }

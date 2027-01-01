@@ -29,6 +29,7 @@ const (
 	Paused Look = "paused" // The eyes are shut.
 	Needs  Look = "needs"  // Something waits for the person.
 	Newer  Look = "newer"  // There is a newer version.
+	Full   Look = "full"   // An AI has reached its limit: a small dot, not a warning. Nothing is broken.
 )
 
 // Bar is what the owl sits on.
@@ -47,6 +48,7 @@ var (
 	white  = color.NRGBA{0xff, 0xff, 0xff, 0xff}
 	blue   = color.NRGBA{0x2b, 0x6b, 0xf0, 0xff}
 	red    = color.NRGBA{0xd9, 0x2d, 0x20, 0xff}
+	amber  = color.NRGBA{0xe8, 0x8b, 0x0c, 0xff}
 	sand   = color.NRGBA{0xc9, 0xbd, 0x9c, 0xff}
 	black  = color.NRGBA{0, 0, 0, 0xff}
 	none   = color.NRGBA{} // Takes away what is there.
@@ -257,6 +259,13 @@ func owl(look Look, on Bar, size int) []shape {
 		} else {
 			all = append(all, round(20.8, 7, 1.15, mark), round(24.25, 7, 1.15, mark), round(27.7, 7, 1.15, mark))
 		}
+	case Full:
+		// A small dot in the corner: full, not broken. No exclamation mark.
+		tint := amber
+		if on == Plain {
+			tint = black
+		}
+		all = append(all, round(24.5, 24.5, 4.2+gap, none), round(24.5, 24.5, 4.2, tint))
 	case Needs, Newer:
 		// The strokes fall on whole dots. Between two of them they would be gray.
 		dot := wide / float64(size)

@@ -17,7 +17,7 @@ func differ(a, b *image.NRGBA) (n int) {
 }
 
 func TestPicture(t *testing.T) {
-	looks := []Look{Here, Asking, Paused, Needs, Newer}
+	looks := []Look{Here, Asking, Paused, Needs, Newer, Full}
 	for _, size := range []int{16, 20, 24, 32, 40, 64} {
 		for i, a := range looks {
 			p := Picture(a, Plain, size)
