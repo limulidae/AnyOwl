@@ -98,6 +98,7 @@
   "input": { "text": "{{instruction}}\n\nTHE MESSAGE\n\n{{text}}\n\n{{closing}}" },
   "read": [
     { "when": { "type": "available_commands" }, "is": "tools", "get": { "list": "tools" } },
+    { "when": { "type": "thought" }, "is": "thinking" },
     { "when": { "type": "text" }, "is": "delta", "get": { "text": "data" } },
     { "when": { "type": "tool_call" }, "is": "tool", "get": { "id": "toolCallId", "name": "toolName" }, "what": ["rawInput.command", "rawInput.target_file", "rawInput.file_path", "rawInput.path", "rawInput.pattern", "rawInput.url", "rawInput"] },
     { "when": { "type": "tool_call_update", "status": ["completed", "failed"] }, "is": "result", "get": { "id": "toolCallId", "failed": "status" } },
