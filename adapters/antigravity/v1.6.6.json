@@ -13,6 +13,7 @@
   },
   "direct": true,
   "can": { "web": true, "stream": true, "continue": true, "folders": true, "commands": ["yes"] },
+  "efforts": ["none", "low", "medium", "high", "xhigh", "max"],
   "program": {
     "names": ["agy"],
     "folders": ["~/.local/bin", "~/AppData/Local/agy/bin"],
@@ -79,6 +80,7 @@
     { "if": "folder !write", "add": ["--dangerously-skip-permissions", "--settings", "{{file_look}}"] },
     { "if": "continue", "add": ["--conversation", "{{session}}"] },
     { "if": "model", "add": ["--model", "{{model}}"] },
+    { "if": "effort", "add": ["--effort", "{{effort}}"] },
     { "add": ["{{extra}}"] }
   ],
   "forget": { "run": ["conversations", "clean", "--yes", "{{session}}"] },
