@@ -109,6 +109,7 @@ type App struct {
 	ID      string    `json:"id"`
 	Kind    string    `json:"kind"`
 	Model   string    `json:"model,omitempty"`
+	Effort  string    `json:"effort,omitempty"` // How hard it thinks for this app, where the question did not say.
 	Name    string    `json:"name"`
 	Paused  bool      `json:"paused"`
 	Rights  Rights    `json:"rights"`
@@ -129,15 +130,17 @@ type Used struct {
 
 // AI is what the person set for one AI.
 type AI struct {
-	Address string            `json:"address,omitempty"`
-	Env     map[string]string `json:"env,omitempty"`
-	Extra   []string          `json:"extra,omitempty"`
-	Here    string            `json:"here,omitempty"`  // Where its program was when it last worked.
-	Model   string            `json:"model,omitempty"` // The one it uses when neither the app nor the person chose one for it.
-	Name    string            `json:"name,omitempty"`  // What the person calls it, where it is a service of their own.
-	Off     bool              `json:"off,omitempty"`
-	Path    string            `json:"path,omitempty"`
-	Search  bool              `json:"search,omitempty"` // Whether it may search the web where its company takes money for each search, or another company searches.
+	Address  string            `json:"address,omitempty"`
+	Env      map[string]string `json:"env,omitempty"`
+	Extra    []string          `json:"extra,omitempty"`
+	Here     string            `json:"here,omitempty"`  // Where its program was when it last worked.
+	Model    string            `json:"model,omitempty"` // The one it uses when neither the app nor the person chose one for it.
+	Name     string            `json:"name,omitempty"`  // What the person calls it, where it is a service of their own.
+	Off      bool              `json:"off,omitempty"`
+	Effort   string            `json:"effort,omitempty"`   // How hard it thinks when neither the app nor the question said: low, medium or high.
+	ToolsOff []string          `json:"toolsOff,omitempty"` // Tool kinds the person switched off for this AI, for every app. Empty: all on.
+	Path     string            `json:"path,omitempty"`
+	Search   bool              `json:"search,omitempty"` // Whether it may search the web where its company takes money for each search, or another company searches.
 }
 
 type state struct {

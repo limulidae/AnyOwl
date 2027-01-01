@@ -28,8 +28,8 @@ func TestSampleAppsAreLinkedWithTheLeastAndForgottenWhenRemoved(t *testing.T) {
 		t.Fatalf("apps = %d, want the one sample", len(apps))
 	}
 	a := apps[0]
-	if a.Name != "Small talk" || a.Kind != keep.Local || a.Rights.Commands != keep.CommandsNo || len(a.Rights.Folders) != 0 || a.Rights.Most != sampleDaily || !a.Rights.Web {
-		t.Fatalf("linked as %+v, want the least it needs", a)
+	if a.Name != "Small talk" || a.Kind != keep.Local || a.Rights.Commands != keep.CommandsEither || len(a.Rights.Folders) != 0 || a.Rights.Most != sampleDaily || !a.Rights.Web {
+		t.Fatalf("linked as %+v, want every tool on by default", a)
 	}
 	file, err := sampleTokenFile("Small talk")
 	if err != nil {

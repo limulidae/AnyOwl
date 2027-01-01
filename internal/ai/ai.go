@@ -38,6 +38,7 @@ type Job struct {
 	Text      string
 	Web       bool
 	Write     bool
+	ToolsOff  []string // Tool kinds the person switched off for this AI. A tool of such a kind ends the question.
 }
 
 // Image is a picture that goes with a question.

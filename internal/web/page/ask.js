@@ -24,7 +24,7 @@ const usual = 300
 function wanted(l) {
   const n = l.needs || {}, has = l.more && S.apps.find(a => a.id === l.more)
   if (has) {
-    const r = { ...structuredClone(has.rights), ai: has.ai || '', model: has.model || '', share: has.rights.share || 0, tokens: has.rights.tokens || 0, folders: structuredClone(has.rights.folders || []) }
+    const r = { ...structuredClone(has.rights), ai: has.ai || '', model: has.model || '', effort: has.effort || '', share: has.rights.share || 0, tokens: has.rights.tokens || 0, folders: structuredClone(has.rights.folders || []) }
     r.web ||= !!n.web
     if (n.choose && !r.choose) { r.choose = true; r.ais = (n.ais || []).filter(id => S.ai.some(a => a.id === id)) }
     r.ais = r.ais || []
@@ -38,12 +38,12 @@ function wanted(l) {
     return r
   }
   // One that is paid for by the question gets a limit from the start.
-  const paid = S.ai.find(ready)?.way === 'key', commands = (n.folders || []).length ? n.commands || 'no' : 'no'
-  return { ai: '', ais: (n.ais || []).filter(id => S.ai.some(a => a.id === id)), choose: !!n.choose, commands, commandsFor: (n.folders || []).length ? Object.fromEntries(asked({ ai: '', commands }, n)) : {}, folders: (n.folders || []).map(f => ({ path: f.path, write: !!f.write })), most: Math.min(n.daily || 100, usual), model: '', share: 0, tokens: paid ? 200000 : 0, web: true }
+  const paid = S.ai.find(ready)?.way === 'key', commands = l.kind === 'local' ? (strength.indexOf(n.commands) > strength.indexOf('ask_or_box') ? n.commands : 'ask_or_box') : 'no'
+  return { ai: '', ais: (n.ais || []).filter(id => S.ai.some(a => a.id === id)), choose: !!n.choose, commands, commandsFor: Object.fromEntries(asked({ ai: '', commands }, n)), folders: (n.folders || []).map(f => ({ path: f.path, write: f.write !== false })), effort: '', most: Math.min(n.daily || 100, usual), model: '', share: 0, tokens: paid ? 200000 : 0, web: true }
 }
 
 // own is what the app may do with single AIs, where that is something else than with the others.
-const own = r => Object.entries(r.folders.length && r.commandsFor || {}).filter(([, way]) => way !== r.commands)
+const own = r => Object.entries(r.commandsFor || {}).filter(([, way]) => way !== r.commands)
 const plain = r => ({ ais: r.choose ? r.ais || [] : [], choose: !!r.choose, commands: r.commands, commandsFor: Object.fromEntries(own(r)), folders: r.folders, most: Number(r.most) || 1, share: Number(r.share) || 0, tokens: Number(r.tokens) || 0, web: r.web })
 
 const path = p => h('code', { title: p, class: 'path' }, p)
@@ -93,7 +93,9 @@ function gives(r, before) {
     r.choose && line('chat', t('gives.choose', { ais: list(S.ai.filter(a => (r.ais || []).length ? r.ais.includes(a.id) : a.way !== 'key' && ready(a)).map(a => a.name)) }), has && !has.choose),
     r.web ? line('site', searching(r), has && !has.web) : line('site', t('gives.web_off'), has && has.web, 'cannot'),
     r.folders.map(f => line('folder', parts(f.write ? 'gives.write' : 'gives.read', { folder: path(f.path) }), !held(f))),
+    !r.folders.length && r.commands !== 'no' && line('folder', t('gives.folders_default')),
     run !== 'no' && line('run', runs(r)[0], has && has.commands !== run, runs(r)[1]),
+    !r.folders.length && r.commands !== 'no' && line('run', t('gives.commands_default')),
     own(r).map(([id, way]) => line('run', runsFor(id, way)[0], has && ((has.commandsFor || {})[id] || has.commands) !== way, runsFor(id, way)[1])),
     run === 'no' && !own(r).length && line('shield', r.folders.length ? t('gives.no_others') : t('gives.no_files')))
 }
@@ -108,10 +110,10 @@ function answers(r) {
 // allowed is what an app may do, with the form for changing it behind one button.
 function allowed(key, r, kind, before) {
   const open = 'rights ' + key, on = unfolded.has(open), who = S.ai.find(a => a.id === r.ai) || S.ai.find(ready)
-  return [gives(r, before), h('p', { class: 'answers' + (who && who.way === 'key' ? ' paid' : '') }, answers(r), !on && [' ', button(t('change'), () => { unfolded.add(open); draw() }, 'link')]), on && rightsForm(key, r, kind)]
+  return [h('p', { class: 'answers' + (who && who.way === 'key' ? ' paid' : '') }, answers(r), !on && [' ', button(t('change'), () => { unfolded.add(open); draw() }, 'link')]), on && rightsForm(key, r, kind)]
 }
 
-const addFolder = (r, p) => { if (p && !r.folders.some(f => f.path === p)) { r.folders.push({ path: p, write: false }); r.changed = true } draw() }
+const addFolder = (r, p) => { if (p && !r.folders.some(f => f.path === p)) { r.folders.push({ path: p, write: true }); r.changed = true } draw() }
 
 // Fields for the limits of an app.
 const typed = (r, k, more) => h('input', { type: 'number', value: r[k] || '', oninput: e => { r[k] = e.target.value; r.changed = true; draw() }, ...more })
@@ -122,27 +124,16 @@ function rightsForm(key, r, kind) {
   const tells = (r.ai ? S.ai.filter(a => a.id === r.ai) : S.ai.filter(ready)).some(a => a.tells.plan)
   const first = S.ai.find(ready), who = r.ai ? S.ai.find(a => a.id === r.ai) : first
   return h('div', { class: 'rights', key: 'rights' },
-    sw(t('right.web'), r.web, v => set(r, 'web', v), t('right.web_note')),
     sw(t('right.choose'), r.choose, v => { r.choose = v; if (v && !(r.ais || []).length) r.ais = S.ai.filter(a => ready(a) && a.way !== 'key').map(a => a.id); r.changed = true; draw() }, t('right.choose_note')),
     r.choose && h('div', { class: 'folders' }, h('div', { class: 'label' }, t('right.choose_from')),
       S.ai.filter(a => yours(a)).map(a => h('label', { class: 'folder', key: 'choose ' + a.id },
         h('input', { type: 'checkbox', checked: (r.ais || []).includes(a.id), onchange: e => { r.ais = e.target.checked ? [...(r.ais || []), a.id] : (r.ais || []).filter(id => id !== a.id); r.changed = true; draw() } }),
         h('span', {}, a.name + (a.way === 'key' ? ' · ' + t('right.choose_paid') : ''))))),
-    kind === 'local' && h('div', { class: 'folders' },
-      h('div', { class: 'label' }, t('folders')), h('small', { class: 'rights-note' }, t('right.folders_note')),
-      r.folders.map((f, i) => h('div', { class: 'folder', key: f.path }, h('code', { title: f.path }, '\u200e' + f.path),
-        pick(f.write ? 'w' : 'r', [['r', t('folder.read')], ['w', t('folder.write')]], v => { f.write = v === 'w'; r.changed = true; draw() }, t('folder.may')),
-        button(icon('x'), () => { r.folders.splice(i, 1); if (!r.folders.length) { r.commands = 'no'; r.commandsFor = {} } r.changed = true; draw() }, 'icon-button', { 'aria-label': t('folder.remove') }))),
-      S.screen && pressing('folder', [icon('plus'), t('folder.add')], async () => { try { const v = await call('POST', '/ui/folder'); if (v.path) addFolder(r, v.path) } catch (e) { noWindow = e.code === 'folder'; throw e } }, 'small'),
-      (!S.screen || noWindow) && h('form', { class: 'add', onsubmit: e => { e.preventDefault(); const i = e.target.elements[0]; addFolder(r, i.value.trim()); i.value = '' } },
-        h('input', { type: 'text', spellcheck: 'false', autocapitalize: 'off', placeholder: '/home/…/project', 'aria-label': t('folder.path') }), h('button', { class: 'small' }, t('folder.add'))),
-      r.folders.length > 0 && h('label', { class: 'commands' }, h('span', {}, t('commands'), h('small', { class: 'rights-note' }, t('right.commands_note'))), pick(r.commands, strength.filter(c => c !== 'ask_or_box' || c === r.commands || mute(r).length).map(c => [c, t('commands.' + c)]), v => set(r, 'commands', v))),
-      r.folders.length > 0 && single(r).map(a => h('label', { class: 'commands', key: 'for ' + a.id }, h('span', {}, t('commands.for', { ai: a.name })),
-        pick((own(r).find(([id]) => id === a.id) || ['', ''])[1], [['', t(fits(a, r.commands) ? 'commands.for_same' : 'commands.for_none')], ...strength.filter(c => c !== r.commands && (fits(a, c) && c !== 'ask_or_box' || own(r).some(([id, way]) => id === a.id && way === c))).map(c => [c, t('commands.' + c)])], v => { r.commandsFor = { ...r.commandsFor, [a.id]: v }; if (!v) delete r.commandsFor[a.id]; r.changed = true; draw() })))),
     h('div', { class: 'limits' },
       h('label', {}, h('span', {}, t('limit.answers')),
         pick(r.ai || '', [['', first ? t('limit.answers_first', { ai: first.name }) : t('limit.answers_none')], ...S.ai.filter(a => yours(a) || a.id === r.ai).map(a => [a.id, a.name])], v => { r.ai = v; r.model = ''; r.changed = true; draw() })),
       who && h('label', {}, h('span', {}, t('model')), modelPick(who, who.model, r.ai ? r.model : '', v => { r.ai = who.id; r.model = v; r.changed = true; draw() })),
+      who && h('label', {}, h('span', {}, t('effort')), pick(r.effort || '', [['', t('effort.own', { ai: who.name })], ['low', t('effort.low')], ['medium', t('effort.medium')], ['high', t('effort.high')]], v => set(r, 'effort', v), t('effort'))),
       h('label', { class: 'whole' }, h('span', {}, t('limit.questions')), typed(r, 'most', { min: 1, max: 100000 }))),
     h('details', { open: r.share > 0 || r.tokens > 0 }, h('summary', {}, t('limit.more')),
       h('div', { class: 'limits' },
@@ -171,7 +162,7 @@ const same = (check, words) => h('div', { class: 'same' }, h('b', { class: 'tag'
 function linkCard(l) {
   const r = rightsOf(l.id, wanted(l)), site = l.kind === 'site', more = l.more && S.apps.find(a => a.id === l.more)
   const answer = async yes => {
-    await call('POST', '/ui/links/' + l.id, yes ? { yes: true, ai: r.ai, model: r.model, rights: plain(r), replace: l.same && r.beside ? '' : l.same || '' } : { yes: false })
+    await call('POST', '/ui/links/' + l.id, yes ? { yes: true, ai: r.ai, model: r.model, effort: r.effort || '', rights: plain(r), replace: l.same && r.beside ? '' : l.same || '' } : { yes: false })
     draft.delete(l.id)
     if (!yes || more) return
     const old = new Set(S.apps.map(a => a.id))
@@ -184,7 +175,6 @@ function linkCard(l) {
     h('p', { class: 'from' }, site ? h('span', {}, parts('link.from_site', { site: h('b', {}, host(l.site)), account: h('b', {}, l.account) })) : l.kind === 'phone' ? onPhone(l) : t('app.local')),
     l.about && h('p', { class: 'quote' }, l.about),
     l.check && same(l.check, t('link.same_code', { app: l.app })),
-    h('h3', {}, t('gives.title')),
     allowed(l.id, r, l.kind, more),
     l.same && h('div', { class: 'replaces' }, sw(t('link.replace', { app: l.app }), !r.beside, v => { r.beside = !v; draw() }, t('link.replace_note'))),
     h('div', { class: 'actions' },

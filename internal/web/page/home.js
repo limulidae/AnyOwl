@@ -97,7 +97,6 @@ function home() {
       h('div', { class: 'side ais' }, h('h2', {}, t('home.ais')),
         mine.map(aiCard),
         searched.length > 0 && h('div', { class: 'seek', key: 'seek' }, searched.map(a => h('span', { class: 'chip', key: a.id, 'data-at': 'ai ' + a.id }, h('span', { class: 'spin' }), a.name))),
-        good.length > 1 && h('label', { class: 'first', key: 'first' }, h('span', {}, t('home.first')), pick(good[0].id, good.map(a => [a.id, a.name]), id => act('order', () => call('PATCH', '/ui/settings', { order: [id, ...S.ai.map(a => a.id).filter(x => x !== id)] })), t('home.first'))),
         h('button', { class: 'quiet small add', key: 'add', onclick: addAI }, icon('plus'), t('add.title'))),
       h('div', { class: 'middle', 'data-at': 'owl' }, h('div', { class: 'nest ' + mood }, owl(mood + all)), h('b', {}, 'AnyOwl'), h('small', {}, t('home.here'))),
       h('div', { class: 'side apps' }, (good.length > 0 || S.apps.length > 0 || S.installed.length > 0 || S.samples.length > 0) && h('h2', {}, t('home.your_apps')),
@@ -203,7 +202,7 @@ const removeApp = a => ask(() => ({ title: t('app.remove_title', { name: a.name 
 const sheet = f => { dialog = f; draw() }
 
 // appRights are an app's rights as they are being changed.
-const appRights = a => rightsOf(a.id, { ...a.rights, folders: a.rights.folders || [], share: a.rights.share || 0, tokens: a.rights.tokens || 0, ai: a.ai || '', model: a.model || '' })
+const appRights = a => rightsOf(a.id, { ...a.rights, folders: a.rights.folders || [], share: a.rights.share || 0, tokens: a.rights.tokens || 0, ai: a.ai || '', model: a.model || '', effort: a.effort || '' })
 
 // appSheet is everything about one app: what it may do, and how to take that back.
 function appSheet(id) {
@@ -214,7 +213,6 @@ function appSheet(id) {
   return h('div', { class: 'about' }, h('h2', {}, a.name), h('p', { class: 'from' }, light(...appState(a)), h('span', {}, whereOf(a))),
     h('div', { class: 'does' }, has ? opens(has, 'main small') : a.kind === 'site' ? toSite(a) : h('small', {}, t('app.elsewhere'))),
     a.sample && h('p', { class: 'note' }, t('sample.words')),
-    h('h3', {}, t('gives.title')),
     allowed(id, r, a.kind),
     has && installedRow(has),
     a.kind === 'phone' && a.came && h('p', { class: 'note' }, t('phone.came', { ago: ago(a.came) })),
@@ -228,7 +226,7 @@ async function keepRights(id, r) {
   r.timer = null
   r.changed = false
   try {
-    await call('PATCH', '/ui/apps/' + id, { ai: r.ai, model: r.model, rights: plain(r) })
+    await call('PATCH', '/ui/apps/' + id, { ai: r.ai, model: r.model, effort: r.effort || '', rights: plain(r) })
     if (!r.changed) say(t('saved'))
   } catch (e) {
     draft.delete(id)

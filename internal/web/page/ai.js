@@ -164,26 +164,6 @@ async function test(a) {
   draw()
 }
 
-// tools says what an AI can do beside writing, what is on or off by default, and what the person can switch. Nothing is
-// switched off quietly: each tool stands there with its state, and a limit of the AI itself is said as its limit. Where its
-// company takes money for each search, or another company searches, the person switches that on here, and sees that before.
-function tools(a, change) {
-  const q = a.search, name = a.company || a.name, runs = a.can.commands || []
-  const states = { on: 'can.state_on', off: 'can.state_off', none: 'can.state_none' }
-  const row = (ic, title, state, note) => h('li', { class: state === 'none' ? 'cannot' : '' }, icon(ic),
-    h('span', {}, h('b', {}, title), h('i', { class: 'can-state ' + state }, t(states[state])), h('small', {}, note)))
-  return h('section', { class: 'tools', key: 'tools' }, h('h3', {}, t('can.title')), h('p', { class: 'can-intro' }, t('can.intro', { ai: a.name })), h('ul', { class: 'gives' },
-    q ? h('li', {}, icon('site'), sw(t('can.search'), q.on, v => change('search', { search: v }),
-      [t('can.search_off_paid'), ' ', q.by ? t('can.search_by', { name: a.program, by: q.by }) : t(q.about ? 'can.costs_about' : 'can.costs', { name, price: amountOf(q.costs, 'USD') }), ' ', away_(t(q.by ? 'can.how' : 'can.prices'), q.url)]))
-      : a.searches ? row('site', t('can.search'), 'on', t('can.search_on'))
-        : row('site', t('can.search'), 'none', t('can.search_not')),
-    a.can.folders ? row('folder', t('can.folders'), 'off', t('can.folders_off'))
-      : row('shield', t('can.folders'), 'none', t('can.folders_none', { ai: a.name })),
-    !a.can.folders || !runs.length ? row('run', t('can.commands'), 'none', t('can.commands_none', { ai: a.name }))
-      : runs.includes('ask') ? row('run', t('can.commands'), 'off', t('can.commands_off'))
-        : row('run', t('can.commands'), 'off', t('can.commands_no_ask', { ai: a.name }))))
-}
-
 // aiSheet is everything about one AI.
 function aiSheet(id) {
   const a = S.ai.find(x => x.id === id), [kind, words] = aiState(a), s = a.state, last = tried.get(id)
@@ -192,7 +172,7 @@ function aiSheet(id) {
     next(a), newer(a),
     planSheet(a),
     ready(a) && s.models.length > 0 && h('label', {}, h('span', {}, t('model')), modelPick(a, '', a.model, v => change('model', { model: v }))),
-    ready(a) && tools(a, change),
+    ready(a) && h('label', {}, h('span', {}, t('effort')), pick(a.effort || '', [['', t('effort.own', { ai: a.name })], ['low', t('effort.low')], ['medium', t('effort.medium')], ['high', t('effort.high')]], v => change('effort', { effort: v }), t('effort'))),
     ready(a) && h('div', { class: 'does' }, testButton(a), testSaid(a)),
     last && last.text && h('p', { class: 'quote' }, last.text),
     h('details', {}, h('summary', {}, t('details')),

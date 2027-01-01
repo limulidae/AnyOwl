@@ -281,6 +281,7 @@ type AIView struct {
 	Install  string     `json:"install,omitempty"`
 	KeyPage  string     `json:"keyPage,omitempty"`
 	Model    string     `json:"model"`
+	Effort   string     `json:"effort,omitempty"`
 	Place    string     `json:"place,omitempty"`
 	Looking  bool       `json:"looking"`
 	Looked   bool       `json:"looked"`
@@ -363,7 +364,7 @@ func (s *Server) everything() map[string]any {
 				spec = one
 			}
 		}
-		v := AIView{Address: set.Address, Can: spec.Can, Direct: spec.Direct, Company: spec.Company, HasKey: s.k.Key(id) != "", ID: id, Install: spec.Install[ai.System()], KeyPage: spec.KeyPage, Model: set.Model, Place: spec.Place, Looked: s.d.Shelf.Looked(id), Name: s.d.Shelf.Name(id), Program: spec.Name, Off: set.Off, Official: spec.Official, Ready: s.d.Shelf.Ready(id), State: st, Terms: spec.Terms, Way: spec.Way}
+		v := AIView{Effort: set.Effort, Address: set.Address, Can: spec.Can, Direct: spec.Direct, Company: spec.Company, HasKey: s.k.Key(id) != "", ID: id, Install: spec.Install[ai.System()], KeyPage: spec.KeyPage, Model: set.Model, Place: spec.Place, Looked: s.d.Shelf.Looked(id), Name: s.d.Shelf.Name(id), Program: spec.Name, Off: set.Off, Official: spec.Official, Ready: s.d.Shelf.Ready(id), State: st, Terms: spec.Terms, Way: spec.Way}
 		if v.Address == "" {
 			v.Address = spec.Address
 		}
@@ -506,7 +507,7 @@ func (s *Server) rightsFrom(in keep.Rights, kind string) (keep.Rights, string) {
 			delete(in.CommandsFor, id)
 		}
 	}
-	if kind != keep.Local || len(folders) == 0 {
+	if kind != keep.Local {
 		in.Commands, in.CommandsFor = keep.CommandsNo, nil
 	}
 	if kind != keep.Local {
@@ -530,6 +531,7 @@ func (s *Server) answerLink(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		AI      string      `json:"ai"`
 		Model   string      `json:"model"`
+		Effort  string      `json:"effort"`
 		Replace string      `json:"replace"` // An app of the same name that goes, since this one takes its place.
 		Rights  keep.Rights `json:"rights"`
 		Yes     bool        `json:"yes"`
@@ -565,7 +567,7 @@ func (s *Server) answerLink(w http.ResponseWriter, r *http.Request) {
 	token := ""
 	switch {
 	case k.More != "":
-		if s.k.Change(k.More, func(a *keep.App) { a.Rights = given; a.AI, a.Model = in.AI, in.Model }) != nil {
+		if s.k.Change(k.More, func(a *keep.App) { a.Rights = given; a.AI, a.Model, a.Effort = in.AI, in.Model, in.Effort }) != nil {
 			give(w, 404, map[string]any{"code": "link_over"})
 			return
 		}
@@ -578,7 +580,7 @@ func (s *Server) answerLink(w http.ResponseWriter, r *http.Request) {
 			bad(w, err.Error())
 			return
 		}
-		_ = s.k.Change(a.ID, func(a *keep.App) { a.AI, a.Model = in.AI, in.Model })
+		_ = s.k.Change(a.ID, func(a *keep.App) { a.AI, a.Model, a.Effort = in.AI, in.Model, in.Effort })
 		if old, ok := s.k.App(in.Replace); ok && old.Kind == keep.Site && old.Site == a.Site && old.Account == a.Account {
 			_ = s.cut(old.ID)
 		}
@@ -595,7 +597,7 @@ func (s *Server) answerLink(w http.ResponseWriter, r *http.Request) {
 			_ = s.cut(old.ID)
 		}
 	default:
-		a, t, err := s.k.Add(keep.App{About: k.About, AI: in.AI, Kind: keep.Local, Model: in.Model, Name: k.App, Rights: given})
+		a, t, err := s.k.Add(keep.App{About: k.About, AI: in.AI, Effort: in.Effort, Kind: keep.Local, Model: in.Model, Name: k.App, Rights: given})
 		if err != nil {
 			bad(w, "disk")
 			return
@@ -637,7 +639,7 @@ func (s *Server) newKey(w http.ResponseWriter, r *http.Request) {
 		bad(w, "name")
 		return
 	}
-	a, token, err := s.k.Add(keep.App{Kind: keep.Local, Name: name, Rights: keep.Rights{Commands: keep.CommandsNo, Most: usualDaily, Web: true}})
+	a, token, err := s.k.Add(keep.App{Kind: keep.Local, Name: name, Rights: keep.Rights{Commands: keep.CommandsEither, Most: usualDaily, Web: true}})
 	if err != nil {
 		bad(w, "disk")
 		return
@@ -650,6 +652,7 @@ func (s *Server) changeApp(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		AI     *string      `json:"ai"`
 		Model  *string      `json:"model"`
+		Effort *string      `json:"effort"`
 		Name   *string      `json:"name"`
 		Paused *bool        `json:"paused"`
 		Rights *keep.Rights `json:"rights"`
@@ -678,6 +681,9 @@ func (s *Server) changeApp(w http.ResponseWriter, r *http.Request) {
 		}
 		if in.Model != nil {
 			a.Model = *in.Model
+		}
+		if in.Effort != nil && slices.Contains([]string{"", "low", "medium", "high"}, *in.Effort) {
+			a.Effort = *in.Effort
 		}
 		if in.Name != nil && line.Line(*in.Name, 60) != "" {
 			a.Name = line.Line(*in.Name, 60)
@@ -785,13 +791,15 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) changeAI(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Address *string `json:"address"`
-		Model   *string `json:"model"`
-		Name    *string `json:"name"`
-		Key     *string `json:"key"`
-		Off     *bool   `json:"off"`
-		Path    *string `json:"path"`
-		Search  *bool   `json:"search"`
+		Address  *string   `json:"address"`
+		Model    *string   `json:"model"`
+		Name     *string   `json:"name"`
+		Key      *string   `json:"key"`
+		Off      *bool     `json:"off"`
+		Path     *string   `json:"path"`
+		Search   *bool     `json:"search"`
+		Effort   *string   `json:"effort"`
+		ToolsOff *[]string `json:"toolsOff"`
 	}
 	if err := read(w, r, 16<<10, &in); err != nil {
 		bad(w, "request")
@@ -821,6 +829,12 @@ func (s *Server) changeAI(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Search != nil {
 		set.Search = *in.Search
+	}
+	if in.Effort != nil && slices.Contains([]string{"", "low", "medium", "high"}, *in.Effort) {
+		set.Effort = *in.Effort
+	}
+	if in.ToolsOff != nil {
+		set.ToolsOff = slices.DeleteFunc(*in.ToolsOff, func(k string) bool { return !slices.Contains(ai.ToolKinds, k) })
 	}
 	if in.Path != nil {
 		// Only one of those it was found at: the page is no way to have any program run.

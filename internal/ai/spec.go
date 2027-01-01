@@ -334,11 +334,19 @@ type Update struct {
 
 // The kinds of thing a tool can be, in Kinds. One that is not named there is "other".
 const (
-	KindCommand = "command"
-	KindFile    = "file"
-	KindRead    = "read"
-	KindWeb     = "web"
+	KindCommand  = "command"
+	KindFile     = "file"
+	KindRead     = "read"
+	KindWeb      = "web"
+	KindBrowser  = "browser"
+	KindSubagent = "subagent"
+	KindMCP      = "mcp"
+	KindImage    = "image"
+	KindOther    = "other"
 )
+
+// ToolKinds is every kind a tool can be, in the order the person sees the switches.
+var ToolKinds = []string{KindWeb, KindRead, KindFile, KindCommand, KindBrowser, KindSubagent, KindMCP, KindImage, KindOther}
 
 // The meanings a Rule can have.
 var meanings = []string{"ask", "asks", "delta", "done", "fail", "model", "result", "session", "sums", "text", "tool", "tools", "unknown", "used"}
@@ -517,7 +525,7 @@ func (s Spec) Valid() error {
 			}
 		}
 		for _, k := range s.Kinds {
-			if !slices.Contains([]string{KindCommand, KindFile, KindRead, KindWeb}, k) {
+			if !slices.Contains(ToolKinds, k) {
 				no("kinds: %q", k)
 			}
 		}

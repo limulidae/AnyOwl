@@ -1088,12 +1088,19 @@ func (d *Desk) job(a keep.App, q Question, id, folder string, talk *keep.Talk) (
 		return ai.Job{}, nil, err
 	}
 	model := d.model(a, q, id)
+	effort := q.Effort
+	if effort == "" {
+		effort = a.Effort
+	}
+	if effort == "" {
+		effort = d.k.AI(id).Effort
+	}
 	if i := slices.IndexFunc(d.Shelf.State(id).Models, func(m ai.Model) bool { return m.ID == model }); i >= 0 {
-		model = d.Shelf.State(id).Models[i].Variant(q.Effort)
+		model = d.Shelf.State(id).Models[i].Variant(effort)
 	}
 	job := ai.Job{
 		App:      a.ID,
-		Commands: keep.CommandsNo, Effort: q.Effort, Folder: folder, Images: q.Images, Keep: q.Remember || talk != nil, Model: model,
+		Commands: keep.CommandsNo, Effort: effort, Folder: folder, Images: q.Images, Keep: q.Remember || talk != nil, Model: model, ToolsOff: d.k.AI(id).ToolsOff,
 		Only: q.Only && q.Model != "",
 		Room: empty, Schema: string(q.Schema), Scratch: scratch, System: q.System, Text: q.Text, Web: q.Web, Write: q.Write,
 	}
@@ -1108,6 +1115,21 @@ func (d *Desk) job(a keep.App, q Question, id, folder string, talk *keep.Talk) (
 	if q.Folder != "" {
 		job.Commands, _ = d.way(a, q, id)
 		job.Connected = q.Connected
+	}
+	// A tool kind the person switched off for this AI stays off for every app.
+	for _, kind := range job.ToolsOff {
+		switch kind {
+		case ai.KindWeb:
+			job.Web = false
+		case ai.KindFile:
+			job.Write = false
+		case ai.KindCommand:
+			job.Commands = keep.CommandsNo
+		case ai.KindRead:
+			job.Folder, job.Commands, job.Write = "", keep.CommandsNo, false
+		case ai.KindMCP:
+			job.Connected = false
+		}
 	}
 	if home, err := os.UserHomeDir(); err == nil {
 		job.Shut = []string{home, d.k.Dir}

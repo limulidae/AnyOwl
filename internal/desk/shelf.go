@@ -445,6 +445,32 @@ func (s *Shelf) Plans(id string) []ai.Plan {
 			}
 		}
 	}
+	// Short windows first: 5 hours above 1 week above 1 month, within each group of limits.
+	rank := func(kind string) int {
+		switch kind {
+		case "five_hour":
+			return 0
+		case "day":
+			return 1
+		case "seven_day":
+			return 2
+		case "month":
+			return 3
+		}
+		return 4
+	}
+	group := map[string]int{}
+	for _, p := range out {
+		if _, ok := group[p.Model+p.Name]; !ok {
+			group[p.Model+p.Name] = len(group)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b ai.Plan) int {
+		if group[a.Model+a.Name] != group[b.Model+b.Name] {
+			return group[a.Model+a.Name] - group[b.Model+b.Name]
+		}
+		return rank(a.Kind) - rank(b.Kind)
+	})
 	return out
 }
 

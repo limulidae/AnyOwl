@@ -1349,6 +1349,17 @@ func (r *run) quit() {
 
 // block ends a run in which the AI reached for what it was not given. Something in the text told it to, and then what it
 // writes is not to be trusted either.
+// kindOf is which kind of tool this is. One the adapter does not name is "other", and the person sees it as such.
+func (r *run) kindOf(name string) string {
+	if r.connected(name) {
+		return KindMCP
+	}
+	if k := r.h.spec.Kinds[name]; k != "" {
+		return k
+	}
+	return KindOther
+}
+
 func (r *run) block(tool, what string) {
 	r.hooks.Did(r.called(tool), what, false)
 	r.bad = &Trouble{Locked, tool}
@@ -1400,7 +1411,11 @@ func (r *run) hear(rule Rule, line any) {
 			// It says itself what it was given. More than that, and the lock did not close: it is ended before it has said a word.
 			list, _ := get("list").([]any)
 			for _, t := range list {
-				if n := words(t); !slices.Contains(r.may, n) && !r.connected(n) && r.job.Commands != keep.CommandsYes && !slices.Contains(strings.Fields(rule.Name), n) {
+				if n := words(t); slices.Contains(r.job.ToolsOff, r.kindOf(n)) && !slices.Contains(strings.Fields(rule.Name), n) {
+					// The person switched this kind off for this AI, and it still offers the tool: the lock did not close.
+					r.block(n, "")
+					return
+				} else if n != "" && !slices.Contains(r.may, n) && !r.connected(n) && r.job.Commands != keep.CommandsYes && r.job.Folder == "" && !slices.Contains(strings.Fields(rule.Name), n) {
 					r.block(n, "")
 					return
 				}
@@ -1417,7 +1432,7 @@ func (r *run) hear(rule Rule, line any) {
 		case "text":
 			r.got.Text = strings.TrimSpace(words(get("text")))
 		case "tool":
-			if r.job.Folder == "" && !(r.job.Web && r.h.spec.Kinds[name] == KindWeb) {
+			if slices.Contains(r.job.ToolsOff, r.kindOf(name)) || r.job.Folder == "" && !(r.job.Web && r.h.spec.Kinds[name] == KindWeb) {
 				r.block(name, what)
 				return
 			}

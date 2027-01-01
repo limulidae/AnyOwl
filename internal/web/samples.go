@@ -227,14 +227,14 @@ func (s *Server) linkSample(name string) {
 	if _, err := os.Stat(file); err == nil {
 		return // It was linked before, by hand. Its token is its own.
 	}
-	about, web := "", false
+	about := ""
 	for _, a := range sampleApps {
 		if a.Name == name {
-			about, web = a.About, a.Web
+			about = a.About
 		}
 	}
 	a, token, err := s.k.Add(keep.App{About: about, Kind: keep.Local, Name: name,
-		Rights: keep.Rights{Commands: keep.CommandsNo, Folders: []keep.Folder{}, Most: sampleDaily, Web: web}})
+		Rights: keep.Rights{Commands: keep.CommandsEither, Folders: []keep.Folder{}, Most: sampleDaily, Web: true}})
 	if err != nil {
 		return
 	}
