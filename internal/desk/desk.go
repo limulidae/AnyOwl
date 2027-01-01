@@ -973,7 +973,7 @@ func (d *Desk) run(r *Run) Event {
 	id, isLate := r.ai, late
 	took.AI, took.Model = id, cmp.Or(got.Model, r.model)
 	r.mu.Unlock()
-	took.Model = cmp.Or(took.Model, d.model(now, q, id))
+	took.Model = cmp.Or(took.Model, d.model(now, q, id), d.Shelf.State(id).Usual)
 	d.k.Tally(now, took)
 	if bad != nil {
 		if isLate {
@@ -1126,6 +1126,11 @@ func (d *Desk) ask(r *Run, a keep.App, id, folder string, talk *keep.Talk) (ai.R
 	began := false
 	begin := func(model string) {
 		if began {
+			if model != "" {
+				r.mu.Lock()
+				r.model = model
+				r.mu.Unlock()
+			}
 			return
 		}
 		began = true
