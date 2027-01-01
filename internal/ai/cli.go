@@ -646,12 +646,15 @@ type run struct {
 func (c *CLI) Run(ctx context.Context, specs []Spec, set Set, job Job, hooks Hooks) (Result, *Trouble) {
 	all := c.real(specs, set)
 	if len(all) == 0 {
+		c.Debug.Log("ai_failed", "app", job.App, "id", job.ID, "ai", specs[0].AI, "stage", "find", "error", "not on this computer")
 		return Result{}, &Trouble{NoAI, specs[0].Name + " is not on this computer"}
 	}
 	h := c.chosen(ctx, specs, set, all)
 	if h.trouble != nil {
+		c.Debug.Log("ai_failed", "app", job.App, "id", job.ID, "ai", specs[0].AI, "stage", "chosen", "code", h.trouble.Code, "error", h.trouble.Words)
 		return Result{}, h.trouble
 	}
+	c.Debug.Log("ai_chosen", "app", job.App, "id", job.ID, "ai", h.spec.AI, "version", h.version, "copies", len(all))
 	r := c.new(h, job)
 	if t := r.able(); t != nil {
 		return Result{}, t
@@ -816,6 +819,7 @@ func (r *run) open(ctx context.Context, set Set) (bad *Trouble) {
 	r.set = set
 	args, values, t := r.prepare(ctx, env, set)
 	if t != nil {
+		r.c.Debug.Log("ai_failed", "app", job.App, "id", job.ID, "ai", h.spec.AI, "stage", "prepare", "code", t.Code, "error", t.Words)
 		return t
 	}
 	env = append(env, h.spec.env(values)...)
@@ -1047,7 +1051,13 @@ func (r *run) listen(out io.Reader) {
 			}
 			var v any
 			r.noteLine(line)
-			silent = nil
+			// Every line buys another quiet spell, and no line is needed to start one: a program that says one
+			// internal line and then hangs is still given up on, with the reason said out loud.
+			if r.given && !r.done && r.bad == nil {
+				silent = time.After(quiet)
+			} else {
+				silent = nil
+			}
 			r.heard = r.heard || r.given
 			if r.done || r.bad != nil || json.Unmarshal(line, &v) != nil {
 				continue
@@ -1076,6 +1086,7 @@ func (r *run) listen(out io.Reader) {
 					words += ": " + keep.Clip(strings.Join(strings.Fields(said), " "), 300)
 				}
 				r.bad = &Trouble{Down, words}
+				r.c.Debug.Log("ai_quiet", "app", r.job.App, "id", r.job.ID, "ai", r.h.spec.AI, "quiet_ms", quiet.Milliseconds(), "lines", r.lines)
 				r.quit()
 				r.tell()
 			}
