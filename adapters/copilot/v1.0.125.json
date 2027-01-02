@@ -25,7 +25,6 @@
       { "run": ["help", "environment"], "has": ["COPILOT_ALLOW_PROCESS_SPAWN", "COPILOT_PLUGIN_DIR_ONLY"] }
     ]
   },
-  "plan": "GitHub Copilot",
   "update": { "run": ["update"], "winget": "GitHub.Copilot",
     "newest": { "from": "https://registry.npmjs.org/-/package/@github/copilot/dist-tags", "at": "{channel}", "channel": { "env": "COPILOT_HOME", "file": ".copilot/settings.json", "at": "autoUpdatesChannel", "names": { "": "latest", "stable": "latest", "prerelease": "prerelease" } } } },
   "asks": ["signin"],

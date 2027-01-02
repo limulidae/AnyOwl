@@ -27,7 +27,6 @@
     ]
   },
   "own": { "env": "GROK_HOME", "usual": ".grok", "program": "bin/grok", "takes": ["agent_id"] },
-  "plan": "Grok",
   "update": { "run": ["update"], "winget": "xAI.GrokBuild",
     "newest": { "run": ["update", "--check", "--json"], "at": "latestVersion" } },
   "together": true,

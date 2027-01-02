@@ -20,13 +20,12 @@
     "version": ["--version"],
     "is": "^\\d+\\.\\d+\\.\\d+\\s*$",
     "from": "1.6.6",
-    "tested": ["1.6.6", "1.6.7"],
+    "tested": ["1.6.6"],
     "check": [
       { "run": ["--help"], "has": ["--agent", "--conversation", "--dangerously-skip-permissions", "--no-server", "--output-format", "--settings"] },
       { "run": ["conversations", "clean", "--help"], "has": ["--yes"] }
     ]
   },
-  "plan": "Antigravity",
   "update": { "run": ["update"], "newest": { "from": "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json", "at": "version" } },
   "manage": "https://one.google.com/about/google-ai-plans/",
   "account": [{ "run": ["login", "--status"], "line": "(?i)(?:logged|signed) in as (?P<who>\\S+@\\S+[^\\s.)])", "who": "who" }],

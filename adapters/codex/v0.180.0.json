@@ -27,7 +27,6 @@
     "box": { "mac": {}, "linux": {}, "windows": { "reads": true } }
   },
   "own": { "env": "CODEX_HOME", "usual": ".codex", "adds": ["AGENTS.md", "AGENTS.override.md"], "skills": ["{{own}}/skills", "~/.agents/skills"], "sign": "$" },
-  "plan": "ChatGPT",
   "update": { "run": ["update"], "winget": "OpenAI.Codex",
     "newest": { "from": "https://releases.openai.com/codex/channels/latest", "at": "tag_name" } },
   "manage": "https://chatgpt.com/codex/settings/usage",

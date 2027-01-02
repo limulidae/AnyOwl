@@ -31,7 +31,6 @@
       "linux": { "needs": ["bwrap", "socat"], "try": ["bwrap", "--dev-bind", "/", "/", "--unshare-user", "unshare", "--user", "--map-root-user", "true"] }
     }
   },
-  "plan": "Claude",
   "update": { "run": ["update"], "winget": "Anthropic.ClaudeCode",
     "newest": { "from": "https://downloads.claude.ai/claude-code-releases/{channel}", "channel": { "env": "CLAUDE_CONFIG_DIR", "file": ".claude/settings.json", "at": "autoUpdatesChannel", "names": { "": "latest", "latest": "latest", "stable": "stable" } } } },
   "manage": "https://claude.ai/settings/billing",

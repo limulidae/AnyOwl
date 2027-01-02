@@ -303,11 +303,7 @@ func (s *Shelf) look(ctx context.Context, id string, quiet bool) ai.State {
 	s.mu.Lock()
 	if at := s.looking[id]; at != nil {
 		s.mu.Unlock()
-		select {
-		case <-at.done:
-		case <-ctx.Done():
-		case <-time.After(2 * time.Minute): // A look that never ends must not hold a question in silence.
-		}
+		<-at.done
 		return s.State(id)
 	}
 	at := &looking{done: make(chan struct{}), quiet: quiet}
@@ -541,18 +537,13 @@ func (s *Shelf) Measure(id string) {
 	}
 	if at := s.asking[id]; at != nil {
 		s.mu.Unlock()
-		select {
-		case <-at:
-		case <-time.After(90 * time.Second):
-		}
+		<-at
 		return
 	}
 	at := make(chan struct{})
 	s.asking[id] = at
 	s.mu.Unlock()
-	ctx, end := context.WithTimeout(context.Background(), 90*time.Second)
-	said := c.Tell(ctx, s.Specs(id), s.set(id), func(spec ai.Spec) []ai.Tell { return spec.Usage })
-	end()
+	said := c.Tell(context.Background(), s.Specs(id), s.set(id), func(spec ai.Spec) []ai.Tell { return spec.Usage })
 	s.noteFields(id, "usage", said)
 	s.mu.Lock()
 	delete(s.asking, id)
@@ -684,15 +675,9 @@ func (s *Shelf) Name(id string) string {
 	return s.spec(id).Name
 }
 
-// told is what apps hear: the same name, by what the person pays for and not by the program that it goes through, but never where a
-// service of their own is.
-func (s *Shelf) told(id string) string {
-	spec := s.spec(id)
-	if spec.Plan != "" {
-		return spec.Plan
-	}
-	return spec.Name
-}
+// told is what apps hear: the product's own name, as its adapter defines it (Grok Build, Claude Code), never the plan
+// it is paid through and never a service of their own.
+func (s *Shelf) told(id string) string { return s.spec(id).Name }
 
 func (s *Shelf) spec(id string) ai.Spec {
 	specs, st := s.Specs(id), s.State(id)

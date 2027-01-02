@@ -42,7 +42,6 @@ type Spec struct {
 	Install   map[string]string `json:"install,omitempty"`
 	Asks      []string          `json:"asks,omitempty"` // Which of install, signin and update ask something in a terminal.
 	Update    *Update           `json:"update,omitempty"`
-	Plan      string            `json:"plan,omitempty"` // What the person calls the plan that it uses.
 	Own       *Own              `json:"own,omitempty"`
 	Connected *Connected        `json:"connected,omitempty"`
 	Lists     map[string][]Part `json:"lists,omitempty"`
