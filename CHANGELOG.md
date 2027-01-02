@@ -1,5 +1,9 @@
 # What is new
 
+## Unreleased
+
+- **An app that may choose sees every AI you have ready, paid ones too.** Nothing is held back for costing money per question; untick one under **Change** if you do not want the app to take it.
+
 ## 0.2.0
 
 - **Settings has a debug log you can download or copy,** for whoever helps you when something does not work. It says how connections were built, what was sent in kind and size, and how each AI's program was started and ended. Questions and answers are counted, never written, and tokens, keys and pairing codes are hidden. It is kept in `debug.log` beside AnyOwl's other files, at most 5 MB in each of 3 files.

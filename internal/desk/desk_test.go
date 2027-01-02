@@ -400,10 +400,15 @@ func TestAppChooses(t *testing.T) {
 	if _, code, _ := d.choose(context.Background(), app, Question{Text: "x", AI: "ollama", Model: "nope"}, nil); code != ai.Cannot {
 		t.Error("a model that is not there was let through", code)
 	}
-	// Paid for by the question: only when the person allowed it by name.
+	// Paid for by the question: with none named, every AI may be chosen, paid ones too.
 	app.Rights.AIs = nil
-	if _, code, _ := d.choose(context.Background(), app, Question{Text: "x", AI: "openrouter"}, nil); code != NotAllowed {
-		t.Error("a paid AI was chosen without being allowed by name", code)
+	if ids, code, _ := d.choose(context.Background(), app, Question{Text: "x", AI: "openrouter"}, nil); code != "" || len(ids) != 1 {
+		t.Error("a paid AI was refused with none named", ids, code)
+	}
+	for _, about := range d.Shelf.For(app) {
+		if about.ID == "openrouter" && !about.Choose {
+			t.Error("a paid AI is not in the app's choice with none named")
+		}
 	}
 	app.Rights.AIs = []string{"openrouter"}
 	if ids, code, _ := d.choose(context.Background(), app, Question{Text: "x", AI: "openrouter", Model: "m1"}, nil); code != "" || len(ids) != 1 {

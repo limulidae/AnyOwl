@@ -83,10 +83,8 @@ function searching(r) {
   return ready(who) && !who.searches ? t('gives.web_not', { ai: who.name }) : t(who === first || r.ai ? 'gives.web' : 'gives.web_by', { ai: who.name })
 }
 
-// chooseFrom is what an app that may choose can in fact take: the ticked ones, or, with none ticked by name, every ready
-// one that is not paid for by the question. A paid one left out is said out loud, never just missing from the app's choice.
-const chooseFrom = r => (r.ais || []).length ? S.ai.filter(a => r.ais.includes(a.id)) : S.ai.filter(a => ready(a) && a.way !== 'key')
-const paidLeft = r => S.ai.filter(a => ready(a) && a.way === 'key' && !chooseFrom(r).includes(a))
+// chooseFrom is what an app that may choose can in fact take: the ticked ones, or, with none ticked by name, every ready one.
+const chooseFrom = r => (r.ais || []).length ? S.ai.filter(a => r.ais.includes(a.id)) : S.ai.filter(a => ready(a))
 
 // gives says what an app may do: a line for each thing, and what it costs. What is marked as new it did not have before.
 function gives(r, before) {
@@ -115,9 +113,8 @@ function answers(r) {
 // allowed is what an app may do, with the form for changing it behind one button.
 function allowed(key, r, kind, before) {
   const open = 'rights ' + key, on = unfolded.has(open), who = S.ai.find(a => a.id === r.ai) || S.ai.find(ready)
-  const left = r.choose ? paidLeft(r) : []
   return [h('p', { class: 'answers' + (who && who.way === 'key' ? ' paid' : '') }, answers(r), !on && [' ', button(t('change'), () => { unfolded.add(open); draw() }, 'link')]),
-    r.choose && h('p', { class: 'note' }, chooseFrom(r).length > 0 && t('gives.choose', { ais: list(chooseFrom(r).map(a => a.name)) }) + ' ', left.length > 0 && t('gives.choose_paid_left', { ais: list(left.map(a => a.name)) })),
+    r.choose && chooseFrom(r).length > 0 && h('p', { class: 'note' }, t('gives.choose', { ais: list(chooseFrom(r).map(a => a.name)) })),
     on && rightsForm(key, r, kind)]
 }
 
@@ -132,7 +129,7 @@ function rightsForm(key, r, kind) {
   const tells = (r.ai ? S.ai.filter(a => a.id === r.ai) : S.ai.filter(ready)).some(a => a.tells.plan)
   const first = S.ai.find(ready), who = r.ai ? S.ai.find(a => a.id === r.ai) : first
   return h('div', { class: 'rights', key: 'rights' },
-    sw(t('right.choose'), r.choose, v => { r.choose = v; if (v && !(r.ais || []).length) r.ais = S.ai.filter(a => ready(a) && a.way !== 'key').map(a => a.id); r.changed = true; draw() }, t('right.choose_note')),
+    sw(t('right.choose'), r.choose, v => { r.choose = v; if (v && !(r.ais || []).length) r.ais = S.ai.filter(a => ready(a)).map(a => a.id); r.changed = true; draw() }, t('right.choose_note')),
     r.choose && h('div', { class: 'folders' }, h('div', { class: 'label' }, t('right.choose_from')),
       S.ai.filter(a => yours(a)).map(a => h('label', { class: 'folder', key: 'choose ' + a.id },
         h('input', { type: 'checkbox', checked: chooseFrom(r).includes(a), onchange: e => { const now = chooseFrom(r).map(x => x.id); r.ais = e.target.checked ? [...now, a.id] : now.filter(id => id !== a.id); r.changed = true; draw() } }),

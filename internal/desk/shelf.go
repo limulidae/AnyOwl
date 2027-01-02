@@ -612,9 +612,6 @@ func (s *Shelf) For(a keep.App) []About {
 			if id != a.AI && len(a.Rights.AIs) > 0 && !slices.Contains(a.Rights.AIs, id) {
 				continue
 			}
-			if id != a.AI && len(a.Rights.AIs) == 0 && s.spec(id).Way == "key" {
-				continue
-			}
 		} else if a.AI != "" && a.AI != id {
 			continue
 		}
@@ -636,7 +633,7 @@ func (s *Shelf) For(a keep.App) []About {
 		for _, m := range st.Models {
 			models = append(models, ai.Model{ID: m.ID, Name: m.Name}) // What else is known of it is for the person.
 		}
-		choose := a.Rights.Choose && (len(a.Rights.AIs) == 0 && spec.Way != "key" || slices.Contains(a.Rights.AIs, id))
+		choose := a.Rights.Choose && (len(a.Rights.AIs) == 0 || slices.Contains(a.Rights.AIs, id))
 		out = append(out, About{Can: can, ID: id, Models: models, Name: s.told(id), Ready: s.Ready(id), Way: spec.Way, Choose: choose, Direct: spec.Direct})
 	}
 	usual := slices.IndexFunc(out, func(b About) bool { return b.ID == a.AI })

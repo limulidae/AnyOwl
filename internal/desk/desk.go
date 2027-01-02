@@ -642,9 +642,6 @@ func (d *Desk) choose(ctx context.Context, a keep.App, q Question, talk *keep.Ta
 		if len(a.Rights.AIs) > 0 && !slices.Contains(a.Rights.AIs, one) {
 			return nil, NotAllowed, name(one) + " is not among the AIs this app may choose"
 		}
-		if len(a.Rights.AIs) == 0 && d.Shelf.spec(one).Way == "key" {
-			return nil, NotAllowed, name(one) + " costs money for each question, so the person must allow it for this app by name"
-		}
 		if q.Model != "" {
 			if models := d.Shelf.State(one).Models; len(models) > 0 && !slices.ContainsFunc(models, func(m ai.Model) bool { return m.ID == q.Model }) {
 				return nil, ai.Cannot, name(one) + " has no model named " + q.Model

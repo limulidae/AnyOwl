@@ -61,7 +61,7 @@ Choose this when the maker of an app offers it on GitHub. Press **Add an app**, 
 
 Whichever way you chose, the page says in a few sentences what the app can do. Every tool is available to it by default, so connect only apps you trust. Click an app at any time to change its limits or its AI, to pause it, or to remove it.
 
-You choose which AI answers an app. If you would rather let the app itself pick, for each question, which of your AIs and which model answers, press **Change** and switch on **Let this app choose the AI and model for each question**, then tick the AIs it may take. An AI that costs money for each question is only taken when you tick it, so it is not in the app's AI choice until you do; the app's card names the ones left out. The sample apps work the same way. Your limits for the app still hold.
+You choose which AI answers an app. If you would rather let the app itself pick, for each question, which of your AIs and which model answers, press **Change** and switch on **Let this app choose the AI and model for each question**, then tick the AIs it may take. The sample apps work the same way. Your limits for the app still hold.
 
 ## What each AI can do
 
