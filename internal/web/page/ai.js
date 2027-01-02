@@ -9,7 +9,7 @@ const yours = a => a.way === 'key' ? a.hasKey : a.state.found || !!a.setup
 
 // uses says what pays for the answers. Where the program does not tell the plan's name, nothing stands there; where the
 // plan is called something other than the AI, that name stands.
-const uses = a => a.way === 'subscription' ? a.account.plan ? t('uses.plan_named', { plan: a.account.plan }) : a.plan && a.plan !== a.name ? t('uses.plan_named', { plan: a.plan }) : a.plan ? '' : t('uses.own', { name: a.name }) : t('uses.' + a.way)
+const uses = a => a.way === 'subscription' ? a.account.plan ? t('uses.plan_named', { plan: a.account.plan }) : '' : t('uses.' + a.way)
 
 const limitOf = p => p.name && text('plan.name.' + p.name) || p.name || p.model || ''
 const planOf = p => [limitOf(p), kindOf(p.kind)].filter(Boolean).join(' · ')
@@ -177,7 +177,7 @@ function aiSheet(id) {
     last && last.text && h('p', { class: 'quote' }, last.text),
     h('details', {}, h('summary', {}, t('details')),
       h('dl', {},
-        a.plan && [h('dt', {}, t('ai.program')), h('dd', {}, a.program)],
+        a.way === 'subscription' && [h('dt', {}, t('ai.program')), h('dd', {}, a.program)],
         s.version && [h('dt', {}, t('ai.version')), h('dd', {}, s.version, a.newer.state === 'latest' ? h('small', {}, ' · ' + t('ai.newer_latest')) : a.newer.state === 'unknown' && h('small', {}, ' · ' + t('ai.newer_unknown')), s.fit === 'checked' && h('small', {}, ' · ' + t('ai.newer')))],
         a.whole && [h('dt', {}, t('ai.writes')), h('dd', {}, s.whole && s.whole.setting ? t('ai.writes_setting', { name: a.program, setting: s.whole.setting }) : t(a.whole === 'folder' ? 'ai.writes_folder' : 'ai.writes_always'))],
         s.path && [h('dt', {}, t('ai.where')), h('dd', {}, (s.copies || []).length > 1 ? pick(s.path, s.copies.map(c => [c.path, `${c.path}  ${c.version}`]), p => change('path', { path: p }), t('ai.which')) : h('code', {}, s.path))],
@@ -206,12 +206,12 @@ function addAISheet() {
   if (adding === 'plan') {
     const all = S.ai.filter(a => a.way === 'subscription')
     const row = a => h('li', { key: a.id },
-      h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, a.plan ? t('add.through', { name: a.program, company: a.company }) : t('add.other_plans')),
+      h('span', { class: 'who' }, h('b', {}, a.name), h('small', {}, a.way === 'subscription' ? t('add.through', { name: a.program, company: a.company }) : t('add.other_plans')),
         !a.state.found && a.state.other && h('small', { class: 'other', title: a.state.other.path }, t('add.other', { name: a.program || a.name }))),
       ready(a) ? light('good', t('ai.ready')) : a.state.found ? button(t('add.see'), () => { adding = dialog = null; view = 'home'; draw() }, 'small')
         : a.install ? setButton(a, 'install') : h('a', { class: 'button small plain', href: a.official, target: '_blank', rel: 'noreferrer' }, t('add.get', { name: '' }).trim()))
-    return h('div', { key: 'plan' }, back(t('add.plan'), 'ai'), h('ul', { class: 'choices' }, all.filter(a => a.plan).map(row)),
-      h('details', {}, h('summary', {}, t('add.others')), h('ul', { class: 'choices' }, all.filter(a => !a.plan).map(row))))
+    return h('div', { key: 'plan' }, back(t('add.plan'), 'ai'), h('ul', { class: 'choices' }, all.filter(a => a.way === 'subscription').map(row)),
+      h('details', {}, h('summary', {}, t('add.others')), h('ul', { class: 'choices' }, all.filter(a => a.way !== 'subscription').map(row))))
   }
   if (adding === 'free') {
     const all = S.ai.filter(a => a.way === 'local'), known = ['ollama', 'lmstudio'], row = a => way('local', a.name, a.state.found ? t('add.found') : t('uses.local'), () => localFor(a.id), { key: a.id })
