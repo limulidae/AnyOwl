@@ -304,7 +304,6 @@ type AIView struct {
 	Tells    Tells      `json:"tells"`
 	Ready    bool       `json:"ready"`
 	Reads    bool       `json:"reads,omitempty"` // Its sandbox keeps commands from changing things, not from reading them.
-	Plan     string     `json:"plan,omitempty"`
 	Account  ai.Account `json:"account"`
 	Manage   string     `json:"manage,omitempty"`
 	Setup    *Setup     `json:"setup,omitempty"` // What was begun on the page to get it ready.
@@ -386,7 +385,7 @@ func (s *Server) everything() map[string]any {
 			v.Search = &Searches{About: q.About, Costs: q.Costs, By: q.Service, On: set.Search, URL: q.URL}
 		}
 		v.SignIn, _ = s.d.Shelf.SignIn(id)
-		v.Asks, v.Plan, v.Setup = spec.Asks, spec.Plan, s.setups.said(id, st)
+		v.Asks, v.Setup = spec.Asks, s.setups.said(id, st)
 		v.Account, v.Manage = s.d.Shelf.Account(id), spec.Manage
 		if up, by := s.d.Shelf.Updater(id); up != nil {
 			v.Update, v.UpdateBy, v.Newer = strings.Join(up, " "), by, s.d.Shelf.Newer(id)
